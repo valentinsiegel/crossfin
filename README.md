@@ -3,8 +3,8 @@
 A Jellyfin client for TV shows and movies that gives the same experience on every screen: Android TV first,
 then Samsung Tizen, Android phones and tablets, Windows, the browser, macOS and iOS.
 
-**Status (2026-12-09):** research and UI drafts. No application code yet; the stack decision is recorded in
-`docs/` once made.
+**Status (2026-12-09):** research and UI drafts done; Kotlin Multiplatform + Compose Multiplatform proposed as
+the stack. First spike in progress on a branch.
 
 ## Why
 
@@ -25,6 +25,7 @@ Existing clients (official Android TV app, Moonfin, Wholphin) fall short on the 
 | Path | Content |
 |---|---|
 | [docs/product/requirements.md](docs/product/requirements.md) | Requirements and the owner's decisions so far |
+| [docs/architecture/stack-decision.md](docs/architecture/stack-decision.md) | Stack, targets, modules and spikes (proposed) |
 | [docs/design/README.md](docs/design/README.md) | UI directions and the design canvas |
 | [docs/research/README.md](docs/research/README.md) | Research reports, each with its fact-check |
 
