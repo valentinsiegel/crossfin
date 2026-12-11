@@ -1,10 +1,7 @@
 # cross-fin
 
 A Jellyfin client for TV shows and movies that gives the same experience on every screen: Android TV first,
-then Samsung Tizen, Android phones and tablets, Windows, the browser, macOS and iOS.
-
-**Status (2026-12-09):** research and UI drafts done; Kotlin Multiplatform + Compose Multiplatform proposed as
-the stack. First spike in progress on a branch.
+then Android phones and tablets, Windows, the browser, macOS, iOS, and recent LG and Samsung televisions.
 
 ## Why
 
@@ -20,14 +17,17 @@ Existing clients (official Android TV app, Moonfin, Wholphin) fall short on the 
 8. remember audio and subtitle choices per series;
 9. let you delay or advance subtitles.
 
-## Documentation
+## Where things are
 
-| Path | Content |
+| What | Where |
 |---|---|
-| [docs/product/requirements.md](docs/product/requirements.md) | Requirements and the owner's decisions so far |
-| [docs/architecture/stack-decision.md](docs/architecture/stack-decision.md) | Stack, targets, modules and spikes (proposed) |
-| [docs/design/README.md](docs/design/README.md) | UI directions and the design canvas |
-| [docs/research/README.md](docs/research/README.md) | Research reports, each with its fact-check |
+| Roadmap | [Milestones](../../milestones) |
+| Bugs, tasks, feature specs | [Issues](../../issues) |
+| Product scope and needs | [docs/requirements.md](docs/requirements.md) |
+| Decisions and their reasons | [docs/decisions/](docs/decisions/) |
+| Visual direction | [docs/design.md](docs/design.md) |
+| Rules for coding agents | [AGENTS.md](AGENTS.md) |
 
-Documentation lives in this repository rather than in the Gitea wiki, so coding agents on either machine
-read it with the code.
+## Licence
+
+GPL-3.0. See [LICENSE](LICENSE).
