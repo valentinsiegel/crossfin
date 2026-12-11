@@ -1,13 +1,11 @@
 # Requirements
 
-What the product must do. Reasons for technical choices are in `docs/decisions/`.
-
 ## Scope
 
 - **Content:** TV shows and movies only. No music, live TV or books.
-- **Server:** Jellyfin 12.x. A companion server plugin is acceptable.
-- **Targets, in priority order:** Android TV (primary), Android phone and tablet, Windows desktop, browser,
-  macOS, iOS, and recent LG webOS and Samsung Tizen televisions through the web build.
+- **Server:** Jellyfin 12.x. Third-party server plugins can be used.
+- **Targets:** Android TV, Android phone and tablet, Windows, macOS, browser, iOS, and recent LG webOS and
+  Samsung Tizen televisions. The order is given by the milestones.
 - **Same experience everywhere**, adapted to each screen and input (D-pad, touch, mouse and keyboard).
 - **Distribution:** sideloading first, app stores later.
 - **Playback on Android TV:** at least what the official jellyfin-androidtv app supports.
