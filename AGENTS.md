@@ -23,6 +23,7 @@ shared once merged into `main`.
 
 - Status ("in progress", "done", "as of <date>"), task lists, plans, open questions. They go in issues.
 - Notes, memory or hand-off files for agents.
+- References to branches, experiments or code that are not on `main`.
 - Copies of values that live elsewhere (version numbers, module lists). Name the file that holds them.
 - Research reports. Put findings in the issue that asked for them.
 

@@ -4,13 +4,13 @@
 
 ## Context
 
-LG webOS and Samsung Tizen sets only run web apps. The Compose UI compiles for the web and runs in a desktop
-browser with the focus kit working. Nothing has been run on a television, and no public attempt exists.
+LG webOS and Samsung Tizen sets only run web apps. Compose Multiplatform compiles the common UI for the web,
+as Wasm with a JavaScript fallback. No public attempt to run a Compose web build on a television exists.
 
 ## Decision
 
 Recent LG and Samsung sets are targets of the same code through the Compose web build, packaged per vendor.
-The web build target is kept compiling; on-device testing comes later.
+The web target is built like the other targets. Testing on a television is not part of the Android TV MVP.
 
 | Set | Engine | Build |
 |---|---|---|

@@ -16,8 +16,6 @@ delay.
 | **B · Marquee** | Cinematic, with a content strip always on screen. | Large stage for the focused episode, horizontal episode strip at the bottom (five cards visible). |
 | **C · Library** | The user's lists are the product; shows and films are one stream. | One title page for a mixed watch order (series then film), rewatch heat bar, restart-this-watch action. |
 
-The choice between them is recorded in `docs/decisions/` once made.
-
 ## Supporting screens
 
 - **Home** — dense rows including user-defined ones (saved filter, random pick); a "Customize home" mode
