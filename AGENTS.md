@@ -49,6 +49,12 @@ gh issue create --type Task --parent 12 --label needs-triage --title "..." --bod
 2. Create its branch: `gh issue develop N --checkout`.
 3. Open a pull request: `gh pr create`. The body starts with `Closes #N`. The title follows Conventional
    Commits (`feat: ...`, `fix: ...`) and becomes the commit message: pull requests are squash-merged.
+4. Wait for the checks: `gh pr checks --watch`.
+
+## Build
+
+`./gradlew check assembleDebug` is what CI runs. It needs JDK 17 or later and the Android SDK
+(`local.properties` with `sdk.dir`, or `ANDROID_HOME`).
 
 ## Who merges
 
