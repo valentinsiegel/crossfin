@@ -280,24 +280,26 @@ private fun continueSubtitle(entry: ContinueEntry): String = when {
 }
 
 /**
- * The carousel: picture at the top right, title, film facts, summary, Play, More and the dots. Play,
- * More and the dots never move: the block ends 650 px from the top and the title grows upwards
- * (HandNew5).
+ * The carousel: picture at the top right, title, film facts, summary, Play, More and the dots. Each
+ * part has a fixed box, kept when the slide has nothing for it, so nothing moves between slides
+ * (HandNew5, board HoBoxes).
  */
 @Composable
 private fun Hero(slide: Slide, count: Int, index: Int, actions: HomeActions, focus: FocusMemory) {
     Box(Modifier.fillMaxWidth().height(ROWS_TOP_WITH_HERO).onFocusChanged { actions.onHeroFocus(it.hasFocus) }) {
         HeroPicture(slide.image)
-        Column(
-            Modifier.align(Alignment.BottomStart).padding(start = 96.bp, bottom = 50.bp).width(780.bp),
-            verticalArrangement = Arrangement.spacedBy(16.bp),
-        ) {
-            HeroTitle(slide)
-            val facts = slide.film?.let { filmFacts(it) }.orEmpty()
-            if (facts.isNotEmpty()) BasicText(facts, style = Type.HeroMeta, maxLines = 1)
-            if (slide.overview != null) BasicText(slide.overview, style = Type.HeroSummary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Column(Modifier.padding(start = 96.bp, top = 161.bp).width(780.bp)) {
+            Box(Modifier.height(176.bp), contentAlignment = Alignment.BottomStart) { HeroTitle(slide) }
+            Box(Modifier.padding(top = 16.bp).height(36.bp)) {
+                val facts = slide.film?.let { filmFacts(it) }.orEmpty()
+                BasicText(facts, style = Type.HeroMeta, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+            }
+            // Two lines take 81.2 px: the box is 81 px, as on the board.
+            Box(Modifier.padding(top = 16.bp).height(81.bp).wrapContentHeight(Alignment.Top, unbounded = true)) {
+                if (slide.overview != null) BasicText(slide.overview, style = Type.HeroSummary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
             Row(
-                Modifier.padding(top = 12.bp).focusProperties { down = focus.requester(DOTS) },
+                Modifier.padding(top = 28.bp).focusProperties { down = focus.requester(DOTS) },
                 horizontalArrangement = Arrangement.spacedBy(16.bp),
             ) {
                 // Nothing at the left of Play or the right of More: the focus stays (no move to the rows).
@@ -315,7 +317,7 @@ private fun Hero(slide: Slide, count: Int, index: Int, actions: HomeActions, foc
                     size = ButtonSize.Hero,
                 )
             }
-            Dots(count, index, actions, Modifier.padding(top = 8.bp).focusMemory(focus, DOTS))
+            Dots(count, index, actions, Modifier.padding(top = 24.bp).focusMemory(focus, DOTS))
         }
     }
 }

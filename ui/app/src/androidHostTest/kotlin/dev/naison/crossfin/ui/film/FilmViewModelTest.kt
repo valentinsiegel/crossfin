@@ -1,0 +1,161 @@
+package dev.naison.crossfin.ui.film
+
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import dev.naison.crossfin.core.CreditType
+import dev.naison.crossfin.core.DataError
+import dev.naison.crossfin.core.Film
+import dev.naison.crossfin.core.HdrFormat
+import dev.naison.crossfin.core.MediaFacts
+import dev.naison.crossfin.core.Outcome
+import dev.naison.crossfin.core.WatchState
+import dev.naison.crossfin.ui.ACCOUNT
+import dev.naison.crossfin.ui.FakeAccounts
+import dev.naison.crossfin.ui.FakeImages
+import dev.naison.crossfin.ui.SERVER
+import dev.naison.crossfin.ui.Screen
+import dev.naison.crossfin.ui.idle
+import dev.naison.crossfin.ui.show.FakeDetailsRepository
+import dev.naison.crossfin.ui.show.credit
+import kotlinx.coroutines.CompletableDeferred
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+
+fun testFilm(watch: WatchState = WatchState(false, Duration.ZERO, null, null), media: MediaFacts? = MEDIA) = Film(
+    id = "film",
+    name = "L'Odyssée",
+    year = 2026,
+    officialRating = "12",
+    runtime = 172.minutes,
+    genres = listOf("Adventure"),
+    overview = "Summary",
+    watch = watch,
+    primaryImage = null,
+    backdropImage = null,
+    logo = null,
+    media = media,
+    directors = listOf(credit("d1", CreditType.Director)),
+    cast = listOf(credit("a1"), credit("a2")),
+)
+
+val MEDIA = MediaFacts(3840, 1600, HdrFormat.Hdr10, "dts", "DTS-HD MA", "5.1")
+
+@RunWith(RobolectricTestRunner::class)
+class FilmViewModelTest {
+    private val details = FakeDetailsRepository()
+    private val accounts = FakeAccounts().apply { currentAccount.value = ACCOUNT }
+    private val opened = mutableListOf<Screen>()
+    private var replaced: List<Screen>? = null
+
+    private val vm = ViewModelProvider.create(
+        ViewModelStore(),
+        viewModelFactory { initializer { FilmViewModel(details, accounts, FakeImages, "film", { opened += it }, { replaced = it }, {}) } },
+    )[FilmViewModel::class]
+
+    private val state get() = vm.state.value
+
+    private fun load(watch: WatchState) {
+        details.filmAnswer.complete(Outcome.Success(testFilm(watch)))
+        idle()
+    }
+
+    @Test
+    fun loadingThenTheFilmInOneCall() {
+        idle()
+        assertNull(state.film)
+        load(WatchState(false, Duration.ZERO, null, null))
+        assertEquals("L'Odyssée", state.film?.name)
+        assertEquals(listOf("4K", "HDR10", "DTS-HD MA 5.1"), state.film?.badges)
+        assertEquals(listOf("Name d1"), state.film?.directors)
+        assertEquals(listOf("film film"), details.calls)
+    }
+
+    @Test
+    fun inProgressResumesOrStartsOver() {
+        load(WatchState(false, 60.minutes, null, null))
+        assertTrue(state.film!!.inProgress)
+        vm.resume()
+        vm.startOver()
+        assertEquals(listOf(Screen.Player("film", 60.minutes), Screen.Player("film", Duration.ZERO)), opened)
+    }
+
+    @Test
+    fun watchedPlaysFromTheStart() {
+        load(WatchState(true, Duration.ZERO, null, null))
+        assertFalse(state.film!!.inProgress)
+        vm.play()
+        assertEquals(listOf(Screen.Player("film", Duration.ZERO)), opened)
+    }
+
+    @Test
+    fun markAsWatchedChangesTheButtonsAtOnce() {
+        load(WatchState(false, 60.minutes, null, null))
+        vm.toggleWatched()
+        idle()
+        assertTrue(state.film!!.played)
+        assertFalse(state.film!!.inProgress)
+        details.watchedAnswer.complete(Outcome.Success(Unit))
+        idle()
+        assertTrue(state.film!!.played)
+        assertNull(state.failedMark)
+        assertEquals("watched film true", details.calls.last())
+    }
+
+    @Test
+    fun markAsUnwatchedFailsGoesBackWithAToast() {
+        load(WatchState(true, Duration.ZERO, null, null))
+        vm.toggleWatched()
+        idle()
+        assertFalse(state.film!!.played)
+        details.watchedAnswer.complete(Outcome.Failure(DataError.Unreachable))
+        idle()
+        assertTrue(state.film!!.played)
+        assertEquals(false, state.failedMark)
+        vm.toastShown()
+        assertNull(state.failedMark)
+    }
+
+    @Test
+    fun serverUnreachableThenTryAgain() {
+        details.filmAnswer.complete(Outcome.Failure(DataError.Unreachable))
+        idle()
+        assertTrue(state.unreachable)
+        details.filmAnswer = CompletableDeferred(Outcome.Success(testFilm()))
+        vm.retry()
+        idle()
+        assertFalse(state.unreachable)
+        assertEquals("L'Odyssée", state.film?.name)
+    }
+
+    @Test
+    fun sessionEndedOpensThePasswordForm() {
+        details.filmAnswer.complete(Outcome.Failure(DataError.Unauthorized))
+        idle()
+        assertEquals(listOf(Screen.Servers, Screen.Users(SERVER), Screen.Password(SERVER, "Alex", expired = true)), replaced)
+    }
+
+    @Test
+    fun personOpensTheCastDetail() {
+        load(WatchState(false, Duration.ZERO, null, null))
+        vm.openPerson(state.film!!.cast[1])
+        assertEquals(listOf(Screen.Person("a2")), opened)
+    }
+
+    @Test
+    fun badges() {
+        assertEquals(emptyList<String>(), qualityBadges(null))
+        assertEquals(listOf("1080p", "AC3 5.1"), qualityBadges(MediaFacts(1920, 800, null, "ac3", null, "5.1")))
+        assertEquals(listOf("720p", "Dolby Vision", "EAC3"), qualityBadges(MediaFacts(1280, 720, HdrFormat.DolbyVision, "eac3", null, null)))
+        assertEquals(listOf("SD", "HLG"), qualityBadges(MediaFacts(720, 576, HdrFormat.Hlg, null, null, null)))
+        assertEquals(listOf("4K", "HDR10+", "TrueHD 7.1"), qualityBadges(MediaFacts(3840, 2160, HdrFormat.Hdr10Plus, "truehd", "TrueHD", "7.1")))
+    }
+}

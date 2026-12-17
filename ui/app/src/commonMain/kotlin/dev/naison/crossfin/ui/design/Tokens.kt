@@ -107,13 +107,25 @@ class TextStyles(private val quicksand: FontFamily, private val noto: FontFamily
     val DetailTitle = q(72, FontWeight.Bold, 72 * 1.1f)
 
     /** Home carousel: "2026 · 2 h 52 min · Adventure" (board Main). */
-    val HeroMeta = n(26, FontWeight.Normal).copy(color = Colors.TextSecondary)
+    val HeroMeta = n(26, FontWeight.Normal, 36f).copy(color = Colors.TextSecondary)
 
     /** Home carousel summary (board Main). */
     val HeroSummary = n(28, FontWeight.Normal, 28 * 1.45f).copy(color = Colors.TextSummary)
 
     /** Detail screens summary, 3 lines at most (boards Detail, Film). */
     val DetailSummary = n(24, FontWeight.Normal, 24 * 1.42f).copy(color = Colors.TextSummary)
+
+    /** Show detail title in text, when 72 px does not fit on one line (board SdNoImg). */
+    val DetailTitleLong = q(56, FontWeight.Bold, 56 * 1.1f)
+
+    /** Detail screens: "2011–2018 · 7 seasons · Comedy", "22 min · 13 min left", "Directed by". */
+    val DetailMeta = n(22, FontWeight.Normal).copy(color = Colors.TextSecondary)
+
+    /** Show detail: "S4 E10 · Girl Fight" (board Detail). */
+    val DetailEpisode = n(30, FontWeight.SemiBold)
+
+    /** Detail screens scrolled down: the title beside Back (boards DetailCast, PersonDown). */
+    val BarTitle = q(34, FontWeight.Bold, 56f)
     val ErrorTitle = q(52, FontWeight.Bold, 64f)
     val FormTitle = q(40, FontWeight.Bold, 52f)
     val RowTitle = q(34, FontWeight.Bold, 42f)

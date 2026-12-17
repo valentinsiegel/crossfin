@@ -2,7 +2,6 @@ package dev.naison.crossfin.ui.search
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
-import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -68,6 +67,7 @@ import dev.naison.crossfin.ui.design.ServerError
 import dev.naison.crossfin.ui.design.TimeFormat
 import dev.naison.crossfin.ui.design.TitledRow
 import dev.naison.crossfin.ui.design.TopBar
+import dev.naison.crossfin.ui.design.NoScrollToFocus
 import dev.naison.crossfin.ui.design.Type
 import dev.naison.crossfin.ui.design.bp
 import dev.naison.crossfin.ui.focusMemory
@@ -271,7 +271,7 @@ private fun Results(rows: List<ResultRow>, actions: SearchActions, focus: FocusM
             // The rows start one screen margin left of the board's results, like the rows of Home.
             .padding(start = 584.bp),
     ) {
-        CompositionLocalProvider(LocalBringIntoViewSpec provides NoScroll) {
+        CompositionLocalProvider(LocalBringIntoViewSpec provides NoScrollToFocus) {
             LazyColumn(
                 Modifier.fillMaxSize(),
                 list,
@@ -316,11 +316,6 @@ private fun ResultsRow(row: ResultRow, actions: SearchActions, focus: FocusMemor
 private fun episodeTitle(card: ResultCard): String {
     val number = if (card.season != null && card.episode != null) stringResource(Res.string.season_episode, card.season, card.episode) else null
     return listOfNotNull(number, card.name).joinToString(" · ")
-}
-
-/** The results column scrolls only when a row takes the focus. */
-private object NoScroll : BringIntoViewSpec {
-    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float) = 0f
 }
 
 internal const val KEY_A = "key:A"

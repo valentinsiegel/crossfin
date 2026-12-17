@@ -17,7 +17,6 @@ import dev.naison.crossfin.core.WatchState
 import dev.naison.crossfin.ui.ACCOUNT
 import dev.naison.crossfin.ui.FILMS
 import dev.naison.crossfin.ui.FakeAccounts
-import dev.naison.crossfin.ui.FakeHome
 import dev.naison.crossfin.ui.FakeImages
 import dev.naison.crossfin.ui.SERVER
 import dev.naison.crossfin.ui.SHOWS
@@ -37,24 +36,35 @@ import org.robolectric.Shadows.shadowOf
 class FakeLibrary(var items: List<Item>) : LibraryRepository {
     /** Pages wait for it: replace it with an uncompleted one to hold them. */
     var gate = CompletableDeferred(Unit)
+
+    /** A page whose start index is here waits for its own answer too. */
+    val pageGates = mutableMapOf<Int, CompletableDeferred<Unit>>()
+
+    /** The rail waits for it. */
+    var lettersGate = CompletableDeferred(Unit)
+    var lettersFail = false
     val asked = mutableListOf<Int>()
+    val askedLetters = mutableListOf<Char>()
     val failing = mutableSetOf<Int>()
     var unreachable = false
 
     override suspend fun items(libraryId: String, startIndex: Int, limit: Int): Outcome<Page<Item>> {
         asked += startIndex
         gate.await()
+        pageGates[startIndex]?.await()
         if (unreachable || startIndex in failing) return Outcome.Failure(DataError.Unreachable)
         return Outcome.Success(Page(items.drop(startIndex).take(limit), startIndex, items.size))
     }
 
     /** As the server: the number of titles whose sort name sorts before the letter. */
-    override suspend fun indexOfLetter(libraryId: String, letter: Char): Outcome<Int> =
-        if (unreachable) Outcome.Failure(DataError.Unreachable)
-        else Outcome.Success(items.count { it.sortName.lowercase() < letter.lowercase() })
+    override suspend fun indexOfLetter(libraryId: String, letter: Char): Outcome<Int> {
+        askedLetters += letter
+        return if (unreachable) Outcome.Failure(DataError.Unreachable)
+        else Outcome.Success(if (letter == '#') 0 else items.count { it.sortName.lowercase() < letter.lowercase() })
+    }
 
     override suspend fun letterStarts(libraryId: String): Outcome<List<LetterStart>> =
-        if (unreachable) Outcome.Failure(DataError.Unreachable)
+        if (lettersGate.await() == Unit && (unreachable || lettersFail)) Outcome.Failure(DataError.Unreachable)
         else Outcome.Success(
             (listOf('#') + ('A'..'Z')).map { letter ->
                 val names = items.map { it.sortName.lowercase() }
@@ -66,7 +76,6 @@ class FakeLibrary(var items: List<Item>) : LibraryRepository {
 
 @RunWith(RobolectricTestRunner::class)
 class LibraryViewModelTest {
-    private val home = FakeHome().apply { librariesAnswer.complete(Outcome.Success(listOf(FILMS, SHOWS))) }
     private val accounts = FakeAccounts().apply { currentAccount.value = ACCOUNT }
     private val store = ViewModelStore()
     private val opened = mutableListOf<Screen>()
@@ -80,25 +89,30 @@ class LibraryViewModelTest {
         item("f$i", kind).copy(name = name, sortName = sortName)
 
     private fun create(id: String = FILMS.id): LibraryViewModel =
-        ViewModelProvider.create(store, viewModelFactory { initializer { LibraryViewModel(library, home, accounts, FakeImages, id, { opened += it }, { replaced = it }, {}) } })[
+        ViewModelProvider.create(store, viewModelFactory { initializer { LibraryViewModel(library, accounts, FakeImages, id, listOf(FILMS, SHOWS), { opened += it }, { replaced = it }, {}) } })[
             LibraryViewModel::class,
         ]
 
     private fun idle() = shadowOf(Looper.getMainLooper()).idle()
 
-    private val LibraryViewModel.posters get() = state.value.grid!!.posters
+    private val LibraryViewModel.posters get() = state.value.posters!!
 
     private fun loadedRange(vm: LibraryViewModel) = vm.posters.indices.filter { vm.posters[it] != null }.let { it.first()..it.last() }
 
     @Test
     fun firstPageThenTheNextOnesAsTheGridShowsThem() {
         library.gate = CompletableDeferred()
+        library.lettersGate = CompletableDeferred()
         val vm = create()
         idle()
-        assertNull("loading", vm.state.value.grid)
+        assertNull("loading", vm.state.value.posters)
+        assertEquals("the tabs are there at once", listOf(FILMS, SHOWS), vm.state.value.libraries)
         library.gate.complete(Unit)
         idle()
-        assertEquals(listOf(FILMS, SHOWS), vm.state.value.libraries)
+        assertNull("the grid shows before the rail", vm.state.value.letters)
+        library.lettersGate.complete(Unit)
+        idle()
+        assertEquals('X', vm.state.value.letters!!.letterAt(900))
         assertEquals(1000, vm.posters.size)
         assertEquals(0 until PAGE, loadedRange(vm))
         assertEquals(listOf(0), library.asked)
@@ -130,7 +144,10 @@ class LibraryViewModelTest {
         library.failing.clear()
         vm.show(56, 79)
         idle()
-        assertEquals(listOf(0, PAGE, PAGE), library.asked)
+        assertEquals("the grid moving does not ask a failed page again", listOf(0, PAGE), library.asked)
+        vm.need(PAGE)
+        idle()
+        assertEquals("the focus reaching it does", listOf(0, PAGE, PAGE), library.asked)
         assertEquals(0 until 2 * PAGE, loadedRange(vm))
         assertFalse(vm.state.value.nextPageFailed)
     }
@@ -141,7 +158,7 @@ class LibraryViewModelTest {
         val vm = create()
         idle()
         assertEquals(emptyList<Poster?>(), vm.posters)
-        assertTrue(LETTERS.all { vm.state.value.grid!!.letters.isEmpty(it) })
+        assertTrue(LETTERS.all { vm.state.value.letters!!.isEmpty(it) })
         vm.show(0, 0)
         idle()
         assertEquals(listOf(0), library.asked)
@@ -165,7 +182,7 @@ class LibraryViewModelTest {
         val ended = object : LibraryRepository by library {
             override suspend fun items(libraryId: String, startIndex: Int, limit: Int): Outcome<Page<Item>> = Outcome.Failure(DataError.Unauthorized)
         }
-        ViewModelProvider.create(store, viewModelFactory { initializer { LibraryViewModel(ended, home, accounts, FakeImages, FILMS.id, {}, { replaced = it }, {}) } })[
+        ViewModelProvider.create(store, viewModelFactory { initializer { LibraryViewModel(ended, accounts, FakeImages, FILMS.id, listOf(FILMS, SHOWS), {}, { replaced = it }, {}) } })[
             LibraryViewModel::class,
         ]
         idle()
@@ -176,7 +193,7 @@ class LibraryViewModelTest {
     fun aLetterFarAwayLoadsOnlyItsPageThenPagingWorksBothWays() {
         val vm = create()
         idle()
-        val letters = vm.state.value.grid!!.letters
+        val letters = vm.state.value.letters!!
         val atS = letters.indexOf('S')
         assertEquals(films.indexOfFirst { it.sortName.startsWith("s") }, atS)
         val page = atS / PAGE
@@ -212,7 +229,7 @@ class LibraryViewModelTest {
         )
         val vm = create()
         idle()
-        val letters = vm.state.value.grid!!.letters
+        val letters = vm.state.value.letters!!
         assertEquals(listOf('#', '#', 'A', 'A', 'M', 'Z'), (0..5).map { letters.letterAt(it) })
         assertEquals("“The Americans” is under A", 2, letters.indexOf('A'))
         assertEquals(listOf('#', 'A', 'M', 'Z'), LETTERS.filterNot { letters.isEmpty(it) })
@@ -224,7 +241,7 @@ class LibraryViewModelTest {
         library.items = listOf(film(0, "abyss"), film(1, "zodiac"))
         val vm = create()
         idle()
-        val letters = vm.state.value.grid!!.letters
+        val letters = vm.state.value.letters!!
         assertTrue(letters.isEmpty('#'))
         assertEquals('A', letters.letterAt(0))
         assertEquals('Z', letters.letterAt(1))
@@ -256,12 +273,51 @@ class LibraryViewModelTest {
         library.gate = CompletableDeferred()
         vm.openLibrary(SHOWS)
         assertEquals(SHOWS.id, vm.state.value.libraryId)
-        assertNull("loading", vm.state.value.grid)
+        assertNull("loading", vm.state.value.posters)
         assertEquals("the tabs stay", listOf(FILMS, SHOWS), vm.state.value.libraries)
         library.gate.complete(Unit)
         idle()
         assertEquals(listOf(0), library.asked)
-        assertEquals(1, home.loads)
         assertTrue(opened.isEmpty())
+    }
+
+    @Test
+    fun aPageOfTheLibraryLeftIsDropped() {
+        val vm = create()
+        idle()
+        val late = CompletableDeferred<Unit>()
+        library.pageGates[PAGE] = late
+        vm.show(56, 79) // the second page of Films, still loading
+        idle()
+        library.items = films.take(10).map { it.copy(id = "s" + it.id) }
+        vm.openLibrary(SHOWS)
+        idle()
+        late.complete(Unit)
+        idle()
+        assertEquals("only the Séries titles", 10, vm.posters.size)
+        assertTrue(vm.posters.all { it!!.id.startsWith("s") })
+    }
+
+    @Test
+    fun aFailedRailLeavesTheGridAndAsksEachLetterWhenPressed() {
+        library.lettersFail = true
+        val vm = create()
+        idle()
+        assertFalse("no full-screen error", vm.state.value.unreachable)
+        assertTrue(vm.state.value.lettersFailed)
+        assertNull(vm.state.value.letters)
+        assertEquals(1000, vm.posters.size)
+        val atS = kotlinx.coroutines.runBlocking { vm.indexOfLetter('S') }
+        assertEquals(films.indexOfFirst { it.sortName.startsWith("s") }, atS)
+        assertEquals(listOf('S'), library.askedLetters)
+    }
+
+    @Test
+    fun theRailAnswersFromItsStartsWhenItHasThem() {
+        val vm = create()
+        idle()
+        val atS = kotlinx.coroutines.runBlocking { vm.indexOfLetter('S') }
+        assertEquals(films.indexOfFirst { it.sortName.startsWith("s") }, atS)
+        assertTrue(library.askedLetters.isEmpty())
     }
 }

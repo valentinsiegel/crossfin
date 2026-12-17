@@ -2,6 +2,7 @@ package dev.naison.crossfin.ui.design
 
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -132,3 +133,11 @@ private const val DIAGONAL = 0.70710677f
 
 /** CSS box-shadow 0 0 36px. */
 private val GLOW_BLUR = 36.bp
+
+/**
+ * A scrolling list given this does not scroll by itself to show the focused element: the screen
+ * moves it with its own rule (library grid by whole rows, Search results row by row).
+ */
+val NoScrollToFocus: BringIntoViewSpec = object : BringIntoViewSpec {
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float) = 0f
+}

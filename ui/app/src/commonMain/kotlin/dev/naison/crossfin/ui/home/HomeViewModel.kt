@@ -14,6 +14,7 @@ import dev.naison.crossfin.core.ItemKind
 import dev.naison.crossfin.core.Library
 import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.ui.Screen
+import dev.naison.crossfin.ui.signInAgainIfEnded
 import dev.naison.crossfin.ui.design.ImageKind
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -173,7 +174,7 @@ class HomeViewModel(
 
     override fun retry() = load()
 
-    override fun openLibrary(library: Library) = open(Screen.Library(library.id))
+    override fun openLibrary(library: Library) = open(Screen.Library(library.id, _state.value.content?.libraries.orEmpty()))
 
     override fun openSearch() = open(Screen.Search)
 
@@ -237,10 +238,7 @@ class HomeViewModel(
     }
 
     private fun failed(error: DataError, showError: Boolean) {
-        val account = accounts.currentAccount.value
-        if (error == DataError.Unauthorized && account != null) {
-            replace(listOf(Screen.Servers, Screen.Users(account.server), Screen.Password(account.server, account.user.name, expired = true)))
-        } else if (showError) {
+        if (!signInAgainIfEnded(error, accounts, replace) && showError) {
             _state.update { it.copy(unreachable = true) }
         }
     }

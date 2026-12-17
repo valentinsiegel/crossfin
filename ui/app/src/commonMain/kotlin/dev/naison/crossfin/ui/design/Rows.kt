@@ -7,11 +7,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyGridState
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.BasicText
@@ -85,32 +80,5 @@ fun <T> TitledRow(
         ) {
             items(items, key) { item(it) }
         }
-    }
-}
-
-/**
- * Grid of posters (library). Items need a stable [key]. The grid clips its content: by default it
- * keeps [FocusRoom] above and below the posters for the focus glow, so place it that much higher
- * than the first row on the board. Coming back to the grid puts the focus on the poster that had it.
- */
-@Composable
-fun <T> PosterGrid(
-    items: List<T>,
-    key: (T) -> Any,
-    modifier: Modifier = Modifier,
-    size: PosterSize = PosterSize.Grid,
-    contentPadding: PaddingValues = PaddingValues(vertical = FocusRoom),
-    state: LazyGridState = rememberLazyGridState(),
-    item: @Composable (T) -> Unit,
-) {
-    LazyVerticalGrid(
-        columns = GridCells.FixedSize(size.width.bp),
-        modifier = modifier.focusRestorer(),
-        state = state,
-        contentPadding = contentPadding,
-        horizontalArrangement = Arrangement.spacedBy(20.bp),
-        verticalArrangement = Arrangement.spacedBy(26.bp),
-    ) {
-        items(items, key) { item(it) }
     }
 }

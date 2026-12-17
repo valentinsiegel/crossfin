@@ -31,11 +31,9 @@ class BrowseScreenshotTest {
     fun library() = captureBoard {
         TopBar(TimeFormat.Hours24, onBack = {}, tabs = libraries, selectedTab = 1, onSearch = {}, onSettings = {})
         Rail(focusA = false)
-        val shows = (1..24).map { "Show $it" }
-        PosterGrid(
-            shows, { it },
-            Modifier.offset(x = 180.bp, y = 134.bp - FocusRoom).width(1660.bp),
-        ) {
+        val shows = (1..8).map { "Show $it" }
+        Row(Modifier.offset(x = 180.bp, y = 134.bp), horizontalArrangement = Arrangement.spacedBy(20.bp)) {
+            shows.forEach {
             PosterCard(
                 it, PICTURE, ImageKind.Show, {},
                 if (it == shows.first()) Modifier.focusedAtStart() else Modifier,
@@ -44,6 +42,7 @@ class BrowseScreenshotTest {
                 remaining = if (it == "Show 2") 12 else null,
                 newBadge = if (it == "Show 3") NewBadge.Season else null,
             )
+            }
         }
     }
 

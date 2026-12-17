@@ -1,0 +1,215 @@
+package dev.naison.crossfin.ui.film
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import dev.naison.crossfin.ui.FocusMemory
+import dev.naison.crossfin.ui.design.Button
+import dev.naison.crossfin.ui.design.ButtonSize
+import dev.naison.crossfin.ui.design.Colors
+import dev.naison.crossfin.ui.design.DetailBackdrop
+import dev.naison.crossfin.ui.design.FILM_TITLE_TOP
+import dev.naison.crossfin.ui.design.FilmTitle
+import dev.naison.crossfin.ui.design.Icons
+import dev.naison.crossfin.ui.design.PersonCard
+import dev.naison.crossfin.ui.design.PersonCardPlaceholder
+import dev.naison.crossfin.ui.design.Placeholder
+import dev.naison.crossfin.ui.design.QualityBadge
+import dev.naison.crossfin.ui.design.RatingBadge
+import dev.naison.crossfin.ui.design.ServerError
+import dev.naison.crossfin.ui.design.TimeFormat
+import dev.naison.crossfin.ui.design.TitledRow
+import dev.naison.crossfin.ui.design.ToastData
+import dev.naison.crossfin.ui.design.ToastHost
+import dev.naison.crossfin.ui.design.ToastState
+import dev.naison.crossfin.ui.design.TopBar
+import dev.naison.crossfin.ui.design.Type
+import dev.naison.crossfin.ui.design.bp
+import dev.naison.crossfin.ui.design.durationText
+import dev.naison.crossfin.ui.design.positionText
+import dev.naison.crossfin.ui.design.timeAfter
+import dev.naison.crossfin.ui.focusMemory
+import dev.naison.crossfin.ui.rememberFocusMemory
+import dev.naison.crossfin.ui.resources.Res
+import dev.naison.crossfin.ui.resources.detail_cast
+import dev.naison.crossfin.ui.resources.detail_directed_by
+import dev.naison.crossfin.ui.resources.detail_ends_at
+import dev.naison.crossfin.ui.resources.loading
+import dev.naison.crossfin.ui.resources.mark_unwatched
+import dev.naison.crossfin.ui.resources.mark_watched
+import dev.naison.crossfin.ui.resources.play
+import dev.naison.crossfin.ui.resources.resume_at
+import dev.naison.crossfin.ui.resources.start_over
+import dev.naison.crossfin.ui.resources.toast_cant_mark_unwatched
+import dev.naison.crossfin.ui.resources.toast_cant_mark_watched
+import dev.naison.crossfin.ui.resources.toast_server_no_answer
+import org.jetbrains.compose.resources.stringResource
+import kotlin.time.Duration
+
+/**
+ * Film detail (boards Film, FiMain1, FiNew, FiLoad, FiLogoBox). Every part has a fixed place
+ * (HandNew7). Buttons: in progress, Resume, Start over and Mark as watched; not started, Play and
+ * Mark as watched; watched, Play and Mark as unwatched. The focus starts on the first button.
+ */
+@Composable
+fun FilmScreen(state: FilmUiState, actions: FilmActions, focus: FocusMemory = rememberFocusMemory(FIRST)) {
+    val toasts = remember { ToastState() }
+    val watchedTitle = stringResource(Res.string.toast_cant_mark_watched)
+    val unwatchedTitle = stringResource(Res.string.toast_cant_mark_unwatched)
+    val toastText = stringResource(Res.string.toast_server_no_answer)
+    LaunchedEffect(state.failedMark) {
+        val watched = state.failedMark ?: return@LaunchedEffect
+        toasts.show(ToastData(if (watched) watchedTitle else unwatchedTitle, toastText))
+        actions.toastShown()
+    }
+    Box(Modifier.fillMaxSize()) {
+        val film = state.film
+        when {
+            state.unreachable -> ServerError(actions::retry, actions::back)
+            film == null -> {
+                Loading()
+                TopBar(TimeFormat.System, onBack = actions::back)
+            }
+            else -> {
+                Loaded(film, actions, focus)
+                TopBar(TimeFormat.System, onBack = actions::back)
+            }
+        }
+        ToastHost(toasts)
+    }
+    val film = state.film
+    // On opening, coming back, and when the buttons change with the watched mark: the element that
+    // had the focus, else the first button.
+    LaunchedEffect(film != null, film?.played, film?.inProgress) {
+        if (film != null && !focus.focus()) focus.focus(FIRST)
+    }
+}
+
+@Composable
+private fun BoxScope.Loaded(film: FilmDetail, actions: FilmActions, focus: FocusMemory) {
+    DetailBackdrop(film.backdrop)
+    Box(Modifier.offset(x = 96.bp, y = FILM_TITLE_TOP.bp)) { FilmTitle(film.name, film.logo) }
+    Facts(film, Modifier.offset(x = 96.bp, y = 436.bp))
+    if (film.overview != null) {
+        BasicText(
+            film.overview,
+            Modifier.offset(x = 96.bp, y = 496.bp).width(760.bp),
+            style = Type.DetailSummary,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+    if (film.directors.isNotEmpty()) {
+        val label = stringResource(Res.string.detail_directed_by)
+        BasicText(
+            buildAnnotatedString {
+                append("$label ")
+                withStyle(SpanStyle(color = Colors.Text)) { append(film.directors.joinToString(", ")) }
+            },
+            Modifier.offset(x = 96.bp, y = 620.bp).width(760.bp),
+            style = Type.DetailMeta,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+    // The first button keeps 5 px of room for its ring on the boards: 101 px from the left, 687 px from the top.
+    Row(Modifier.offset(x = 101.bp, y = 687.bp), horizontalArrangement = Arrangement.spacedBy(12.bp)) {
+        val first = Modifier.padding(end = 5.bp).focusMemory(focus, FIRST)
+        if (film.inProgress) {
+            Button(stringResource(Res.string.resume_at, positionText(film.position)), actions::resume, first, Icons.Play, ButtonSize.Detail)
+            Button(stringResource(Res.string.start_over), actions::startOver, Modifier.focusMemory(focus, START_OVER), Icons.StartOver, ButtonSize.DetailSecondary)
+        } else {
+            Button(stringResource(Res.string.play), actions::play, first, Icons.Play, ButtonSize.Detail)
+        }
+        key(MARK) {
+            Button(
+                stringResource(if (film.played) Res.string.mark_unwatched else Res.string.mark_watched),
+                actions::toggleWatched,
+                Modifier.focusMemory(focus, MARK),
+                Icons.CheckButton,
+                ButtonSize.DetailSecondary,
+            )
+        }
+    }
+    if (film.cast.isNotEmpty()) {
+        val title = stringResource(Res.string.detail_cast)
+        // A person can appear twice (two roles): the position makes the key.
+        TitledRow(title, film.cast.withIndex().toList(), { it.index }, Modifier.offset(y = 896.bp)) { (i, person) ->
+            PersonCard(person.name, person.role, person.image, { actions.openPerson(person) }, Modifier.focusMemory(focus, "cast:$i:${person.personId}"))
+        }
+    }
+}
+
+/** "2026 · [12] · 2 h 52 min · Ends at 23:45", then the badges, on a line 30 px high (board Film). */
+@Composable
+private fun Facts(film: FilmDetail, modifier: Modifier) {
+    val runtime = film.runtime
+    val after = listOfNotNull(
+        runtime?.let { durationText(it) },
+        runtime?.let {
+            val left = if (film.inProgress) it - film.position else it
+            stringResource(Res.string.detail_ends_at, timeAfter(left.coerceAtLeast(Duration.ZERO), TimeFormat.System))
+        },
+    ).joinToString(" · ")
+    Row(modifier.height(30.bp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.bp)) {
+        Row(Modifier.padding(end = 8.bp), verticalAlignment = Alignment.CenterVertically) {
+            val year = film.year?.toString()
+            when {
+                film.rating != null -> {
+                    if (year != null) BasicText("$year · ", style = Type.DetailMeta)
+                    RatingBadge(film.rating)
+                    if (after.isNotEmpty()) BasicText(" · $after", style = Type.DetailMeta)
+                }
+                else -> BasicText(listOfNotNull(year, after.ifEmpty { null }).joinToString(" · "), style = Type.DetailMeta)
+            }
+        }
+        film.badges.forEach { QualityBadge(it) }
+    }
+}
+
+/** Board FiLoad: grey blocks in the places of the film detail. */
+@Composable
+private fun BoxScope.Loading() {
+    DetailBackdrop(null)
+    val label = stringResource(Res.string.loading)
+    Column(Modifier.offset(x = 96.bp, y = FILM_TITLE_TOP.bp).semantics { contentDescription = label }) {
+        Placeholder(420.bp, 56.bp, Modifier.padding(top = 135.bp))
+        Placeholder(560.bp, 16.bp, Modifier.padding(top = 142.bp))
+        Placeholder(720.bp, 16.bp, Modifier.padding(top = 46.bp))
+        Placeholder(700.bp, 16.bp, Modifier.padding(top = 18.bp))
+        Placeholder(480.bp, 16.bp, Modifier.padding(top = 18.bp))
+        Placeholder(300.bp, 16.bp, Modifier.padding(top = 38.bp))
+        Row(Modifier.padding(start = 5.bp, top = 44.bp), horizontalArrangement = Arrangement.spacedBy(17.bp)) {
+            Placeholder(150.bp, 68.bp)
+            Placeholder(250.bp, 68.bp)
+        }
+    }
+    Column(Modifier.offset(x = 96.bp, y = 896.bp), verticalArrangement = Arrangement.spacedBy(16.bp)) {
+        Box(Modifier.height(42.bp), contentAlignment = Alignment.CenterStart) { Placeholder(90.bp, 24.bp) }
+        Row(horizontalArrangement = Arrangement.spacedBy(20.bp)) { repeat(10) { PersonCardPlaceholder() } }
+    }
+}
+
+private const val FIRST = "first"
+private const val START_OVER = "startOver"
+private const val MARK = "mark"

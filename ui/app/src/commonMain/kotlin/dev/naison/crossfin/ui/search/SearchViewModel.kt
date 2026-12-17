@@ -11,6 +11,7 @@ import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.core.SearchKind
 import dev.naison.crossfin.core.SearchRepository
 import dev.naison.crossfin.ui.Screen
+import dev.naison.crossfin.ui.signInAgainIfEnded
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -60,7 +61,8 @@ interface SearchActions {
 /**
  * Search. Each change of the text starts a new search and cancels the one running: one call per
  * kind, in parallel. Spaces at the ends are not searched, as in the official Android TV app. A kind
- * that fails is left out; when nothing can be shown because of a failure, the full-screen error.
+ * that fails is left out; when nothing can be shown because the server cannot be reached, the
+ * full-screen error.
  */
 class SearchViewModel(
     private val search: SearchRepository,
@@ -104,12 +106,10 @@ class SearchViewModel(
                 val page = (answer as? Outcome.Success)?.value ?: return@mapNotNull null
                 if (page.items.isEmpty()) null else ResultRow(kind, page.totalCount, page.items.map { it.toCard(kind) })
             }
-            val account = accounts.currentAccount.value
             when {
-                DataError.Unauthorized in failures && account != null -> replace(
-                    listOf(Screen.Servers, Screen.Users(account.server), Screen.Password(account.server, account.user.name, expired = true)),
-                )
-                rows.isEmpty() && failures.isNotEmpty() -> _state.update { it.copy(unreachable = true) }
+                DataError.Unauthorized in failures && signInAgainIfEnded(DataError.Unauthorized, accounts, replace) -> Unit
+                // Only a server that cannot be reached gets the full-screen error; other failures show no result.
+                rows.isEmpty() && DataError.Unreachable in failures -> _state.update { it.copy(unreachable = true) }
                 else -> _state.update { it.copy(rows = rows) }
             }
         }

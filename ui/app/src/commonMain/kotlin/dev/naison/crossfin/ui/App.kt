@@ -28,12 +28,18 @@ import dev.naison.crossfin.ui.design.ProvideTextStyles
 import dev.naison.crossfin.ui.design.ServerError
 import dev.naison.crossfin.ui.home.HomeScreen
 import dev.naison.crossfin.ui.home.HomeViewModel
+import dev.naison.crossfin.ui.film.FilmScreen
+import dev.naison.crossfin.ui.film.FilmViewModel
 import dev.naison.crossfin.ui.library.LibraryScreen
 import dev.naison.crossfin.ui.library.LibraryViewModel
+import dev.naison.crossfin.ui.person.PersonScreen
+import dev.naison.crossfin.ui.person.PersonViewModel
 import dev.naison.crossfin.ui.search.SearchScreen
 import dev.naison.crossfin.ui.search.SearchViewModel
 import dev.naison.crossfin.ui.settings.SettingsScreen
 import dev.naison.crossfin.ui.settings.SettingsViewModel
+import dev.naison.crossfin.ui.show.ShowScreen
+import dev.naison.crossfin.ui.show.ShowViewModel
 import dev.naison.crossfin.ui.signin.AddressScreen
 import dev.naison.crossfin.ui.signin.AddressViewModel
 import dev.naison.crossfin.ui.signin.PasswordScreen
@@ -170,12 +176,37 @@ private fun Screens(
                     }
                     is Screen.Library -> {
                         val vm = viewModel {
-                            with(repositories) { LibraryViewModel(library, home, accounts, images, key.libraryId, push, replace, back) }
+                            with(repositories) { LibraryViewModel(library, accounts, images, key.libraryId, key.libraries, push, replace, back) }
                         }
                         val state by vm.state.collectAsState()
                         LibraryScreen(state, vm)
                     }
-                    is Screen.Show, is Screen.Film, is Screen.Person, is Screen.Player -> TemporaryScreen()
+                    is Screen.Show -> {
+                        val vm = viewModel {
+                            with(repositories) { ShowViewModel(details, accounts, images, key.showId, key.episode, push, replace, back) }
+                        }
+                        val state by vm.state.collectAsState()
+                        LifecycleStartEffect(vm) {
+                            vm.onShown()
+                            onStopOrDispose { vm.onHidden() }
+                        }
+                        ShowScreen(state, vm)
+                    }
+                    is Screen.Film -> {
+                        val vm = viewModel { with(repositories) { FilmViewModel(details, accounts, images, key.filmId, push, replace, back) } }
+                        val state by vm.state.collectAsState()
+                        LifecycleStartEffect(vm) {
+                            vm.onShown()
+                            onStopOrDispose { vm.onHidden() }
+                        }
+                        FilmScreen(state, vm)
+                    }
+                    is Screen.Person -> {
+                        val vm = viewModel { with(repositories) { PersonViewModel(details, accounts, images, key.personId, push, replace, back) } }
+                        val state by vm.state.collectAsState()
+                        PersonScreen(state, vm)
+                    }
+                    is Screen.Player -> TemporaryScreen()
                 }
             }
         },

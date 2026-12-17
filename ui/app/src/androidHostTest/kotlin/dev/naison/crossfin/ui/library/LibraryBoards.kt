@@ -1,16 +1,11 @@
 package dev.naison.crossfin.ui.library
 
-import android.os.Looper
-import android.view.KeyEvent
-import androidx.activity.ComponentActivity
-import androidx.test.core.app.ActivityScenario
+import dev.naison.crossfin.core.LetterStart
 import dev.naison.crossfin.core.Library
 import dev.naison.crossfin.core.LibraryKind
 import dev.naison.crossfin.ui.Screen
 import dev.naison.crossfin.ui.design.ImageKind
 import dev.naison.crossfin.ui.design.PICTURE
-import org.robolectric.Shadows.shadowOf
-import java.time.Duration
 
 /** The boards' example data: libraries, the Films and Séries grids. */
 object LibraryBoards {
@@ -41,14 +36,17 @@ object LibraryBoards {
         film("Anna Karénine"), film("Annihilation", true), film("Anora"), film("Apocalypse Now"), film("Apocalypto"),
     )
 
-    /** 300 titles: the 40 of the boards, then B to Z, not loaded yet; every letter has titles. */
-    val FILMS_GRID = LibraryGrid(
-        FILMS + List(260) { null },
-        Letters(listOf(0, 13) + (0 until 25).map { 40 + it * 10 }, 300),
+    /** Letter starts in the board order (#, A to Z): a letter whose start is the next one's has no title. */
+    fun letters(starts: List<Int>, total: Int) = Letters(
+        LETTERS.mapIndexed { i, letter -> LetterStart(letter, starts[i], starts[i] != (starts.getOrNull(i + 1) ?: total)) },
     )
 
+    /** 300 titles: the 40 of the boards, then B to Z, not loaded yet; every letter has titles. */
+    val FILMS_POSTERS = FILMS + List(260) { null }
+    val FILMS_LETTERS = letters(listOf(0, 13) + (0 until 25).map { 40 + it * 10 }, 300)
+
     /** Board Library: no title under #, J, Q, U, V and Z. */
-    val SHOWS_GRID = run {
+    val SHOWS_STATE = run {
         val shows = listOf(
             show("Adolescence", 0), show("Alien: Earth", 4), show("American Horror Story", 39),
             show("American Manhunt: Osama Bin Laden", 3), show("The Americans", 13), show("Andor", 0), show("Archive 81", 0),
@@ -59,26 +57,10 @@ object LibraryBoards {
         )
         // # A B C D E F G H I J K L M N O P Q R S T U V W X Y Z
         val starts = listOf(0, 0, 9, 30, 35, 40, 45, 50, 55, 60, 65, 65, 70, 75, 80, 85, 90, 95, 95, 100, 105, 110, 110, 110, 115, 120, 125)
-        LibraryGrid(shows + List(125 - shows.size) { null }, Letters(starts, 125))
+        LibraryUiState("series", LIBRARIES, shows + List(125 - shows.size) { null }, letters(starts, 125))
     }
 
-    val FILMS_STATE = LibraryUiState("films", LIBRARIES, FILMS_GRID)
+    /** Films opening: the tabs only (board ShLoad1). */
+    val FILMS_OPENING = LibraryUiState("films", LIBRARIES)
+    val FILMS_STATE = FILMS_OPENING.copy(posters = FILMS_POSTERS, letters = FILMS_LETTERS)
 }
-
-/** Sends key presses to the activity, as the remote does. */
-class Remote(private val scenario: ActivityScenario<ComponentActivity>) {
-    fun press(code: Int, times: Int = 1) = repeat(times) {
-        send(KeyEvent(KeyEvent.ACTION_DOWN, code))
-        send(KeyEvent(KeyEvent.ACTION_UP, code))
-    }
-
-    private fun send(event: KeyEvent) {
-        scenario.onActivity { it.window.decorView.dispatchKeyEvent(event) }
-        idle()
-    }
-}
-
-fun idle() = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
-
-/** A focus or scroll regression fails the test instead of keeping a Gradle daemon busy. */
-const val TEST_TIMEOUT = 60_000L

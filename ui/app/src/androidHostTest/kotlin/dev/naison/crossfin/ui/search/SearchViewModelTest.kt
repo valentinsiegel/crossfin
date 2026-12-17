@@ -154,6 +154,16 @@ class SearchViewModelTest {
     }
 
     @Test
+    fun otherFailuresWithNoResultShowNoResultNotTheError() {
+        vm.type("x")
+        idle()
+        search.reply("x") { Outcome.Failure(DataError.Unexpected) }
+        idle()
+        assertFalse(state.unreachable)
+        assertEquals(emptyList<ResultRow>(), state.rows)
+    }
+
+    @Test
     fun anEndedSignInOpensThePasswordForm() {
         vm.type("x")
         idle()

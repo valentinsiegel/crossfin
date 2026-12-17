@@ -29,15 +29,18 @@ sealed interface Screen {
     /** Boards Main, HomeRows, Ho… */
     data object Home : Screen
 
-    /** A library, opened from its tab. */
-    data class Library(val libraryId: String) : Screen
+    /** A library, opened from its tab. [libraries]: the tabs, known by the screen that opens it. */
+    data class Library(val libraryId: String, val libraries: List<dev.naison.crossfin.core.Library>) : Screen
 
     data object Search : Screen
 
     data object Settings : Screen
 
-    /** Show detail. */
-    data class Show(val showId: String) : Screen
+    /**
+     * Show detail, on [episode] when given (after playback, board HandPlayer), else on the show's
+     * start episode (board NavBack).
+     */
+    data class Show(val showId: String, val episode: dev.naison.crossfin.core.Episode? = null) : Screen
 
     /** Film detail. */
     data class Film(val filmId: String) : Screen

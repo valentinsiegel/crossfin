@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.test.core.app.ActivityScenario
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.naison.crossfin.core.SearchKind
+import dev.naison.crossfin.ui.TEST_TIMEOUT
 import dev.naison.crossfin.ui.TV_1080P
 import dev.naison.crossfin.ui.design.Board
 import dev.naison.crossfin.ui.design.PICTURE
@@ -36,28 +37,28 @@ open class SearchBoardsScreenshotTest {
         Settings.System.putString(RuntimeEnvironment.getApplication().contentResolver, Settings.System.TIME_12_24, "24")
     }
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun searchEmptyHint() = capture { Search(SearchUiState()) }
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun searchKeys() = capture { Search(SearchUiState("black", ROWS), "key:K") }
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun searchDown() = capture { Search(SearchUiState("black", ROWS), "Episodes:e1") }
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun searchNoneMsg() = capture { Search(SearchUiState("blackx", emptyList()), "key:X") }
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun shImg1() = capture { Search(SearchUiState("black", ROWS.dropLast(1) + PEOPLE_NO_PHOTO), "Episodes:e1") }
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun seResult() = capture { Search(SearchUiState("black", ROWS), "Movies:Black Bear") }
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun seLong() = capture { Search(SearchUiState("black mirror bandersnatch director", ROWS), "key:K") }
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun seLoad() = capture { Search(SearchUiState("black", null), "key:K") }
 
     @get:Rule

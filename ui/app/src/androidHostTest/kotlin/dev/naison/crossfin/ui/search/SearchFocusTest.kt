@@ -1,13 +1,24 @@
 package dev.naison.crossfin.ui.search
 
-import android.os.Looper
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import dev.naison.crossfin.ui.Remote
+import dev.naison.crossfin.ui.TEST_TIMEOUT
 import dev.naison.crossfin.ui.TV_1080P
+import dev.naison.crossfin.ui.idle
 import dev.naison.crossfin.ui.design.Board
+import dev.naison.crossfin.ui.design.focusAtStart
 import dev.naison.crossfin.ui.design.registerActivity
 import dev.naison.crossfin.ui.rememberFocusMemory
 import dev.naison.crossfin.ui.search.SearchBoardsScreenshotTest.Companion.ROWS
@@ -16,10 +27,8 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.time.Duration
 
 /** Focus on the key grid and between the keys and the results, with real key events. OK tells what has the focus. */
 @RunWith(RobolectricTestRunner::class)
@@ -48,13 +57,13 @@ class SearchFocusTest {
         InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
     }
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun opensOnA() = search(SearchUiState()) {
         press(KeyEvent.KEYCODE_DPAD_CENTER)
         assertEquals(listOf("a"), clicks)
     }
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun edgesOfTheGrid() = search(SearchUiState()) {
         press(KeyEvent.KEYCODE_DPAD_LEFT) // nothing at the left of A
         press(KeyEvent.KEYCODE_DPAD_CENTER)
@@ -71,7 +80,7 @@ class SearchFocusTest {
         assertEquals(listOf("a", "back", "f", "delete", " "), clicks)
     }
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun deleteOnAnEmptyTextKeepsTheFocus() = search(SearchUiState()) {
         repeat(6) { press(KeyEvent.KEYCODE_DPAD_DOWN) }
         press(KeyEvent.KEYCODE_DPAD_RIGHT)
@@ -80,7 +89,7 @@ class SearchFocusTest {
         assertEquals(listOf("delete", "delete"), clicks)
     }
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun rightFromTheKeysToTheResultsAndBackToTheSameKey() = search(SearchUiState("black", ROWS), "key:L") {
         press(KeyEvent.KEYCODE_DPAD_RIGHT) // the first film
         press(KeyEvent.KEYCODE_DPAD_CENTER)
@@ -92,11 +101,42 @@ class SearchFocusTest {
         assertEquals(listOf("Black Bear", "Black Spots in the Garage", "l"), clicks)
     }
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun upFromTheFirstRowGoesToBack() = search(SearchUiState("black", ROWS), "Movies:Black Dog") {
         press(KeyEvent.KEYCODE_DPAD_UP)
         press(KeyEvent.KEYCODE_DPAD_CENTER)
         assertEquals(listOf("back"), clicks)
+    }
+
+    /** Back from a detail screen: the card that was opened has the focus again. */
+    @Test(timeout = TEST_TIMEOUT)
+    fun backFromADetailScreenRestoresTheFocus() {
+        var detail by mutableStateOf(false)
+        ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
+            scenario.onActivity {
+                it.setContent {
+                    Board {
+                        val holder = rememberSaveableStateHolder()
+                        if (detail) Box(Modifier.focusable().focusRequester(focusAtStart()))
+                        else holder.SaveableStateProvider("search") { SearchScreen(SearchUiState("black", ROWS), actions, { clicks += "back" }) }
+                    }
+                }
+            }
+            idle()
+            Remote(scenario).run {
+                press(KeyEvent.KEYCODE_DPAD_DOWN, 2) // M
+                press(KeyEvent.KEYCODE_DPAD_RIGHT, 6) // the results
+                press(KeyEvent.KEYCODE_DPAD_DOWN) // TV shows
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                detail = true
+                idle()
+                detail = false
+                idle()
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+            }
+            assertEquals(2, clicks.size)
+            assertEquals("the same card", clicks[0], clicks[1])
+        }
     }
 
     private fun search(state: SearchUiState, focus: String = KEY_A, test: Remote.() -> Unit) {
@@ -106,18 +146,4 @@ class SearchFocusTest {
             Remote(scenario).test()
         }
     }
-
-    private class Remote(private val scenario: ActivityScenario<ComponentActivity>) {
-        fun press(code: Int) {
-            send(KeyEvent(KeyEvent.ACTION_DOWN, code))
-            send(KeyEvent(KeyEvent.ACTION_UP, code))
-        }
-
-        private fun send(event: KeyEvent) {
-            scenario.onActivity { it.window.decorView.dispatchKeyEvent(event) }
-            idle()
-        }
-    }
 }
-
-private fun idle() = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))

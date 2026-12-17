@@ -121,4 +121,35 @@
     <string name="library_empty_title">Nothing in %1$s yet</string>
     <string name="library_empty_text">What you add to this library on the server will show up here.</string>
     <string name="library_cant_load_more">Can’t load more</string>
+
+    <!-- Detail screens -->
+    <plurals name="detail_seasons">
+        <item quantity="one">%1$d season</item>
+        <item quantity="other">%1$d seasons</item>
+    </plurals>
+    <string name="detail_time_left">%1$s left</string>
+    <string name="detail_cast">Cast</string>
+    <string name="detail_guests">Guests in this episode</string>
+    <string name="detail_ends_at">Ends at %1$s</string>
+    <string name="detail_directed_by">Directed by</string>
+    <string name="toast_cant_mark_watched">Can’t mark as watched</string>
+    <string name="toast_cant_mark_unwatched">Can’t mark as unwatched</string>
+    <string name="person_born">Born %1$s</string>
+    <string name="person_date">%1$d %2$s %3$d</string>
+    <string-array name="months">
+        <item>January</item>
+        <item>February</item>
+        <item>March</item>
+        <item>April</item>
+        <item>May</item>
+        <item>June</item>
+        <item>July</item>
+        <item>August</item>
+        <item>September</item>
+        <item>October</item>
+        <item>November</item>
+        <item>December</item>
+    </string-array>
+    <string name="role_director">Director</string>
+    <string name="role_writer">Writer</string>
 </resources>
