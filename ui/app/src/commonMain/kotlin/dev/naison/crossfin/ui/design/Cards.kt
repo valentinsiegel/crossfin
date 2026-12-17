@@ -1,0 +1,349 @@
+package dev.naison.crossfin.ui.design
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.dropShadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.shadow.Shadow
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpOffset
+import dev.naison.crossfin.ui.resources.Res
+import dev.naison.crossfin.ui.resources.badge_new_season
+import dev.naison.crossfin.ui.resources.badge_new_series
+import dev.naison.crossfin.ui.resources.badge_watched
+import dev.naison.crossfin.ui.resources.badge_episodes_left
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
+
+/** Poster widths, as drawn: rows on Home, Search and Cast detail; the library grid. Height is 1.5 × width. */
+enum class PosterSize(internal val width: Int) {
+    Row(208),
+    Grid(188),
+}
+
+/** Label at the bottom left of a show poster. */
+enum class NewBadge { Season, Series }
+
+/**
+ * Film or show poster. [remaining]: episodes left to watch (shows); [watched]: check mark. Focused:
+ * ring and 1.06 enlargement.
+ */
+@Composable
+fun PosterCard(
+    title: String,
+    image: Any?,
+    kind: ImageKind,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    size: PosterSize = PosterSize.Row,
+    subtitle: String? = null,
+    watched: Boolean = false,
+    remaining: Int? = null,
+    newBadge: NewBadge? = null,
+) {
+    var focused by remember { mutableStateOf(false) }
+    Column(
+        modifier
+            .enlarge(focused, 1.06f)
+            .focusClick(onClick, { focused = it })
+            .semantics(mergeDescendants = true) { role = Role.Button }
+            .width(size.width.bp),
+        verticalArrangement = Arrangement.spacedBy(CARD_TEXT_GAP),
+    ) {
+        CardFrame(size.width, size.width * 3 / 2, focused) {
+            ItemImage(image, kind, Modifier.fillMaxSize().padding(3.bp))
+            if (newBadge != null) NewLabel(newBadge, Modifier.align(Alignment.BottomStart))
+            when {
+                remaining != null -> CountBadge(remaining, Modifier.align(Alignment.TopEnd))
+                watched -> WatchedBadge(Modifier.align(Alignment.TopEnd))
+            }
+        }
+        // On the boards a poster title alone has no side padding; with a sub-line both have 4 px.
+        CardTexts(title, subtitle, Type.CardTitle, padded = subtitle != null)
+    }
+}
+
+/**
+ * "Continue watching" card of Home: 408 px wide, progress bar on the picture. Focused: ring and
+ * 1.08 enlargement from its left edge, which pushes the next cards.
+ */
+@Composable
+fun ContinueCard(
+    title: String,
+    subtitle: String,
+    image: Any?,
+    kind: ImageKind,
+    progress: Float?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var focused by remember { mutableStateOf(false) }
+    Column(
+        modifier
+            .offset(x = (-4).bp)
+            .enlargeFromStart(focused, 1.08f)
+            .focusClick(onClick, { focused = it })
+            .semantics(mergeDescendants = true) { role = Role.Button }
+            .width(408.bp),
+        verticalArrangement = Arrangement.spacedBy(10.bp),
+    ) {
+        CardFrame(396, 225, focused, modifier = Modifier.padding(6.bp)) {
+            ItemImage(image, kind, Modifier.fillMaxSize().padding(3.bp))
+            if (progress != null) {
+                Box(Modifier.align(Alignment.BottomCenter).padding(3.bp).fillMaxWidth().height(72.bp).background(PROGRESS_SHADE))
+                ProgressBar(
+                    progress,
+                    Modifier.align(Alignment.BottomCenter).padding(start = 19.bp, end = 19.bp, bottom = 17.bp),
+                    track = Color(0x4DFFFFFF),
+                    roundFill = true,
+                )
+            }
+        }
+        CardTexts(title, subtitle, Type.CardTitleLarge)
+    }
+}
+
+/**
+ * Episode card: 320×180 px. [watched]: dimmed picture, grey title, check mark. [progress]: bar for
+ * an episode in progress. [selected]: white outline while its action window is open. [onLongClick]:
+ * "hold OK".
+ */
+@Composable
+fun EpisodeCard(
+    title: String,
+    subtitle: String?,
+    image: Any?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    progress: Float? = null,
+    watched: Boolean = false,
+    selected: Boolean = false,
+    onLongClick: (() -> Unit)? = null,
+) {
+    var focused by remember { mutableStateOf(false) }
+    Column(
+        modifier
+            .enlarge(focused, 1.06f)
+            .focusClick(onClick, { focused = it }, onLongClick = onLongClick)
+            .semantics(mergeDescendants = true) { role = Role.Button }
+            .width(320.bp),
+        verticalArrangement = Arrangement.spacedBy(CARD_TEXT_GAP),
+    ) {
+        CardFrame(320, 180, focused, selected) {
+            ItemImage(image, ImageKind.Episode, Modifier.fillMaxSize().padding(3.bp), alpha = if (watched) 0.55f else 1f)
+            if (progress != null) {
+                ProgressBar(
+                    progress,
+                    Modifier.align(Alignment.BottomCenter).padding(start = 17.bp, end = 17.bp, bottom = 15.bp),
+                    track = Color(0x59FFFFFF),
+                    roundFill = false,
+                )
+            }
+            if (watched) WatchedBadge(Modifier.align(Alignment.TopEnd))
+        }
+        CardTexts(title, subtitle, Type.CardTitle.copy(color = if (watched) Colors.TextSecondary else Colors.Text))
+    }
+}
+
+/** Cast or guest card: photo 168×252 px, name, role. */
+@Composable
+fun PersonCard(name: String, role: String?, image: Any?, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    var focused by remember { mutableStateOf(false) }
+    Column(
+        modifier
+            .enlarge(focused, 1.06f)
+            .focusClick(onClick, { focused = it })
+            .semantics(mergeDescendants = true) { this.role = Role.Button }
+            .width(168.bp),
+        verticalArrangement = Arrangement.spacedBy(CARD_TEXT_GAP),
+    ) {
+        CardFrame(168, 252, focused) {
+            ItemImage(image, ImageKind.Person, Modifier.fillMaxSize().padding(3.bp))
+        }
+        CardTexts(name, role, Type.CardTitle)
+    }
+}
+
+/** Loading placeholder of a poster: no ring, no focus. [lines]: 1 (title) or 2 (title and sub-line). */
+@Composable
+fun PosterCardPlaceholder(modifier: Modifier = Modifier, size: PosterSize = PosterSize.Row, lines: Int = 1) {
+    val w = size.width
+    CardPlaceholder(w, w * 3 / 2, listOf(w * 7 / 10, w * 42 / 100).take(lines), modifier)
+}
+
+/** Loading placeholder of an episode card. */
+@Composable
+fun EpisodeCardPlaceholder(modifier: Modifier = Modifier) = CardPlaceholder(320, 180, listOf(224, 134), modifier)
+
+/** Loading placeholder of a person card. */
+@Composable
+fun PersonCardPlaceholder(modifier: Modifier = Modifier) = CardPlaceholder(168, 252, listOf(117, 70), modifier)
+
+/** Loading placeholder of a "Continue watching" card. */
+@Composable
+fun ContinueCardPlaceholder(modifier: Modifier = Modifier) {
+    Column(modifier.offset(x = (-4).bp).width(408.bp), verticalArrangement = Arrangement.spacedBy(10.bp)) {
+        Box(Modifier.padding(6.bp).size(396.bp, 225.bp).background(Colors.Placeholder, Corners.Card))
+        Column(Modifier.padding(horizontal = 4.bp)) {
+            PlaceholderLine(250, 33)
+            PlaceholderLine(120, 27)
+        }
+    }
+}
+
+/** Film detail: technical label in a white outline ("4K", "HDR10", "DTS-HD MA 5.1"). */
+@Composable
+fun QualityBadge(text: String, modifier: Modifier = Modifier) {
+    Box(
+        modifier.height(30.bp).border(2.bp, Color(0x99FFFFFF), RoundedCornerShape(6.bp)).padding(horizontal = 9.bp),
+        contentAlignment = Alignment.Center,
+    ) {
+        BasicText(text, style = Type.BadgeLabel, maxLines = 1)
+    }
+}
+
+/** Film detail: age rating in a grey outline, inside the grey info line ("12"). */
+@Composable
+fun RatingBadge(text: String, modifier: Modifier = Modifier) {
+    Box(modifier.border(2.bp, Colors.TextSecondary, RoundedCornerShape(6.bp)).padding(horizontal = 7.bp)) {
+        BasicText(text, style = Type.Rating.copy(color = Colors.TextSecondary), maxLines = 1)
+    }
+}
+
+/** White progress bar on a picture: 8 px high, [progress] from 0 to 1. */
+@Composable
+private fun ProgressBar(progress: Float, modifier: Modifier, track: Color, roundFill: Boolean) {
+    Box(modifier.fillMaxWidth().height(8.bp).clip(Corners.Full).background(track)) {
+        Box(
+            Modifier.fillMaxHeight().fillMaxWidth(progress.coerceIn(0f, 1f))
+                .background(Colors.Text, if (roundFill) Corners.Full else RectangleShape),
+        )
+    }
+}
+
+/** Picture box of a card: ring when focused, white outline when [selected]. */
+@Composable
+private fun CardFrame(
+    width: Int,
+    height: Int,
+    focused: Boolean,
+    selected: Boolean = false,
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    Box(
+        modifier.size(width.bp, height.bp)
+            .focusRing(focused, Corners.Card, ring = 6.bp)
+            .selectedOutline(selected && !focused, Corners.Card)
+            .background(Colors.ImageBox, Corners.Card),
+        content = content,
+    )
+}
+
+@Composable
+private fun CardTexts(title: String, subtitle: String?, titleStyle: TextStyle, padded: Boolean = true) {
+    Column(Modifier.padding(horizontal = if (padded) 4.bp else 0.bp), verticalArrangement = Arrangement.spacedBy(2.bp)) {
+        BasicText(title, style = titleStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (subtitle != null) {
+            BasicText(subtitle, style = Type.CardLine.copy(color = Colors.TextSecondary), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun CardPlaceholder(width: Int, height: Int, lines: List<Int>, modifier: Modifier) {
+    Column(modifier.width(width.bp), verticalArrangement = Arrangement.spacedBy(CARD_TEXT_GAP)) {
+        Box(Modifier.size(width.bp, height.bp).background(Colors.Placeholder, Corners.Card))
+        Column(Modifier.padding(horizontal = if (lines.size > 1) 4.bp else 0.bp)) {
+            lines.forEachIndexed { i, w -> PlaceholderLine(w, if (i == 0) 30 else 26) }
+        }
+    }
+}
+
+@Composable
+private fun PlaceholderLine(width: Int, lineHeight: Int) {
+    Box(Modifier.height(lineHeight.bp), contentAlignment = Alignment.CenterStart) {
+        Placeholder(width.bp, 14.bp)
+    }
+}
+
+/** "Watched" badge: white circle with a check mark, top right of the picture. */
+@Composable
+private fun WatchedBadge(modifier: Modifier) {
+    val label = stringResource(Res.string.badge_watched)
+    Box(
+        modifier.padding(13.bp).size(38.bp).badgeShadow()
+            .background(Colors.Text, CircleShape)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(Icons.CheckBadge, 22.bp, Color.Black)
+    }
+}
+
+/** Episodes left to watch, top right of a show poster. */
+@Composable
+private fun CountBadge(count: Int, modifier: Modifier) {
+    val label = pluralStringResource(Res.plurals.badge_episodes_left, count, count)
+    Box(
+        modifier.padding(13.bp).height(38.bp).widthIn(min = 38.bp).badgeShadow()
+            .background(Colors.Text, Corners.Full)
+            .padding(horizontal = 11.bp)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        BasicText(count.toString(), style = Type.BadgeCount.copy(color = Color.Black))
+    }
+}
+
+@Composable
+private fun NewLabel(badge: NewBadge, modifier: Modifier) {
+    val text = stringResource(if (badge == NewBadge.Season) Res.string.badge_new_season else Res.string.badge_new_series)
+    Box(
+        modifier.padding(13.bp).height(34.bp)
+            .background(Colors.Text, Corners.Full)
+            .padding(horizontal = 14.bp),
+        contentAlignment = Alignment.Center,
+    ) {
+        BasicText(text, style = Type.BadgeLabel.copy(color = Color.Black), maxLines = 1)
+    }
+}
+
+private fun Modifier.badgeShadow() =
+    dropShadow(Corners.Full, Shadow(radius = 8.bp, color = Color(0x99000000), offset = DpOffset(0.bp, 2.bp)))
+
+/** 4 px gap, plus the 6 px of the ring's room that the boards keep under the picture. */
+private val CARD_TEXT_GAP = 10.bp
+
+private val PROGRESS_SHADE = Brush.verticalGradient(listOf(Color.Transparent, Color(0xBF000000)))

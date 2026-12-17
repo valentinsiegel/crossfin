@@ -1,3 +1,39 @@
 <resources>
     <string name="app_name">Crossfin</string>
+
+    <!-- Top bar and icon buttons -->
+    <string name="back">Retour</string>
+    <string name="search">Rechercher</string>
+    <string name="settings">Paramètres</string>
+    <string name="clock_am">%1$s AM</string>
+    <string name="clock_pm">%1$s PM</string>
+
+    <!-- Cards -->
+    <string name="badge_watched">Vu</string>
+    <plurals name="badge_episodes_left">
+        <item quantity="one">%1$d épisode restant</item>
+        <item quantity="other">%1$d épisodes restants</item>
+    </plurals>
+    <string name="badge_new_season">Nouvelle saison</string>
+    <string name="badge_new_series">Nouvelle série</string>
+
+    <!-- Loading and errors -->
+    <string name="loading">Chargement</string>
+    <string name="error_server_title">Serveur injoignable</string>
+    <string name="error_server_text">Vérifiez que le serveur est allumé et que ce téléviseur est sur le même réseau.</string>
+    <string name="try_again">Réessayer</string>
+
+    <!-- Windows -->
+    <string name="cancel">Annuler</string>
+    <string name="exit_title">Quitter l’application ?</string>
+    <string name="exit_text">Vous pouvez désactiver cette question dans Paramètres, sous Écran d’accueil.</string>
+    <string name="exit_leave">Quitter</string>
+    <string name="resume_at">Reprendre à %1$s</string>
+    <string name="start_over">Reprendre au début</string>
+    <string name="play">Lecture</string>
+    <string name="mark_watched">Marquer comme vu</string>
+    <string name="mark_unwatched">Marquer comme non vu</string>
+
+    <!-- Forms -->
+    <string name="show_password">Afficher le mot de passe</string>
 </resources>

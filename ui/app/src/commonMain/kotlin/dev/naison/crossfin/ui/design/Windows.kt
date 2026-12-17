@@ -1,0 +1,227 @@
+package dev.naison.crossfin.ui.design
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import dev.naison.crossfin.ui.resources.Res
+import dev.naison.crossfin.ui.resources.cancel
+import dev.naison.crossfin.ui.resources.exit_leave
+import dev.naison.crossfin.ui.resources.exit_text
+import dev.naison.crossfin.ui.resources.exit_title
+import dev.naison.crossfin.ui.resources.mark_unwatched
+import dev.naison.crossfin.ui.resources.mark_watched
+import dev.naison.crossfin.ui.resources.play
+import dev.naison.crossfin.ui.resources.resume_at
+import dev.naison.crossfin.ui.resources.start_over
+import org.jetbrains.compose.resources.stringResource
+
+/**
+ * Window in the centre of the screen over a dark veil. Focus stays inside it. The caller closes it
+ * on Back.
+ */
+@Composable
+fun Window(width: Int, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Box(modifier.fillMaxSize().background(Colors.Scrim), contentAlignment = Alignment.Center) {
+        Column(
+            Modifier
+                .focusProperties { onExit = { cancelFocusChange() } }
+                .focusGroup()
+                .width(width.bp)
+                .windowSurface()
+                .padding(start = 16.bp, top = 28.bp, end = 16.bp, bottom = 16.bp),
+            verticalArrangement = Arrangement.spacedBy(4.bp),
+            content = content,
+        )
+    }
+}
+
+/** "Leave the app?" window (board ExitAsk). Focus starts on Leave. */
+@Composable
+fun ExitWindow(onLeave: () -> Unit, onCancel: () -> Unit, modifier: Modifier = Modifier) {
+    val leave = remember { FocusRequester() }
+    Window(620, modifier) {
+        BasicText(stringResource(Res.string.exit_title), Modifier.padding(horizontal = 20.bp), style = Type.WindowTitle)
+        BasicText(
+            stringResource(Res.string.exit_text),
+            Modifier.padding(start = 20.bp, top = 8.bp, end = 20.bp, bottom = 18.bp),
+            style = Type.WindowText.copy(color = Colors.TextSecondary),
+        )
+        Row(
+            Modifier.fillMaxWidth().padding(top = 10.bp, end = 8.bp, bottom = 4.bp),
+            horizontalArrangement = Arrangement.spacedBy(20.bp, Alignment.End),
+        ) {
+            Button(stringResource(Res.string.cancel), onCancel, size = ButtonSize.Window, grey = true)
+            Button(stringResource(Res.string.exit_leave), onLeave, Modifier.focusRequester(leave), size = ButtonSize.Window, grey = true)
+        }
+    }
+    LaunchedEffect(Unit) { leave.requestFocus() }
+}
+
+/** State of an episode, which decides the lines of its action window. */
+enum class EpisodeState { InProgress, NotWatched, Watched }
+
+enum class EpisodeAction { Resume, StartOver, Play, MarkWatched, MarkUnwatched }
+
+/**
+ * Window opened by holding OK on an episode card (boards SdHoldProg, SdHoldNew, SdHoldSeen).
+ * [resumeAt]: the position text of an episode in progress ("9:14"). Focus starts on the first line.
+ */
+@Composable
+fun EpisodeActionsWindow(
+    title: String,
+    state: EpisodeState,
+    onAction: (EpisodeAction) -> Unit,
+    modifier: Modifier = Modifier,
+    resumeAt: String = "",
+) {
+    val first = remember { FocusRequester() }
+    val actions = when (state) {
+        EpisodeState.InProgress -> listOf(EpisodeAction.Resume, EpisodeAction.StartOver, EpisodeAction.MarkWatched)
+        EpisodeState.NotWatched -> listOf(EpisodeAction.Play, EpisodeAction.MarkWatched)
+        EpisodeState.Watched -> listOf(EpisodeAction.Play, EpisodeAction.MarkUnwatched)
+    }
+    Window(560, modifier) {
+        BasicText(
+            title,
+            Modifier.padding(start = 20.bp, end = 20.bp, bottom = 14.bp),
+            style = Type.WindowTitle,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        actions.forEachIndexed { i, action ->
+            val (icon, text) = when (action) {
+                EpisodeAction.Resume -> Icons.Play to stringResource(Res.string.resume_at, resumeAt)
+                EpisodeAction.StartOver -> Icons.StartOver to stringResource(Res.string.start_over)
+                EpisodeAction.Play -> Icons.Play to stringResource(Res.string.play)
+                EpisodeAction.MarkWatched -> Icons.Check to stringResource(Res.string.mark_watched)
+                EpisodeAction.MarkUnwatched -> Icons.Check to stringResource(Res.string.mark_unwatched)
+            }
+            MenuRow(
+                text,
+                { onAction(action) },
+                if (i == 0) Modifier.focusRequester(first) else Modifier,
+                icon = icon,
+                enlarge = false,
+            )
+        }
+    }
+    LaunchedEffect(Unit) { first.requestFocus() }
+}
+
+/** Width of a player menu, as drawn: most menus, and the audio menu with long track names. */
+enum class MenuWidth(internal val width: Int) { Normal(500), Wide(820) }
+
+/** Player menu panel: Audio, Subtitles, Playback options (boards MenuAudio, Menu1, PlMore2). */
+@Composable
+fun MenuPanel(title: String, modifier: Modifier = Modifier, width: MenuWidth = MenuWidth.Normal, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier
+            .width(width.width.bp)
+            .background(Colors.Menu, Corners.Window)
+            .border(1.bp, Colors.WindowBorder, Corners.Window)
+            .padding(start = 16.bp, top = 20.bp, end = 16.bp, bottom = 16.bp),
+        verticalArrangement = Arrangement.spacedBy(4.bp),
+    ) {
+        BasicText(title, Modifier.padding(start = 20.bp, bottom = 8.bp), style = Type.MenuTitle)
+        content()
+    }
+}
+
+/**
+ * Line of a menu or window. [icon]: check mark of the current choice, or the action's icon; the
+ * space stays empty without one. [detail]: grey text at the end. [arrow]: the line opens a list.
+ * [enabled] false: dimmed and focus skips it. [enlarge]: 1.03 when focused, as in the player menus.
+ */
+@Composable
+fun MenuRow(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    detail: String? = null,
+    arrow: Boolean = false,
+    selected: Boolean = false,
+    enabled: Boolean = true,
+    enlarge: Boolean = true,
+) {
+    var focused by remember { mutableStateOf(false) }
+    val content = when {
+        focused -> Color.Black
+        enabled -> Colors.Text
+        else -> MENU_DIMMED
+    }
+    Row(
+        modifier
+            .enlarge(focused, if (enlarge) 1.03f else 1f)
+            .focusClick(onClick, { focused = it }, enabled)
+            .semantics {
+                role = Role.Button
+                this.selected = selected
+            }
+            .fillMaxWidth()
+            .height(64.bp)
+            .focusRing(focused, Corners.Card, ring = 4.bp)
+            .background(if (focused) Colors.Text else Color.Transparent, Corners.Card)
+            .padding(horizontal = 20.bp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.bp),
+    ) {
+        Box(Modifier.width(24.bp)) {
+            if (icon != null) Icon(icon, 24.bp, content)
+        }
+        BasicText(
+            text,
+            Modifier.weight(1f),
+            style = (if (focused) Type.MenuRowFocused else Type.MenuRow).copy(color = content),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (detail != null) {
+            val color = when {
+                focused -> MENU_DETAIL_FOCUSED
+                enabled -> Colors.TextSecondary
+                else -> MENU_DIMMED
+            }
+            BasicText(detail, style = Type.MenuDetail.copy(color = color), maxLines = 1)
+        }
+        if (arrow) Icon(Icons.ChevronRight, 22.bp, content)
+    }
+}
+
+/** Thin line between groups of menu lines. */
+@Composable
+fun MenuDivider() {
+    Box(Modifier.padding(horizontal = 20.bp, vertical = 8.bp).fillMaxWidth().height(1.bp).background(Colors.MenuDivider))
+}
+
+private val MENU_DIMMED = Color(0xFF6E6E6E)
+private val MENU_DETAIL_FOCUSED = Color(0xFF444444)
