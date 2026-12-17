@@ -66,12 +66,35 @@ fun Window(width: Int, modifier: Modifier = Modifier, content: @Composable Colum
 
 /** "Leave the app?" window (board ExitAsk). Focus starts on Leave. */
 @Composable
-fun ExitWindow(onLeave: () -> Unit, onCancel: () -> Unit, modifier: Modifier = Modifier) {
-    val leave = remember { FocusRequester() }
-    Window(620, modifier) {
-        BasicText(stringResource(Res.string.exit_title), Modifier.padding(horizontal = 20.bp), style = Type.WindowTitle)
+fun ExitWindow(onLeave: () -> Unit, onCancel: () -> Unit, modifier: Modifier = Modifier) = ConfirmWindow(
+    stringResource(Res.string.exit_title),
+    stringResource(Res.string.exit_text),
+    stringResource(Res.string.exit_leave),
+    onLeave,
+    onCancel,
+    modifier,
+    width = 620,
+)
+
+/**
+ * Window that asks to confirm an action: title, text, Cancel and [confirm] (boards ExitAsk,
+ * SetSignOutAsk). Focus starts on [confirm].
+ */
+@Composable
+fun ConfirmWindow(
+    title: String,
+    text: String,
+    confirm: String,
+    onConfirm: () -> Unit,
+    onCancel: () -> Unit,
+    modifier: Modifier = Modifier,
+    width: Int,
+) {
+    val confirmFocus = remember { FocusRequester() }
+    Window(width, modifier) {
+        BasicText(title, Modifier.padding(horizontal = 20.bp), style = Type.WindowTitle)
         BasicText(
-            stringResource(Res.string.exit_text),
+            text,
             Modifier.padding(start = 20.bp, top = 8.bp, end = 20.bp, bottom = 18.bp),
             style = Type.WindowText.copy(color = Colors.TextSecondary),
         )
@@ -80,10 +103,10 @@ fun ExitWindow(onLeave: () -> Unit, onCancel: () -> Unit, modifier: Modifier = M
             horizontalArrangement = Arrangement.spacedBy(20.bp, Alignment.End),
         ) {
             Button(stringResource(Res.string.cancel), onCancel, size = ButtonSize.Window, grey = true)
-            Button(stringResource(Res.string.exit_leave), onLeave, Modifier.focusRequester(leave), size = ButtonSize.Window, grey = true)
+            Button(confirm, onConfirm, Modifier.focusRequester(confirmFocus), size = ButtonSize.Window, grey = true)
         }
     }
-    LaunchedEffect(Unit) { leave.requestFocus() }
+    LaunchedEffect(Unit) { confirmFocus.requestFocus() }
 }
 
 /** State of an episode, which decides the lines of its action window. */

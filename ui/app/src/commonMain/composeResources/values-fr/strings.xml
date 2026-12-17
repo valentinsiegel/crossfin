@@ -74,4 +74,32 @@
     <string name="sign_quick_unreachable">Serveur injoignable. Vérifiez qu’il est allumé et que ce téléviseur est sur le même réseau.</string>
     <string name="sign_quick_accepted">Code accepté. Connexion…</string>
     <string name="sign_use_password">Utiliser un mot de passe</string>
+
+    <!-- Home -->
+    <string name="home_continue_watching">Reprendre</string>
+    <string name="home_recently_added">Ajouts récents dans %1$s</string>
+    <string name="home_more">Plus</string>
+    <string name="home_show_slide">Afficher la diapositive %1$d</string>
+    <string name="season_episode">S%1$d E%2$d</string>
+    <string name="runtime_hours_minutes">%1$d h %2$d min</string>
+    <string name="runtime_minutes">%1$d min</string>
+    <string name="toast_cant_play_episode">Impossible de lire cet épisode</string>
+    <string name="toast_playback_not_started">La lecture n’a pas démarré. Réessayez.</string>
+
+    <!-- Settings -->
+    <string name="settings_account">Compte</string>
+    <string name="settings_signed_in">Connecté</string>
+    <string name="settings_sign_in">Connexion</string>
+    <string name="settings_user">Utilisateur</string>
+    <string name="settings_user_text">Le compte utilisé sur ce téléviseur.</string>
+    <string name="settings_server">Serveur</string>
+    <string name="settings_server_text">Le serveur Jellyfin auquel ce téléviseur est connecté.</string>
+    <string name="settings_switch_user">Changer d’utilisateur</string>
+    <string name="settings_switch_user_text">Se connecter avec un autre compte sur le même serveur.</string>
+    <string name="settings_sign_out">Se déconnecter</string>
+    <string name="settings_sign_out_text">Retire votre compte de ce téléviseur. Votre bibliothèque n’est pas modifiée.</string>
+    <string name="settings_sign_out_title">Se déconnecter ?</string>
+    <string name="settings_sign_out_ask">%1$s sera retiré de ce téléviseur. Votre bibliothèque n’est pas modifiée.</string>
+    <string name="toast_cant_sign_out">Impossible de se déconnecter</string>
+    <string name="toast_server_no_answer">Le serveur n’a pas répondu. Réessayez.</string>
 </resources>

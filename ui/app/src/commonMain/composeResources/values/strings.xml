@@ -74,4 +74,32 @@
     <string name="sign_quick_unreachable">Can’t reach the server. Check that it is on and that this TV is on the same network.</string>
     <string name="sign_quick_accepted">Code accepted. Signing in…</string>
     <string name="sign_use_password">Use a password instead</string>
+
+    <!-- Home -->
+    <string name="home_continue_watching">Continue watching</string>
+    <string name="home_recently_added">Recently added in %1$s</string>
+    <string name="home_more">More</string>
+    <string name="home_show_slide">Show slide %1$d</string>
+    <string name="season_episode">S%1$d E%2$d</string>
+    <string name="runtime_hours_minutes">%1$d h %2$d min</string>
+    <string name="runtime_minutes">%1$d min</string>
+    <string name="toast_cant_play_episode">Can’t play this episode</string>
+    <string name="toast_playback_not_started">Playback did not start. Try again.</string>
+
+    <!-- Settings -->
+    <string name="settings_account">Account</string>
+    <string name="settings_signed_in">Signed in</string>
+    <string name="settings_sign_in">Sign in</string>
+    <string name="settings_user">User</string>
+    <string name="settings_user_text">The account used on this TV.</string>
+    <string name="settings_server">Server</string>
+    <string name="settings_server_text">The Jellyfin server this TV is connected to.</string>
+    <string name="settings_switch_user">Switch user</string>
+    <string name="settings_switch_user_text">Sign in with another account on the same server.</string>
+    <string name="settings_sign_out">Sign out</string>
+    <string name="settings_sign_out_text">Removes your account from this TV. Your library is not changed.</string>
+    <string name="settings_sign_out_title">Sign out?</string>
+    <string name="settings_sign_out_ask">%1$s is removed from this TV. Your library is not changed.</string>
+    <string name="toast_cant_sign_out">Can’t sign out</string>
+    <string name="toast_server_no_answer">The server did not answer. Try again.</string>
 </resources>

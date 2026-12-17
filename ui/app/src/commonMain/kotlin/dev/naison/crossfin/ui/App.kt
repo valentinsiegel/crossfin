@@ -18,10 +18,16 @@ import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import dev.naison.crossfin.core.AccountRepository
+import dev.naison.crossfin.core.DetailsRepository
+import dev.naison.crossfin.core.HomeRepository
+import dev.naison.crossfin.core.ImageUrls
 import dev.naison.crossfin.ui.design.Colors
 import dev.naison.crossfin.ui.design.ProvideTextStyles
 import dev.naison.crossfin.ui.design.ServerError
-import dev.naison.crossfin.ui.home.TemporaryHomeScreen
+import dev.naison.crossfin.ui.home.HomeScreen
+import dev.naison.crossfin.ui.home.HomeViewModel
+import dev.naison.crossfin.ui.settings.SettingsScreen
+import dev.naison.crossfin.ui.settings.SettingsViewModel
 import dev.naison.crossfin.ui.signin.AddressScreen
 import dev.naison.crossfin.ui.signin.AddressViewModel
 import dev.naison.crossfin.ui.signin.PasswordScreen
@@ -40,7 +46,13 @@ import dev.naison.crossfin.ui.start.StartViewModel
  * on the first screen is left to the platform). Screens change with a cut: no transition.
  */
 @Composable
-fun App(accounts: AccountRepository, onExit: () -> Unit) {
+fun App(
+    accounts: AccountRepository,
+    home: HomeRepository,
+    details: DetailsRepository,
+    images: ImageUrls,
+    onExit: () -> Unit,
+) {
     // Held by a view model of the activity, so that it survives a recreation (TV language change)
     // together with the screens' view models, whose navigation acts on it.
     val backStack = viewModel { BackStack() }.screens
@@ -50,18 +62,19 @@ fun App(accounts: AccountRepository, onExit: () -> Unit) {
         backStack.addAll(screens)
         backStack.removeRange(0, backStack.size - screens.size)
     }
-    ProvideTextStyles { Screens(accounts, backStack, push, back, replace, onExit) }
+    ProvideTextStyles { Screens(Repositories(accounts, home, details, images), backStack, push, back, replace, onExit) }
 }
 
 @Composable
 private fun Screens(
-    accounts: AccountRepository,
+    repositories: Repositories,
     backStack: List<Screen>,
     push: (Screen) -> Unit,
     back: () -> Unit,
     replace: (List<Screen>) -> Unit,
     onExit: () -> Unit,
 ) {
+    val accounts = repositories.accounts
     val signedIn = { replace(listOf(Screen.Home)) }
     NavDisplay(
         backStack = backStack,
@@ -126,7 +139,23 @@ private fun Screens(
                         }
                         QuickConnectScreen(state, vm::start, back)
                     }
-                    Screen.Home -> TemporaryHomeScreen()
+                    Screen.Home -> {
+                        val vm = viewModel {
+                            with(repositories) { HomeViewModel(home, details, accounts, images, push, replace, onExit) }
+                        }
+                        val state by vm.state.collectAsState()
+                        LifecycleStartEffect(vm) {
+                            vm.onShown()
+                            onStopOrDispose { vm.onHidden() }
+                        }
+                        HomeScreen(state, vm)
+                    }
+                    Screen.Settings -> {
+                        val vm = viewModel { SettingsViewModel(accounts, replace) }
+                        val state by vm.state.collectAsState()
+                        SettingsScreen(state, vm, back)
+                    }
+                    is Screen.Library, Screen.Search, is Screen.Show, is Screen.Film, is Screen.Player -> TemporaryScreen()
                 }
             }
         },
@@ -135,6 +164,13 @@ private fun Screens(
 
 /** No transition between screens: motion is not designed yet. */
 private val CUT = ContentTransform(EnterTransition.None, ExitTransition.None, sizeTransform = null)
+
+private class Repositories(
+    val accounts: AccountRepository,
+    val home: HomeRepository,
+    val details: DetailsRepository,
+    val images: ImageUrls,
+)
 
 /** The app's back stack. */
 private class BackStack : ViewModel() {

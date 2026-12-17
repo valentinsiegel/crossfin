@@ -96,6 +96,9 @@ class TextStyles(private val quicksand: FontFamily, private val noto: FontFamily
     val HeroTitle = q(88, FontWeight.Bold, 88 * 1.1f)
     val DetailTitle = q(72, FontWeight.Bold, 72 * 1.1f)
 
+    /** Home carousel: "2026 · 2 h 52 min · Adventure" (board Main). */
+    val HeroMeta = n(26, FontWeight.Normal).copy(color = Colors.TextSecondary)
+
     /** Home carousel summary (board Main). */
     val HeroSummary = n(28, FontWeight.Normal, 28 * 1.45f).copy(color = Colors.TextSummary)
 
@@ -129,6 +132,16 @@ class TextStyles(private val quicksand: FontFamily, private val noto: FontFamily
     val MenuRow = n(24, FontWeight.Medium)
     val MenuRowFocused = n(24, FontWeight.SemiBold)
     val MenuDetail = n(20, FontWeight.Medium)
+
+    /** Settings (boards SetLay2, SetAccount). */
+    val SettingsTitle = q(52, FontWeight.Bold, 64f)
+    val SettingsCategoryTitle = q(40, FontWeight.Bold, 64f)
+    val SettingsSection = q(28, FontWeight.Bold)
+    val SettingsCategory = n(24, FontWeight.Medium)
+    val SettingsCategoryCurrent = n(24, FontWeight.SemiBold)
+    val SettingName = n(24, FontWeight.SemiBold, 32f)
+    val SettingDescription = n(20, FontWeight.Normal, 28f)
+    val SettingValue = n(22, FontWeight.Medium)
 
     val Body = n(26, FontWeight.Normal, 38f)
     val WindowText = n(22, FontWeight.Normal, 32f)

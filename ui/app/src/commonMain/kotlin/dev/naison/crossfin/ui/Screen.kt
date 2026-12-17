@@ -1,6 +1,7 @@
 package dev.naison.crossfin.ui
 
 import dev.naison.crossfin.core.Server
+import kotlin.time.Duration
 
 /** Destinations of the app's back stack. */
 sealed interface Screen {
@@ -25,5 +26,22 @@ sealed interface Screen {
     /** Boards SignQuick… */
     data class QuickConnect(val server: Server) : Screen
 
+    /** Boards Main, HomeRows, Ho… */
     data object Home : Screen
+
+    /** A library, opened from its tab. */
+    data class Library(val libraryId: String) : Screen
+
+    data object Search : Screen
+
+    data object Settings : Screen
+
+    /** Show detail. */
+    data class Show(val showId: String) : Screen
+
+    /** Film detail. */
+    data class Film(val filmId: String) : Screen
+
+    /** Plays a film or an episode from [start]. */
+    data class Player(val itemId: String, val start: Duration) : Screen
 }

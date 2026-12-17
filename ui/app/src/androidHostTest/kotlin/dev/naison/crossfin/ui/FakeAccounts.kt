@@ -11,7 +11,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 
@@ -31,7 +30,7 @@ class FakeAccounts : AccountRepository {
     var cancelled = 0
     val signIns = mutableListOf<Triple<Server, String, String>>()
 
-    override val currentAccount: StateFlow<Account?> = MutableStateFlow(null)
+    override val currentAccount = MutableStateFlow<Account?>(null)
     var saved: List<Account> = emptyList()
     override val savedAccounts: Flow<List<Account>> get() = flowOf(saved)
 
@@ -60,7 +59,13 @@ class FakeAccounts : AccountRepository {
         return openAnswer
     }
 
-    override suspend fun signOut(): Outcome<Unit> = Outcome.Success(Unit)
+    var signOutAnswer: Outcome<Unit> = Outcome.Success(Unit)
+    var signOuts = 0
+
+    override suspend fun signOut(): Outcome<Unit> {
+        signOuts++
+        return signOutAnswer
+    }
 
     private suspend fun <T> waitFor(answer: CompletableDeferred<T>): T = try {
         answer.await()
