@@ -1,0 +1,148 @@
+package dev.naison.crossfin.data.jellyfin
+
+import dev.naison.crossfin.core.HomeRepository
+import dev.naison.crossfin.core.Image
+import dev.naison.crossfin.core.ImageType
+import dev.naison.crossfin.core.ImageUrls
+import dev.naison.crossfin.core.Item
+import dev.naison.crossfin.core.Library
+import dev.naison.crossfin.core.LibraryKind
+import dev.naison.crossfin.core.LibraryRepository
+import dev.naison.crossfin.core.Outcome
+import dev.naison.crossfin.core.Page
+import dev.naison.crossfin.core.SearchKind
+import dev.naison.crossfin.core.SearchRepository
+import org.jellyfin.sdk.api.client.extensions.imageApi
+import org.jellyfin.sdk.api.client.extensions.libraryApi
+import org.jellyfin.sdk.api.client.extensions.personApi
+import org.jellyfin.sdk.api.client.extensions.showApi
+import org.jellyfin.sdk.api.client.extensions.userViewApi
+import org.jellyfin.sdk.model.api.BaseItemDtoQueryResult
+import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.api.CollectionType
+import org.jellyfin.sdk.model.api.ItemSortBy
+import org.jellyfin.sdk.model.api.MediaType
+import org.jellyfin.sdk.model.api.SortOrder
+import org.jellyfin.sdk.model.serializer.toUUID
+import org.jellyfin.sdk.model.api.ImageType as SdkImageType
+
+internal fun BaseItemDtoQueryResult.toPage() = Page(items.map { it.toItem() }, startIndex, totalRecordCount)
+
+internal class JellyfinHome(private val connection: Connection) : HomeRepository {
+    override suspend fun libraries(): Outcome<List<Library>> = connection.withUser {
+        api.userViewApi.getUserViews(userId = userId).content.items.mapNotNull { view ->
+            val kind = when (view.collectionType) {
+                CollectionType.MOVIES -> LibraryKind.Movies
+                CollectionType.TVSHOWS -> LibraryKind.Shows
+                null -> LibraryKind.Mixed
+                else -> return@mapNotNull null
+            }
+            Library(id = view.id.toString(), name = view.name.orEmpty(), kind = kind)
+        }
+    }
+
+    override suspend fun resume(): Outcome<List<Item>> = connection.withUser {
+        api.libraryApi.getResumeItems(
+            userId = userId,
+            mediaTypes = listOf(MediaType.VIDEO),
+            includeItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.EPISODE),
+            enableUserData = true,
+        ).content.items.map { it.toItem() }
+    }
+
+    override suspend fun nextUp(): Outcome<List<Item>> = connection.withUser {
+        api.showApi.getNextUp(
+            userId = userId,
+            enableUserData = true,
+            enableTotalRecordCount = false,
+            // In progress episodes are already in resume().
+            enableResumable = false,
+        ).content.items.map { it.toItem() }
+    }
+
+    override suspend fun latest(libraryId: String): Outcome<List<Item>> = connection.withUser {
+        api.libraryApi.getLatestMedia(userId = userId, parentId = libraryId.toUUID(), enableUserData = true)
+            .content.map { it.toItem() }
+    }
+}
+
+private val libraryItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES)
+
+internal class JellyfinLibrary(private val connection: Connection) : LibraryRepository {
+    override suspend fun items(libraryId: String, startIndex: Int, limit: Int): Outcome<Page<Item>> =
+        connection.withUser {
+            api.libraryApi.getItems(
+                userId = userId,
+                parentId = libraryId.toUUID(),
+                recursive = true,
+                includeItemTypes = libraryItemTypes,
+                sortBy = listOf(ItemSortBy.SORT_NAME),
+                sortOrder = listOf(SortOrder.ASCENDING),
+                startIndex = startIndex,
+                limit = limit,
+                enableUserData = true,
+                enableTotalRecordCount = true,
+            ).content.toPage()
+        }
+
+    override suspend fun indexOfLetter(libraryId: String, letter: Char): Outcome<Int> {
+        if (letter == '#') return Outcome.Success(0)
+        require(letter in 'A'..'Z') { "letter must be # or A to Z" }
+        return connection.withUser {
+            // Number of items whose sort name is before the letter = index of the first item at that letter.
+            api.libraryApi.getItems(
+                userId = userId,
+                parentId = libraryId.toUUID(),
+                recursive = true,
+                includeItemTypes = libraryItemTypes,
+                nameLessThan = letter.toString(),
+                limit = 0,
+                enableTotalRecordCount = true,
+            ).content.totalRecordCount
+        }
+    }
+}
+
+internal class JellyfinSearch(private val connection: Connection) : SearchRepository {
+    override suspend fun search(text: String, kind: SearchKind, limit: Int): Outcome<Page<Item>> =
+        connection.withUser {
+            val result = if (kind == SearchKind.People) {
+                api.personApi.getPersons(searchTerm = text, limit = limit, userId = userId).content
+            } else {
+                val type = when (kind) {
+                    SearchKind.Movies -> BaseItemKind.MOVIE
+                    SearchKind.Shows -> BaseItemKind.SERIES
+                    else -> BaseItemKind.EPISODE
+                }
+                api.libraryApi.getItems(
+                    userId = userId,
+                    searchTerm = text,
+                    includeItemTypes = listOf(type),
+                    recursive = true,
+                    limit = limit,
+                    enableUserData = true,
+                    enableTotalRecordCount = true,
+                ).content
+            }
+            result.toPage()
+        }
+}
+
+internal class JellyfinImages(private val connection: Connection) : ImageUrls {
+    // Item image GET endpoints carry no [Authorize] attribute on server 12.4 (ImageController), so the URL
+    // holds no token.
+    override fun url(image: Image, maxWidth: Int, maxHeight: Int): String {
+        val api = checkNotNull(connection.current.value) { "No signed in account" }.api
+        return api.imageApi.getItemImageUrl(
+            itemId = image.itemId.toUUID(),
+            imageType = when (image.type) {
+                ImageType.Primary -> SdkImageType.PRIMARY
+                ImageType.Backdrop -> SdkImageType.BACKDROP
+                ImageType.Thumb -> SdkImageType.THUMB
+            },
+            maxWidth = maxWidth,
+            maxHeight = maxHeight,
+            tag = image.tag,
+        )
+    }
+}

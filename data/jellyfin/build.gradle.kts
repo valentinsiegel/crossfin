@@ -15,7 +15,8 @@ kotlin {
             }
         }
         minSdk = libs.versions.androidMinSdk.get().toInt()
-        withHostTest {}
+        // android.util.Log (SDK logging) and the Context stub return defaults instead of throwing in host tests.
+        withHostTest { isReturnDefaultValues = true }
     }
 
     sourceSets {
@@ -23,6 +24,7 @@ kotlin {
             implementation(project(":core"))
             implementation(libs.jellyfin.core)
             implementation(libs.kotlinx.serialization.json)
+            implementation(libs.datastore.preferences)
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
@@ -49,4 +51,6 @@ tasks.withType<Test>().configureEach {
     val credentials = testCredentials.get()
     inputs.property("crossfinTestKeys", credentials.keys.sorted())
     environment(credentials)
+    // Same kotlin-logging setting as the app (see useAndroidLog); android.util.Log is silent in host tests.
+    systemProperty("kotlin-logging-to-android-native", "true")
 }

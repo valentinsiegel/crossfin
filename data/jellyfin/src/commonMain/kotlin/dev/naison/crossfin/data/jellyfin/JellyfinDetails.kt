@@ -1,0 +1,135 @@
+package dev.naison.crossfin.data.jellyfin
+
+import dev.naison.crossfin.core.DetailsRepository
+import dev.naison.crossfin.core.Episode
+import dev.naison.crossfin.core.Film
+import dev.naison.crossfin.core.Outcome
+import dev.naison.crossfin.core.Person
+import dev.naison.crossfin.core.PersonCredit
+import dev.naison.crossfin.core.Show
+import dev.naison.crossfin.core.map
+import org.jellyfin.sdk.api.client.extensions.libraryApi
+import org.jellyfin.sdk.api.client.extensions.showApi
+import org.jellyfin.sdk.api.client.extensions.userDataApi
+import org.jellyfin.sdk.model.UUID
+import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.api.ItemFields
+import org.jellyfin.sdk.model.api.ItemSortBy
+import org.jellyfin.sdk.model.api.PersonKind
+import org.jellyfin.sdk.model.api.SortOrder
+import org.jellyfin.sdk.model.serializer.toUUID
+
+private val episodeFields = listOf(ItemFields.OVERVIEW, ItemFields.PEOPLE)
+
+internal class JellyfinDetails(private val connection: Connection) : DetailsRepository {
+    override suspend fun show(id: String): Outcome<Show> = connection.withUser {
+        val seriesId = id.toUUID()
+        val item = api.libraryApi.getItem(seriesId, userId).content
+        val seasons = api.showApi.getSeasons(seriesId, userId, enableUserData = true).content.items
+        Show(
+            id = id,
+            name = item.name.orEmpty(),
+            startYear = item.productionYear,
+            endYear = item.endDate.orNullIfMissing()?.utcYear(),
+            genres = item.genres.orEmpty(),
+            officialRating = item.officialRating,
+            overview = item.overview,
+            watch = item.userData.toWatchState(),
+            primaryImage = item.primaryImage(),
+            backdropImage = item.backdropImage(),
+            seasons = seasons.map { it.toSeason() },
+            cast = item.cast(),
+            startEpisode = startEpisode(seriesId),
+        )
+    }
+
+    private suspend fun Connection.Signed.startEpisode(seriesId: UUID): Episode? {
+        val inProgress = api.libraryApi.getResumeItems(
+            userId = userId,
+            parentId = seriesId,
+            includeItemTypes = listOf(BaseItemKind.EPISODE),
+            limit = 1,
+            fields = episodeFields,
+            enableUserData = true,
+        ).content.items.firstOrNull()
+        val next = inProgress ?: api.showApi.getNextUp(
+            userId = userId,
+            seriesId = seriesId,
+            limit = 1,
+            fields = episodeFields,
+            enableUserData = true,
+        ).content.items.firstOrNull()
+        return next?.toEpisode()
+    }
+
+    override suspend fun episodes(showId: String, seasonId: String): Outcome<List<Episode>> = connection.withUser {
+        api.showApi.getEpisodes(
+            seriesId = showId.toUUID(),
+            userId = userId,
+            seasonId = seasonId.toUUID(),
+            fields = episodeFields,
+            enableUserData = true,
+        ).content.items.map { it.toEpisode() }
+    }
+
+    override suspend fun film(id: String): Outcome<Film> = connection.withUser {
+        val item = api.libraryApi.getItem(id.toUUID(), userId).content
+        val source = item.mediaSources?.firstOrNull()
+        Film(
+            id = id,
+            name = item.name.orEmpty(),
+            year = item.productionYear,
+            officialRating = item.officialRating,
+            runtime = item.runTimeTicks?.ticksToDuration(),
+            genres = item.genres.orEmpty(),
+            overview = item.overview,
+            watch = item.userData.toWatchState(),
+            primaryImage = item.primaryImage(),
+            backdropImage = item.backdropImage(),
+            media = (source?.mediaStreams ?: item.mediaStreams)?.toMediaFacts(source?.defaultAudioStreamIndex),
+            directors = item.people.orEmpty().filter { it.type == PersonKind.DIRECTOR }.map { it.toCredit() },
+            cast = item.cast(),
+        )
+    }
+
+    override suspend fun person(id: String): Outcome<Person> = connection.withUser {
+        val personId = id.toUUID()
+        val item = api.libraryApi.getItem(personId, userId).content
+
+        suspend fun credits(type: BaseItemKind): List<PersonCredit> = api.libraryApi.getItems(
+            userId = userId,
+            personIds = listOf(personId),
+            includeItemTypes = listOf(type),
+            recursive = true,
+            sortBy = listOf(ItemSortBy.PREMIERE_DATE, ItemSortBy.SORT_NAME),
+            sortOrder = listOf(SortOrder.DESCENDING, SortOrder.ASCENDING),
+            fields = listOf(ItemFields.PEOPLE),
+            enableUserData = true,
+        ).content.items.map { credited ->
+            val entries = credited.people.orEmpty().filter { it.id == personId }
+            PersonCredit(
+                item = credited.toItem(),
+                character = entries.firstNotNullOfOrNull { it.toCredit().character },
+                types = entries.map { it.type.toCreditType() }.distinct(),
+            )
+        }
+
+        Person(
+            id = id,
+            name = item.name.orEmpty(),
+            birthDate = item.premiereDate.orNullIfMissing()?.toDate(),
+            deathDate = item.endDate.orNullIfMissing()?.toDate(),
+            birthPlace = item.productionLocations?.firstOrNull(),
+            overview = item.overview,
+            image = item.primaryImage(),
+            films = credits(BaseItemKind.MOVIE),
+            shows = credits(BaseItemKind.SERIES),
+            episodes = credits(BaseItemKind.EPISODE),
+        )
+    }
+
+    override suspend fun setWatched(itemId: String, watched: Boolean): Outcome<Unit> = connection.withUser {
+        if (watched) api.userDataApi.markPlayedItem(itemId.toUUID(), userId).content
+        else api.userDataApi.markUnplayedItem(itemId.toUUID(), userId).content
+    }.map { }
+}
