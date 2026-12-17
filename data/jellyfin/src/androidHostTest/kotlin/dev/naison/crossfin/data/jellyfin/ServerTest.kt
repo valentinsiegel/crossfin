@@ -23,6 +23,10 @@ import kotlin.time.Duration
  * Prints counts and types only: never names, addresses or tokens of that server.
  */
 class ServerTest {
+    init {
+        useAndroidLog()
+    }
+
     private val address: String? = System.getenv("CROSSFIN_TEST_SERVER")
     private val user: String? = System.getenv("CROSSFIN_TEST_USER")
     private val password: String? = System.getenv("CROSSFIN_TEST_PASSWORD")
@@ -46,56 +50,79 @@ class ServerTest {
         println("quick connect enabled: ${data.accounts.isQuickConnectEnabled(server).ok("quickConnectEnabled")}")
 
         val account = data.accounts.signIn(server, user!!, password!!).ok("signIn")
-        assertEquals(account, data.accounts.currentAccount.value)
-        assertEquals(account, data.accounts.lastAccount())
-        data.accounts.open(account).ok("open")
+        try {
+            assertEquals(account, data.accounts.currentAccount.value)
+            assertEquals(account, data.accounts.lastAccount())
+            data.accounts.open(account).ok("open")
+            browse(data)
+        } finally {
+            data.accounts.signOut().ok("signOut")
+        }
+        assertEquals(null, data.accounts.currentAccount.value)
+        assertEquals(emptyList(), data.accounts.savedAccounts.first())
+    }
 
+    private suspend fun browse(data: JellyfinData) {
         val libraries = data.home.libraries().ok("libraries")
         println("libraries: ${libraries.groupingBy { it.kind }.eachCount()}")
         println("resume: ${data.home.resume().ok("resume").size}, next up: ${data.home.nextUp().ok("nextUp").size}")
         libraries.forEach { library ->
             val latest = data.home.latest(library.id).ok("latest")
-            println("latest in a ${library.kind} library: ${latest.groupingBy { it.kind }.eachCount()}")
+            println("latest in a ${library.kind} library: ${latest.groupingBy { it.kind }.eachCount()}, posters ${latest.count { it.primaryImage != null }}/${latest.size}")
         }
-
-        val films = libraries.first { it.kind == LibraryKind.Movies }
-        val page = data.library.items(films.id, startIndex = 0, limit = 20).ok("items")
-        val atM = data.library.indexOfLetter(films.id, 'M').ok("indexOfLetter")
-        println("film library: ${page.totalCount} items, first at M = $atM")
-        assertTrue(atM in 0..page.totalCount)
-        assertEquals(0, data.library.indexOfLetter(films.id, '#').ok("indexOfLetter #"))
-
-        val film = data.details.film(page.items.first { it.kind == ItemKind.Movie }.id).ok("film")
-        println("film: media facts ${film.media != null}, hdr ${film.media?.hdr}, directors ${film.directors.size}, cast ${film.cast.size}")
-
-        val shows = libraries.first { it.kind == LibraryKind.Shows }
-        val showItem = data.library.items(shows.id, 0, 1).ok("show items").items.single()
-        val show = data.details.show(showItem.id).ok("show")
-        val episodes = data.details.episodes(show.id, show.seasons.first().id).ok("episodes")
-        println("show: ${show.seasons.size} seasons, cast ${show.cast.size}, start episode ${show.startEpisode != null}, first season ${episodes.size} episodes, guests ${episodes.sumOf { it.guestStars.size }}")
-
-        val personId = (film.cast + show.cast).first().personId
-        val person = data.details.person(personId).ok("person")
-        println("person: ${person.films.size} films, ${person.shows.size} shows, ${person.episodes.size} episodes, birth date ${person.birthDate != null}")
 
         for (kind in SearchKind.entries) {
             val results = data.search.search("the", kind, limit = 10).ok("search $kind")
             println("search $kind: ${results.items.size} items, total ${results.totalCount}")
         }
 
-        // Image GET without any authentication.
-        val image = checkNotNull(film.primaryImage ?: film.backdropImage)
-        val connection = URI(data.images.url(image, 300, 450)).toURL().openConnection() as HttpURLConnection
-        connection.requestMethod = "HEAD"
-        println("image without token: HTTP ${connection.responseCode}")
-        assertEquals(200, connection.responseCode)
+        val films = libraries.firstOrNull { it.kind == LibraryKind.Movies }
+        assumeTrue("no film library", films != null)
+        val page = data.library.items(films!!.id, startIndex = 0, limit = 20).ok("items")
+        checkLetterIndex(data, films.id, page.totalCount)
+
+        val filmItem = page.items.firstOrNull { it.kind == ItemKind.Movie }
+        assumeTrue("no film", filmItem != null)
+        val film = data.details.film(filmItem!!.id).ok("film")
+        println("film: media facts ${film.media != null}, hdr ${film.media?.hdr}, directors ${film.directors.size}, cast ${film.cast.size}")
 
         val plan = data.playback.prepare(film.id, Duration.ZERO, null, null, shieldLikeCapabilities).ok("prepare")
         println("playback: transcoded ${plan.isTranscoded}, container ${plan.container}, audio ${plan.audioTracks.size}, subtitles ${plan.subtitleTracks.groupingBy { it.delivery }.eachCount()}")
 
-        data.accounts.signOut().ok("signOut")
-        assertEquals(null, data.accounts.currentAccount.value)
-        assertEquals(emptyList(), data.accounts.savedAccounts.first())
+        val image = film.primaryImage ?: film.backdropImage
+        assumeTrue("first film has no image", image != null)
+        // Image GET without any authentication.
+        val connection = URI(checkNotNull(data.images.url(image!!, 300, 450))).toURL().openConnection() as HttpURLConnection
+        connection.requestMethod = "HEAD"
+        println("image without token: HTTP ${connection.responseCode}")
+        assertEquals(200, connection.responseCode)
+
+        val shows = libraries.firstOrNull { it.kind == LibraryKind.Shows }
+        assumeTrue("no show library", shows != null)
+        val showItem = data.library.items(shows!!.id, 0, 1).ok("show items").items.firstOrNull()
+        assumeTrue("empty show library", showItem != null)
+        val show = data.details.show(showItem!!.id).ok("show")
+        val start = show.startEpisode
+        assumeTrue("show without episode", start != null)
+        val episodes = data.details.episodes(show.id, checkNotNull(start!!.seasonId)).ok("episodes")
+        assertTrue(episodes.any { it.id == start.id })
+        println("show: ${show.seasons.size} seasons, cast ${show.cast.size}, start episode season ${episodes.size} episodes, guests ${episodes.sumOf { it.guestStars.size }}")
+
+        val personId = (film.cast + show.cast).firstOrNull()?.personId
+        assumeTrue("no cast", personId != null)
+        val person = data.details.person(personId!!).ok("person")
+        println("person: ${person.films.size} films, ${person.shows.size} shows, ${person.episodes.size} episodes, birth date ${person.birthDate != null}")
+    }
+
+    /** The item just before the index of M sorts before "m", the item at it sorts at or after "m". */
+    private suspend fun checkLetterIndex(data: JellyfinData, libraryId: String, total: Int) {
+        assertEquals(0, data.library.indexOfLetter(libraryId, '#').ok("indexOfLetter #"))
+        val atM = data.library.indexOfLetter(libraryId, 'M').ok("indexOfLetter M")
+        println("film library: $total items, first at M = $atM")
+        assumeTrue("no item on both sides of M", atM in 1 until total)
+        val around = data.library.items(libraryId, startIndex = atM - 1, limit = 2).ok("items around M").items
+        assertTrue(around[0].sortName.lowercase() < "m", "item before M")
+        assertTrue(around[1].sortName.lowercase() >= "m", "item at M")
     }
 
     @Test
@@ -103,12 +130,9 @@ class ServerTest {
         assumeTrue(address != null)
         val data = testJellyfinData("quick-connect-test")
         val server = (data.accounts.connect(address!!) as? ConnectResult.Found)?.server ?: fail("connect")
-        if (data.accounts.isQuickConnectEnabled(server).ok("enabled")) {
-            val first = data.accounts.quickConnect(server).first()
-            assertTrue(first is QuickConnectState.Waiting && first.code.length == 6, "first state: ${first::class.simpleName}")
-        } else {
-            println("quick connect is off on the test server")
-        }
+        assumeTrue("quick connect is off on the test server", data.accounts.isQuickConnectEnabled(server).ok("enabled"))
+        val first = data.accounts.quickConnect(server).first()
+        assertTrue(first is QuickConnectState.Waiting && first.code.length == 6, "first state: ${first::class.simpleName}")
     }
 
     private val shieldLikeCapabilities = PlayerCapabilities(

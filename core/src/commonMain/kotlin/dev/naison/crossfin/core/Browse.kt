@@ -11,13 +11,14 @@ interface HomeRepository {
 
     /**
      * Latest added items of a library. In a show library one entry per show, whose kind is Episode, Season
-     * or Series depending on what was added.
+     * or Series depending on what was added. Episode and Season entries carry their show's poster as
+     * [Item.primaryImage] (a season keeps its own poster when it has one).
      */
     suspend fun latest(libraryId: String): Outcome<List<Item>>
 }
 
 interface LibraryRepository {
-    /** Films and shows of a library, sorted by name. */
+    /** Films and shows of a library, sorted by [Item.sortName], which the server fills here. */
     suspend fun items(libraryId: String, startIndex: Int, limit: Int): Outcome<Page<Item>>
 
     /** Position in [items] of the first item whose name starts with [letter] (A to Z). '#' gives 0. */
@@ -32,6 +33,6 @@ interface SearchRepository {
 }
 
 interface ImageUrls {
-    /** URL of [image] no larger than the given size in pixels. Needs no authentication. */
-    fun url(image: Image, maxWidth: Int, maxHeight: Int): String
+    /** URL of [image] no larger than the given size in pixels. Needs no authentication. Null when nobody is signed in. */
+    fun url(image: Image, maxWidth: Int, maxHeight: Int): String?
 }

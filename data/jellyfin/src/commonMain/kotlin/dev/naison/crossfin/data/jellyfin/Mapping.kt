@@ -67,6 +67,9 @@ private fun BaseItemDto.ownImage(type: SdkImageType, coreType: ImageType): Image
 
 internal fun BaseItemDto.primaryImage(): Image? = ownImage(SdkImageType.PRIMARY, ImageType.Primary)
 
+internal fun BaseItemDto.seriesPoster(): Image? =
+    seriesId?.let { id -> seriesPrimaryImageTag?.let { Image(id.toString(), ImageType.Primary, it) } }
+
 internal fun BaseItemDto.thumbImage(): Image? = ownImage(SdkImageType.THUMB, ImageType.Thumb)
     ?: parentThumbItemId?.let { id -> parentThumbImageTag?.let { Image(id.toString(), ImageType.Thumb, it) } }
 
@@ -80,6 +83,7 @@ internal fun BaseItemDto.toItem() = Item(
     id = id.toString(),
     kind = type.toItemKind(),
     name = name.orEmpty(),
+    sortName = sortName ?: name.orEmpty(),
     year = productionYear,
     runtime = runTimeTicks?.ticksToDuration(),
     seriesId = seriesId?.toString(),
@@ -87,7 +91,7 @@ internal fun BaseItemDto.toItem() = Item(
     seasonNumber = if (type == BaseItemKind.EPISODE) parentIndexNumber else if (type == BaseItemKind.SEASON) indexNumber else null,
     episodeNumber = if (type == BaseItemKind.EPISODE) indexNumber else null,
     watch = userData.toWatchState(),
-    primaryImage = primaryImage(),
+    primaryImage = primaryImage() ?: seriesPoster().takeIf { type == BaseItemKind.SEASON },
     thumbImage = thumbImage(),
     backdropImage = backdropImage(),
 )
@@ -102,6 +106,7 @@ internal fun BaseItemDto.toSeason() = Season(
 internal fun BaseItemDto.toEpisode() = Episode(
     id = id.toString(),
     name = name.orEmpty(),
+    seasonId = seasonId?.toString(),
     seasonNumber = parentIndexNumber,
     number = indexNumber,
     runtime = runTimeTicks?.ticksToDuration(),

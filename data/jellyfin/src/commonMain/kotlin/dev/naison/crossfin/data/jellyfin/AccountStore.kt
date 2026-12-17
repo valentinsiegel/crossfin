@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
@@ -70,8 +71,12 @@ internal class AccountStore(private val store: DataStore<Preferences>) {
         }
     }
 
-    private fun Preferences.accounts(): List<StoredAccount> =
+    // Unreadable saved accounts count as none: the user signs in again.
+    private fun Preferences.accounts(): List<StoredAccount> = try {
         this[accountsKey]?.let { Json.decodeFromString<List<StoredAccount>>(it) }.orEmpty()
+    } catch (e: SerializationException) {
+        emptyList()
+    }
 
     private fun StoredAccount.key() = "$serverId/$userId"
 }

@@ -19,6 +19,7 @@ data class Season(val id: String, val name: String, val number: Int?, val watch:
 data class Episode(
     val id: String,
     val name: String,
+    val seasonId: String?,
     val seasonNumber: Int?,
     val number: Int?,
     val runtime: Duration?,
@@ -42,8 +43,9 @@ data class Show(
     val seasons: List<Season>,
     val cast: List<Credit>,
     /**
-     * The episode the screen opens on: the one in progress, else the first not watched after the last watched,
-     * else the first episode when the show was never watched. Null when every episode is watched.
+     * The episode the screen opens on (handover NavBack, HandNew4): the episode in progress (the most recently
+     * played one if several), else the first not watched after the last one watched, else season 1 episode 1
+     * (never watched or all watched; the first episode when there is no season 1). Null when the show has no episode.
      */
     val startEpisode: Episode?,
 )

@@ -79,8 +79,8 @@ internal class JellyfinPlayback(private val connection: Connection) : PlaybackRe
             Outcome.Success(
                 PlaybackPlan(
                     itemId = itemId,
-                    mediaSourceId = checkNotNull(source.id),
-                    playSessionId = checkNotNull(info.playSessionId),
+                    mediaSourceId = source.id ?: unusable("no media source id"),
+                    playSessionId = info.playSessionId ?: unusable("no play session id"),
                     url = url,
                     isTranscoded = !source.supportsDirectPlay,
                     container = if (source.supportsDirectPlay) source.container else source.transcodingContainer,
@@ -148,11 +148,6 @@ internal class JellyfinPlayback(private val connection: Connection) : PlaybackRe
                 failed = false,
             ),
         )
-        Unit
-    }
-
-    override suspend fun ping(plan: PlaybackPlan) = connection.withUser {
-        api.sessionApi.pingPlaybackSession(plan.playSessionId)
         Unit
     }
 

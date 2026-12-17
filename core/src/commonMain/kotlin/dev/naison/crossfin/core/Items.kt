@@ -23,6 +23,8 @@ data class Item(
     val id: String,
     val kind: ItemKind,
     val name: String,
+    /** The name the server sorts by, such as "matrix" for "The Matrix". Equals [name] when the server sent none. */
+    val sortName: String,
     val year: Int?,
     val runtime: Duration?,
     val seriesId: String?,
@@ -30,6 +32,7 @@ data class Item(
     val seasonNumber: Int?,
     val episodeNumber: Int?,
     val watch: WatchState,
+    /** The item's own poster; a season without one falls back to its show's. See also [HomeRepository.latest]. */
     val primaryImage: Image?,
     /** The item's own thumb, else its show's. */
     val thumbImage: Image?,

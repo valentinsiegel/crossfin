@@ -11,6 +11,7 @@ import dev.naison.crossfin.core.User
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
@@ -32,24 +33,29 @@ internal class JellyfinAccounts(
 
     override val currentAccount: StateFlow<Account?> = connection.account
 
-    override val savedAccounts: Flow<List<Account>> = store.accounts.map { list -> list.map { it.toAccount() } }
+    override val savedAccounts: Flow<List<Account>> = store.accounts
+        .map { list -> list.map { it.toAccount() } }
+        .catch { emit(emptyList()) }
 
+    // The SDK opens its UDP socket outside any try: a failure ends the search with what was found.
     override fun findServers(): Flow<Server> = jellyfin.discovery.discoverLocalServers()
         .map { Server(id = it.id, name = it.name, address = it.address) }
+        .catch { }
 
     override suspend fun connect(address: String): ConnectResult {
         val candidates = jellyfin.discovery.getAddressCandidates(address.trim()).toList()
         // Results keep the order of the candidates; the SDK recommends the first GREAT, else the first GOOD.
-        val results = jellyfin.discovery.getRecommendedServers(candidates)
-        val best = results.firstOrNull { it.score == RecommendedServerInfoScore.GREAT }
-            ?: results.firstOrNull { it.score == RecommendedServerInfoScore.GOOD }
-        val info = best?.systemInfo?.getOrNull()
-        val id = info?.id
-        return if (best == null || id == null) {
-            ConnectResult.NotFound(candidates)
-        } else {
-            ConnectResult.Found(Server(id = id, name = info.serverName.orEmpty(), address = best.address))
+        val found = call {
+            val results = jellyfin.discovery.getRecommendedServers(candidates)
+            val best = results.firstOrNull { it.score == RecommendedServerInfoScore.GREAT }
+                ?: results.firstOrNull { it.score == RecommendedServerInfoScore.GOOD }
+            val info = best?.systemInfo?.getOrNull()
+            val id = info?.id
+            if (best == null || id == null) null
+            else Server(id = id, name = info.serverName.orEmpty(), address = best.address)
         }
+        return (found as? Outcome.Success)?.value?.let { ConnectResult.Found(it) }
+            ?: ConnectResult.NotFound(candidates)
     }
 
     override suspend fun publicUsers(server: Server): Outcome<List<User>> = call {
@@ -68,7 +74,10 @@ internal class JellyfinAccounts(
     }
 
     override fun quickConnect(server: Server): Flow<QuickConnectState> = flow {
-        val api = connection.api(server.address).authenticationApi
+        val api = when (val client = call { connection.api(server.address).authenticationApi }) {
+            is Outcome.Success -> client.value
+            is Outcome.Failure -> return@flow emit(QuickConnectState.Failed(null, client.error))
+        }
         var request = when (val started = call { api.initiateQuickConnect().content }) {
             is Outcome.Success -> started.value
             is Outcome.Failure -> return@flow emit(QuickConnectState.Failed(null, started.error))
@@ -94,11 +103,13 @@ internal class JellyfinAccounts(
         }
     }
 
-    override suspend fun lastAccount(): Account? = store.last()?.toAccount()
+    override suspend fun lastAccount(): Account? = (call { store.last() } as? Outcome.Success)?.value?.toAccount()
 
     override suspend fun open(account: Account): Outcome<Unit> {
-        val stored = store.accounts.first().firstOrNull { it.isSameAs(account) }
-            ?: return Outcome.Failure(DataError.Unauthorized)
+        val stored = when (val read = call { store.accounts.first().firstOrNull { it.isSameAs(account) } }) {
+            is Outcome.Success -> read.value ?: return Outcome.Failure(DataError.Unauthorized)
+            is Outcome.Failure -> return read
+        }
         return call {
             connection.api(stored.address, stored.token).userApi.getCurrentUser()
             connection.signIn(stored)
@@ -111,20 +122,21 @@ internal class JellyfinAccounts(
         val ended = call { current.api.sessionApi.reportSessionEnded() }
         // 401: the server had already ended this sign in.
         if (ended is Outcome.Failure && ended.error != DataError.Unauthorized) return ended
-        store.remove(current.account)
-        connection.signOut()
-        return Outcome.Success(Unit)
+        return call {
+            store.remove(current.account)
+            connection.signOut()
+        }
     }
 
     private suspend fun save(server: Server, result: AuthenticationResult): Account {
-        val user = checkNotNull(result.user)
+        val user = result.user ?: unusable("no user")
         val stored = StoredAccount(
             serverId = server.id,
             serverName = server.name,
             address = server.address,
             userId = user.id.toString(),
             userName = user.name.orEmpty(),
-            token = checkNotNull(result.accessToken),
+            token = result.accessToken ?: unusable("no token"),
         )
         store.save(stored)
         connection.signIn(stored)

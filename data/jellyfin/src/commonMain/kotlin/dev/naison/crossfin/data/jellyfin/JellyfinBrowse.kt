@@ -1,5 +1,6 @@
 package dev.naison.crossfin.data.jellyfin
 
+import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.HomeRepository
 import dev.naison.crossfin.core.Image
 import dev.naison.crossfin.core.ImageType
@@ -20,6 +21,7 @@ import org.jellyfin.sdk.api.client.extensions.userViewApi
 import org.jellyfin.sdk.model.api.BaseItemDtoQueryResult
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.CollectionType
+import org.jellyfin.sdk.model.api.ItemFields
 import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.MediaType
 import org.jellyfin.sdk.model.api.SortOrder
@@ -62,7 +64,12 @@ internal class JellyfinHome(private val connection: Connection) : HomeRepository
 
     override suspend fun latest(libraryId: String): Outcome<List<Item>> = connection.withUser {
         api.libraryApi.getLatestMedia(userId = userId, parentId = libraryId.toUUID(), enableUserData = true)
-            .content.map { it.toItem() }
+            .content.map { dto ->
+                // The row shows posters; an episode's own primary image is a still.
+                val item = dto.toItem()
+                if (dto.type == BaseItemKind.EPISODE) item.copy(primaryImage = dto.seriesPoster() ?: item.primaryImage)
+                else item
+            }
     }
 }
 
@@ -80,6 +87,7 @@ internal class JellyfinLibrary(private val connection: Connection) : LibraryRepo
                 sortOrder = listOf(SortOrder.ASCENDING),
                 startIndex = startIndex,
                 limit = limit,
+                fields = listOf(ItemFields.SORT_NAME),
                 enableUserData = true,
                 enableTotalRecordCount = true,
             ).content.toPage()
@@ -87,7 +95,7 @@ internal class JellyfinLibrary(private val connection: Connection) : LibraryRepo
 
     override suspend fun indexOfLetter(libraryId: String, letter: Char): Outcome<Int> {
         if (letter == '#') return Outcome.Success(0)
-        require(letter in 'A'..'Z') { "letter must be # or A to Z" }
+        if (letter !in 'A'..'Z') return Outcome.Failure(DataError.Unexpected)
         return connection.withUser {
             // Number of items whose sort name is before the letter = index of the first item at that letter.
             api.libraryApi.getItems(
@@ -131,9 +139,9 @@ internal class JellyfinSearch(private val connection: Connection) : SearchReposi
 internal class JellyfinImages(private val connection: Connection) : ImageUrls {
     // Item image GET endpoints carry no [Authorize] attribute on server 12.4 (ImageController), so the URL
     // holds no token.
-    override fun url(image: Image, maxWidth: Int, maxHeight: Int): String {
-        val api = checkNotNull(connection.current.value) { "No signed in account" }.api
-        return api.imageApi.getItemImageUrl(
+    override fun url(image: Image, maxWidth: Int, maxHeight: Int): String? {
+        val api = connection.current.value?.api ?: return null
+        return runCatching { api.imageApi.getItemImageUrl(
             itemId = image.itemId.toUUID(),
             imageType = when (image.type) {
                 ImageType.Primary -> SdkImageType.PRIMARY
@@ -143,6 +151,6 @@ internal class JellyfinImages(private val connection: Connection) : ImageUrls {
             maxWidth = maxWidth,
             maxHeight = maxHeight,
             tag = image.tag,
-        )
+        ) }.getOrNull()
     }
 }

@@ -1,6 +1,8 @@
 package dev.naison.crossfin.data.jellyfin
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.HdrFormat
 import dev.naison.crossfin.core.PlayerCapabilities
@@ -24,6 +26,10 @@ import kotlin.test.assertNull
 import kotlin.time.Duration.Companion.seconds
 
 class MappingTest {
+    init {
+        useAndroidLog()
+    }
+
     @Test
     fun ticks() {
         assertEquals(90.seconds, 900_000_000L.ticksToDuration())
@@ -36,6 +42,8 @@ class MappingTest {
         assertEquals(DataError.Forbidden, InvalidStatusException(403).toDataError())
         assertEquals(DataError.NotFound, InvalidStatusException(404).toDataError())
         assertEquals(DataError.Unexpected, InvalidStatusException(500).toDataError())
+        assertEquals(DataError.Unreachable, InvalidStatusException(502).toDataError())
+        assertEquals(DataError.Unreachable, InvalidStatusException(504).toDataError())
         assertEquals(DataError.Unexpected, InvalidContentException().toDataError())
         assertEquals(DataError.Unreachable, TimeoutException().toDataError())
         assertEquals(DataError.Unreachable, SecureConnectionException().toDataError())
@@ -125,6 +133,14 @@ class MappingTest {
         store.remove(a)
         assertEquals(listOf(b), store.accounts.first())
         assertNull(store.last())
+    }
+
+    @Test
+    fun unreadableAccountsCountAsNone() = runBlocking {
+        val file = Files.createTempDirectory("store").resolve("test.preferences_pb").toFile()
+        val prefs = PreferenceDataStoreFactory.create { file }
+        prefs.edit { it[stringPreferencesKey("accounts")] = "not json" }
+        assertEquals(emptyList(), AccountStore(prefs).accounts.first())
     }
 
     private fun subtitle(method: SubtitleDeliveryMethod, url: String?) = MediaStream(

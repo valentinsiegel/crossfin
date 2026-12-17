@@ -59,8 +59,19 @@ internal class JellyfinDetails(private val connection: Connection) : DetailsRepo
             fields = episodeFields,
             enableUserData = true,
         ).content.items.firstOrNull()
-        return next?.toEpisode()
+        // Never watched gives the first episode above; all watched gives nothing: season 1 episode 1.
+        val first = next ?: firstEpisode(seriesId, season = 1) ?: firstEpisode(seriesId, season = null)
+        return first?.toEpisode()
     }
+
+    private suspend fun Connection.Signed.firstEpisode(seriesId: UUID, season: Int?) = api.showApi.getEpisodes(
+        seriesId = seriesId,
+        userId = userId,
+        season = season,
+        limit = 1,
+        fields = episodeFields,
+        enableUserData = true,
+    ).content.items.firstOrNull()
 
     override suspend fun episodes(showId: String, seasonId: String): Outcome<List<Episode>> = connection.withUser {
         api.showApi.getEpisodes(

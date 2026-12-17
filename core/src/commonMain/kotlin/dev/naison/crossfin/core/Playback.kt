@@ -63,12 +63,18 @@ data class SubtitleTrack(
     val serverLabel: String?,
 )
 
+/**
+ * What to play. Direct play ([isTranscoded] false): [url] is the file itself and the player seeks to the start
+ * position. Transcoded: the server starts the stream at that position. To change the audio track, or to show a
+ * [SubtitleDelivery.BurnedIn] subtitle, on a transcoded plan: send [PlaybackRepository.reportStop] for this plan,
+ * then call [PlaybackRepository.prepare] again.
+ */
 data class PlaybackPlan(
     val itemId: String,
     val mediaSourceId: String,
     val playSessionId: String,
     val url: String,
-    /** True when the server transcodes; the URL is then an HLS playlist. */
+    /** True when the server remuxes or transcodes; the URL is then an HLS playlist. */
     val isTranscoded: Boolean,
     val container: String?,
     val duration: Duration?,
@@ -79,7 +85,10 @@ data class PlaybackPlan(
 )
 
 interface PlaybackRepository {
-    /** [subtitleIndex] null means no subtitles. Null [audioIndex] lets the server choose. */
+    /**
+     * [subtitleIndex] null means no subtitles. Null [audioIndex] lets the server choose. On direct play the
+     * player seeks to [start] itself; see [PlaybackPlan].
+     */
     suspend fun prepare(
         itemId: String,
         start: Duration,
@@ -90,10 +99,11 @@ interface PlaybackRepository {
 
     suspend fun reportStart(plan: PlaybackPlan, position: Duration, paused: Boolean): Outcome<Unit>
 
+    /**
+     * Report while playing and also while paused: each report keeps a transcode alive, and the server stops a
+     * transcode after 60 s without one (TranscodeManager, server 12.4).
+     */
     suspend fun reportProgress(plan: PlaybackPlan, position: Duration, paused: Boolean): Outcome<Unit>
 
     suspend fun reportStop(plan: PlaybackPlan, position: Duration): Outcome<Unit>
-
-    /** The server stops a transcode after 60 s with neither a progress report nor a ping. */
-    suspend fun ping(plan: PlaybackPlan): Outcome<Unit>
 }
