@@ -17,7 +17,16 @@ interface HomeRepository {
      * [Item.primaryImage] (a season keeps its own poster when it has one).
      */
     suspend fun latest(libraryId: String): Outcome<List<Item>>
+
+    /**
+     * The Home carousel: for each of [libraries], in that order, its film or show with the most recent release
+     * date. A library without any gives no slide. "Play" on a show slide plays [Show.startEpisode].
+     */
+    suspend fun featured(libraries: List<Library>): Outcome<List<FeaturedTitle>>
 }
+
+/** A carousel slide: the card fields plus what the hero adds. The picture is [Item.backdropImage]. */
+data class FeaturedTitle(val item: Item, val overview: String?, val genres: List<String>)
 
 interface LibraryRepository {
     /** Films and shows of a library, sorted by [Item.sortName], which the server fills here. */

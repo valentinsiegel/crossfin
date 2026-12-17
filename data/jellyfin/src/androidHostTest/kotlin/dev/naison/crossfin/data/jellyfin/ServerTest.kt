@@ -2,6 +2,12 @@ package dev.naison.crossfin.data.jellyfin
 
 import dev.naison.crossfin.core.ConnectResult
 import dev.naison.crossfin.core.ItemKind
+import dev.naison.crossfin.core.Library
+import org.jellyfin.sdk.api.client.extensions.libraryApi
+import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.api.ItemSortBy
+import org.jellyfin.sdk.model.api.SortOrder
+import org.jellyfin.sdk.model.serializer.toUUID
 import dev.naison.crossfin.core.LibraryKind
 import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.core.PlayerCapabilities
@@ -77,6 +83,8 @@ class ServerTest {
             println("latest in a ${library.kind} library: ${latest.groupingBy { it.kind }.eachCount()}, posters ${latest.count { it.primaryImage != null }}/${latest.size}")
         }
 
+        checkFeatured(data, libraries)
+
         for (kind in SearchKind.entries) {
             val results = data.search.search("the", kind, limit = 10).ok("search $kind")
             println("search $kind: ${results.items.size} items, total ${results.totalCount}")
@@ -118,6 +126,43 @@ class ServerTest {
         assumeTrue("no cast", personId != null)
         val person = data.details.person(personId!!).ok("person")
         println("person: ${person.films.size} films, ${person.shows.size} shows, ${person.episodes.size} episodes, birth date ${person.birthDate != null}")
+    }
+
+    /** Each slide is of its library's kind and has the most recent release date of a page sorted the same way. */
+    private suspend fun checkFeatured(data: JellyfinData, libraries: List<Library>) {
+        val featured = data.home.featured(libraries).ok("featured")
+        println("featured: ${featured.size} slides for ${libraries.size} libraries, kinds ${featured.map { it.item.kind }}, with overview ${featured.count { it.overview != null }}, with backdrop ${featured.count { it.item.backdropImage != null }}")
+        val signed = checkNotNull(data.connection.current.value)
+        val now = java.time.LocalDateTime.now()
+        for (library in libraries) {
+            val page = signed.api.libraryApi.getItems(
+                userId = signed.userId,
+                parentId = library.id.toUUID(),
+                recursive = true,
+                includeItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES),
+                sortBy = listOf(ItemSortBy.PREMIERE_DATE),
+                sortOrder = listOf(SortOrder.DESCENDING),
+                limit = 50,
+            ).content.items
+            val slide = featured.firstOrNull { slide -> page.any { it.id.toString() == slide.item.id } }
+            if (page.isEmpty()) continue
+            assertTrue(slide != null, "a ${library.kind} library has no slide")
+            val expectedKind = when (library.kind) {
+                LibraryKind.Movies -> setOf(ItemKind.Movie)
+                LibraryKind.Shows -> setOf(ItemKind.Series)
+                LibraryKind.Mixed -> setOf(ItemKind.Movie, ItemKind.Series)
+            }
+            assertTrue(slide.item.kind in expectedKind)
+            // The server's key (12.4 OrderMapper): the release date, else 1 January of the production year.
+            val keys = page.map { it.premiereDate ?: it.productionYear?.let { year -> java.time.LocalDateTime.of(year, 1, 1, 0, 0) } }
+            val dated = keys.filterNotNull()
+            // Undated items never come before dated ones, keys go down, and the slide holds the maximum.
+            assertEquals(dated, keys.take(dated.size))
+            assertEquals(dated.map { it.toLocalDate() }.sortedDescending(), dated.map { it.toLocalDate() })
+            assertEquals(dated.firstOrNull()?.toLocalDate(), keys[page.indexOfFirst { it.id.toString() == slide.item.id }]?.toLocalDate())
+            val yearOnly = page.count { it.premiereDate == null && it.productionYear != null }
+            println("a ${library.kind} library: page ${page.size}, year only $yearOnly, undated ${page.size - dated.size}, in the future ${dated.count { it > now }}")
+        }
     }
 
     /** The item just before the index of M sorts before "m", the item at it sorts at or after "m". */

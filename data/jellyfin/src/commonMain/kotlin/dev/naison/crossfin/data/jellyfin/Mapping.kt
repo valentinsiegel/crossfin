@@ -4,6 +4,7 @@ import dev.naison.crossfin.core.Credit
 import dev.naison.crossfin.core.CreditType
 import dev.naison.crossfin.core.Date
 import dev.naison.crossfin.core.Episode
+import dev.naison.crossfin.core.FeaturedTitle
 import dev.naison.crossfin.core.HdrFormat
 import dev.naison.crossfin.core.Image
 import dev.naison.crossfin.core.ImageType
@@ -95,6 +96,8 @@ internal fun BaseItemDto.toItem() = Item(
     thumbImage = thumbImage(),
     backdropImage = backdropImage(),
 )
+
+internal fun BaseItemDto.toFeaturedTitle() = FeaturedTitle(toItem(), overview, genres.orEmpty())
 
 internal fun BaseItemDto.toSeason() = Season(
     id = id.toString(),

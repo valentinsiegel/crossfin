@@ -13,7 +13,7 @@ import org.jellyfin.sdk.Jellyfin
 
 /** The `:core` repositories backed by a Jellyfin server. Create one per app. */
 class JellyfinData internal constructor(jellyfin: Jellyfin, store: DataStore<Preferences>, deviceName: String) {
-    private val connection = Connection(jellyfin, AccountStore(store), deviceName)
+    internal val connection = Connection(jellyfin, AccountStore(store), deviceName)
 
     val accounts: AccountRepository = JellyfinAccounts(jellyfin, connection)
     val home: HomeRepository = JellyfinHome(connection)

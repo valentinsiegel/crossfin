@@ -5,6 +5,11 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.HdrFormat
+import dev.naison.crossfin.core.Image
+import dev.naison.crossfin.core.ImageType
+import dev.naison.crossfin.core.ItemKind
+import org.jellyfin.sdk.model.api.BaseItemDto
+import org.jellyfin.sdk.model.api.BaseItemKind
 import dev.naison.crossfin.core.PlayerCapabilities
 import dev.naison.crossfin.core.SubtitleDelivery
 import kotlinx.coroutines.flow.first
@@ -64,6 +69,27 @@ class MappingTest {
             ),
             candidates.toList(),
         )
+    }
+
+    @Test
+    fun featuredTitle() {
+        val id = java.util.UUID.fromString("00000000-0000-0000-0000-000000000001")
+        val title = BaseItemDto(
+            id = id,
+            type = BaseItemKind.MOVIE,
+            name = "Film",
+            productionYear = 2026,
+            runTimeTicks = 600_000_000L,
+            overview = "Summary",
+            genres = listOf("Adventure", "Drama"),
+            backdropImageTags = listOf("tag"),
+        ).toFeaturedTitle()
+        assertEquals(ItemKind.Movie, title.item.kind)
+        assertEquals(2026, title.item.year)
+        assertEquals(60.seconds, title.item.runtime)
+        assertEquals("Summary", title.overview)
+        assertEquals(listOf("Adventure", "Drama"), title.genres)
+        assertEquals(Image(id.toString(), ImageType.Backdrop, "tag"), title.item.backdropImage)
     }
 
     @Test

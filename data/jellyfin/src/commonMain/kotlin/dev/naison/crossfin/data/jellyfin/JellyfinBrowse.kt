@@ -1,6 +1,7 @@
 package dev.naison.crossfin.data.jellyfin
 
 import dev.naison.crossfin.core.DataError
+import dev.naison.crossfin.core.FeaturedTitle
 import dev.naison.crossfin.core.HomeRepository
 import dev.naison.crossfin.core.Image
 import dev.naison.crossfin.core.ImageType
@@ -18,6 +19,7 @@ import org.jellyfin.sdk.api.client.extensions.libraryApi
 import org.jellyfin.sdk.api.client.extensions.personApi
 import org.jellyfin.sdk.api.client.extensions.showApi
 import org.jellyfin.sdk.api.client.extensions.userViewApi
+import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemDtoQueryResult
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.CollectionType
@@ -61,6 +63,25 @@ internal suspend fun Connection.Signed.recentlyPlayedEpisodes(parentId: UUID?, l
         enableTotalRecordCount = false,
     ).content.items.map { it.toItem() }
 
+/** The library's film or show with the most recent release date (premiere date). */
+internal suspend fun Connection.Signed.newestRelease(library: Library): BaseItemDto? =
+    api.libraryApi.getItems(
+        userId = userId,
+        parentId = library.id.toUUID(),
+        recursive = true,
+        includeItemTypes = when (library.kind) {
+            LibraryKind.Movies -> listOf(BaseItemKind.MOVIE)
+            LibraryKind.Shows -> listOf(BaseItemKind.SERIES)
+            LibraryKind.Mixed -> libraryItemTypes
+        },
+        sortBy = listOf(ItemSortBy.PREMIERE_DATE),
+        sortOrder = listOf(SortOrder.DESCENDING),
+        limit = 1,
+        fields = listOf(ItemFields.OVERVIEW, ItemFields.GENRES),
+        enableUserData = true,
+        enableTotalRecordCount = false,
+    ).content.items.firstOrNull()
+
 internal fun BaseItemDtoQueryResult.toPage() = Page(items.map { it.toItem() }, startIndex, totalRecordCount)
 
 internal class JellyfinHome(private val connection: Connection) : HomeRepository {
@@ -87,6 +108,12 @@ internal class JellyfinHome(private val connection: Connection) : HomeRepository
             nextUp = nextUp(seriesId = null, fields = emptyList()).map { it.toItem() },
             played = recentlyPlayedEpisodes(parentId = null, limit = RECENTLY_PLAYED_WINDOW),
         )
+    }
+
+    override suspend fun featured(libraries: List<Library>): Outcome<List<FeaturedTitle>> = connection.withUser {
+        libraries.mapNotNull { library ->
+            newestRelease(library)?.toFeaturedTitle()
+        }
     }
 
     override suspend fun latest(libraryId: String): Outcome<List<Item>> = connection.withUser {
