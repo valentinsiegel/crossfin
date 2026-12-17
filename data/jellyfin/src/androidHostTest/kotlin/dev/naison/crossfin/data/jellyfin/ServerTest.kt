@@ -81,6 +81,12 @@ class ServerTest {
         libraries.forEach { library ->
             val latest = data.home.latest(library.id).ok("latest")
             println("latest in a ${library.kind} library: ${latest.groupingBy { it.kind }.eachCount()}, posters ${latest.count { it.primaryImage != null }}/${latest.size}")
+            // Episode and Season entries are drawn as their show, with its count of episodes left.
+            val drawnAsShow = latest.filter { it.kind == ItemKind.Episode || it.kind == ItemKind.Season }
+            if (drawnAsShow.isNotEmpty()) {
+                println("  as show: ${drawnAsShow.size}, with episodes left ${drawnAsShow.count { it.watch.unplayedCount != null }}")
+                assertTrue(drawnAsShow.all { it.watch.unplayedCount != null })
+            }
         }
 
         checkFeatured(data, libraries)

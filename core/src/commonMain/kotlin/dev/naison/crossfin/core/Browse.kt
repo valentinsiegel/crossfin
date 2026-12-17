@@ -13,8 +13,9 @@ interface HomeRepository {
 
     /**
      * Latest added items of a library. In a show library one entry per show, whose kind is Episode, Season
-     * or Series depending on what was added. Episode and Season entries carry their show's poster as
-     * [Item.primaryImage] (a season keeps its own poster when it has one).
+     * or Series depending on what was added. Episode and Season entries are drawn as their show: they carry
+     * their show's poster as [Item.primaryImage] (a season keeps its own poster when it has one) and their
+     * show's [Item.watch] (episodes left in [WatchState.unplayedCount], all watched in [WatchState.played]).
      */
     suspend fun latest(libraryId: String): Outcome<List<Item>>
 

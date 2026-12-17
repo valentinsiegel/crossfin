@@ -75,3 +75,26 @@ class ContinueWatchingTest {
         assertEquals(listOf("film", "c2"), result.map { it.id })
     }
 }
+
+class LatestWatchTest {
+    private fun item(id: String, kind: ItemKind, show: String?) = Item(
+        id = id, kind = kind, name = id, sortName = id, year = null, runtime = null, seriesId = show, seriesName = show,
+        seasonNumber = null, episodeNumber = null,
+        watch = WatchState(played = false, position = Duration.ZERO, unplayedCount = null, lastPlayed = null),
+        primaryImage = null, thumbImage = null, backdropImage = null,
+    )
+
+    @Test
+    fun episodeAndSeasonEntriesTakeTheirShowsWatchState() {
+        val showA = WatchState(played = false, position = Duration.ZERO, unplayedCount = 6, lastPlayed = null)
+        val showB = WatchState(played = true, position = Duration.ZERO, unplayedCount = 0, lastPlayed = null)
+        val latest = listOf(
+            item("ep", ItemKind.Episode, "A"),
+            item("season", ItemKind.Season, "B"),
+            item("series", ItemKind.Series, null),
+            item("film", ItemKind.Movie, null),
+        )
+        val result = withShowWatch(latest, mapOf("A" to showA, "B" to showB))
+        assertEquals(listOf(showA, showB, latest[2].watch, latest[3].watch), result.map { it.watch })
+    }
+}

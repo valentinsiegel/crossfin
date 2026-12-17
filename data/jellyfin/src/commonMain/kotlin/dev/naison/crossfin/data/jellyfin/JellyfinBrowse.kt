@@ -7,6 +7,8 @@ import dev.naison.crossfin.core.Image
 import dev.naison.crossfin.core.ImageType
 import dev.naison.crossfin.core.ImageUrls
 import dev.naison.crossfin.core.Item
+import dev.naison.crossfin.core.ItemKind
+import dev.naison.crossfin.core.WatchState
 import dev.naison.crossfin.core.Library
 import dev.naison.crossfin.core.LibraryKind
 import dev.naison.crossfin.core.LibraryRepository
@@ -117,14 +119,31 @@ internal class JellyfinHome(private val connection: Connection) : HomeRepository
     }
 
     override suspend fun latest(libraryId: String): Outcome<List<Item>> = connection.withUser {
-        api.libraryApi.getLatestMedia(userId = userId, parentId = libraryId.toUUID(), enableUserData = true)
+        val latest = api.libraryApi.getLatestMedia(userId = userId, parentId = libraryId.toUUID(), enableUserData = true)
             .content.map { dto ->
                 // The row shows posters; an episode's own primary image is a still.
                 val item = dto.toItem()
                 if (dto.type == BaseItemKind.EPISODE) item.copy(primaryImage = dto.seriesPoster() ?: item.primaryImage)
                 else item
             }
+        val showIds = latest.filter { it.kind == ItemKind.Episode || it.kind == ItemKind.Season }
+            .mapNotNull { it.seriesId }
+            .distinct()
+        val shows = if (showIds.isEmpty()) emptyMap() else api.libraryApi.getItems(
+            userId = userId,
+            ids = showIds.map { it.toUUID() },
+            enableUserData = true,
+            enableImages = false,
+            enableTotalRecordCount = false,
+        ).content.items.associate { it.id.toString() to it.userData.toWatchState() }
+        withShowWatch(latest, shows)
     }
+}
+
+/** Episode and Season entries drawn as their show take the show's watch state ([shows] by show id). */
+internal fun withShowWatch(latest: List<Item>, shows: Map<String, WatchState>): List<Item> = latest.map { item ->
+    val show = shows[item.seriesId]
+    if ((item.kind == ItemKind.Episode || item.kind == ItemKind.Season) && show != null) item.copy(watch = show) else item
 }
 
 private val libraryItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES)
