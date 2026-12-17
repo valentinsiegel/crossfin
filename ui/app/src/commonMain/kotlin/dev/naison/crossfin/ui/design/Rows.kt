@@ -16,7 +16,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.focus.focusRestorer
 
 /** Left and right margin of the screens: 96 px. */
@@ -31,13 +35,26 @@ val FocusRoom = 60.bp
  */
 @Composable
 fun RowTitle(title: String, modifier: Modifier = Modifier, count: Int? = null, small: Boolean = false) {
+    val style = if (small) Type.RowTitleSmall else Type.RowTitle
+    // The boards write "Films <span margin-left 8px>8</span>": a space of the title's font, then 8 px.
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val space = remember(measurer, style, density) {
+        with(density) { (measurer.measure("a a", style).size.width - measurer.measure("aa", style).size.width).toDp() }
+    }
     Row(modifier) {
-        BasicText(title, Modifier.alignByBaseline(), style = if (small) Type.RowTitleSmall else Type.RowTitle, maxLines = 1)
+        BasicText(title, Modifier.alignByBaseline(), style = style, maxLines = 1)
         if (count != null) {
             BasicText(
                 count.toString(),
-                Modifier.padding(start = 8.bp).alignByBaseline(),
-                style = Type.RowCount.copy(color = Colors.TextSecondary),
+                Modifier.padding(start = space + 8.bp).alignByBaseline(),
+                // The count's line has the title's height, as in the boards' CSS, which makes the row
+                // a little taller than the title alone.
+                style = Type.RowCount.copy(
+                    color = Colors.TextSecondary,
+                    lineHeight = style.lineHeight,
+                    lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
+                ),
             )
         }
     }

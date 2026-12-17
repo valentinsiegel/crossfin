@@ -9,6 +9,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.Item
 import dev.naison.crossfin.core.ItemKind
+import dev.naison.crossfin.core.LetterStart
 import dev.naison.crossfin.core.LibraryRepository
 import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.core.Page
@@ -51,6 +52,16 @@ class FakeLibrary(var items: List<Item>) : LibraryRepository {
     override suspend fun indexOfLetter(libraryId: String, letter: Char): Outcome<Int> =
         if (unreachable) Outcome.Failure(DataError.Unreachable)
         else Outcome.Success(items.count { it.sortName.lowercase() < letter.lowercase() })
+
+    override suspend fun letterStarts(libraryId: String): Outcome<List<LetterStart>> =
+        if (unreachable) Outcome.Failure(DataError.Unreachable)
+        else Outcome.Success(
+            (listOf('#') + ('A'..'Z')).map { letter ->
+                val names = items.map { it.sortName.lowercase() }
+                if (letter == '#') LetterStart(letter, 0, names.any { !it.first().isLetter() })
+                else LetterStart(letter, names.count { it < letter.lowercase() }, names.any { it.startsWith(letter.lowercase()) })
+            },
+        )
 }
 
 @RunWith(RobolectricTestRunner::class)

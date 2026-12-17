@@ -23,7 +23,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.foundation.background
 import androidx.compose.ui.unit.offset
 import dev.naison.crossfin.ui.resources.Res
 import dev.naison.crossfin.ui.resources.back
@@ -37,6 +40,10 @@ import org.jetbrains.compose.resources.stringResource
  * [tabsLoading]: grey blocks in place of the tabs. [selectedTab]: the library on screen, if any.
  * [tabFocus] is attached to the selected tab, or the first one, so that a screen can put the focus there.
  * [tabModifier], [searchModifier] and [settingsModifier] are added to those elements, to follow their focus.
+ *
+ * Dark pills behind the tabs and the clock, and a dark fill on the buttons, keep them readable on a
+ * light picture (board HoLight). The tabs are centred; when there are more than fit, their strip
+ * starts [TAB_STRIP_START] from the margin and takes the room up to the buttons (HandNew6).
  */
 @Composable
 fun TopBar(
@@ -54,36 +61,52 @@ fun TopBar(
     searchModifier: Modifier = Modifier,
     settingsModifier: Modifier = Modifier,
 ) {
-    Box(
-        modifier.fillMaxWidth().padding(start = ScreenMargin, top = 54.bp, end = ScreenMargin).height(56.bp),
-    ) {
-        if (onBack != null) {
-            IconButton(Icons.Back, stringResource(Res.string.back), onBack, Modifier.align(Alignment.CenterStart))
-        }
-        when {
-            tabsLoading -> Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(8.bp)) {
-                TAB_PLACEHOLDERS.forEach { Placeholder(it.bp, 18.bp, Modifier.padding(horizontal = 26.bp, vertical = 17.bp)) }
+    Layout(
+        content = {
+            Box {
+                if (onBack != null) IconButton(Icons.Back, stringResource(Res.string.back), onBack, fill = Colors.TopBarButton)
             }
-            tabs.isNotEmpty() -> Tabs(tabs, selectedTab, onTab, tabFocus, tabModifier, Modifier.align(Alignment.Center))
-        }
-        Row(
-            Modifier.align(Alignment.CenterEnd),
-            horizontalArrangement = Arrangement.spacedBy(12.bp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (onSearch != null) IconButton(Icons.Search, stringResource(Res.string.search), onSearch, searchModifier)
-            if (onSettings != null) IconButton(Icons.Settings, stringResource(Res.string.settings), onSettings, settingsModifier)
-            if (onSearch != null || onSettings != null) Box(Modifier.width(8.bp))
-            Clock(timeFormat)
+            Box {
+                when {
+                    tabsLoading -> Row(Modifier.background(Colors.TopBarBacking, Corners.Full).padding(horizontal = 6.bp), horizontalArrangement = Arrangement.spacedBy(8.bp)) {
+                        TAB_PLACEHOLDERS.forEach { Placeholder(it.bp, 18.bp, Modifier.padding(horizontal = 26.bp, vertical = 17.bp)) }
+                    }
+                    tabs.isNotEmpty() -> Tabs(tabs, selectedTab, onTab, tabFocus, tabModifier)
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.bp), verticalAlignment = Alignment.CenterVertically) {
+                if (onSearch != null) IconButton(Icons.Search, stringResource(Res.string.search), onSearch, searchModifier, Colors.TopBarButton)
+                if (onSettings != null) IconButton(Icons.Settings, stringResource(Res.string.settings), onSettings, settingsModifier, Colors.TopBarButton)
+                if (onSearch != null || onSettings != null) Box(Modifier.width(8.bp))
+                // The clock adds 6 px on each side: 20 px in all.
+                Box(Modifier.height(56.bp).background(Colors.TopBarBacking, Corners.Full).padding(horizontal = 14.bp), contentAlignment = Alignment.Center) {
+                    Clock(timeFormat)
+                }
+            }
+        },
+        modifier = modifier.fillMaxWidth().padding(start = ScreenMargin, top = 54.bp, end = ScreenMargin).height(56.bp),
+    ) { (back, tabStrip, right), constraints ->
+        val loose = Constraints(maxWidth = constraints.maxWidth, maxHeight = constraints.maxHeight)
+        val backPlaced = back.measure(loose)
+        val rightPlaced = right.measure(loose)
+        val stripStart = TAB_STRIP_START.roundToPx()
+        val stripEnd = constraints.maxWidth - rightPlaced.width
+        val strip = tabStrip.measure(Constraints(maxWidth = (stripEnd - stripStart).coerceAtLeast(0)))
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            val centre = { height: Int -> (constraints.maxHeight - height) / 2 }
+            backPlaced.place(0, centre(backPlaced.height))
+            val x = ((constraints.maxWidth - strip.width) / 2).coerceIn(stripStart, (stripEnd - strip.width).coerceAtLeast(stripStart))
+            strip.place(x, centre(strip.height))
+            rightPlaced.place(stripEnd, centre(rightPlaced.height))
         }
     }
 }
 
 /**
- * Library tabs. When they do not fit in 1240 px they scroll with the focus, and an edge fades on the
- * side where tabs are hidden (boards HoTabsMany, HoTabsManyEnd); the strip then cuts the focus
- * glow at its edges, as drawn. When they fit, the strip reaches [GLOW_ROOM] further on each side, so
- * that it does not cut the glow (board HoTab).
+ * Library tabs on their dark pill. When they do not fit they scroll with the focus, and an edge
+ * fades, pill included, on the side where tabs are hidden (boards HoTabsMany, HoTabsManyEnd); the
+ * strip then cuts the focus glow at its edges, as drawn. When they fit, the strip reaches
+ * [GLOW_ROOM] further on each side, so that it does not cut the glow (board HoTab).
  */
 @Composable
 private fun Tabs(
@@ -92,26 +115,23 @@ private fun Tabs(
     onTab: (Int) -> Unit,
     focus: FocusRequester?,
     tabModifier: (Int) -> Modifier,
-    modifier: Modifier,
 ) {
     val scroll = rememberScrollState()
     // The scroll range does not depend on the room: the strip and its content grow by the same width.
     val room = if (scroll.maxValue > 0) 0.bp else GLOW_ROOM
     Box(
-        modifier
-            .wrapContentHeight(unbounded = true)
-            .widthIn(max = 1240.bp)
+        Modifier
             .layout { measurable, constraints ->
                 val roomPx = room.roundToPx()
-                val placeable = measurable.measure(constraints.offset(horizontal = 2 * roomPx))
-                layout(placeable.width - 2 * roomPx, placeable.height) { placeable.place(-roomPx, 0) }
+                val placeable = measurable.measure(constraints.offset(horizontal = 2 * roomPx, vertical = 2 * roomPx))
+                layout(placeable.width - 2 * roomPx, placeable.height - 2 * roomPx) { placeable.place(-roomPx, -roomPx) }
             }
             .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
             .drawWithContent {
                 drawContent()
                 val fade = size.width * TAB_FADE
-                // Only the strip's padding hidden on a side: no tab is hidden there.
-                val edge = 16.bp.toPx()
+                // Only the strip's padding and the pill's end hidden on a side: no tab is hidden there.
+                val edge = 22.bp.toPx()
                 if (scroll.value > edge) {
                     drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), 0f, fade), blendMode = BlendMode.DstIn)
                 }
@@ -120,14 +140,16 @@ private fun Tabs(
                 }
             },
     ) {
-        Row(
-            Modifier.focusRestorer().horizontalScroll(scroll).padding(horizontal = 16.bp + room, vertical = 24.bp + room),
-            horizontalArrangement = Arrangement.spacedBy(8.bp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            tabs.forEachIndexed { i, name ->
-                val focusHere = focus != null && i == (selected ?: 0)
-                Tab(name, i == selected, { onTab(i) }, tabModifier(i).then(if (focusHere) Modifier.focusRequester(focus) else Modifier))
+        Row(Modifier.focusRestorer().horizontalScroll(scroll).padding(horizontal = 16.bp + room, vertical = 24.bp + room)) {
+            Row(
+                Modifier.background(Colors.TopBarBacking, Corners.Full).padding(horizontal = 6.bp),
+                horizontalArrangement = Arrangement.spacedBy(8.bp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                tabs.forEachIndexed { i, name ->
+                    val focusHere = focus != null && i == (selected ?: 0)
+                    Tab(name, i == selected, { onTab(i) }, tabModifier(i).then(if (focusHere) Modifier.focusRequester(focus) else Modifier))
+                }
             }
         }
     }
@@ -138,6 +160,9 @@ private val TAB_PLACEHOLDERS = listOf(62, 74, 88, 118)
 
 /** Room for the focus glow of a tab (36 px blur, 5 px ring). */
 private val GLOW_ROOM = 44.bp
+
+/** Where the tab strip starts when the tabs do not fit: 340 px from the screen's edge (HandNew6). */
+private val TAB_STRIP_START = 244.bp
 
 /** Share of the tab strip that fades at a hidden edge: 9 %. */
 private const val TAB_FADE = 0.09f

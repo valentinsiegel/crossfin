@@ -87,6 +87,9 @@ open class SignInScreenshotTest {
     fun signPassFilled() = capture { Password(PasswordUiState("Alex", askUserName = false, password = "bluesky42"), focus = SIGN_IN) }
 
     @Test
+    fun signPassLong() = capture { Password(PasswordUiState("Alex", askUserName = false, password = "correct horse battery staple 2024 ok"), focus = SIGN_IN) }
+
+    @Test
     fun signPassShown() = capture {
         Password(PasswordUiState("Alex", askUserName = false, password = "bluesky42", passwordShown = true))
         MoveFocusRight()

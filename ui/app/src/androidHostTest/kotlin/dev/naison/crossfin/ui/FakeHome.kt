@@ -90,11 +90,12 @@ fun item(
     backdropImage = Image(id, ImageType.Backdrop, "t"),
 )
 
-fun featured(item: Item) = FeaturedTitle(item, "Summary", listOf("Adventure"))
+fun featured(item: Item, logo: Boolean = false) =
+    FeaturedTitle(item, "Summary", listOf("Adventure"), if (logo) Image(item.id, ImageType.Logo, "t") else null)
 
 fun show(id: String, startEpisode: Episode?) = Show(
     id = id, name = id, startYear = null, endYear = null, genres = emptyList(), officialRating = null, overview = null,
-    watch = WatchState(false, Duration.ZERO, null, null), primaryImage = null, backdropImage = null,
+    watch = WatchState(false, Duration.ZERO, null, null), primaryImage = null, backdropImage = null, logo = null,
     seasons = emptyList(), cast = emptyList(), startEpisode = startEpisode,
 )
 

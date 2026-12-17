@@ -5,7 +5,14 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.BoxScope
+import android.graphics.drawable.ColorDrawable
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import coil3.annotation.ExperimentalCoilApi
+import coil3.asImage
+import coil3.compose.AsyncImagePreviewHandler
+import coil3.compose.LocalAsyncImagePreviewHandler
+import dev.naison.crossfin.ui.design.LocalClockMinute
 import androidx.test.core.app.ActivityScenario
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.naison.crossfin.core.ItemKind
@@ -44,55 +51,91 @@ open class HomeBoardsScreenshotTest {
         Settings.System.putString(RuntimeEnvironment.getApplication().contentResolver, Settings.System.TIME_12_24, "24")
     }
 
-    @Test
+    @Test(timeout = TIMEOUT)
     fun main() = capture { Home(HomeUiState(CONTENT)) }
 
-    @Test
+    @Test(timeout = TIMEOUT)
     fun homeRows() = capture { Home(HomeUiState(CONTENT), "row:films:Resident Evil") }
 
-    @Test
+    @Test(timeout = TIMEOUT)
     fun hoHero() = capture { Home(HomeUiState(CONTENT), "play") }
 
-    @Test
+    @Test(timeout = TIMEOUT)
     fun hoNoCont() = capture { Home(HomeUiState(CONTENT.copy(continueWatching = emptyList()))) }
 
-    @Test
+    @Test(timeout = TIMEOUT)
     fun hoTab() = capture { Home(HomeUiState(CONTENT), "tab:films") }
 
-    @Test
+    @Test(timeout = TIMEOUT)
     fun shFocusSearch() = capture { Home(HomeUiState(CONTENT), "search") }
 
-    @Test
+    @Test(timeout = TIMEOUT)
     fun hoDots1() = capture { Home(HomeUiState(CONTENT, slide = 1), "dots") }
 
     /** No carousel slide: the rows start under the top bar. */
-    @Test
+    @Test(timeout = TIMEOUT)
     fun hoNoCar() = capture { Home(HomeUiState(CONTENT.copy(slides = emptyList()))) }
 
-    @Test
+    @Test(timeout = TIMEOUT)
     fun hoLoad() = capture { Home(HomeUiState()) }
 
-    @Test
+    @Test(timeout = TIMEOUT)
     fun exitAsk() = capture { Home(HomeUiState(CONTENT, askExit = true)) }
 
-    @Test
+    @Test(timeout = TIMEOUT)
     fun hoTabsMany() = capture { Home(HomeUiState(CONTENT.copy(libraries = MANY)), "tab:l0") }
 
-    @Test
+    @Test(timeout = TIMEOUT)
     fun hoTabsManyEnd() = capture { Home(HomeUiState(CONTENT.copy(libraries = MANY)), "tab:l11") }
 
     /** "Same as the TV" with the TV on 12-hour. */
-    @Test
+    @Test(timeout = TIMEOUT)
     fun hoClock12() {
         Settings.System.putString(RuntimeEnvironment.getApplication().contentResolver, Settings.System.TIME_12_24, "12")
         capture { Home(HomeUiState(CONTENT)) }
     }
 
+    @Test(timeout = TIMEOUT)
+    fun hoLogoWide() = capture { Home(oneSlide(slide(HUNGER_GAMES, 157, "Science Fiction", HUNGER_GAMES_TEXT, "logo:1440x180", 2023))) }
+
+    @Test(timeout = TIMEOUT)
+    fun hoLogoTall() = capture {
+        val summary = "Un cinéaste queer est embauché pour diriger un nouvel épisode d'une franchise Slasher de longue date."
+        Home(oneSlide(slide("Teenage Sex and Death at Camp Miasma", 112, "Comedy", summary, "logo:500x300")))
+    }
+
+    @Test(timeout = TIMEOUT)
+    fun hoNoLogo() = capture {
+        Home(oneSlide(slide("Sans soleil", 104, "Documentary", "Des lettres d'un caméraman-voyageur, Sandor Krasna, lues par une femme.", null, 1983)))
+    }
+
+    @Test(timeout = TIMEOUT)
+    fun hoNoLogoLong() = capture {
+        val summary = "En mars 1871, le peuple parisien refuse la capitulation et se révolte : la Commune de Paris est née."
+        Home(oneSlide(slide("La Commune (Paris, 1871)", 208, "War", summary, null, 2003)))
+    }
+
+    @Test(timeout = TIMEOUT)
+    fun hoNoLogoLongest() = capture { Home(oneSlide(slide(HUNGER_GAMES, 157, "Science Fiction", HUNGER_GAMES_TEXT, null, 2023))) }
+
+    /** A light picture behind the top bar. */
+    @Test(timeout = TIMEOUT)
+    fun hoLight() = capture {
+        val summary = "Jerry Lundegaard, vendeur de voitures d'occasion endetté, fait enlever sa femme pour toucher la rançon."
+        Home(oneSlide(slide("Fargo", 98, "Crime", summary, "logo:600x160", 1996, LIGHT)))
+    }
+
+    @Test(timeout = TIMEOUT)
+    fun hoTabsManyClock12() {
+        Settings.System.putString(RuntimeEnvironment.getApplication().contentResolver, Settings.System.TIME_12_24, "12")
+        capture(minute = 12 * 60 + 47) { Home(HomeUiState(CONTENT.copy(libraries = MANY)), "tab:l0") }
+    }
+
     /** The board's focused row ("Sign in automatically") is not built: focus on "Switch user". */
-    @Test
+    @Test(timeout = TIMEOUT)
     fun setAccount() = capture { SettingsScreen(SettingsUiState("Alex", "Home"), object : SettingsActions {}, {}, rememberFocusMemory("switch-user")) }
 
-    @Test
+    @Test(timeout = TIMEOUT)
     fun setSignOutAsk() = capture { SettingsScreen(SettingsUiState("Alex", "Home", askSignOut = true), object : SettingsActions {}, {}) }
 
     @get:Rule
@@ -101,11 +144,35 @@ open class HomeBoardsScreenshotTest {
     @Composable
     private fun Home(state: HomeUiState, focus: String = "") = HomeScreen(state, object : HomeActions {}, rememberFocusMemory(focus))
 
-    /** Like captureBoard, with the class in the file name, so that the French subclass has its own files. */
-    private fun capture(content: @Composable BoxScope.() -> Unit) {
+    /** Home on a board that shows one slide among three. */
+    private fun oneSlide(slide: Slide) = HomeUiState(CONTENT.copy(slides = listOf(slide) + SLIDES.drop(1)))
+
+    /**
+     * Like captureBoard, with the class in the file name, so that the French subclass has its own
+     * files. Logos load at their size, [LIGHT] as a light picture; the clock reads [minute].
+     */
+    @OptIn(ExperimentalCoilApi::class)
+    private fun capture(minute: Int = 21 * 60 + 47, content: @Composable BoxScope.() -> Unit) {
         registerActivity()
+        val pictures = AsyncImagePreviewHandler { request ->
+            val data = request.data.toString()
+            when {
+                data.startsWith("logo:") -> {
+                    val (w, h) = data.removePrefix("logo:").split("x").map { it.toInt() }
+                    android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888).apply { eraseColor(0xFFE8E8E8.toInt()) }.asImage()
+                }
+                data == LIGHT -> ColorDrawable(0xFFE9E4DA.toInt()).asImage()
+                else -> ColorDrawable(0xFF34404C.toInt()).asImage()
+            }
+        }
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
-            scenario.onActivity { it.setContent { Board(content) } }
+            scenario.onActivity {
+                it.setContent {
+                    Board {
+                        CompositionLocalProvider(LocalAsyncImagePreviewHandler provides pictures, LocalClockMinute provides minute) { content() }
+                    }
+                }
+            }
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
             scenario.onActivity { it.window.decorView.captureRoboImage("build/outputs/roborazzi/${javaClass.simpleName}.${test.methodName}.png") }
         }
@@ -123,8 +190,15 @@ open class HomeBoardsScreenshotTest {
             "Courts métrages", "Spectacles", "Classiques", "Films 4K",
         ).mapIndexed { i, name -> Library("l$i", name, LibraryKind.Movies) }
 
-        fun slide(title: String, minutes: Int, genre: String, summary: String) =
-            Slide(title, title, FilmFacts(2026, minutes.minutes, genre), summary, PICTURE, ItemKind.Movie, kotlin.time.Duration.ZERO)
+        fun slide(title: String, minutes: Int, genre: String, summary: String, logo: String? = LOGO, year: Int = 2026, image: String = PICTURE) =
+            Slide(title, title, FilmFacts(year, minutes.minutes, genre), summary, image, logo, ItemKind.Movie, kotlin.time.Duration.ZERO)
+
+        private const val HUNGER_GAMES = "Hunger Games - La ballade du serpent et de l'oiseau chanteur"
+        private const val HUNGER_GAMES_TEXT = "Le jeune Coriolanus Snow devient le mentor de Lucy Gray Baird, tribut du District 12, aux 10e Hunger Games."
+
+        /** The pictures of the logos are not in the design copy: sizes in picture px, as "logo:<width>x<height>". */
+        const val LOGO = "logo:640x150"
+        private const val LIGHT = "light"
 
         val SLIDES = listOf(
             slide("L'Odyssée", 172, "Adventure", "Après la guerre de Troie, Ulysse affronte la mer et des créatures mythiques pour regagner Ithaque."),

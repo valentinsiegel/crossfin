@@ -57,7 +57,8 @@ enum class NewBadge { Season, Series }
 
 /**
  * Film or show poster. [remaining]: episodes left to watch (shows); [watched]: check mark. Focused:
- * ring and 1.06 enlargement.
+ * ring and 1.06 enlargement. [padded]: 4 px on each side of the texts; Home and the library draw a
+ * title alone without, Search with (boards HomeRows, Library, SeResult).
  */
 @Composable
 fun PosterCard(
@@ -71,6 +72,7 @@ fun PosterCard(
     watched: Boolean = false,
     remaining: Int? = null,
     newBadge: NewBadge? = null,
+    padded: Boolean = subtitle != null,
 ) {
     var focused by remember { mutableStateOf(false) }
     Column(
@@ -90,7 +92,7 @@ fun PosterCard(
             }
         }
         // On the boards a poster title alone has no side padding; with a sub-line both have 4 px.
-        CardTexts(title, subtitle, Type.CardTitle, padded = subtitle != null)
+        CardTexts(title, subtitle, Type.CardTitle, padded)
     }
 }
 
@@ -195,11 +197,14 @@ fun PersonCard(name: String, role: String?, image: Any?, onClick: () -> Unit, mo
     }
 }
 
-/** Loading placeholder of a poster: no ring, no focus. [lines]: 1 (title) or 2 (title and sub-line). */
+/**
+ * Loading placeholder of a poster: no ring, no focus. [lines]: 1 (title) or 2 (title and sub-line).
+ * [padded]: as on [PosterCard].
+ */
 @Composable
-fun PosterCardPlaceholder(modifier: Modifier = Modifier, size: PosterSize = PosterSize.Row, lines: Int = 1) {
+fun PosterCardPlaceholder(modifier: Modifier = Modifier, size: PosterSize = PosterSize.Row, lines: Int = 1, padded: Boolean = lines > 1) {
     val w = size.width
-    CardPlaceholder(w, w * 3 / 2, listOf(w * 7 / 10, w * 42 / 100).take(lines), modifier)
+    CardPlaceholder(w, w * 3 / 2, listOf(w * 7 / 10, w * 42 / 100).take(lines), modifier, padded)
 }
 
 /** Loading placeholder of an episode card. */
@@ -282,10 +287,10 @@ private fun CardTexts(title: String, subtitle: String?, titleStyle: TextStyle, p
 }
 
 @Composable
-private fun CardPlaceholder(width: Int, height: Int, lines: List<Int>, modifier: Modifier) {
+private fun CardPlaceholder(width: Int, height: Int, lines: List<Int>, modifier: Modifier, padded: Boolean = lines.size > 1) {
     Column(modifier.width(width.bp), verticalArrangement = Arrangement.spacedBy(CARD_TEXT_GAP)) {
         Box(Modifier.size(width.bp, height.bp).background(Colors.Placeholder, Corners.Card))
-        Column(Modifier.padding(horizontal = if (lines.size > 1) 4.bp else 0.bp)) {
+        Column(Modifier.padding(horizontal = if (padded) 4.bp else 0.bp)) {
             lines.forEachIndexed { i, w -> PlaceholderLine(w, if (i == 0) 30 else 26) }
         }
     }

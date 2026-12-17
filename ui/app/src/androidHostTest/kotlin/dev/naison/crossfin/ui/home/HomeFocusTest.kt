@@ -4,7 +4,9 @@ import android.os.Looper
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.test.core.app.ActivityScenario
@@ -86,13 +88,13 @@ class HomeFocusTest {
         InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
     }
 
-    @Test
+    @Test(timeout = TIMEOUT)
     fun opensOnTheFirstContinueCard() = home {
         press(KeyEvent.KEYCODE_DPAD_CENTER)
         assertEquals(listOf("Blade Runner 2099"), clicks)
     }
 
-    @Test
+    @Test(timeout = TIMEOUT)
     fun downFromTheHeroButtonsReachesTheDotsThenLeftAndRightChangeTheSlide() = home {
         press(KeyEvent.KEYCODE_DPAD_UP) // first card -> dots
         press(KeyEvent.KEYCODE_DPAD_UP) // dots -> Play
@@ -110,7 +112,7 @@ class HomeFocusTest {
         assertEquals("Down from the dots: the first row", listOf("more", "Blade Runner 2099"), clicks)
     }
 
-    @Test
+    @Test(timeout = TIMEOUT)
     fun upFromARowGoesBackToTheCardFocusedInTheRowAbove() = home {
         repeat(3) { press(KeyEvent.KEYCODE_DPAD_RIGHT) } // fourth "Continue watching" card
         press(KeyEvent.KEYCODE_DPAD_DOWN) // "Recently added in Films", below it
@@ -122,7 +124,7 @@ class HomeFocusTest {
         assertEquals(listOf("Nathan for You"), clicks)
     }
 
-    @Test
+    @Test(timeout = TIMEOUT)
     fun backAsksToLeaveWithTheFocusOnLeave() = home {
         press(KeyEvent.KEYCODE_BACK)
         assertTrue(actions.state.askExit)
@@ -136,7 +138,7 @@ class HomeFocusTest {
     }
 
     /** No board shows it: Down from the top bar goes to Play, or without a carousel to the first row. */
-    @Test
+    @Test(timeout = TIMEOUT)
     fun downFromTheTopBar() = home("tab:films") {
         press(KeyEvent.KEYCODE_DPAD_DOWN)
         press(KeyEvent.KEYCODE_DPAD_CENTER)
@@ -149,9 +151,62 @@ class HomeFocusTest {
         assertEquals(listOf("play", "Blade Runner 2099"), clicks)
     }
 
-    private fun home(focus: String = "", test: Remote.() -> Unit) {
+    @Test(timeout = TIMEOUT)
+    fun nothingLeftOfPlayNorRightOfMore() = home {
+        press(KeyEvent.KEYCODE_DPAD_UP) // dots
+        press(KeyEvent.KEYCODE_DPAD_UP) // Play
+        press(KeyEvent.KEYCODE_DPAD_LEFT)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        assertEquals(listOf("play", "more"), clicks)
+        press(KeyEvent.KEYCODE_DPAD_DOWN) // dots: Left and Right change the slide, the focus stays
+        repeat(4) { press(KeyEvent.KEYCODE_DPAD_RIGHT) }
+        assertEquals(1, actions.state.slide)
+        press(KeyEvent.KEYCODE_DPAD_UP)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        assertEquals(listOf("play", "more", "play"), clicks)
+    }
+
+    /** Board NavBack: back on Home, the focus is on the card that was opened. */
+    @Test(timeout = TIMEOUT)
+    fun comingBackFocusesTheOpenedCard() {
+        var shown by mutableStateOf(true)
+        home(content = {
+            val holder = rememberSaveableStateHolder()
+            if (shown) holder.SaveableStateProvider("home") { HomeScreen(actions.state, actions) }
+        }) {
+            repeat(2) { press(KeyEvent.KEYCODE_DPAD_RIGHT) }
+            press(KeyEvent.KEYCODE_DPAD_DOWN)
+            press(KeyEvent.KEYCODE_DPAD_RIGHT)
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            val opened = clicks.single()
+            shown = false
+            idle()
+            shown = true
+            idle()
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            assertEquals(listOf(opened, opened), clicks)
+        }
+    }
+
+    /** The focused card is gone after a reload: the focus goes to the first card. */
+    @Test(timeout = TIMEOUT)
+    fun focusedCardGoneAfterAReload() = home {
+        press(KeyEvent.KEYCODE_DPAD_RIGHT) // "Dexter: Resurrection"
+        actions.state = actions.state.copy(content = CONTENT.copy(continueWatching = CONTENT.continueWatching.filter { it.id != "Dexter: Resurrection" }))
+        idle()
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        assertEquals(listOf("Blade Runner 2099"), clicks)
+    }
+
+    private fun home(focus: String = "", test: Remote.() -> Unit) =
+        home({ HomeScreen(actions.state, actions, dev.naison.crossfin.ui.rememberFocusMemory(focus)) }, test)
+
+    private fun home(content: @Composable () -> Unit, test: Remote.() -> Unit) {
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
-            scenario.onActivity { it.setContent { Board { HomeScreen(actions.state, actions, dev.naison.crossfin.ui.rememberFocusMemory(focus)) } } }
+            scenario.onActivity { it.setContent { Board { content() } } }
             idle()
             Remote(scenario).test()
         }
@@ -171,3 +226,6 @@ class HomeFocusTest {
 }
 
 private fun idle() = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+
+/** A focus loop fails the test instead of holding the Gradle daemon. */
+const val TIMEOUT = 60_000L

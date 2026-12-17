@@ -147,6 +147,45 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun leaveWindowPausesTheCarousel() {
+        val vm = loaded()
+        vm.onShown()
+        idle()
+        vm.back()
+        wait(SLIDE_TIME * 3)
+        assertEquals(0, vm.state.value.slide)
+        vm.back()
+        wait(SLIDE_TIME)
+        assertEquals(1, vm.state.value.slide)
+    }
+
+    @Test
+    fun tryAgainCancelsAReloadInProgress() {
+        val vm = loaded()
+        val reload = kotlinx.coroutines.CompletableDeferred<Outcome<List<dev.naison.crossfin.core.Library>>>()
+        home.librariesAnswer = reload
+        vm.onShown()
+        idle()
+        home.librariesAnswer = kotlinx.coroutines.CompletableDeferred()
+        vm.retry()
+        reload.complete(Outcome.Success(listOf(FILMS, SHOWS)))
+        idle()
+        assertNull("the reload does not end the loading", vm.state.value.content)
+        home.librariesAnswer.complete(Outcome.Success(listOf(FILMS)))
+        idle()
+        assertEquals(listOf(FILMS), vm.state.value.content!!.libraries)
+    }
+
+    @Test
+    fun logoOfASlide() {
+        home.featuredAnswer = Outcome.Success(listOf(featured(item("f1"), logo = true), featured(item("f2"))))
+        home.librariesAnswer.complete(Outcome.Success(listOf(FILMS)))
+        val vm = homeViewModel()
+        idle()
+        assertEquals(listOf("url:f1", null), vm.state.value.content!!.slides.map { it.logo })
+    }
+
+    @Test
     fun dotsWrapAround() {
         val vm = loaded()
         vm.previousSlide()

@@ -53,7 +53,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
+import coil3.size.Size as CoilSize
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.DpSize
+import dev.naison.crossfin.ui.resources.home_show_slide
+import kotlin.math.roundToInt
 import dev.naison.crossfin.ui.FocusMemory
 import dev.naison.crossfin.ui.design.Button
 import dev.naison.crossfin.ui.design.ButtonSize
@@ -116,15 +127,16 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions, focus: FocusMemory = re
         if (state.askExit) ExitWindow(actions::leave, actions::back)
     }
     // The element to focus again: read before the TV can give the focus to the first tab, when Home
-    // comes back or the window closes.
+    // comes back, the window closes or the focused card goes away in a reload.
     val restore = remember { arrayOf(focus.key) }
+    val keyBeforeChange = remember(state.content) { focus.key }
     LaunchedEffect(state.content, state.askExit) {
         val content = state.content ?: return@LaunchedEffect
         if (state.askExit) {
             restore[0] = focus.key
             return@LaunchedEffect
         }
-        val key = restore[0].ifEmpty { focus.key }
+        val key = restore[0].ifEmpty { keyBeforeChange }
         restore[0] = ""
         // Else the first card (board Main).
         if (!focus.focus(key)) focus.focus(firstFocus(content))
@@ -158,6 +170,7 @@ private fun Loaded(content: HomeContent, slideIndex: Int, actions: HomeActions, 
         RowScroll(scroll, with(density) { (if (slide != null) ROWS_TOP_WITH_HERO else ROWS_TOP).toPx() }, rowsTop, rowTops)
     }
     val nested = LocalBringIntoViewSpec.current
+    PreloadSlides(content.slides)
     Box(
         Modifier.fillMaxSize().onPlaced { viewport[0] = it }.drawWithContent {
             // Once scrolled, nothing of the rows above shows behind the top bar (board HomeRows).
@@ -266,13 +279,20 @@ private fun continueSubtitle(entry: ContinueEntry): String = when {
     else -> entry.year?.toString().orEmpty()
 }
 
-/** The carousel: picture at the top right, title, film facts, summary, Play, More and the dots. */
+/**
+ * The carousel: picture at the top right, title, film facts, summary, Play, More and the dots. Play,
+ * More and the dots never move: the block ends 650 px from the top and the title grows upwards
+ * (HandNew5).
+ */
 @Composable
 private fun Hero(slide: Slide, count: Int, index: Int, actions: HomeActions, focus: FocusMemory) {
     Box(Modifier.fillMaxWidth().height(ROWS_TOP_WITH_HERO).onFocusChanged { actions.onHeroFocus(it.hasFocus) }) {
         HeroPicture(slide.image)
-        Column(Modifier.offset(x = 96.bp, y = 204.bp).width(780.bp), verticalArrangement = Arrangement.spacedBy(16.bp)) {
-            BasicText(slide.title, style = Type.HeroTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Column(
+            Modifier.align(Alignment.BottomStart).padding(start = 96.bp, bottom = 50.bp).width(780.bp),
+            verticalArrangement = Arrangement.spacedBy(16.bp),
+        ) {
+            HeroTitle(slide)
             val facts = slide.film?.let { filmFacts(it) }.orEmpty()
             if (facts.isNotEmpty()) BasicText(facts, style = Type.HeroMeta, maxLines = 1)
             if (slide.overview != null) BasicText(slide.overview, style = Type.HeroSummary, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -280,11 +300,86 @@ private fun Hero(slide: Slide, count: Int, index: Int, actions: HomeActions, foc
                 Modifier.padding(top = 12.bp).focusProperties { down = focus.requester(DOTS) },
                 horizontalArrangement = Arrangement.spacedBy(16.bp),
             ) {
-                Button(stringResource(Res.string.play), { actions.play(slide) }, Modifier.focusMemory(focus, PLAY), icon = Icons.Play, size = ButtonSize.Hero)
-                Button(stringResource(Res.string.home_more), { actions.more(slide) }, Modifier.focusMemory(focus, MORE), size = ButtonSize.Hero)
+                // Nothing at the left of Play or the right of More: the focus stays (no move to the rows).
+                Button(
+                    stringResource(Res.string.play),
+                    { actions.play(slide) },
+                    Modifier.focusProperties { left = FocusRequester.Cancel }.focusMemory(focus, PLAY),
+                    icon = Icons.Play,
+                    size = ButtonSize.Hero,
+                )
+                Button(
+                    stringResource(Res.string.home_more),
+                    { actions.more(slide) },
+                    Modifier.focusProperties { right = FocusRequester.Cancel }.focusMemory(focus, MORE),
+                    size = ButtonSize.Hero,
+                )
             }
             Dots(count, index, actions, Modifier.padding(top = 8.bp).focusMemory(focus, DOTS))
         }
+    }
+}
+
+/**
+ * The slide's logo, 720 × 160 px at most, 32 px above the facts; else, or when it does not load,
+ * the title in text: 88 px on one line, else 64 px on two, else 52 px on three then "…" (HandNew5).
+ */
+@Composable
+private fun HeroTitle(slide: Slide) {
+    var logoFailed by remember(slide.logo) { mutableStateOf(false) }
+    if (slide.logo != null && !logoFailed) {
+        // Sized as the boards' <img>: one board px per picture px, fitted into the box.
+        var size by remember(slide.logo) { mutableStateOf(DpSize.Zero) }
+        AsyncImage(
+            logoRequest(slide.logo),
+            slide.title,
+            Modifier.padding(bottom = 16.bp).size(size),
+            onSuccess = {
+                val w = it.painter.intrinsicSize.width
+                val h = it.painter.intrinsicSize.height
+                if (!(w > 0f && h > 0f)) {
+                    logoFailed = true
+                    return@AsyncImage
+                }
+                val scale = minOf(1f, LOGO_BOX_WIDTH / w, LOGO_BOX_HEIGHT / h)
+                size = DpSize((w * scale).roundToInt().bp, (h * scale).roundToInt().bp)
+            },
+            onError = { logoFailed = true },
+            contentScale = ContentScale.Fit,
+        )
+        return
+    }
+    val measurer = rememberTextMeasurer()
+    val width = with(LocalDensity.current) { 780.bp.roundToPx() }
+    val styles = listOf(Type.HeroTitle to 1, Type.HeroTitleMedium to 2)
+    val small = Type.HeroTitleSmall
+    val (style, lines) = remember(slide.title, measurer, width, small) {
+        styles.firstOrNull { (style, lines) ->
+            !measurer.measure(slide.title, style, maxLines = lines, constraints = Constraints(maxWidth = width)).hasVisualOverflow
+        } ?: (small to 3)
+    }
+    BasicText(slide.title, style = style, maxLines = lines, overflow = TextOverflow.Ellipsis)
+}
+
+/** The logo at its own size; the same request preloads it. */
+@Composable
+private fun logoRequest(url: String) = ImageRequest.Builder(LocalPlatformContext.current).data(url).size(CoilSize.ORIGINAL).build()
+
+/** The backdrop at the size drawn; the same request preloads it, so a slide change shows it at once. */
+@Composable
+private fun backdropRequest(url: String): ImageRequest {
+    val size = with(LocalDensity.current) { CoilSize(1280.bp.roundToPx(), 720.bp.roundToPx()) }
+    return ImageRequest.Builder(LocalPlatformContext.current).data(url).size(size).build()
+}
+
+/** Loads every slide's backdrop and logo into the memory cache. */
+@Composable
+private fun PreloadSlides(slides: List<Slide>) {
+    val context = LocalPlatformContext.current
+    val requests = slides.flatMap { listOfNotNull(it.image?.let { url -> backdropRequest(url) }, it.logo?.let { url -> logoRequest(url) }) }
+    LaunchedEffect(slides) {
+        val loader = SingletonImageLoader.get(context)
+        requests.forEach { loader.enqueue(it) }
     }
 }
 
@@ -304,9 +399,11 @@ private fun filmFacts(facts: FilmFacts): String {
 @Composable
 private fun Dots(count: Int, index: Int, actions: HomeActions, modifier: Modifier) {
     var focused by remember { mutableStateOf(false) }
+    val label = stringResource(Res.string.home_show_slide, index + 1)
     Row(
         modifier
             .onFocusChanged { focused = it.isFocused }
+            .semantics { contentDescription = label }
             .onPreviewKeyEvent {
                 if (it.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 when (it.key) {
@@ -337,7 +434,7 @@ private fun Dots(count: Int, index: Int, actions: HomeActions, modifier: Modifie
 @Composable
 private fun BoxScope.HeroPicture(image: String?) {
     Box(Modifier.align(Alignment.TopEnd).wrapContentHeight(Alignment.Top, unbounded = true).size(1280.bp, 720.bp).background(HERO)) {
-        if (image != null) AsyncImage(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        if (image != null) AsyncImage(backdropRequest(image), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color.Black, 0.25f to Color(0xD9000000), 0.65f to Color.Transparent)))
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(260.bp).background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black))))
     }
@@ -348,7 +445,7 @@ private fun BoxScope.HeroPicture(image: String?) {
 private fun Loading(actions: HomeActions) {
     Box(Modifier.fillMaxSize()) {
         HeroPicture(null)
-        Column(Modifier.offset(x = 96.bp, y = 204.bp)) {
+        Column(Modifier.offset(x = 96.bp, y = 240.bp)) {
             Placeholder(560.bp, 72.bp, Modifier.padding(top = 12.bp))
             Placeholder(360.bp, 18.bp, Modifier.padding(top = 34.bp))
             Placeholder(740.bp, 18.bp, Modifier.padding(top = 30.bp))
@@ -404,4 +501,8 @@ private const val SEARCH = "search"
 private const val SETTINGS = "settings"
 
 private val HERO = Color(0xFF141414)
+
+/** Box of the carousel logo, in board px (HandNew5). */
+private const val LOGO_BOX_WIDTH = 720f
+private const val LOGO_BOX_HEIGHT = 160f
 private val DOT = Color(0x66FFFFFF)

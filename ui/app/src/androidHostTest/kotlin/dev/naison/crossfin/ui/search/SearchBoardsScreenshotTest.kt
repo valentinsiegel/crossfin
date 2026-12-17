@@ -55,6 +55,9 @@ open class SearchBoardsScreenshotTest {
     fun seResult() = capture { Search(SearchUiState("black", ROWS), "Movies:Black Bear") }
 
     @Test
+    fun seLong() = capture { Search(SearchUiState("black mirror bandersnatch director", ROWS), "key:K") }
+
+    @Test
     fun seLoad() = capture { Search(SearchUiState("black", null), "key:K") }
 
     @get:Rule

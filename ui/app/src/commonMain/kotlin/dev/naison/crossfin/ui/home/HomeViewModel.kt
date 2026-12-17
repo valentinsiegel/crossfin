@@ -35,6 +35,8 @@ data class Slide(
     val film: FilmFacts?,
     val overview: String?,
     val image: String?,
+    /** The title as a picture (HandNew5); null: the title is text. */
+    val logo: String?,
     val kind: ItemKind,
     val start: Duration,
 )
@@ -135,6 +137,7 @@ class HomeViewModel(
     }
 
     private fun load() {
+        loading?.cancel()
         _state.update { it.copy(content = null, unreachable = false) }
         loading = viewModelScope.launch {
             when (val loaded = fetch()) {
@@ -204,7 +207,10 @@ class HomeViewModel(
         updateTimer()
     }
 
-    override fun back() = _state.update { it.copy(askExit = !it.askExit) }
+    override fun back() {
+        _state.update { it.copy(askExit = !it.askExit) }
+        updateTimer()
+    }
 
     override fun leave() = exit()
 
@@ -216,7 +222,7 @@ class HomeViewModel(
     }
 
     private fun updateTimer() {
-        val run = visible && !heroFocused && (_state.value.content?.slides?.size ?: 0) > 1
+        val run = visible && !heroFocused && !_state.value.askExit && (_state.value.content?.slides?.size ?: 0) > 1
         if (!run) {
             timer?.cancel()
             timer = null
@@ -264,7 +270,6 @@ class HomeViewModel(
     /**
      * The rows of Home, in order: "Continue watching", then one "Recently added in <library>" row
      * per library, in the server's order. A row with nothing in it is left out by the screen.
-     * NOT CONFIRMED BY THE OWNER YET: this is the one place to change.
      */
     private fun homeContent(libraries: List<Library>, featured: List<FeaturedTitle>, continueWatching: List<Item>, latest: List<List<Item>>) =
         HomeContent(
@@ -280,6 +285,7 @@ class HomeViewModel(
         film = if (item.kind == ItemKind.Series) null else FilmFacts(item.year, item.runtime, genres.firstOrNull()),
         overview = overview,
         image = url(item.backdropImage, 1280, 720),
+        logo = url(logo, LOGO_WIDTH, LOGO_HEIGHT),
         kind = item.kind,
         start = item.watch.position,
     )
@@ -297,6 +303,7 @@ class HomeViewModel(
             // Landscape cards: an episode's own picture is a still; a film's is a poster, so its thumb or backdrop.
             image = url(if (episode) primaryImage ?: thumbImage else thumbImage ?: backdropImage, 396, 225),
             kind = if (episode) ImageKind.Episode else ImageKind.Film,
+            // Without a runtime the share played is unknown: no bar.
             progress = if (position > Duration.ZERO && length != null && length > Duration.ZERO) (position / length).toFloat() else null,
             start = position,
         )
@@ -322,6 +329,10 @@ class HomeViewModel(
 
     private fun url(image: Image?, width: Int, height: Int) = image?.let { images.url(it, width, height) }
 }
+
+/** Largest logo picture asked of the server, in pixels: twice the 720 × 160 px box of HandNew5, for 4K TVs. */
+private const val LOGO_WIDTH = 1440
+private const val LOGO_HEIGHT = 320
 
 /** Board HandBehave says 8 seconds; the owner changed it to 10. */
 val SLIDE_TIME = 10.seconds

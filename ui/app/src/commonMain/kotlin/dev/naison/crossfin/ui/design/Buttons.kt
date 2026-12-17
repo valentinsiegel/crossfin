@@ -103,9 +103,12 @@ fun Button(
     }
 }
 
-/** Circular icon button: Back, Search, Settings. [label] is read by accessibility services. */
+/**
+ * Circular icon button: Back, Search, Settings. [label] is read by accessibility services. [fill]:
+ * the circle when not focused; the top bar uses [Colors.TopBarButton].
+ */
 @Composable
-fun IconButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun IconButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, fill: Color = Colors.IconButton) {
     var focused by remember { mutableStateOf(false) }
     Box(
         modifier
@@ -117,7 +120,7 @@ fun IconButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier: 
             }
             .size(56.bp)
             .focusRing(focused, Corners.Full, ring = 4.bp)
-            .background(if (focused) Colors.Text else Colors.IconButton, CircleShape),
+            .background(if (focused) Colors.Text else fill, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, 26.bp, if (focused) Color.Black else Colors.Text)

@@ -38,13 +38,19 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import dev.naison.crossfin.core.SearchKind
 import dev.naison.crossfin.ui.FocusMemory
 import dev.naison.crossfin.ui.design.Colors
@@ -134,14 +140,31 @@ private fun QueryLine(query: String, cursor: Boolean, modifier: Modifier) {
                 maxLines = 1,
             )
         } else {
+            // Longer than the line: its end shows and its start fades out (board SeLong).
+            val textWidth = remember { IntArray(1) }
             // No-break spaces: a space at the end would otherwise not move the cursor.
             BasicText(
                 query.replace(' ', '\u00A0'),
-                Modifier.padding(start = 14.bp).weight(1f, fill = false),
+                Modifier
+                    .padding(start = 14.bp)
+                    .weight(1f, fill = false)
+                    .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+                    .drawWithContent {
+                        drawContent()
+                        if (textWidth[0] > size.width) {
+                            drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), 0f, size.width * QUERY_FADE), blendMode = BlendMode.DstIn)
+                        }
+                    }
+                    .clipToBounds()
+                    .layout { measurable, constraints ->
+                        val text = measurable.measure(constraints.copy(maxWidth = Constraints.Infinity))
+                        textWidth[0] = text.width
+                        val width = minOf(text.width, constraints.maxWidth)
+                        layout(width, text.height) { text.place(width - text.width, 0) }
+                    },
                 style = Type.FormTitle,
                 maxLines = 1,
                 softWrap = false,
-                overflow = TextOverflow.Clip,
             )
             Cursor(cursor, Modifier.padding(start = 6.bp))
         }
@@ -218,8 +241,8 @@ private fun Loading() {
         Modifier.offset(680.bp, 134.bp).semantics { contentDescription = label },
         verticalArrangement = Arrangement.spacedBy(36.bp),
     ) {
-        LoadingRow(130) { repeat(6) { PosterCardPlaceholder() } }
-        LoadingRow(170) { repeat(6) { PosterCardPlaceholder() } }
+        LoadingRow(130) { repeat(6) { PosterCardPlaceholder(padded = true) } }
+        LoadingRow(170) { repeat(6) { PosterCardPlaceholder(padded = true) } }
         LoadingRow(160) { repeat(4) { EpisodeCardPlaceholder() } }
     }
 }
@@ -280,8 +303,8 @@ private fun ResultsRow(row: ResultRow, actions: SearchActions, focus: FocusMemor
         val cardModifier = Modifier.focusMemory(focus, "${row.kind}:${card.id}")
         val open = { actions.open(card) }
         when (row.kind) {
-            SearchKind.Movies -> PosterCard(card.name, card.image, ImageKind.Film, open, cardModifier, watched = card.watched)
-            SearchKind.Shows -> PosterCard(card.name, card.image, ImageKind.Show, open, cardModifier, watched = card.watched, remaining = card.remaining)
+            SearchKind.Movies -> PosterCard(card.name, card.image, ImageKind.Film, open, cardModifier, watched = card.watched, padded = true)
+            SearchKind.Shows -> PosterCard(card.name, card.image, ImageKind.Show, open, cardModifier, watched = card.watched, remaining = card.remaining, padded = true)
             SearchKind.Episodes -> EpisodeCard(episodeTitle(card), card.showName, card.image, open, cardModifier, watched = card.watched)
             SearchKind.People -> PersonCard(card.name, null, card.image, open, cardModifier)
         }
@@ -312,3 +335,6 @@ private val RESULTS_TOP = 134.bp
 private val RESULTS_CLIP = 600.bp
 private val LINE = Color(0x4DFFFFFF)
 private val HINT = Color(0xFF7A7A7A)
+
+/** Share of the query line that fades at its start when the text is longer (board SeLong): 14 %. */
+private const val QUERY_FADE = 0.14f

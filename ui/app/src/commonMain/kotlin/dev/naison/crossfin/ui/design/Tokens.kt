@@ -38,8 +38,14 @@ object Colors {
     val NoImageIcon = Color(0xFF7A7A7A)
     val Placeholder = Color(0xFF1C1C1C)
 
-    /** Circle of icon buttons, "Search", "Settings", "Back". */
+    /** Circle of icon buttons on black (sign in). */
     val IconButton = Color(0x24FFFFFF)
+
+    /** Circle of Back, Search and Settings in the top bar, readable on a light picture (board HoLight). */
+    val TopBarButton = Color(0x993A3A3A)
+
+    /** Dark pill behind the clock and the library tabs of the top bar (board HoLight). */
+    val TopBarBacking = Color(0x80000000)
 
     /** Not focused buttons: outline 2 px white 50 %, fill black 40 %. */
     val ButtonOutline = Color(0x80FFFFFF)
@@ -94,6 +100,10 @@ class TextStyles(private val quicksand: FontFamily, private val noto: FontFamily
 
     // Line heights in board px; "1.1" on a board is 1.1 × the font size.
     val HeroTitle = q(88, FontWeight.Bold, 88 * 1.1f)
+
+    /** Home carousel title without a logo, too long for 88 px on one line, then for 64 px on two (HandNew5). */
+    val HeroTitleMedium = q(64, FontWeight.Bold, 64 * 1.1f)
+    val HeroTitleSmall = q(52, FontWeight.Bold, 52 * 1.1f)
     val DetailTitle = q(72, FontWeight.Bold, 72 * 1.1f)
 
     /** Home carousel: "2026 · 2 h 52 min · Adventure" (board Main). */
