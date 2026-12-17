@@ -41,3 +41,18 @@ internal suspend fun <T> call(block: suspend () -> T): Outcome<T> = withContext(
         Outcome.Failure(DataError.Unexpected)
     }
 }
+
+/** A request's result; [DataError.Unauthorized] (the sign in ended) and cancellation are thrown, not caught. */
+internal suspend fun <T> runCatchingRequest(block: suspend () -> T): Result<T> = try {
+    Result.success(block())
+} catch (e: CancellationException) {
+    throw e
+} catch (e: ApiClientException) {
+    if (e.toDataError() == DataError.Unauthorized) throw e
+    Result.failure(e)
+} catch (e: Exception) {
+    Result.failure(e)
+}
+
+/** A secondary request of a screen (owner's speed rule: it never fails the screen): a failure gives [fallback]. */
+internal suspend fun <T> secondary(fallback: T, block: suspend () -> T): T = runCatchingRequest(block).getOrDefault(fallback)

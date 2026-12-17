@@ -17,6 +17,9 @@ import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.core.Page
 import dev.naison.crossfin.core.SearchKind
 import dev.naison.crossfin.core.SearchRepository
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import org.jellyfin.sdk.api.client.extensions.imageApi
 import org.jellyfin.sdk.api.client.extensions.libraryApi
 import org.jellyfin.sdk.api.client.extensions.personApi
@@ -100,23 +103,31 @@ internal class JellyfinHome(private val connection: Connection) : HomeRepository
         }
     }
 
+    // The three lists are needed together for a correct row: any failure fails it.
     override suspend fun continueWatching(): Outcome<List<Item>> = connection.withUser {
-        continueWatching(
-            resume = api.libraryApi.getResumeItems(
-                userId = userId,
-                mediaTypes = listOf(MediaType.VIDEO),
-                includeItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.EPISODE),
-                enableUserData = true,
-            ).content.items.map { it.toItem() },
-            nextUp = nextUp(seriesId = null, fields = emptyList()).map { it.toItem() },
-            played = recentlyPlayedEpisodes(parentId = null, limit = RECENTLY_PLAYED_WINDOW),
-        )
+        coroutineScope {
+            val resume = async {
+                api.libraryApi.getResumeItems(
+                    userId = userId,
+                    mediaTypes = listOf(MediaType.VIDEO),
+                    includeItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.EPISODE),
+                    enableUserData = true,
+                ).content.items.map { it.toItem() }
+            }
+            val nextUp = async { nextUp(seriesId = null, fields = emptyList()).map { it.toItem() } }
+            val played = async { recentlyPlayedEpisodes(parentId = null, limit = RECENTLY_PLAYED_WINDOW) }
+            continueWatching(resume.await(), nextUp.await(), played.await())
+        }
     }
 
     override suspend fun featured(libraries: List<Library>): Outcome<List<FeaturedTitle>> = connection.withUser {
-        libraries.mapNotNull { library ->
-            newestRelease(library)?.toFeaturedTitle()
+        val slides = coroutineScope {
+            libraries.map { library -> async { runCatchingRequest { newestRelease(library)?.toFeaturedTitle() } } }
+                .awaitAll()
         }
+        // A failed library gives no slide; only when every library failed does the carousel fail.
+        if (slides.isNotEmpty() && slides.all { it.isFailure }) throw slides.first().exceptionOrNull()!!
+        slides.mapNotNull { it.getOrNull() }
     }
 
     override suspend fun latest(libraryId: String): Outcome<List<Item>> = connection.withUser {
@@ -130,13 +141,16 @@ internal class JellyfinHome(private val connection: Connection) : HomeRepository
         val showIds = latest.filter { it.kind == ItemKind.Episode || it.kind == ItemKind.Season }
             .mapNotNull { it.seriesId }
             .distinct()
-        val shows = if (showIds.isEmpty()) emptyMap() else api.libraryApi.getItems(
-            userId = userId,
-            ids = showIds.map { it.toUUID() },
-            enableUserData = true,
-            enableImages = false,
-            enableTotalRecordCount = false,
-        ).content.items.associate { it.id.toString() to it.userData.toWatchState() }
+        // Secondary: without it the entries keep their own watch state.
+        val shows = if (showIds.isEmpty()) emptyMap() else secondary(emptyMap()) {
+            api.libraryApi.getItems(
+                userId = userId,
+                ids = showIds.map { it.toUUID() },
+                enableUserData = true,
+                enableImages = false,
+                enableTotalRecordCount = false,
+            ).content.items.associate { it.id.toString() to it.userData.toWatchState() }
+        }
         withShowWatch(latest, shows)
     }
 }

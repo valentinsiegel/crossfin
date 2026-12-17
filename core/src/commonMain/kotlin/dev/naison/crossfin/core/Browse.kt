@@ -16,12 +16,15 @@ interface HomeRepository {
      * or Series depending on what was added. Episode and Season entries are drawn as their show: they carry
      * their show's poster as [Item.primaryImage] (a season keeps its own poster when it has one) and their
      * show's [Item.watch] (episodes left in [WatchState.unplayedCount], all watched in [WatchState.played]).
+     * The shows' watch states are a second request, which needs the first; if it fails, entries keep their own.
      */
     suspend fun latest(libraryId: String): Outcome<List<Item>>
 
     /**
      * The Home carousel: for each of [libraries], in that order, its film or show with the most recent release
-     * date. A library without any gives no slide. "Play" on a show slide plays [Show.startEpisode].
+     * date. A library without any gives no slide. "Play" on a show slide plays [Show.startEpisode]. Libraries
+     * are asked at the same time; a library whose request fails gives no slide. The call fails only when every
+     * library failed, or on [DataError.Unauthorized].
      */
     suspend fun featured(libraries: List<Library>): Outcome<List<FeaturedTitle>>
 }

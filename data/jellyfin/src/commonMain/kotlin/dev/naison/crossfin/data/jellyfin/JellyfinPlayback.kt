@@ -13,11 +13,9 @@ import dev.naison.crossfin.core.PlaybackRepository
 import dev.naison.crossfin.core.PlayerCapabilities
 import dev.naison.crossfin.core.SubtitleDelivery
 import dev.naison.crossfin.core.SubtitleTrack
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import org.jellyfin.sdk.api.client.ApiClient
-import org.jellyfin.sdk.api.client.exception.ApiClientException
 import org.jellyfin.sdk.model.UUID
 import org.jellyfin.sdk.api.client.extensions.libraryApi
 import org.jellyfin.sdk.api.client.extensions.mediaInfoApi
@@ -70,15 +68,8 @@ internal class JellyfinPlayback(private val connection: Connection) : PlaybackRe
         }
     }
 
-    private suspend fun Connection.Signed.segmentsOrNone(id: UUID): List<MediaSegment> = try {
+    private suspend fun Connection.Signed.segmentsOrNone(id: UUID): List<MediaSegment> = secondary(emptyList()) {
         api.mediaSegmentApi.getItemSegments(id).content.items.mapNotNull { it.toMediaSegment() }.sortedBy { it.start }
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: ApiClientException) {
-        if (e.toDataError() == DataError.Unauthorized) throw e
-        emptyList()
-    } catch (e: Exception) {
-        emptyList()
     }
 
     override suspend fun neighbours(item: Item): Outcome<Neighbours> {

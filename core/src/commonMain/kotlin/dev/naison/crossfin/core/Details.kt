@@ -42,13 +42,14 @@ data class Show(
     val backdropImage: Image?,
     /** The show's title as a transparent picture, null when it has none. */
     val logo: Image?,
+    /** Empty when the request for them failed. */
     val seasons: List<Season>,
     val cast: List<Credit>,
     /**
      * The episode the screen opens on, by the same rule as [HomeRepository.continueWatching] for this show: the
      * episode in progress or the one right after the most recently played one (rewatch included), whichever was
      * played last; else season 1 episode 1 (the first episode when there is no season 1). Null when the show has
-     * no episode.
+     * no episode, or when the requests for it failed.
      */
     val startEpisode: Episode?,
 )
@@ -104,12 +105,20 @@ data class Person(
 )
 
 interface DetailsRepository {
+    /**
+     * The show item, its seasons and its start episode are asked at the same time. Only the show item, or
+     * [DataError.Unauthorized] from any of them, fails the call; see [Show.seasons] and [Show.startEpisode].
+     */
     suspend fun show(id: String): Outcome<Show>
 
     suspend fun episodes(showId: String, seasonId: String): Outcome<List<Episode>>
 
     suspend fun film(id: String): Outcome<Film>
 
+    /**
+     * The person and the three credit lists are asked at the same time. A failed list is empty; only the person
+     * item, or [DataError.Unauthorized] from any request, fails the call.
+     */
     suspend fun person(id: String): Outcome<Person>
 
     suspend fun setWatched(itemId: String, watched: Boolean): Outcome<Unit>
