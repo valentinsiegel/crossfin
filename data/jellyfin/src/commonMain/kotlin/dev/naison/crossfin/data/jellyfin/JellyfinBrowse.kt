@@ -25,8 +25,41 @@ import org.jellyfin.sdk.model.api.ItemFields
 import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.MediaType
 import org.jellyfin.sdk.model.api.SortOrder
+import org.jellyfin.sdk.model.UUID
 import org.jellyfin.sdk.model.serializer.toUUID
 import org.jellyfin.sdk.model.api.ImageType as SdkImageType
+
+/** How many recently played episodes give the shows' last play dates in continueWatching(). */
+private const val RECENTLY_PLAYED_WINDOW = 100
+
+/**
+ * The server's next episodes: per show the next not watched one and, for a rewatch, the next watched one after
+ * the most recently played (server 12.4 TVSeriesManager). In progress episodes are left out.
+ */
+internal suspend fun Connection.Signed.nextUp(seriesId: UUID?, fields: List<ItemFields>) = api.showApi.getNextUp(
+    userId = userId,
+    seriesId = seriesId,
+    fields = fields,
+    enableUserData = true,
+    enableTotalRecordCount = false,
+    enableResumable = false,
+    enableRewatching = true,
+).content.items
+
+/** Episodes sorted by the date the user last played them, most recent first. */
+internal suspend fun Connection.Signed.recentlyPlayedEpisodes(parentId: UUID?, limit: Int): List<Item> =
+    api.libraryApi.getItems(
+        userId = userId,
+        parentId = parentId,
+        recursive = true,
+        includeItemTypes = listOf(BaseItemKind.EPISODE),
+        sortBy = listOf(ItemSortBy.DATE_PLAYED),
+        sortOrder = listOf(SortOrder.DESCENDING),
+        limit = limit,
+        enableUserData = true,
+        enableImages = false,
+        enableTotalRecordCount = false,
+    ).content.items.map { it.toItem() }
 
 internal fun BaseItemDtoQueryResult.toPage() = Page(items.map { it.toItem() }, startIndex, totalRecordCount)
 
@@ -43,23 +76,17 @@ internal class JellyfinHome(private val connection: Connection) : HomeRepository
         }
     }
 
-    override suspend fun resume(): Outcome<List<Item>> = connection.withUser {
-        api.libraryApi.getResumeItems(
-            userId = userId,
-            mediaTypes = listOf(MediaType.VIDEO),
-            includeItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.EPISODE),
-            enableUserData = true,
-        ).content.items.map { it.toItem() }
-    }
-
-    override suspend fun nextUp(): Outcome<List<Item>> = connection.withUser {
-        api.showApi.getNextUp(
-            userId = userId,
-            enableUserData = true,
-            enableTotalRecordCount = false,
-            // In progress episodes are already in resume().
-            enableResumable = false,
-        ).content.items.map { it.toItem() }
+    override suspend fun continueWatching(): Outcome<List<Item>> = connection.withUser {
+        continueWatching(
+            resume = api.libraryApi.getResumeItems(
+                userId = userId,
+                mediaTypes = listOf(MediaType.VIDEO),
+                includeItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.EPISODE),
+                enableUserData = true,
+            ).content.items.map { it.toItem() },
+            nextUp = nextUp(seriesId = null, fields = emptyList()).map { it.toItem() },
+            played = recentlyPlayedEpisodes(parentId = null, limit = RECENTLY_PLAYED_WINDOW),
+        )
     }
 
     override suspend fun latest(libraryId: String): Outcome<List<Item>> = connection.withUser {

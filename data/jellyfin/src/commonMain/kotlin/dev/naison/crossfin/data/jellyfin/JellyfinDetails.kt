@@ -51,17 +51,16 @@ internal class JellyfinDetails(private val connection: Connection) : DetailsRepo
             limit = 1,
             fields = episodeFields,
             enableUserData = true,
-        ).content.items.firstOrNull()
-        val next = inProgress ?: api.showApi.getNextUp(
-            userId = userId,
-            seriesId = seriesId,
-            limit = 1,
-            fields = episodeFields,
-            enableUserData = true,
-        ).content.items.firstOrNull()
-        // Never watched gives the first episode above; all watched gives nothing: season 1 episode 1.
-        val first = next ?: firstEpisode(seriesId, season = 1) ?: firstEpisode(seriesId, season = null)
-        return first?.toEpisode()
+        ).content.items
+        val next = nextUp(seriesId, episodeFields)
+        val picked = continueWatching(
+            resume = inProgress.map { it.toItem() },
+            nextUp = next.map { it.toItem() },
+            played = recentlyPlayedEpisodes(parentId = seriesId, limit = 1),
+        ).firstOrNull()
+        val start = (inProgress + next).firstOrNull { it.id.toString() == picked?.id }
+        // Never watched gives the first episode as next up; nothing found: season 1 episode 1.
+        return (start ?: firstEpisode(seriesId, season = 1) ?: firstEpisode(seriesId, season = null))?.toEpisode()
     }
 
     private suspend fun Connection.Signed.firstEpisode(seriesId: UUID, season: Int?) = api.showApi.getEpisodes(

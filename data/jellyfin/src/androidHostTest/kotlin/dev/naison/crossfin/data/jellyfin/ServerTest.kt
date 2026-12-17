@@ -65,7 +65,13 @@ class ServerTest {
     private suspend fun browse(data: JellyfinData) {
         val libraries = data.home.libraries().ok("libraries")
         println("libraries: ${libraries.groupingBy { it.kind }.eachCount()}")
-        println("resume: ${data.home.resume().ok("resume").size}, next up: ${data.home.nextUp().ok("nextUp").size}")
+        val continueWatching = data.home.continueWatching().ok("continueWatching")
+        val inProgress = continueWatching.filter { it.watch.position > Duration.ZERO }
+        println("continue watching: ${continueWatching.size} entries, ${inProgress.size} in progress")
+        // Entries in progress carry their own play date, so their relative order is checkable.
+        val dates = inProgress.mapNotNull { it.watch.lastPlayed }
+        assertEquals(dates.sortedDescending(), dates)
+        assertEquals(continueWatching.size, continueWatching.distinctBy { it.seriesId ?: it.id }.size)
         libraries.forEach { library ->
             val latest = data.home.latest(library.id).ok("latest")
             println("latest in a ${library.kind} library: ${latest.groupingBy { it.kind }.eachCount()}, posters ${latest.count { it.primaryImage != null }}/${latest.size}")

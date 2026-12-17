@@ -3,11 +3,13 @@ package dev.naison.crossfin.core
 interface HomeRepository {
     suspend fun libraries(): Outcome<List<Library>>
 
-    /** Films and episodes started and not finished, most recently played first. */
-    suspend fun resume(): Outcome<List<Item>>
-
-    /** The next episode of each show being watched, in progress ones excluded, ordered by the show's last watch. */
-    suspend fun nextUp(): Outcome<List<Item>>
+    /**
+     * "Continue watching": films and episodes in progress plus, for each show being watched, the episode right
+     * after its most recently played one (also during a rewatch, whatever the watched marks say). One entry per
+     * show, the most recent activity winning; most recently played first. An entry in progress has
+     * [WatchState.position] above zero; a next episode has zero.
+     */
+    suspend fun continueWatching(): Outcome<List<Item>>
 
     /**
      * Latest added items of a library. In a show library one entry per show, whose kind is Episode, Season
