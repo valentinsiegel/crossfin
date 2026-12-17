@@ -13,7 +13,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val jellyfin = data ?: JellyfinData(applicationContext, appVersion()).also { data = it }
-        setContent { App(jellyfin.accounts, jellyfin.home, jellyfin.details, jellyfin.images, onExit = ::finish) }
+        setContent { App(jellyfin.accounts, jellyfin.home, jellyfin.details, jellyfin.images, jellyfin.search, jellyfin.library, onExit = ::finish) }
     }
 
     private fun appVersion(): String = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()

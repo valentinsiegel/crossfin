@@ -21,11 +21,17 @@ import dev.naison.crossfin.core.AccountRepository
 import dev.naison.crossfin.core.DetailsRepository
 import dev.naison.crossfin.core.HomeRepository
 import dev.naison.crossfin.core.ImageUrls
+import dev.naison.crossfin.core.LibraryRepository
+import dev.naison.crossfin.core.SearchRepository
 import dev.naison.crossfin.ui.design.Colors
 import dev.naison.crossfin.ui.design.ProvideTextStyles
 import dev.naison.crossfin.ui.design.ServerError
 import dev.naison.crossfin.ui.home.HomeScreen
 import dev.naison.crossfin.ui.home.HomeViewModel
+import dev.naison.crossfin.ui.library.LibraryScreen
+import dev.naison.crossfin.ui.library.LibraryViewModel
+import dev.naison.crossfin.ui.search.SearchScreen
+import dev.naison.crossfin.ui.search.SearchViewModel
 import dev.naison.crossfin.ui.settings.SettingsScreen
 import dev.naison.crossfin.ui.settings.SettingsViewModel
 import dev.naison.crossfin.ui.signin.AddressScreen
@@ -51,6 +57,8 @@ fun App(
     home: HomeRepository,
     details: DetailsRepository,
     images: ImageUrls,
+    search: SearchRepository,
+    library: LibraryRepository,
     onExit: () -> Unit,
 ) {
     // Held by a view model of the activity, so that it survives a recreation (TV language change)
@@ -62,7 +70,7 @@ fun App(
         backStack.addAll(screens)
         backStack.removeRange(0, backStack.size - screens.size)
     }
-    ProvideTextStyles { Screens(Repositories(accounts, home, details, images), backStack, push, back, replace, onExit) }
+    ProvideTextStyles { Screens(Repositories(accounts, home, details, images, search, library), backStack, push, back, replace, onExit) }
 }
 
 @Composable
@@ -155,7 +163,19 @@ private fun Screens(
                         val state by vm.state.collectAsState()
                         SettingsScreen(state, vm, back)
                     }
-                    is Screen.Library, Screen.Search, is Screen.Show, is Screen.Film, is Screen.Player -> TemporaryScreen()
+                    Screen.Search -> {
+                        val vm = viewModel { with(repositories) { SearchViewModel(search, accounts, images, push, replace) } }
+                        val state by vm.state.collectAsState()
+                        SearchScreen(state, vm, back)
+                    }
+                    is Screen.Library -> {
+                        val vm = viewModel {
+                            with(repositories) { LibraryViewModel(library, home, accounts, images, key.libraryId, push, replace, back) }
+                        }
+                        val state by vm.state.collectAsState()
+                        LibraryScreen(state, vm)
+                    }
+                    is Screen.Show, is Screen.Film, is Screen.Person, is Screen.Player -> TemporaryScreen()
                 }
             }
         },
@@ -170,6 +190,8 @@ private class Repositories(
     val home: HomeRepository,
     val details: DetailsRepository,
     val images: ImageUrls,
+    val search: SearchRepository,
+    val library: LibraryRepository,
 )
 
 /** The app's back stack. */

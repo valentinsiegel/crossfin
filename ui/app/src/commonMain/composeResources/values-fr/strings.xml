@@ -102,4 +102,23 @@
     <string name="settings_sign_out_ask">%1$s sera retiré de ce téléviseur. Votre bibliothèque n’est pas modifiée.</string>
     <string name="toast_cant_sign_out">Impossible de se déconnecter</string>
     <string name="toast_server_no_answer">Le serveur n’a pas répondu. Réessayez.</string>
+
+    <!-- Search -->
+    <string name="search_space">Espace</string>
+    <string name="search_delete">Effacer</string>
+    <string name="search_hint">Recherchez des films, des séries, des épisodes et des personnes</string>
+    <string name="search_films">Films</string>
+    <string name="search_shows">Séries</string>
+    <string name="search_episodes">Épisodes</string>
+    <string name="search_people">Personnes</string>
+    <string name="search_searching">Recherche en cours</string>
+    <string name="search_none_title">Aucun résultat pour « %1$s »</string>
+    <string name="search_none_text">Vérifiez l’orthographe ou essayez un autre mot.</string>
+
+    <!-- Library -->
+    <string name="library_jump_to">Aller à %1$s</string>
+    <string name="library_loading">Chargement de %1$s</string>
+    <string name="library_empty_title">Rien dans %1$s pour l’instant</string>
+    <string name="library_empty_text">Ce que vous ajoutez à cette bibliothèque sur le serveur apparaîtra ici.</string>
+    <string name="library_cant_load_more">Impossible de charger la suite</string>
 </resources>

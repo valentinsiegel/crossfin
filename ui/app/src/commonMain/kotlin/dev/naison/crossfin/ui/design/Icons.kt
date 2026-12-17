@@ -19,6 +19,9 @@ import androidx.compose.ui.unit.dp
 object Icons {
     val Back = stroke(2.2f, "M15 5l-7 7 7 7")
     val Search = stroke(2f, circle(11f, 11f, 7f), "M20 20l-4-4")
+
+    /** Search, "No results" (board SearchNoneMsg). */
+    val NoResults = stroke(1.6f, circle(11f, 11f, 7f), "M20 20l-4-4", "M8.8 8.8l4.4 4.4M13.2 8.8l-4.4 4.4")
     val Settings = stroke(
         2f,
         circle(12f, 12f, 3f),
@@ -58,6 +61,13 @@ object Icons {
         1.6f,
         "M22.61 16.95A5 5 0 0 0 18 10h-1.26a8 8 0 0 0-7.05-6M5 5a8 8 0 0 0 4 15h9a5 5 0 0 0 1.7-.3",
         "M1 1l22 22",
+    )
+
+    /** Library with no title (board LiEmpty). */
+    val EmptyLibrary = stroke(
+        1.6f,
+        "M22 12h-6l-2 3h-4l-2-3H2",
+        "M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z",
     )
 
     val Lock = stroke(2f, rect(5f, 11f, 14f, 10f, 2f), "M8 11V7a4 4 0 0 1 8 0v4")

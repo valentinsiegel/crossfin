@@ -102,4 +102,23 @@
     <string name="settings_sign_out_ask">%1$s is removed from this TV. Your library is not changed.</string>
     <string name="toast_cant_sign_out">Can’t sign out</string>
     <string name="toast_server_no_answer">The server did not answer. Try again.</string>
+
+    <!-- Search -->
+    <string name="search_space">Space</string>
+    <string name="search_delete">Delete</string>
+    <string name="search_hint">Search films, TV shows, episodes and people</string>
+    <string name="search_films">Films</string>
+    <string name="search_shows">TV shows</string>
+    <string name="search_episodes">Episodes</string>
+    <string name="search_people">People</string>
+    <string name="search_searching">Searching</string>
+    <string name="search_none_title">No results for “%1$s”</string>
+    <string name="search_none_text">Check the spelling or try another word.</string>
+
+    <!-- Library -->
+    <string name="library_jump_to">Jump to %1$s</string>
+    <string name="library_loading">Loading %1$s</string>
+    <string name="library_empty_title">Nothing in %1$s yet</string>
+    <string name="library_empty_text">What you add to this library on the server will show up here.</string>
+    <string name="library_cant_load_more">Can’t load more</string>
 </resources>

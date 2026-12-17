@@ -42,6 +42,9 @@ sealed interface Screen {
     /** Film detail. */
     data class Film(val filmId: String) : Screen
 
+    /** Cast detail. */
+    data class Person(val personId: String) : Screen
+
     /** Plays a film or an episode from [start]. */
     data class Player(val itemId: String, val start: Duration) : Screen
 }
