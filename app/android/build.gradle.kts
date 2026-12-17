@@ -21,6 +21,8 @@ android {
 }
 
 dependencies {
+    implementation(project(":core"))
+    implementation(project(":data:jellyfin"))
     implementation(project(":ui:app"))
     implementation(libs.androidx.activityCompose)
 }

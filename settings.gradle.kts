@@ -16,5 +16,7 @@ dependencyResolutionManagement {
 
 rootProject.name = "cross-fin"
 
+include(":core")
+include(":data:jellyfin")
 include(":ui:app")
 include(":app:android")
