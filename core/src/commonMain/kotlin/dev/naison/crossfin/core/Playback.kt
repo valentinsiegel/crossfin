@@ -33,6 +33,11 @@ data class AudioTrack(
     val isDefault: Boolean,
     /** The server's own label, for example "English - Dolby Digital+ - 5.1 - Default". */
     val serverLabel: String?,
+    val channels: Int?,
+    /** Bits per second. */
+    val bitrate: Int?,
+    /** Hertz. */
+    val sampleRate: Int?,
 )
 
 enum class SubtitleDelivery {
@@ -82,12 +87,120 @@ data class PlaybackPlan(
     val subtitleTracks: List<SubtitleTrack>,
     val audioIndex: Int?,
     val subtitleIndex: Int?,
+    /** The file on the server, whatever the server sends to the player. */
+    val source: SourceFacts,
 )
+
+/** The file on the server, for the statistics panel ("Original media") and the Quality menu. */
+data class SourceFacts(
+    val container: String?,
+    /** Bytes. */
+    val size: Long?,
+    /** Bits per second, all streams together. */
+    val bitrate: Int?,
+    /** The first video stream. */
+    val video: VideoFacts?,
+)
+
+data class VideoFacts(
+    val codec: String?,
+    /** For example "Main". */
+    val profile: String?,
+    /** As the server stores it: 41 for H.264 level 4.1, 120 for HEVC level 4. */
+    val level: Double?,
+    /** Bits per second. */
+    val bitrate: Int?,
+    /** Frames per second. */
+    val frameRate: Float?,
+    val bitDepth: Int?,
+    /** For example "yuv420p". */
+    val pixelFormat: String?,
+    /** Null is SDR. */
+    val hdr: HdrFormat?,
+    /** For example "bt709". */
+    val colorSpace: String?,
+    val colorPrimaries: String?,
+    val colorTransfer: String?,
+)
+
+data class Chapter(
+    /** As the server has it; null when the file names none. */
+    val name: String?,
+    val start: Duration,
+    /** Null when the server has no picture for it. */
+    val image: Image?,
+)
+
+enum class SegmentKind { Intro, Recap, Preview, Credits, Ad }
+
+data class MediaSegment(val kind: SegmentKind, val start: Duration, val end: Duration)
+
+/**
+ * Scrubbing preview pictures at one width. The server packs them in sheets of [columns] × [rows] pictures, row
+ * by row; picture `i` shows the video at `i × interval`, for `i` in `0 until count`. Get one with [picture].
+ */
+data class Trickplay(
+    /** Of one picture, in pixels. */
+    val width: Int,
+    val height: Int,
+    val columns: Int,
+    val rows: Int,
+    val count: Int,
+    val interval: Duration,
+    /** One URL per sheet, in order. They carry the access token: never log them. */
+    val sheetUrls: List<String>,
+)
+
+/** Picture [index] of [Trickplay]: crop the rectangle ([x], [y], [Trickplay.width], [Trickplay.height]) of [url]. */
+data class TrickplayPicture(val url: String, val x: Int, val y: Int)
+
+fun Trickplay.picture(index: Int): TrickplayPicture {
+    require(index in 0 until count) { "picture $index of $count" }
+    val perSheet = columns * rows
+    val place = index % perSheet
+    return TrickplayPicture(sheetUrls[index / perSheet], x = place % columns * width, y = place / columns * height)
+}
+
+/** What the player shows about an item besides the stream and the neighbouring episodes. */
+data class PlayerItem(
+    /** Header titles: [Item.name], [Item.seriesName], [Item.seasonNumber], [Item.episodeNumber], [Item.year]. */
+    val item: Item,
+    /** Sorted by start. */
+    val chapters: List<Chapter>,
+    /** One per width the server made, narrowest first. Empty when the server has none. */
+    val trickplay: List<Trickplay>,
+    /**
+     * Sorted by start. Empty is the usual case: the server only has segments when a plugin made them. Also empty
+     * when the segments request fails, since they are not needed to play.
+     */
+    val segments: List<MediaSegment>,
+)
+
+/**
+ * The episodes before and after one episode in the server's episode order of the show, across seasons (specials
+ * included where the server places them). Null at either end.
+ */
+data class Neighbours(val previous: Episode?, val next: Episode?)
 
 interface PlaybackRepository {
     /**
+     * Preview pictures are those of the item's own file, which [prepare] plays (server 12.4 puts it first). The
+     * item and its segments are asked at the same time; a failed segments request gives no segments, except
+     * [DataError.Unauthorized], which fails the call. Playback can start once this and [prepare] succeed;
+     * [neighbours] is loaded beside them.
+     */
+    suspend fun playerItem(itemId: String): Outcome<PlayerItem>
+
+    /**
+     * For Previous, Next and the "Up next" card. A film or an item without a show gives no neighbours, without a
+     * request. A failure means the neighbours are unknown, not that there are none: playback goes on.
+     */
+    suspend fun neighbours(item: Item): Outcome<Neighbours>
+
+    /**
      * [subtitleIndex] null means no subtitles. Null [audioIndex] lets the server choose. On direct play the
-     * player seeks to [start] itself; see [PlaybackPlan].
+     * player seeks to [start] itself; see [PlaybackPlan]. A lower [PlayerCapabilities.maxBitrate] than
+     * [SourceFacts.bitrate] gives a transcode whose video bitrate is that limit minus the audio bitrate.
      */
     suspend fun prepare(
         itemId: String,

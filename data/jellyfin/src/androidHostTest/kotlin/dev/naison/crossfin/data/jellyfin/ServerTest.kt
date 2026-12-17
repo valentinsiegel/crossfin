@@ -4,7 +4,11 @@ import dev.naison.crossfin.core.ConnectResult
 import dev.naison.crossfin.core.ItemKind
 import dev.naison.crossfin.core.Library
 import org.jellyfin.sdk.api.client.extensions.libraryApi
+import org.jellyfin.sdk.api.client.extensions.showApi
 import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.api.ItemFields
+import dev.naison.crossfin.core.picture
+import dev.naison.crossfin.core.Neighbours
 import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.SortOrder
 import org.jellyfin.sdk.model.serializer.toUUID
@@ -137,6 +141,26 @@ class ServerTest {
     /** Each slide is of its library's kind and has the most recent release date of a page sorted the same way. */
     private suspend fun checkFeatured(data: JellyfinData, libraries: List<Library>) {
         val featured = data.home.featured(libraries).ok("featured")
+        val logos = featured.mapNotNull { it.logo }
+        println("featured logos: ${logos.size} of ${featured.size}")
+        for (logo in logos) {
+            val url = checkNotNull(data.images.url(logo, 720, 160))
+            // Without Accept the server answers PNG for a transparent original; with WebP accepted, WebP.
+            for (accept in listOf(null, "image/webp,image/*")) {
+                val request = URI(url).toURL().openConnection() as HttpURLConnection
+                accept?.let { request.setRequestProperty("Accept", it) }
+                val type = request.contentType
+                println("logo with Accept=${accept != null}: HTTP ${request.responseCode}, $type")
+                assertEquals(200, request.responseCode)
+                assertTrue(type in setOf("image/png", "image/webp", "image/gif"), "type $type")
+                if (type == "image/png") {
+                    // PNG header: byte 25 is the colour type; 4 and 6 have an alpha channel.
+                    val colourType = request.inputStream.use { it.readNBytes(26) }[25].toInt()
+                    println("  png colour type $colourType")
+                }
+                request.disconnect()
+            }
+        }
         println("featured: ${featured.size} slides for ${libraries.size} libraries, kinds ${featured.map { it.item.kind }}, with overview ${featured.count { it.overview != null }}, with backdrop ${featured.count { it.item.backdropImage != null }}")
         val signed = checkNotNull(data.connection.current.value)
         val now = java.time.LocalDateTime.now()
@@ -176,10 +200,125 @@ class ServerTest {
         assertEquals(0, data.library.indexOfLetter(libraryId, '#').ok("indexOfLetter #"))
         val atM = data.library.indexOfLetter(libraryId, 'M').ok("indexOfLetter M")
         println("film library: $total items, first at M = $atM")
+        val starts = data.library.letterStarts(libraryId).ok("letterStarts").associateBy { it.letter }
+        for (letter in listOf('A', 'M', 'S', 'Z')) {
+            assertEquals(data.library.indexOfLetter(libraryId, letter).ok("indexOfLetter $letter"), starts.getValue(letter).index)
+        }
+        println("letters with titles: ${starts.values.count { it.hasTitles }} of ${starts.size}")
         assumeTrue("no item on both sides of M", atM in 1 until total)
         val around = data.library.items(libraryId, startIndex = atM - 1, limit = 2).ok("items around M").items
         assertTrue(around[0].sortName.lowercase() < "m", "item before M")
         assertTrue(around[1].sortName.lowercase() >= "m", "item at M")
+    }
+
+    /** Data of the player. Read-only: PlaybackInfo is asked, no stream is opened, nothing is reported or marked. */
+    @Test
+    fun playerData() = runBlocking {
+        assumeTrue(address != null && user != null && password != null)
+        // DataStore allows one instance per file in a process: not the file of browseAndPlay.
+        val data = testJellyfinData("player-test")
+        val server = (data.accounts.connect(address!!) as? ConnectResult.Found)?.server ?: fail("connect")
+        data.accounts.signIn(server, user!!, password!!).ok("signIn")
+        try {
+            checkFilms(data)
+            checkNeighbours(data)
+        } finally {
+            data.accounts.signOut().ok("signOut")
+        }
+    }
+
+    private suspend fun checkFilms(data: JellyfinData) {
+        val signed = checkNotNull(data.connection.current.value)
+        val films = signed.api.libraryApi.getItems(
+            userId = signed.userId,
+            recursive = true,
+            includeItemTypes = listOf(BaseItemKind.MOVIE),
+            fields = listOf(ItemFields.CHAPTERS, ItemFields.TRICKPLAY),
+            limit = 200,
+        ).content.items
+        println("films read: ${films.size}, with chapters ${films.count { !it.chapters.isNullOrEmpty() }}, with trickplay ${films.count { !it.trickplay.isNullOrEmpty() }}")
+
+        val withChapters = films.firstOrNull { !it.chapters.isNullOrEmpty() }
+        if (withChapters != null) {
+            val item = data.playback.playerItem(withChapters.id.toString()).ok("playerItem chapters")
+            assertEquals(withChapters.chapters!!.size, item.chapters.size)
+            assertEquals(item.chapters.sortedBy { it.start }, item.chapters)
+            println("chapters: ${item.chapters.size}, named ${item.chapters.count { it.name != null }}, with picture ${item.chapters.count { it.image != null }}")
+            item.chapters.firstNotNullOfOrNull { it.image }?.let { image ->
+                val request = URI(checkNotNull(data.images.url(image, 256, 144))).toURL().openConnection() as HttpURLConnection
+                println("chapter picture without token: HTTP ${request.responseCode}, ${request.contentType}")
+                assertEquals(200, request.responseCode)
+                request.disconnect()
+            }
+        } else println("no film with chapters")
+
+        val withTrickplay = films.firstOrNull { !it.trickplay.isNullOrEmpty() }
+        if (withTrickplay != null) {
+            val item = data.playback.playerItem(withTrickplay.id.toString()).ok("playerItem trickplay")
+            assertTrue(item.trickplay.isNotEmpty(), "trickplay of the item's own file")
+            for (t in item.trickplay) {
+                println("trickplay: ${t.width}x${t.height}, sheet ${t.columns}x${t.rows}, ${t.count} pictures every ${t.interval}, ${t.sheetUrls.size} sheets")
+            }
+            val trickplay = item.trickplay.first()
+            val last = trickplay.picture(trickplay.count - 1)
+            val sheet = URI(last.url).toURL().openConnection() as HttpURLConnection
+            val picture = javax.imageio.ImageIO.read(sheet.inputStream)
+            println("last sheet: HTTP ${sheet.responseCode}, ${sheet.contentType}, ${picture.width}x${picture.height}, last picture at ${last.x},${last.y}")
+            assertEquals(200, sheet.responseCode)
+            assertTrue(last.x + trickplay.width <= picture.width && last.y + trickplay.height <= picture.height)
+            sheet.disconnect()
+            val withoutToken = URI(last.url.substringBefore('?')).toURL().openConnection() as HttpURLConnection
+            println("sheet without token: HTTP ${withoutToken.responseCode}")
+            assertEquals(401, withoutToken.responseCode)
+            withoutToken.disconnect()
+        } else println("no film with trickplay")
+
+        val film = films.firstOrNull() ?: return println("no film")
+        val item = data.playback.playerItem(film.id.toString()).ok("playerItem film")
+        assertEquals(Neighbours(null, null), data.playback.neighbours(item.item).ok("neighbours film"))
+        println("film: segments ${item.segments.groupingBy { it.kind }.eachCount()}, year ${item.item.year != null}")
+
+        val full = data.playback.prepare(film.id.toString(), Duration.ZERO, null, null, shieldLikeCapabilities).ok("prepare")
+        val source = full.source
+        println("source: container ${source.container}, size ${source.size != null}, bitrate ${source.bitrate}, video ${source.video?.codec} ${source.video?.profile} level ${source.video?.level} ${source.video?.bitrate} ${source.video?.frameRate} fps, ${source.video?.bitDepth} bit ${source.video?.pixelFormat} hdr ${source.video?.hdr} ${source.video?.colorSpace}/${source.video?.colorPrimaries}/${source.video?.colorTransfer}")
+        println("audio: ${full.audioTracks.map { "${it.codec} ${it.channels} ch ${it.bitrate} ${it.sampleRate} Hz" }}")
+        val sourceBitrate = checkNotNull(source.bitrate)
+        val limit = 1_500_000
+        assumeTrue("source bitrate under the limit", sourceBitrate > limit)
+        val limited = data.playback.prepare(film.id.toString(), Duration.ZERO, null, null, shieldLikeCapabilities.copy(maxBitrate = limit)).ok("prepare limited")
+        val query = URI(limited.url).rawQuery.split('&').associate { it.substringBefore('=').lowercase() to it.substringAfter('=') }
+        val videoBitrate = query["videobitrate"]?.toInt()
+        println("limited to $limit: transcoded ${limited.isTranscoded}, video bitrate $videoBitrate, audio bitrate ${query["audiobitrate"]}")
+        assertTrue(limited.isTranscoded)
+        assertTrue(videoBitrate != null && videoBitrate <= limit)
+    }
+
+    private suspend fun checkNeighbours(data: JellyfinData) {
+        val signed = checkNotNull(data.connection.current.value)
+        val shows = signed.api.libraryApi.getItems(
+            userId = signed.userId,
+            recursive = true,
+            includeItemTypes = listOf(BaseItemKind.SERIES),
+            limit = 30,
+        ).content.items
+        for (show in shows) {
+            val episodes = signed.api.showApi.getEpisodes(show.id, signed.userId, isMissing = false).content.items
+            // Second episode of the second season present: its first is a season border.
+            val seasons = episodes.mapNotNull { it.seasonId }.distinct()
+            if (seasons.size < 2 || episodes.size < 4) continue
+            val border = episodes.indexOfFirst { it.seasonId == seasons[1] }
+            for (at in listOf(border, border + 1, 0, episodes.lastIndex).filter { it in episodes.indices }.distinct()) {
+                val item = data.playback.playerItem(episodes[at].id.toString()).ok("playerItem episode")
+                val around = data.playback.neighbours(item.item).ok("neighbours")
+                assertEquals(episodes.getOrNull(at - 1)?.id?.toString(), around.previous?.id)
+                assertEquals(episodes.getOrNull(at + 1)?.id?.toString(), around.next?.id)
+                assertTrue(item.item.seriesName != null && item.item.episodeNumber != null)
+            }
+            val specials = episodes.count { it.parentIndexNumber == 0 }
+            println("neighbours: show with ${seasons.size} seasons, ${episodes.size} episodes, $specials specials; border, middle, first and last checked")
+            return
+        }
+        println("no show with two seasons")
     }
 
     @Test

@@ -98,3 +98,27 @@ class LatestWatchTest {
         assertEquals(listOf(showA, showB, latest[2].watch, latest[3].watch), result.map { it.watch })
     }
 }
+
+class LetterStartsTest {
+    @Test
+    fun lettersFollowTheServersComparison() {
+        // Unsorted on purpose: the index only counts names before the letter.
+        val starts = letterStarts(listOf("300", "#chef", "Alien", "abyss", "matrix", "Zodiac", "élite")).associateBy { it.letter }
+        assertEquals(dev.naison.crossfin.core.LetterStart('#', 0, true), starts['#'])
+        assertEquals(2, starts['A']!!.index)
+        assertEquals(true, starts['A']!!.hasTitles)
+        assertEquals(false, starts['B']!!.hasTitles)
+        assertEquals(4, starts['M']!!.index)
+        assertEquals(5, starts['N']!!.index)
+        assertEquals(false, starts['N']!!.hasTitles)
+        // Upper case counts as lower case; an accented first letter sorts after z, under Z.
+        assertEquals(5, starts['Z']!!.index)
+        assertEquals(true, starts['Z']!!.hasTitles)
+        assertEquals(27, starts.size)
+    }
+
+    @Test
+    fun emptyLibrary() {
+        assertEquals(List(27) { false }, letterStarts(emptyList()).map { it.hasTitles })
+    }
+}

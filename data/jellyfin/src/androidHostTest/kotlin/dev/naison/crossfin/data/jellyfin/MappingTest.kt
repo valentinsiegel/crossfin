@@ -3,7 +3,22 @@ package dev.naison.crossfin.data.jellyfin
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import dev.naison.crossfin.core.Chapter
 import dev.naison.crossfin.core.DataError
+import dev.naison.crossfin.core.MediaSegment
+import dev.naison.crossfin.core.SegmentKind
+import dev.naison.crossfin.core.TrickplayPicture
+import dev.naison.crossfin.core.picture
+import org.jellyfin.sdk.model.DateTime
+import org.jellyfin.sdk.model.api.ChapterInfo
+import org.jellyfin.sdk.model.api.MediaProtocol
+import org.jellyfin.sdk.model.api.MediaSegmentDto
+import org.jellyfin.sdk.model.api.MediaSegmentType
+import org.jellyfin.sdk.model.api.MediaSourceInfo
+import org.jellyfin.sdk.model.api.MediaSourceType
+import org.jellyfin.sdk.model.api.MediaStreamProtocol
+import org.jellyfin.sdk.model.api.TrickplayInfoDto
+import kotlin.test.assertTrue
 import dev.naison.crossfin.core.HdrFormat
 import dev.naison.crossfin.core.Image
 import dev.naison.crossfin.core.ImageType
@@ -83,13 +98,27 @@ class MappingTest {
             overview = "Summary",
             genres = listOf("Adventure", "Drama"),
             backdropImageTags = listOf("tag"),
+            imageTags = mapOf(org.jellyfin.sdk.model.api.ImageType.LOGO to "logo"),
         ).toFeaturedTitle()
+        assertEquals(Image(id.toString(), ImageType.Logo, "logo"), title.logo)
         assertEquals(ItemKind.Movie, title.item.kind)
         assertEquals(2026, title.item.year)
         assertEquals(60.seconds, title.item.runtime)
         assertEquals("Summary", title.overview)
         assertEquals(listOf("Adventure", "Drama"), title.genres)
         assertEquals(Image(id.toString(), ImageType.Backdrop, "tag"), title.item.backdropImage)
+    }
+
+    @Test
+    fun noOwnLogoGivesNone() {
+        // An episode's parent logo is its show's title, not the episode's: not used.
+        val episode = BaseItemDto(
+            id = java.util.UUID.randomUUID(),
+            type = BaseItemKind.EPISODE,
+            parentLogoItemId = java.util.UUID.randomUUID(),
+            parentLogoImageTag = "show",
+        )
+        assertNull(episode.logoImage())
     }
 
     @Test
@@ -167,6 +196,149 @@ class MappingTest {
         val prefs = PreferenceDataStoreFactory.create { file }
         prefs.edit { it[stringPreferencesKey("accounts")] = "not json" }
         assertEquals(emptyList(), AccountStore(prefs).accounts.first())
+    }
+
+    @Test
+    fun chapters() {
+        val withPicture = ChapterInfo(startPositionTicks = 900_000_000L, name = "Opening", imageDateModified = DateTime.MIN, imageTag = "tag")
+        assertEquals(
+            Chapter("Opening", 90.seconds, Image("item", ImageType.Chapter, "tag", index = 2)),
+            withPicture.toChapter("item", 2),
+        )
+        val bare = withPicture.copy(name = null, imageTag = null).toChapter("item", 0)
+        assertNull(bare.name)
+        assertNull(bare.image)
+    }
+
+    @Test
+    fun chapterPictureUrlHasItsIndex() {
+        val data = testJellyfinData("mapping-test")
+        val account = StoredAccount("s", "Server", "http://server.invalid:8096", "00000000000000000000000000000001", "One", "t")
+        runBlocking { data.connection.signIn(account) }
+        val url = checkNotNull(data.images.url(Image("00000000000000000000000000000002", ImageType.Chapter, "tag", 4), 256, 144))
+        assertTrue("/Items/00000000-0000-0000-0000-000000000002/Images/Chapter?" in url, url)
+        assertTrue("imageIndex=4" in url, url)
+        data.connection.signOut()
+    }
+
+    @Test
+    fun segments() {
+        fun segment(type: MediaSegmentType) = MediaSegmentDto(
+            id = java.util.UUID.randomUUID(),
+            itemId = java.util.UUID.randomUUID(),
+            type = type,
+            startTicks = 100_000_000L,
+            endTicks = 900_000_000L,
+        ).toMediaSegment()
+        assertEquals(MediaSegment(SegmentKind.Intro, 10.seconds, 90.seconds), segment(MediaSegmentType.INTRO))
+        assertEquals(SegmentKind.Recap, segment(MediaSegmentType.RECAP)?.kind)
+        assertEquals(SegmentKind.Preview, segment(MediaSegmentType.PREVIEW)?.kind)
+        assertEquals(SegmentKind.Credits, segment(MediaSegmentType.OUTRO)?.kind)
+        assertEquals(SegmentKind.Ad, segment(MediaSegmentType.COMMERCIAL)?.kind)
+        assertNull(segment(MediaSegmentType.UNKNOWN))
+    }
+
+    @Test
+    fun trickplayGeometryAndSheetsComeFromTheServer() {
+        val info = TrickplayInfoDto(width = 320, height = 180, tileWidth = 10, tileHeight = 10, thumbnailCount = 201, interval = 10_000, bandwidth = 0)
+        val trickplay = info.toTrickplay { "sheet$it" }
+        assertEquals(10.seconds, trickplay.interval)
+        assertEquals(listOf("sheet0", "sheet1", "sheet2"), trickplay.sheetUrls)
+        assertEquals(TrickplayPicture("sheet2", 0, 0), trickplay.picture(200))
+        assertEquals(TrickplayPicture("sheet0", 9 * 320, 9 * 180), trickplay.picture(99))
+        assertEquals(listOf("sheet0"), info.copy(thumbnailCount = 100).toTrickplay { "sheet$it" }.sheetUrls)
+    }
+
+    @Test
+    fun sourceFacts() {
+        val video = MediaStream(
+            type = MediaStreamType.VIDEO,
+            index = 0,
+            codec = "hevc",
+            profile = "Main",
+            level = 120.0,
+            bitRate = 7_100_000,
+            realFrameRate = 23.976f,
+            bitDepth = 8,
+            pixelFormat = "yuv420p",
+            videoRangeType = VideoRangeType.SDR,
+            colorSpace = "bt709",
+            isInterlaced = false,
+            isDefault = true,
+            isForced = false,
+            isHearingImpaired = false,
+            isOriginal = false,
+            isExternal = false,
+            isTextSubtitleStream = false,
+            supportsExternalStream = false,
+        )
+        val source = MediaSourceInfo(
+            protocol = MediaProtocol.FILE,
+            type = MediaSourceType.DEFAULT,
+            container = "mkv",
+            size = 2_970_000_000L,
+            bitrate = 7_700_000,
+            isRemote = false,
+            readAtNativeFramerate = false,
+            ignoreDts = false,
+            ignoreIndex = false,
+            genPtsInput = false,
+            supportsTranscoding = true,
+            supportsDirectStream = true,
+            supportsDirectPlay = true,
+            isInfiniteStream = false,
+            requiresOpening = false,
+            requiresClosing = false,
+            requiresLooping = false,
+            supportsProbing = true,
+            transcodingSubProtocol = MediaStreamProtocol.HTTP,
+            hasSegments = false,
+            mediaStreams = listOf(video),
+        ).toSourceFacts()
+        assertEquals(7_700_000, source.bitrate)
+        assertEquals(2_970_000_000L, source.size)
+        val facts = checkNotNull(source.video)
+        assertEquals("hevc", facts.codec)
+        assertEquals(120.0, facts.level)
+        assertEquals(23.976f, facts.frameRate)
+        assertNull(facts.hdr)
+        assertEquals("bt709", facts.colorSpace)
+    }
+
+    @Test
+    fun neighboursInTheServerOrder() {
+        // What adjacentTo answers (UserViewBuilder.FilterForAdjacency, 12.4): up to one entry on each side.
+        // A season border: last of season 1, first of season 2, second of season 2.
+        assertEquals("s1e10" to "s2e2", listOf("s1e10", "s2e1", "s2e2").around { it == "s2e1" })
+        // A special placed by the server between two episodes is a neighbour like any other.
+        assertEquals("special" to "s2e1", listOf("special", "s1e10", "s2e1").around { it == "s1e10" })
+        // First and last episode of the show.
+        assertEquals(null to "s1e2", listOf("s1e1", "s1e2").around { it == "s1e1" })
+        assertEquals("s3e7" to null, listOf("s3e7", "s3e8").around { it == "s3e8" })
+        // The only episode, or one the server left out.
+        assertEquals(null to null, listOf("s1e1").around { it == "s1e1" })
+        assertEquals(null to null, emptyList<String>().around { it == "s1e1" })
+    }
+
+    @Test
+    fun audioFactsForStatistics() {
+        val track = MediaStream(
+            type = MediaStreamType.AUDIO,
+            index = 1,
+            codec = "eac3",
+            channels = 6,
+            bitRate = 640_000,
+            sampleRate = 48_000,
+            isInterlaced = false,
+            isDefault = true,
+            isForced = false,
+            isHearingImpaired = false,
+            isOriginal = false,
+            isExternal = false,
+            isTextSubtitleStream = false,
+            supportsExternalStream = false,
+        ).toAudioTrack()
+        assertEquals(Triple(6, 640_000, 48_000), Triple(track.channels, track.bitrate, track.sampleRate))
     }
 
     private fun subtitle(method: SubtitleDeliveryMethod, url: String?) = MediaStream(

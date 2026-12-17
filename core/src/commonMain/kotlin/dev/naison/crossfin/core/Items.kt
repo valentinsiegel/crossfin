@@ -5,10 +5,10 @@ import kotlin.time.Instant
 
 enum class ItemKind { Movie, Series, Season, Episode, Person, Other }
 
-enum class ImageType { Primary, Backdrop, Thumb }
+enum class ImageType { Primary, Backdrop, Thumb, Logo, Chapter }
 
-/** A server image. Turn it into a URL with [ImageUrls]. */
-data class Image(val itemId: String, val type: ImageType, val tag: String)
+/** A server image. Turn it into a URL with [ImageUrls]. [index] is the chapter's position for [ImageType.Chapter]. */
+data class Image(val itemId: String, val type: ImageType, val tag: String, val index: Int = 0)
 
 data class WatchState(
     val played: Boolean,

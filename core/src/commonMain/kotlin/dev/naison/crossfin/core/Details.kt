@@ -40,6 +40,8 @@ data class Show(
     val watch: WatchState,
     val primaryImage: Image?,
     val backdropImage: Image?,
+    /** The show's title as a transparent picture, null when it has none. */
+    val logo: Image?,
     val seasons: List<Season>,
     val cast: List<Credit>,
     /**
@@ -76,6 +78,8 @@ data class Film(
     val watch: WatchState,
     val primaryImage: Image?,
     val backdropImage: Image?,
+    /** The film's title as a transparent picture, null when it has none. */
+    val logo: Image?,
     val media: MediaFacts?,
     val directors: List<Credit>,
     val cast: List<Credit>,

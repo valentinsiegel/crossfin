@@ -4,13 +4,26 @@ import dev.naison.crossfin.core.AudioTrack
 import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.core.PlaybackPlan
+import dev.naison.crossfin.core.Item
+import dev.naison.crossfin.core.ItemKind
+import dev.naison.crossfin.core.MediaSegment
+import dev.naison.crossfin.core.Neighbours
+import dev.naison.crossfin.core.PlayerItem
 import dev.naison.crossfin.core.PlaybackRepository
 import dev.naison.crossfin.core.PlayerCapabilities
 import dev.naison.crossfin.core.SubtitleDelivery
 import dev.naison.crossfin.core.SubtitleTrack
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import org.jellyfin.sdk.api.client.ApiClient
+import org.jellyfin.sdk.api.client.exception.ApiClientException
+import org.jellyfin.sdk.model.UUID
+import org.jellyfin.sdk.api.client.extensions.libraryApi
 import org.jellyfin.sdk.api.client.extensions.mediaInfoApi
+import org.jellyfin.sdk.api.client.extensions.mediaSegmentApi
 import org.jellyfin.sdk.api.client.extensions.sessionApi
+import org.jellyfin.sdk.api.client.extensions.showApi
 import org.jellyfin.sdk.api.client.extensions.videoApi
 import org.jellyfin.sdk.model.api.MediaStream
 import org.jellyfin.sdk.model.api.MediaStreamType
@@ -24,12 +37,68 @@ import org.jellyfin.sdk.model.api.PlaybackStopInfo
 import org.jellyfin.sdk.model.api.RepeatMode
 import org.jellyfin.sdk.model.api.SubtitleDeliveryMethod
 import org.jellyfin.sdk.model.serializer.toUUID
+import org.jellyfin.sdk.model.serializer.toUUIDOrNull
 import kotlin.time.Duration
 
 /** Jellyfin's subtitle index for "no subtitles". */
 private const val NO_SUBTITLES = -1
 
 internal class JellyfinPlayback(private val connection: Connection) : PlaybackRepository {
+    override suspend fun playerItem(itemId: String): Outcome<PlayerItem> = connection.withUser {
+        val id = itemId.toUUID()
+        coroutineScope {
+            val segments = async { segmentsOrNone(id) }
+            // The full item: chapters and the trickplay manifest come with it (DtoOptions() has every field, 12.4).
+            val item = api.libraryApi.getItem(id, userId).content
+            // The manifest is keyed by media source id; the item's own file has the item's id.
+            val trickplay = item.trickplay.orEmpty().entries.firstOrNull { it.key.toUUIDOrNull() == id }?.value.orEmpty()
+            PlayerItem(
+                item = item.toItem(),
+                chapters = item.chapters.orEmpty().mapIndexed { index, chapter -> chapter.toChapter(item.id.toString(), index) },
+                trickplay = trickplay.values.sortedBy { it.width }.map { info ->
+                    info.toTrickplay { sheet ->
+                        // Tile sheets need authentication (TrickplayController, [Authorize]); ApiKey is always read.
+                        api.createUrl(
+                            "/Videos/{itemId}/Trickplay/{width}/{index}.jpg",
+                            mapOf("itemId" to id, "width" to info.width, "index" to sheet),
+                            mapOf(ApiClient.QUERY_ACCESS_TOKEN to account.token),
+                        )
+                    }
+                },
+                segments = segments.await(),
+            )
+        }
+    }
+
+    private suspend fun Connection.Signed.segmentsOrNone(id: UUID): List<MediaSegment> = try {
+        api.mediaSegmentApi.getItemSegments(id).content.items.mapNotNull { it.toMediaSegment() }.sortedBy { it.start }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: ApiClientException) {
+        if (e.toDataError() == DataError.Unauthorized) throw e
+        emptyList()
+    } catch (e: Exception) {
+        emptyList()
+    }
+
+    override suspend fun neighbours(item: Item): Outcome<Neighbours> {
+        val seriesId = item.seriesId?.takeIf { item.kind == ItemKind.Episode }
+            ?: return Outcome.Success(Neighbours(null, null))
+        return connection.withUser {
+            val id = item.id.toUUID()
+            val (previous, next) = api.showApi.getEpisodes(
+                seriesId = seriesId.toUUID(),
+                userId = userId,
+                // The server returns the episode with the one before and after it, across seasons.
+                adjacentTo = id,
+                isMissing = false,
+                fields = episodeFields,
+                enableUserData = true,
+            ).content.items.around { it.id == id }
+            Neighbours(previous?.toEpisode(), next?.toEpisode())
+        }
+    }
+
     override suspend fun prepare(
         itemId: String,
         start: Duration,
@@ -89,6 +158,7 @@ internal class JellyfinPlayback(private val connection: Connection) : PlaybackRe
                     subtitleTracks = streams.filter { it.type == MediaStreamType.SUBTITLE }.map { it.toSubtitleTrack(api) },
                     audioIndex = audioIndex ?: source.defaultAudioStreamIndex,
                     subtitleIndex = subtitleIndex,
+                    source = source.toSourceFacts(),
                 ),
             )
         }
@@ -163,6 +233,9 @@ internal fun MediaStream.toAudioTrack() = AudioTrack(
     channelLayout = channelLayout,
     isDefault = isDefault,
     serverLabel = displayTitle,
+    channels = channels,
+    bitrate = bitRate,
+    sampleRate = sampleRate,
 )
 
 internal fun MediaStream.toSubtitleTrack(api: ApiClient): SubtitleTrack {

@@ -1,5 +1,6 @@
 package dev.naison.crossfin.data.jellyfin
 
+import dev.naison.crossfin.core.Chapter
 import dev.naison.crossfin.core.Credit
 import dev.naison.crossfin.core.CreditType
 import dev.naison.crossfin.core.Date
@@ -11,21 +12,32 @@ import dev.naison.crossfin.core.ImageType
 import dev.naison.crossfin.core.Item
 import dev.naison.crossfin.core.ItemKind
 import dev.naison.crossfin.core.MediaFacts
+import dev.naison.crossfin.core.MediaSegment
 import dev.naison.crossfin.core.Season
+import dev.naison.crossfin.core.SegmentKind
+import dev.naison.crossfin.core.SourceFacts
+import dev.naison.crossfin.core.Trickplay
+import dev.naison.crossfin.core.VideoFacts
 import dev.naison.crossfin.core.WatchState
 import org.jellyfin.sdk.model.DateTime
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.BaseItemPerson
+import org.jellyfin.sdk.model.api.ChapterInfo
+import org.jellyfin.sdk.model.api.MediaSegmentDto
+import org.jellyfin.sdk.model.api.MediaSegmentType
+import org.jellyfin.sdk.model.api.MediaSourceInfo
 import org.jellyfin.sdk.model.api.MediaStream
 import org.jellyfin.sdk.model.api.MediaStreamType
 import org.jellyfin.sdk.model.api.PersonKind
+import org.jellyfin.sdk.model.api.TrickplayInfoDto
 import org.jellyfin.sdk.model.api.UserItemDataDto
 import org.jellyfin.sdk.model.api.VideoRangeType
 import java.time.ZoneId
 import java.time.ZoneOffset
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.microseconds
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
 import kotlin.time.toKotlinInstant
 import org.jellyfin.sdk.model.api.ImageType as SdkImageType
@@ -68,6 +80,9 @@ private fun BaseItemDto.ownImage(type: SdkImageType, coreType: ImageType): Image
 
 internal fun BaseItemDto.primaryImage(): Image? = ownImage(SdkImageType.PRIMARY, ImageType.Primary)
 
+/** The item's own logo only: films and shows are the only titles drawn as a logo. */
+internal fun BaseItemDto.logoImage(): Image? = ownImage(SdkImageType.LOGO, ImageType.Logo)
+
 internal fun BaseItemDto.seriesPoster(): Image? =
     seriesId?.let { id -> seriesPrimaryImageTag?.let { Image(id.toString(), ImageType.Primary, it) } }
 
@@ -97,7 +112,7 @@ internal fun BaseItemDto.toItem() = Item(
     backdropImage = backdropImage(),
 )
 
-internal fun BaseItemDto.toFeaturedTitle() = FeaturedTitle(toItem(), overview, genres.orEmpty())
+internal fun BaseItemDto.toFeaturedTitle() = FeaturedTitle(toItem(), overview, genres.orEmpty(), logoImage())
 
 internal fun BaseItemDto.toSeason() = Season(
     id = id.toString(),
@@ -169,4 +184,70 @@ internal fun List<MediaStream>.toMediaFacts(defaultAudioIndex: Int?): MediaFacts
         audioProfile = audio?.profile,
         audioChannelLayout = audio?.channelLayout,
     )
+}
+
+internal fun MediaSourceInfo.toSourceFacts(): SourceFacts {
+    val video = mediaStreams.orEmpty().firstOrNull { it.type == MediaStreamType.VIDEO }
+    return SourceFacts(
+        container = container,
+        size = size,
+        bitrate = bitrate,
+        video = video?.let {
+            VideoFacts(
+                codec = it.codec,
+                profile = it.profile,
+                level = it.level,
+                bitrate = it.bitRate,
+                frameRate = it.realFrameRate ?: it.averageFrameRate,
+                bitDepth = it.bitDepth,
+                pixelFormat = it.pixelFormat,
+                hdr = it.videoRangeType.toHdrFormat(),
+                colorSpace = it.colorSpace,
+                colorPrimaries = it.colorPrimaries,
+                colorTransfer = it.colorTransfer,
+            )
+        },
+    )
+}
+
+/** [index] is the chapter's position in the server's list, which is also its picture index (ChapterRepository). */
+internal fun ChapterInfo.toChapter(itemId: String, index: Int) = Chapter(
+    name = name,
+    start = startPositionTicks.ticksToDuration(),
+    image = imageTag?.let { Image(itemId, ImageType.Chapter, it, index) },
+)
+
+/** Unknown segments have no Skip button and no colour: left out. */
+internal fun MediaSegmentDto.toMediaSegment(): MediaSegment? {
+    val kind = when (type) {
+        MediaSegmentType.INTRO -> SegmentKind.Intro
+        MediaSegmentType.RECAP -> SegmentKind.Recap
+        MediaSegmentType.PREVIEW -> SegmentKind.Preview
+        MediaSegmentType.OUTRO -> SegmentKind.Credits
+        MediaSegmentType.COMMERCIAL -> SegmentKind.Ad
+        MediaSegmentType.UNKNOWN -> return null
+    }
+    return MediaSegment(kind, startTicks.ticksToDuration(), endTicks.ticksToDuration())
+}
+
+/** [sheetUrl] gives the URL of a sheet from its index. */
+internal fun TrickplayInfoDto.toTrickplay(sheetUrl: (Int) -> String): Trickplay {
+    val perSheet = tileWidth * tileHeight
+    val sheets = (thumbnailCount + perSheet - 1) / perSheet
+    return Trickplay(
+        width = width,
+        height = height,
+        columns = tileWidth,
+        rows = tileHeight,
+        count = thumbnailCount,
+        interval = interval.milliseconds,
+        sheetUrls = List(sheets) { sheetUrl(it) },
+    )
+}
+
+/** The entries before and after the current one, in this list's order; none when the current one is absent. */
+internal fun <T> List<T>.around(isCurrent: (T) -> Boolean): Pair<T?, T?> {
+    val at = indexOfFirst(isCurrent)
+    if (at < 0) return null to null
+    return getOrNull(at - 1) to getOrNull(at + 1)
 }

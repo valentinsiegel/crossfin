@@ -19,7 +19,7 @@ import org.jellyfin.sdk.model.api.PersonKind
 import org.jellyfin.sdk.model.api.SortOrder
 import org.jellyfin.sdk.model.serializer.toUUID
 
-private val episodeFields = listOf(ItemFields.OVERVIEW, ItemFields.PEOPLE)
+internal val episodeFields = listOf(ItemFields.OVERVIEW, ItemFields.PEOPLE)
 
 internal class JellyfinDetails(private val connection: Connection) : DetailsRepository {
     override suspend fun show(id: String): Outcome<Show> = connection.withUser {
@@ -37,6 +37,7 @@ internal class JellyfinDetails(private val connection: Connection) : DetailsRepo
             watch = item.userData.toWatchState(),
             primaryImage = item.primaryImage(),
             backdropImage = item.backdropImage(),
+            logo = item.logoImage(),
             seasons = seasons.map { it.toSeason() },
             cast = item.cast(),
             startEpisode = startEpisode(seriesId),
@@ -96,6 +97,7 @@ internal class JellyfinDetails(private val connection: Connection) : DetailsRepo
             watch = item.userData.toWatchState(),
             primaryImage = item.primaryImage(),
             backdropImage = item.backdropImage(),
+            logo = item.logoImage(),
             media = (source?.mediaStreams ?: item.mediaStreams)?.toMediaFacts(source?.defaultAudioStreamIndex),
             directors = item.people.orEmpty().filter { it.type == PersonKind.DIRECTOR }.map { it.toCredit() },
             cast = item.cast(),

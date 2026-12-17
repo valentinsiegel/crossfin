@@ -26,8 +26,11 @@ interface HomeRepository {
     suspend fun featured(libraries: List<Library>): Outcome<List<FeaturedTitle>>
 }
 
-/** A carousel slide: the card fields plus what the hero adds. The picture is [Item.backdropImage]. */
-data class FeaturedTitle(val item: Item, val overview: String?, val genres: List<String>)
+/**
+ * A carousel slide: the card fields plus what the hero adds. The picture is [Item.backdropImage]; [logo] is the
+ * title's logo (transparent), null when it has none.
+ */
+data class FeaturedTitle(val item: Item, val overview: String?, val genres: List<String>, val logo: Image?)
 
 interface LibraryRepository {
     /** Films and shows of a library, sorted by [Item.sortName], which the server fills here. */
@@ -35,7 +38,16 @@ interface LibraryRepository {
 
     /** Position in [items] of the first item whose name starts with [letter] (A to Z). '#' gives 0. */
     suspend fun indexOfLetter(libraryId: String, letter: Char): Outcome<Int>
+
+    /**
+     * The letter rail of a library in one call: '#' then A to Z, each with the position in [items] of its first
+     * title (the same value as [indexOfLetter]) and whether it has any title. A failure fails the whole rail.
+     */
+    suspend fun letterStarts(libraryId: String): Outcome<List<LetterStart>>
 }
+
+/** [index]: position in [LibraryRepository.items] where [letter] starts. A letter without titles has none to show. */
+data class LetterStart(val letter: Char, val index: Int, val hasTitles: Boolean)
 
 enum class SearchKind { Movies, Shows, Episodes, People }
 
