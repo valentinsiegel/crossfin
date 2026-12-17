@@ -7,6 +7,7 @@ import dev.naison.crossfin.core.ConnectResult
 import dev.naison.crossfin.core.Server
 import dev.naison.crossfin.core.isValidServerAddress
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -54,10 +55,11 @@ class AddressViewModel(
 
     fun connect() {
         val address = _state.value.address
-        if (!isValidServerAddress(address)) return
+        if (!isValidServerAddress(address) || connection?.isActive == true) return
         _state.update { it.copy(connecting = true, message = null) }
         connection = viewModelScope.launch {
             val result = accounts.connect(address)
+            ensureActive() // Cancel came first: the result is dropped.
             _state.update { it.copy(connecting = false) }
             when (result) {
                 is ConnectResult.Found -> onFound(result.server)

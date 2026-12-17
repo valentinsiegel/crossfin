@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** [searched]: a search has ended. */
+/** [searched]: the last search has ended. */
 data class ServersUiState(val servers: List<Server> = emptyList(), val searched: Boolean = false)
 
 /** Boards SignServer, SignServerNone: servers found on the local network. */
@@ -26,6 +26,7 @@ class ServersViewModel(private val accounts: AccountRepository) : ViewModel() {
 
     fun search() {
         search?.cancel()
+        _state.update { it.copy(searched = false) }
         search = viewModelScope.launch {
             accounts.findServers().collect { server ->
                 _state.update { s -> if (s.servers.any { it.id == server.id }) s else s.copy(servers = s.servers + server) }

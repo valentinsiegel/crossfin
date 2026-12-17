@@ -11,54 +11,39 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-enum class QuickConnectStep {
-    /** Asking the server for a code. */
-    Starting,
-
-    /** Board SignQuick. */
-    Waiting,
-
-    /** Board SignQuickOk. */
-    Accepted,
-
-    /** Board SignQuickExpired. */
-    Expired,
-
-    /** Board SignQuickErr. */
-    Failed,
-}
-
-/** [code]: the code as the server gives it, null before the server gave one. */
-data class QuickConnectUiState(val step: QuickConnectStep = QuickConnectStep.Starting, val code: String? = null)
-
-/** Boards SignQuick, SignQuickOk, SignQuickExpired, SignQuickErr. The polling stops with the screen. */
+/**
+ * Boards SignQuick, SignQuickOk, SignQuickExpired, SignQuickErr. The state is null until the server
+ * gives a code. The server is asked only while the screen shows ([resume], [pause]); leaving the
+ * screen stops it too.
+ */
 class QuickConnectViewModel(
     private val accounts: AccountRepository,
     private val server: Server,
     private val onSignedIn: () -> Unit,
 ) : ViewModel() {
-    private val _state = MutableStateFlow(QuickConnectUiState())
-    val state: StateFlow<QuickConnectUiState> = _state.asStateFlow()
+    private val _state = MutableStateFlow<QuickConnectState?>(null)
+    val state: StateFlow<QuickConnectState?> = _state.asStateFlow()
     private var session: Job? = null
 
-    init {
-        start()
-    }
-
-    /** Asks for a code; also "Get a new code" and "Try again". */
+    /** Asks for a code: "Get a new code", "Try again". */
     fun start() {
         session?.cancel()
-        _state.value = QuickConnectUiState()
+        _state.value = null
         session = viewModelScope.launch {
             accounts.quickConnect(server).collect {
-                when (it) {
-                    is QuickConnectState.Waiting -> _state.value = QuickConnectUiState(QuickConnectStep.Waiting, it.code)
-                    is QuickConnectState.Accepted -> _state.value = QuickConnectUiState(QuickConnectStep.Accepted, it.code)
-                    is QuickConnectState.Expired -> _state.value = QuickConnectUiState(QuickConnectStep.Expired, it.code)
-                    is QuickConnectState.Failed -> _state.value = QuickConnectUiState(QuickConnectStep.Failed, it.code)
-                    is QuickConnectState.SignedIn -> onSignedIn()
-                }
+                if (it is QuickConnectState.SignedIn) onSignedIn() else _state.value = it
             }
         }
+    }
+
+    /** The screen shows again: a new code, unless the code had already ended. */
+    fun resume() {
+        val ended = _state.value is QuickConnectState.Expired || _state.value is QuickConnectState.Failed
+        if (session?.isActive != true && !ended) start()
+    }
+
+    /** The screen is hidden (app in the background): stops asking the server. */
+    fun pause() {
+        session?.cancel()
     }
 }

@@ -7,9 +7,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -95,16 +93,9 @@ fun AddressScreen(
             }
         },
     )
-    LaunchedEffect(state.connecting) {
-        when {
-            state.connecting -> {
-                withFrameNanos { }
-                cancel.requestFocus()
-            }
-            // Board SignAddrErr: back on the field. Coming back from "Who's watching?": the focus of before.
-            state.message is AddressMessage.NotFound -> focus.focus(FIELD)
-            !focus.focus() -> focus.focus(FIELD)
-        }
+    WaitFocus(state.connecting, cancel) {
+        // Board SignAddrErr: back on the field. Coming back from "Who's watching?": the focus of before.
+        if (state.message is AddressMessage.NotFound || !focus.focus()) focus.focus(FIELD)
     }
 }
 

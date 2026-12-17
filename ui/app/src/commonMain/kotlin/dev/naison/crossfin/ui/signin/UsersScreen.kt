@@ -4,7 +4,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
-import dev.naison.crossfin.core.User
 import dev.naison.crossfin.ui.FocusMemory
 import dev.naison.crossfin.ui.design.Icons
 import dev.naison.crossfin.ui.design.ServerError
@@ -19,14 +18,15 @@ import dev.naison.crossfin.ui.resources.sign_users_title
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * "Who's watching?" (boards SignUsers, SignUsersNone). A user opens the password form, "Another
- * account" and "Sign in" the username and password form. While the list loads, only the title shows.
+ * "Who's watching?" (boards SignUsers, SignUsersNone). A user opens the password form, or a saved
+ * account at once; "Another account" and "Sign in" open the username and password form. While the
+ * list loads, only the title shows.
  */
 @Composable
 fun UsersScreen(
     serverName: String,
     state: UsersUiState,
-    onUser: (User) -> Unit,
+    onUser: (UserTile) -> Unit,
     onAnotherAccount: () -> Unit,
     onRetry: () -> Unit,
     onBack: () -> Unit,
@@ -41,8 +41,9 @@ fun UsersScreen(
     }
     TileScreen(stringResource(Res.string.sign_users_title), text, onBack) {
         if (users == null) return@TileScreen
-        items(users, key = { it.id }) { user ->
-            Tile(TileContent.Item(letter = initial(user.name)), user.name, { onUser(user) }, Modifier.focusMemory(focus, user.id))
+        items(users, key = { it.user.id }) { tile ->
+            val name = tile.user.name
+            Tile(TileContent.Item(letter = initial(name)), name, { onUser(tile) }, Modifier.focusMemory(focus, tile.user.id))
         }
         item(key = ANOTHER_ACCOUNT) {
             val content = if (users.isEmpty()) TileContent.Action(Icons.Plus, 64, whiteWhenFocused = true) else TileContent.Action(Icons.Plus, 72)
@@ -53,7 +54,7 @@ fun UsersScreen(
     LaunchedEffect(users) {
         if (users == null) return@LaunchedEffect
         // First the user focused last, else the first tile.
-        if (!focus.focus()) focus.focus(users.firstOrNull()?.id ?: ANOTHER_ACCOUNT)
+        if (!focus.focus()) focus.focus(users.firstOrNull()?.user?.id ?: ANOTHER_ACCOUNT)
     }
 }
 

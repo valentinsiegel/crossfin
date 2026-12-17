@@ -27,13 +27,18 @@ class FakeAccounts : AccountRepository {
     var quickConnectFlows = ArrayDeque<Flow<QuickConnectState>>()
     var last: Account? = null
     var openAnswer: Outcome<Unit> = Outcome.Success(Unit)
+    val opened = mutableListOf<Account>()
     var cancelled = 0
     val signIns = mutableListOf<Triple<Server, String, String>>()
 
     override val currentAccount: StateFlow<Account?> = MutableStateFlow(null)
-    override val savedAccounts: Flow<List<Account>> = flowOf(emptyList())
+    var saved: List<Account> = emptyList()
+    override val savedAccounts: Flow<List<Account>> get() = flowOf(saved)
 
-    override fun findServers(): Flow<Server> = emptyFlow()
+    /** One flow per search, in order; no flow left: nothing found. */
+    var searches = ArrayDeque<Flow<Server>>()
+
+    override fun findServers(): Flow<Server> = searches.removeFirstOrNull() ?: emptyFlow()
 
     override suspend fun connect(address: String): ConnectResult = waitFor(connectAnswer)
 
@@ -50,7 +55,10 @@ class FakeAccounts : AccountRepository {
 
     override suspend fun lastAccount(): Account? = last
 
-    override suspend fun open(account: Account): Outcome<Unit> = openAnswer
+    override suspend fun open(account: Account): Outcome<Unit> {
+        opened += account
+        return openAnswer
+    }
 
     override suspend fun signOut(): Outcome<Unit> = Outcome.Success(Unit)
 

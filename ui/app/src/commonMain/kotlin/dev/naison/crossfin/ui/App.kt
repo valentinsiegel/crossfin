@@ -9,8 +9,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavEntry
@@ -18,6 +19,7 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import dev.naison.crossfin.core.AccountRepository
 import dev.naison.crossfin.ui.design.Colors
+import dev.naison.crossfin.ui.design.ProvideTextStyles
 import dev.naison.crossfin.ui.design.ServerError
 import dev.naison.crossfin.ui.home.TemporaryHomeScreen
 import dev.naison.crossfin.ui.signin.AddressScreen
@@ -39,13 +41,27 @@ import dev.naison.crossfin.ui.start.StartViewModel
  */
 @Composable
 fun App(accounts: AccountRepository, onExit: () -> Unit) {
-    val backStack = remember { mutableStateListOf<Screen>(Screen.Start) }
+    // Held by a view model of the activity, so that it survives a recreation (TV language change)
+    // together with the screens' view models, whose navigation acts on it.
+    val backStack = viewModel { BackStack() }.screens
     val push: (Screen) -> Unit = { backStack.add(it) }
     val back: () -> Unit = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) else onExit() }
     val replace: (List<Screen>) -> Unit = { screens ->
         backStack.addAll(screens)
         backStack.removeRange(0, backStack.size - screens.size)
     }
+    ProvideTextStyles { Screens(accounts, backStack, push, back, replace, onExit) }
+}
+
+@Composable
+private fun Screens(
+    accounts: AccountRepository,
+    backStack: List<Screen>,
+    push: (Screen) -> Unit,
+    back: () -> Unit,
+    replace: (List<Screen>) -> Unit,
+    onExit: () -> Unit,
+) {
     val signedIn = { replace(listOf(Screen.Home)) }
     NavDisplay(
         backStack = backStack,
@@ -74,12 +90,14 @@ fun App(accounts: AccountRepository, onExit: () -> Unit) {
                         AddressScreen(state, vm::onAddressChange, vm::check, vm::connect, vm::cancel, back)
                     }
                     is Screen.Users -> {
-                        val vm = viewModel { UsersViewModel(accounts, key.server) }
+                        val vm = viewModel {
+                            UsersViewModel(accounts, key.server, signedIn) { push(Screen.Password(key.server, it.name, expired = true)) }
+                        }
                         val state by vm.state.collectAsState()
                         UsersScreen(
                             key.server.name,
                             state,
-                            onUser = { push(Screen.Password(key.server, it.name)) },
+                            onUser = { tile -> tile.saved?.let(vm::open) ?: push(Screen.Password(key.server, tile.user.name)) },
                             onAnotherAccount = { push(Screen.Password(key.server, null)) },
                             onRetry = vm::load,
                             onBack = back,
@@ -102,6 +120,10 @@ fun App(accounts: AccountRepository, onExit: () -> Unit) {
                     is Screen.QuickConnect -> {
                         val vm = viewModel { QuickConnectViewModel(accounts, key.server, signedIn) }
                         val state by vm.state.collectAsState()
+                        LifecycleStartEffect(vm) {
+                            vm.resume()
+                            onStopOrDispose { vm.pause() }
+                        }
                         QuickConnectScreen(state, vm::start, back)
                     }
                     Screen.Home -> TemporaryHomeScreen()
@@ -112,4 +134,9 @@ fun App(accounts: AccountRepository, onExit: () -> Unit) {
 }
 
 /** No transition between screens: motion is not designed yet. */
-private val CUT = ContentTransform(EnterTransition.None, ExitTransition.None)
+private val CUT = ContentTransform(EnterTransition.None, ExitTransition.None, sizeTransform = null)
+
+/** The app's back stack. */
+private class BackStack : ViewModel() {
+    val screens = mutableStateListOf<Screen>(Screen.Start)
+}

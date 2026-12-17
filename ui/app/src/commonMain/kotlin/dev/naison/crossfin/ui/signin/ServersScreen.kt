@@ -68,18 +68,28 @@ fun ServersScreen(
             }
         }
     }
-    val first = state.servers.firstOrNull()?.id
     var serverFocused by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(first) {
-        // Board SignServer: the first server found takes the focus once, if it is still on "Enter an address".
-        if (first != null && !serverFocused && focus.key == ENTER_ADDRESS) {
-            serverFocused = true
-            focus.focus(first)
-        } else {
-            focus.focus()
-        }
+    LaunchedEffect(state.servers, none) {
+        val target = focusTarget(focus.key, state.servers.map { it.id }, none, serverFocused)
+        if (target == state.servers.firstOrNull()?.id) serverFocused = true
+        focus.focus(target)
     }
 }
 
-private const val ENTER_ADDRESS = "enter-address"
-private const val SEARCH_AGAIN = "search-again"
+/**
+ * Element of the server screen to focus: the one focused before while it is still on screen, else the
+ * first server, else "Enter an address". Board SignServer: the first server found takes the focus
+ * once, if it is still on "Enter an address" ([serverFocused]: that happened already).
+ */
+internal fun focusTarget(remembered: String, servers: List<String>, none: Boolean, serverFocused: Boolean): String {
+    val first = servers.firstOrNull()
+    val onScreen = servers + ENTER_ADDRESS + if (none) listOf(SEARCH_AGAIN) else emptyList()
+    return when {
+        first != null && !serverFocused && remembered == ENTER_ADDRESS -> first
+        remembered in onScreen -> remembered
+        else -> first ?: ENTER_ADDRESS
+    }
+}
+
+internal const val ENTER_ADDRESS = "enter-address"
+internal const val SEARCH_AGAIN = "search-again"

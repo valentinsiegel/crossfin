@@ -3,9 +3,7 @@ package dev.naison.crossfin.ui.signin
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -122,14 +120,8 @@ fun PasswordScreen(
             }
         },
     )
-    LaunchedEffect(state.signingIn) {
-        when {
-            state.signingIn -> {
-                withFrameNanos { }
-                cancel.requestFocus()
-            }
-            !focus.focus() -> focus.focus(if (state.askUserName) USERNAME else PASSWORD)
-        }
+    WaitFocus(state.signingIn, cancel) {
+        if (!focus.focus()) focus.focus(if (state.askUserName) USERNAME else PASSWORD)
     }
 }
 

@@ -1,114 +1,140 @@
 package dev.naison.crossfin.ui.signin
 
+import android.os.Looper
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.LocalFocusManager
+import dev.naison.crossfin.core.DataError
+import dev.naison.crossfin.core.QuickConnectState
 import dev.naison.crossfin.core.Server
 import dev.naison.crossfin.core.User
 import dev.naison.crossfin.ui.TV_1080P
-import dev.naison.crossfin.ui.design.captureBoard
+import dev.naison.crossfin.ui.design.Board
+import dev.naison.crossfin.ui.design.registerActivity
 import dev.naison.crossfin.ui.rememberFocusMemory
 import dev.naison.crossfin.ui.start.STILL
 import dev.naison.crossfin.ui.start.StartLogo
+import androidx.test.core.app.ActivityScenario
+import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TestName
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.GraphicsMode
+import java.time.Duration
 
 /** One screenshot per sign in and start board, with the boards' example texts. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = TV_1080P)
-class SignInScreenshotTest {
+open class SignInScreenshotTest {
     @Test
-    fun signServer() = captureBoard { Servers(ServersUiState(listOf(HOME), searched = true)) }
+    fun signServer() = capture { Servers(ServersUiState(listOf(HOME), searched = true)) }
 
     @Test
-    fun signServerNone() = captureBoard { Servers(ServersUiState(searched = true)) }
+    fun signServerNone() = capture { Servers(ServersUiState(searched = true)) }
 
     @Test
-    fun signAddr() = captureBoard { Address(AddressUiState()) }
+    fun signAddr() = capture { Address(AddressUiState()) }
 
     /** The keyboard is the TV's: only the field and the enabled Connect button are the app's. */
     @Test
-    fun signAddrKb() = captureBoard { Address(AddressUiState("192.168.1.2")) }
+    fun signAddrKb() = capture { Address(AddressUiState("192.168.1.2")) }
 
     @Test
-    fun signAddrBad() = captureBoard { Address(AddressUiState("home server", AddressMessage.Invalid)) }
+    fun signAddrBad() = capture { Address(AddressUiState("home server", AddressMessage.Invalid)) }
 
     @Test
-    fun signAddrWait() = captureBoard { Address(AddressUiState("192.168.1.20", connecting = true)) }
+    fun signAddrWait() = capture { Address(AddressUiState("192.168.1.20", connecting = true)) }
 
     @Test
-    fun signAddrErr() = captureBoard {
+    fun signAddrErr() = capture {
         val tried = listOf("https://192.168.1.20", "https://192.168.1.20:8096", "https://192.168.1.20:8920", "http://192.168.1.20", "http://192.168.1.20:8096")
         Address(AddressUiState("192.168.1.20", AddressMessage.NotFound("192.168.1.20", tried)))
     }
 
     @Test
-    fun signUsers() = captureBoard {
-        UsersScreen("Home", UsersUiState.Loaded(listOf(User("1", "Alex"), User("2", "Sam"), User("3", "Charlie"))), {}, {}, {}, {})
+    fun signUsers() = capture {
+        UsersScreen("Home", UsersUiState.Loaded(listOf("Alex", "Sam", "Charlie").mapIndexed { i, name -> UserTile(User("$i", name)) }), {}, {}, {}, {})
     }
 
     @Test
-    fun signUsersNone() = captureBoard { UsersScreen("Home", UsersUiState.Loaded(emptyList()), {}, {}, {}, {}) }
+    fun signUsersNone() = capture { UsersScreen("Home", UsersUiState.Loaded(emptyList()), {}, {}, {}, {}) }
 
     @Test
-    fun signCredEmpty() = captureBoard { Password(PasswordUiState("", askUserName = true)) }
+    fun signCredEmpty() = capture { Password(PasswordUiState("", askUserName = true)) }
 
     @Test
-    fun signCred() = captureBoard {
+    fun signCred() = capture {
         Password(PasswordUiState("sam", askUserName = true, password = "bluesky42", passwordShown = true), focus = SIGN_IN)
     }
 
     @Test
-    fun signQcOff() = captureBoard { Password(PasswordUiState("sam", askUserName = true, quickConnect = false), focus = PASSWORD) }
+    fun signQcOff() = capture { Password(PasswordUiState("sam", askUserName = true, quickConnect = false), focus = PASSWORD) }
 
     @Test
-    fun signPass() = captureBoard { Password(PasswordUiState("Alex", askUserName = false)) }
+    fun signPass() = capture { Password(PasswordUiState("Alex", askUserName = false)) }
 
     @Test
-    fun signPassFilled() = captureBoard { Password(PasswordUiState("Alex", askUserName = false, password = "bluesky42"), focus = SIGN_IN) }
+    fun signPassFilled() = capture { Password(PasswordUiState("Alex", askUserName = false, password = "bluesky42"), focus = SIGN_IN) }
 
     @Test
-    fun signPassShown() = captureBoard {
+    fun signPassShown() = capture {
         Password(PasswordUiState("Alex", askUserName = false, password = "bluesky42", passwordShown = true))
         MoveFocusRight()
     }
 
     @Test
-    fun signPassWrong() = captureBoard { Password(PasswordUiState("Alex", askUserName = false, error = SignInError.WrongPassword)) }
+    fun signPassWrong() = capture { Password(PasswordUiState("Alex", askUserName = false, error = SignInError.WrongPassword)) }
 
     @Test
-    fun signBlocked() = captureBoard { Password(PasswordUiState("Alex", askUserName = false, error = SignInError.Blocked)) }
+    fun signBlocked() = capture { Password(PasswordUiState("Alex", askUserName = false, error = SignInError.Blocked)) }
 
     @Test
-    fun signPassWait() = captureBoard { Password(PasswordUiState("Alex", askUserName = false, password = "bluesky42", signingIn = true)) }
+    fun signPassWait() = capture { Password(PasswordUiState("Alex", askUserName = false, password = "bluesky42", signingIn = true)) }
 
     @Test
-    fun signExpired() = captureBoard { Password(PasswordUiState("Alex", askUserName = false, expired = true)) }
+    fun signExpired() = capture { Password(PasswordUiState("Alex", askUserName = false, expired = true)) }
 
     @Test
-    fun signQuick() = captureBoard { Quick(QuickConnectStep.Waiting) }
+    fun signQuick() = capture { Quick(QuickConnectState.Waiting(CODE)) }
 
     @Test
-    fun signQuickOk() = captureBoard { Quick(QuickConnectStep.Accepted) }
+    fun signQuickOk() = capture { Quick(QuickConnectState.Accepted(CODE)) }
 
     @Test
-    fun signQuickExpired() = captureBoard { Quick(QuickConnectStep.Expired) }
+    fun signQuickExpired() = capture { Quick(QuickConnectState.Expired(CODE)) }
 
     @Test
-    fun signQuickErr() = captureBoard { Quick(QuickConnectStep.Failed) }
+    fun signQuickErr() = capture { Quick(QuickConnectState.Failed(CODE, DataError.Unreachable)) }
 
     @Test
-    fun startScreen() = captureBoard { StartLogo(STILL) }
+    fun startScreen() = capture { StartLogo(STILL) }
 
     /** Board StartAnim's picture: the line growing, nothing else shown yet. */
     @Test
-    fun startAnim() = captureBoard { StartLogo(25) }
+    fun startAnim() = capture { StartLogo(25) }
+
+    @get:Rule
+    val test = TestName()
+
+    /** [captureBoard] with the class in the file name, so that the French subclass has its own files. */
+    private fun capture(content: @Composable BoxScope.() -> Unit) {
+        registerActivity()
+        ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
+            scenario.onActivity { it.setContent { Board(content) } }
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+            scenario.onActivity { it.window.decorView.captureRoboImage("build/outputs/roborazzi/${javaClass.simpleName}.${test.methodName}.png") }
+        }
+    }
 
     @Composable
     private fun Servers(state: ServersUiState) = ServersScreen(state, {}, {}, {})
@@ -123,7 +149,7 @@ class SignInScreenshotTest {
     }
 
     @Composable
-    private fun Quick(step: QuickConnectStep) = QuickConnectScreen(QuickConnectUiState(step, "271904"), {}, {})
+    private fun Quick(state: QuickConnectState) = QuickConnectScreen(state, {}, {})
 
     /** After the screen has put the focus on the password: Right, to the eye button. */
     @Composable
@@ -137,5 +163,10 @@ class SignInScreenshotTest {
 
     private companion object {
         val HOME = Server("1", "Home", "192.168.1.20")
+        const val CODE = "271904"
     }
 }
+
+/** The same boards in French, to check that no French text is cut. */
+@Config(qualifiers = "fr-$TV_1080P")
+class SignInFrenchScreenshotTest : SignInScreenshotTest()

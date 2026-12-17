@@ -165,14 +165,15 @@ private fun Field(
     val area = remember { FocusRequester() }
     val text = remember { FocusRequester() }
     val focused = areaFocused || typing
+    val currentOnKeyboardClosed by rememberUpdatedState(onKeyboardClosed)
     LaunchedEffect(typing) { if (typing) text.requestFocus() }
-    KeyboardClosedEffect({ typing }) {
-        // Still typing: closed with the keyboard's own keys, not by moving the focus away.
+    // Closed with the keyboard's own keys (Back, Done): the focus comes back to the text area.
+    KeyboardClosedEffect {
         if (typing) {
             typing = false
             area.requestFocus()
+            currentOnKeyboardClosed?.invoke()
         }
-        onKeyboardClosed?.invoke()
     }
     val password = transformation != VisualTransformation.None
     Row(
@@ -203,7 +204,13 @@ private fun Field(
                 modifier = Modifier
                     .focusRequester(text)
                     .focusProperties { canFocus = typing }
-                    .onFocusChanged { if (!it.isFocused && typing) typing = false },
+                    // The focus moved away while typing, or a keyboard that reports no insets: typing ends here.
+                    .onFocusChanged {
+                        if (!it.isFocused && typing) {
+                            typing = false
+                            currentOnKeyboardClosed?.invoke()
+                        }
+                    },
                 enabled = enabled,
                 singleLine = true,
                 textStyle = if (password) Type.FieldPassword else Type.FieldValue,
@@ -223,25 +230,20 @@ private fun Field(
 }
 
 /**
- * Calls [onClosed] when the keyboard hides after it was shown while [typing]. The keyboard is closed
- * with its own keys (Back, Done), which the app does not receive: only the window insets tell. On
- * Android they need an edge-to-edge window.
+ * Calls [onClosed] when the keyboard hides. The keyboard is closed with its own keys (Back, Done),
+ * which the app does not receive: only the window insets tell. On Android they need an edge-to-edge
+ * window.
  */
 @Composable
-private fun KeyboardClosedEffect(typing: () -> Boolean, onClosed: () -> Unit) {
+private fun KeyboardClosedEffect(onClosed: () -> Unit) {
     val ime = WindowInsets.ime
     val density = LocalDensity.current
     val currentOnClosed by rememberUpdatedState(onClosed)
     LaunchedEffect(ime, density) {
         var shown = false
         snapshotFlow { ime.getBottom(density) > 0 }.collect { open ->
-            when {
-                open && typing() -> shown = true
-                !open && shown -> {
-                    shown = false
-                    currentOnClosed()
-                }
-            }
+            if (!open && shown) currentOnClosed()
+            shown = open
         }
     }
 }

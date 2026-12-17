@@ -19,12 +19,15 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -195,6 +198,22 @@ fun Tile(content: TileContent, name: String, onClick: () -> Unit, modifier: Modi
         BasicText(name, Modifier.padding(top = 22.bp), style = nameStyle, maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (detail != null) {
             BasicText(detail, Modifier.padding(top = 8.bp), style = Type.CardLine.copy(color = Colors.TextSecondary), maxLines = 1)
+        }
+    }
+}
+
+/**
+ * While a form waits for the server, the focus is on its Cancel button ([cancel]); when it stops
+ * waiting, [restore] puts the focus back (boards SignAddrWait, SignPassWait).
+ */
+@Composable
+fun WaitFocus(waiting: Boolean, cancel: FocusRequester, restore: suspend () -> Unit) {
+    LaunchedEffect(waiting) {
+        if (waiting) {
+            withFrameNanos { }
+            cancel.requestFocus()
+        } else {
+            restore()
         }
     }
 }

@@ -7,6 +7,7 @@ import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.core.Server
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -69,10 +70,11 @@ class PasswordViewModel(
 
     fun signIn() {
         val s = _state.value
-        if (!s.canSignIn) return
+        if (!s.canSignIn || signIn?.isActive == true) return
         _state.update { it.copy(signingIn = true, error = null, unreachable = false) }
         signIn = viewModelScope.launch {
             val result = accounts.signIn(server, s.userName, s.password)
+            ensureActive() // Cancel came first: the result is dropped.
             _state.update { it.copy(signingIn = false) }
             when (result) {
                 is Outcome.Success -> onSignedIn()
