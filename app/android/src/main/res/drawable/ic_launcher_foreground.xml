@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Launcher icon (board AppIcon): the fin above the water line, 60 % of the visible icon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:translateX="32.4" android:translateY="32.4" android:scaleX="0.432" android:scaleY="0.432">
+        <path android:pathData="M15,74 C33,56 45,30 69,13 C66,37 71,57 86,74 Z" android:strokeWidth="7" android:strokeLineJoin="round">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="15" android:startY="13" android:endX="75.3" android:endY="83.19"
+                    android:startColor="#AA5CC3" android:endColor="#00A4DC" />
+            </aapt:attr>
+            <aapt:attr name="android:strokeColor">
+                <gradient android:type="linear" android:startX="15" android:startY="13" android:endX="75.3" android:endY="83.19"
+                    android:startColor="#AA5CC3" android:endColor="#00A4DC" />
+            </aapt:attr>
+        </path>
+        <path android:pathData="M12.5,84 h75 a3.5,3.5 0 0 1 0,7 h-75 a3.5,3.5 0 0 1 0,-7 z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="9" android:startY="84" android:endX="10.19" android:endY="97.9"
+                    android:startColor="#AA5CC3" android:endColor="#00A4DC" />
+            </aapt:attr>
+        </path>
+    </group>
+</vector>

@@ -28,9 +28,6 @@ import org.robolectric.annotation.GraphicsMode
 @Config(qualifiers = TV_1080P)
 class AppScreenshotTest {
     @Test
-    fun placeholder() = captureRoboImage { App() }
-
-    @Test
     fun fonts() = captureRoboImage {
         Column(Modifier.fillMaxSize().background(Color.Black).padding(40.dp)) {
             listOf(FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold).forEach { weight ->

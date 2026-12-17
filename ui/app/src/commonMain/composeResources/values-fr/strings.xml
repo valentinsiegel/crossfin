@@ -36,4 +36,42 @@
 
     <!-- Forms -->
     <string name="show_password">Afficher le mot de passe</string>
+
+    <!-- Sign in -->
+    <string name="sign_connect_title">Connectez-vous à votre serveur</string>
+    <string name="sign_servers_found">Trouvé sur votre réseau</string>
+    <string name="sign_servers_none">Aucun serveur trouvé sur votre réseau.</string>
+    <string name="sign_enter_address">Saisir une adresse</string>
+    <string name="sign_search_again">Chercher à nouveau</string>
+    <string name="sign_server_address">Adresse du serveur</string>
+    <string name="sign_server_address_example">Par exemple 192.168.1.20</string>
+    <string name="sign_connect">Se connecter</string>
+    <string name="sign_connecting">Connexion à %1$s…</string>
+    <string name="sign_address_not_found">Aucun serveur Jellyfin trouvé à cette adresse</string>
+    <string name="sign_addresses_tried">Adresses essayées</string>
+    <string name="sign_address_invalid">Adresse non valide. Utilisez une adresse IP ou un nom d’hôte.</string>
+    <string name="sign_users_title">Qui regarde ?</string>
+    <string name="sign_users_text">Comptes du serveur « %1$s »</string>
+    <string name="sign_users_none">Le serveur « %1$s » n’affiche aucun compte. Connectez-vous avec votre nom d’utilisateur.</string>
+    <string name="sign_another_account">Autre compte</string>
+    <string name="sign_in">Se connecter</string>
+    <string name="sign_username">Nom d’utilisateur</string>
+    <string name="sign_password">Mot de passe</string>
+    <string name="sign_use_quick_connect">Utiliser Quick Connect</string>
+    <string name="sign_quick_connect_off">Quick Connect est désactivé sur ce serveur</string>
+    <string name="sign_signing_in">Connexion…</string>
+    <string name="sign_wrong_password">Connexion impossible. Vérifiez votre mot de passe.</string>
+    <string name="sign_blocked">Ce compte ne peut pas se connecter. Contactez le propriétaire du serveur.</string>
+    <string name="sign_expired">Le serveur vous a déconnecté. Saisissez votre mot de passe.</string>
+    <string name="sign_quick_title">Se connecter avec Quick Connect</string>
+    <string name="sign_quick_step_1">Ouvrez Jellyfin sur votre téléphone ou votre ordinateur et connectez-vous.</string>
+    <string name="sign_quick_step_2">Ouvrez le menu utilisateur, puis « Quick Connect ».</string>
+    <string name="sign_quick_step_3">Saisissez ce code :</string>
+    <string name="sign_quick_code">Code %1$s</string>
+    <string name="sign_quick_waiting">En attente de la saisie du code…</string>
+    <string name="sign_quick_expired">Ce code a expiré.</string>
+    <string name="sign_quick_new_code">Obtenir un nouveau code</string>
+    <string name="sign_quick_unreachable">Serveur injoignable. Vérifiez qu’il est allumé et que ce téléviseur est sur le même réseau.</string>
+    <string name="sign_quick_accepted">Code accepté. Connexion…</string>
+    <string name="sign_use_password">Utiliser un mot de passe</string>
 </resources>

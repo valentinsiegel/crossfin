@@ -66,6 +66,11 @@ object Icons {
     val User = stroke(2f, circle(12f, 8f, 4f), "M4 21a8 8 0 0 1 16 0")
     val UserLarge = stroke(1.8f, circle(12f, 8f, 4f), "M4 21a8 8 0 0 1 16 0")
 
+    // Round tiles of the sign in screens (boards SignServer, SignServerNone, SignUsers, SignUsersNone).
+    val ServerTile = stroke(1.6f, SERVER_TOP, SERVER_BOTTOM, SERVER_DOTS)
+    val Plus = stroke(1.6f, "M12 5v14M5 12h14")
+    val SearchAgain = stroke(1.6f, "M20 11a8 8 0 1 0-2.3 6.2", "M20 5v6h-6")
+
     /** Password toggle: shown. */
     val Eye = stroke(2f, "M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z", circle(12f, 12f, 3f))
 

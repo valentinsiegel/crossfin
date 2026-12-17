@@ -36,4 +36,42 @@
 
     <!-- Forms -->
     <string name="show_password">Show the password</string>
+
+    <!-- Sign in -->
+    <string name="sign_connect_title">Connect to your server</string>
+    <string name="sign_servers_found">Found on your network</string>
+    <string name="sign_servers_none">No server found on your network.</string>
+    <string name="sign_enter_address">Enter an address</string>
+    <string name="sign_search_again">Search again</string>
+    <string name="sign_server_address">Server address</string>
+    <string name="sign_server_address_example">For example 192.168.1.20</string>
+    <string name="sign_connect">Connect</string>
+    <string name="sign_connecting">Connecting to %1$s…</string>
+    <string name="sign_address_not_found">No Jellyfin server found at this address</string>
+    <string name="sign_addresses_tried">Addresses tried</string>
+    <string name="sign_address_invalid">Not a valid address. Use an IP address or a host name.</string>
+    <string name="sign_users_title">Who’s watching?</string>
+    <string name="sign_users_text">Accounts on the server “%1$s”</string>
+    <string name="sign_users_none">The server “%1$s” shows no account. Sign in with your username.</string>
+    <string name="sign_another_account">Another account</string>
+    <string name="sign_in">Sign in</string>
+    <string name="sign_username">Username</string>
+    <string name="sign_password">Password</string>
+    <string name="sign_use_quick_connect">Use Quick Connect</string>
+    <string name="sign_quick_connect_off">Quick Connect is turned off on this server</string>
+    <string name="sign_signing_in">Signing in…</string>
+    <string name="sign_wrong_password">Could not sign in. Check your password.</string>
+    <string name="sign_blocked">This account cannot sign in. Ask the server owner.</string>
+    <string name="sign_expired">The server signed you out. Enter your password.</string>
+    <string name="sign_quick_title">Sign in with Quick Connect</string>
+    <string name="sign_quick_step_1">Open Jellyfin on your phone or computer and sign in.</string>
+    <string name="sign_quick_step_2">Open the user menu, then “Quick Connect”.</string>
+    <string name="sign_quick_step_3">Enter this code:</string>
+    <string name="sign_quick_code">Code %1$s</string>
+    <string name="sign_quick_waiting">Waiting for you to enter the code…</string>
+    <string name="sign_quick_expired">This code has expired.</string>
+    <string name="sign_quick_new_code">Get a new code</string>
+    <string name="sign_quick_unreachable">Can’t reach the server. Check that it is on and that this TV is on the same network.</string>
+    <string name="sign_quick_accepted">Code accepted. Signing in…</string>
+    <string name="sign_use_password">Use a password instead</string>
 </resources>

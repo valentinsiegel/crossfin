@@ -1,0 +1,51 @@
+package dev.naison.crossfin.ui
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+
+/**
+ * The element of a screen that had the focus last, kept while the screen is in the back stack, so
+ * that coming back with Back puts the focus there again (board NavBack).
+ */
+@Stable
+class FocusMemory internal constructor(private val saved: MutableState<String>) {
+    private val requesters = HashMap<String, FocusRequester>()
+
+    val key: String get() = saved.value
+
+    fun requester(key: String): FocusRequester = requesters.getOrPut(key) { FocusRequester() }
+
+    /**
+     * Puts the focus on the element of [key], after the next frame so that lazy lists have laid out
+     * their items. False when that element is not on screen.
+     */
+    suspend fun focus(key: String = this.key): Boolean {
+        withFrameNanos { }
+        return requester(key).requestFocus(FocusDirection.Enter)
+    }
+
+    /** Makes [key] the element to focus next, without moving the focus now. */
+    fun select(key: String) {
+        saved.value = key
+    }
+}
+
+@Composable
+fun rememberFocusMemory(initial: String): FocusMemory {
+    val saved = rememberSaveable { mutableStateOf(initial) }
+    return remember(saved) { FocusMemory(saved) }
+}
+
+/** Marks this element as [key] in [memory]: the memory is updated when it, or a child, takes the focus. */
+fun Modifier.focusMemory(memory: FocusMemory, key: String): Modifier =
+    focusRequester(memory.requester(key)).onFocusChanged { if (it.hasFocus) memory.select(key) }

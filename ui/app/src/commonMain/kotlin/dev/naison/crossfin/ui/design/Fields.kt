@@ -1,11 +1,14 @@
 package dev.naison.crossfin.ui.design
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -14,17 +17,29 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -42,6 +57,8 @@ import org.jetbrains.compose.resources.stringResource
 /**
  * Text field of the sign in forms, typed with the TV's keyboard. Label above, [icon] at the start.
  * Focused: ring only, the field stays dark. [enabled] false: dimmed while the form waits.
+ * [onKeyboardClosed]: called when the keyboard opened from this field closes (board SignAddr checks
+ * the address then).
  */
 @Suppress("DEPRECATION")
 @Composable
@@ -54,9 +71,10 @@ fun TextField(
     placeholder: String = "",
     enabled: Boolean = true,
     keyboardType: KeyboardType = KeyboardType.Text,
+    onKeyboardClosed: (() -> Unit)? = null,
 ) {
     FieldLayout(label, modifier, enabled) {
-        Field(value, onValueChange, icon, placeholder, enabled, keyboardType, VisualTransformation.None, endPadding = 22)
+        Field(value, onValueChange, icon, placeholder, enabled, keyboardType, VisualTransformation.None, endPadding = 22, onKeyboardClosed)
     }
 }
 
@@ -76,7 +94,7 @@ fun PasswordField(
 ) {
     FieldLayout(label, modifier, enabled) {
         val transformation = if (shown) VisualTransformation.None else PasswordVisualTransformation('•')
-        Field(value, onValueChange, Icons.Lock, "", enabled, KeyboardType.Password, transformation, endPadding = 9) {
+        Field(value, onValueChange, Icons.Lock, "", enabled, KeyboardType.Password, transformation, endPadding = 9, onKeyboardClosed = null) {
             PasswordToggle(shown, onShownChange, enabled)
         }
     }
@@ -120,11 +138,13 @@ private fun FieldLayout(label: String, modifier: Modifier, enabled: Boolean, fie
 }
 
 /**
- * The field box. The text field takes the space between the icon and [end] (the eye button), so
+ * The field box. The text area takes the space between the icon and [end] (the eye button), so
  * that Right moves the focus from the text to the button.
  *
- * This is the value-based BasicTextField, deprecated for the state-based one: on Android it is the
- * one whose D-pad handling (arrows move the focus, OK opens the keyboard) was checked in foundation.
+ * On the TV the D-pad focus and the typing are two steps (boards SignAddr, SignAddrKb, SignPass): the
+ * text area takes the focus without the keyboard, OK opens it, and when the keyboard closes the focus
+ * comes back to the text area. The value-based BasicTextField opens the keyboard as soon as it has
+ * the focus (it ignores showKeyboardOnFocus), so it can take the focus only after OK.
  */
 @Suppress("DEPRECATION")
 @Composable
@@ -137,9 +157,23 @@ private fun Field(
     keyboardType: KeyboardType,
     transformation: VisualTransformation,
     endPadding: Int,
+    onKeyboardClosed: (() -> Unit)?,
     end: @Composable () -> Unit = {},
 ) {
-    var focused by remember { mutableStateOf(false) }
+    var areaFocused by remember { mutableStateOf(false) }
+    var typing by remember { mutableStateOf(false) }
+    val area = remember { FocusRequester() }
+    val text = remember { FocusRequester() }
+    val focused = areaFocused || typing
+    LaunchedEffect(typing) { if (typing) text.requestFocus() }
+    KeyboardClosedEffect({ typing }) {
+        // Still typing: closed with the keyboard's own keys, not by moving the focus away.
+        if (typing) {
+            typing = false
+            area.requestFocus()
+        }
+        onKeyboardClosed?.invoke()
+    }
     val password = transformation != VisualTransformation.None
     Row(
         Modifier
@@ -151,27 +185,69 @@ private fun Field(
         horizontalArrangement = Arrangement.spacedBy(16.bp),
     ) {
         Icon(icon, 30.bp, Colors.Text)
-        BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
-            modifier = Modifier.weight(1f).onFocusChanged { focused = it.isFocused },
-            enabled = enabled,
-            singleLine = true,
-            textStyle = if (password) Type.FieldPassword else Type.FieldValue,
-            // The TV keyboard opens on OK, not when the focus arrives (boards SignPass, SignAddrKb).
-            keyboardOptions = KeyboardOptions(keyboardType = keyboardType, showKeyboardOnFocus = false),
-            visualTransformation = transformation,
-            cursorBrush = SolidColor(Colors.RingEnd),
-            decorationBox = { inner ->
-                Box(contentAlignment = Alignment.CenterStart) {
-                    if (value.isEmpty()) BasicText(placeholder, style = Type.FieldPlaceholder.copy(color = Colors.FieldPlaceholder), maxLines = 1)
-                    inner()
+        Box(
+            Modifier
+                .weight(1f)
+                .focusRequester(area)
+                .onFocusChanged { areaFocused = it.isFocused }
+                .onKeyEvent {
+                    if (!enabled || !areaFocused || it.key !in OK_KEYS) return@onKeyEvent false
+                    if (it.type == KeyEventType.KeyUp) typing = true
+                    true
                 }
-            },
-        )
+                .focusable(enabled),
+        ) {
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                modifier = Modifier
+                    .focusRequester(text)
+                    .focusProperties { canFocus = typing }
+                    .onFocusChanged { if (!it.isFocused && typing) typing = false },
+                enabled = enabled,
+                singleLine = true,
+                textStyle = if (password) Type.FieldPassword else Type.FieldValue,
+                keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+                visualTransformation = transformation,
+                cursorBrush = SolidColor(Colors.RingEnd),
+                decorationBox = { inner ->
+                    Box(contentAlignment = Alignment.CenterStart) {
+                        if (value.isEmpty()) BasicText(placeholder, style = Type.FieldPlaceholder.copy(color = Colors.FieldPlaceholder), maxLines = 1)
+                        inner()
+                    }
+                },
+            )
+        }
         end()
     }
 }
+
+/**
+ * Calls [onClosed] when the keyboard hides after it was shown while [typing]. The keyboard is closed
+ * with its own keys (Back, Done), which the app does not receive: only the window insets tell. On
+ * Android they need an edge-to-edge window.
+ */
+@Composable
+private fun KeyboardClosedEffect(typing: () -> Boolean, onClosed: () -> Unit) {
+    val ime = WindowInsets.ime
+    val density = LocalDensity.current
+    val currentOnClosed by rememberUpdatedState(onClosed)
+    LaunchedEffect(ime, density) {
+        var shown = false
+        snapshotFlow { ime.getBottom(density) > 0 }.collect { open ->
+            when {
+                open && typing() -> shown = true
+                !open && shown -> {
+                    shown = false
+                    currentOnClosed()
+                }
+            }
+        }
+    }
+}
+
+/** Keys that open the keyboard on a field: OK of the remote, Enter. */
+private val OK_KEYS = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)
 
 @Composable
 private fun PasswordToggle(shown: Boolean, onShownChange: (Boolean) -> Unit, enabled: Boolean) {
@@ -188,10 +264,17 @@ private fun PasswordToggle(shown: Boolean, onShownChange: (Boolean) -> Unit, ena
             }
             .size(48.bp)
             .focusRing(focused, Corners.Full, ring = 5.bp)
-            .background(if (focused) Colors.Text else Color.Transparent, CircleShape),
+            .background(if (focused) Colors.Text else Color.Transparent, CircleShape)
+            // Board SignCred: password shown, focus elsewhere.
+            .selectedOutline(shown && !focused, Corners.Full),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(if (shown) Icons.Eye else Icons.EyeOff, 26.bp, if (focused) Color.Black else Colors.TextSecondary)
+        val color = when {
+            focused -> Color.Black
+            shown -> Colors.Text
+            else -> Colors.TextSecondary
+        }
+        Icon(if (shown) Icons.Eye else Icons.EyeOff, 26.bp, color)
     }
 }
 

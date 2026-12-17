@@ -1,38 +1,115 @@
 package dev.naison.crossfin.ui
 
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
-import dev.naison.crossfin.ui.resources.Res
-import dev.naison.crossfin.ui.resources.app_name
-import dev.naison.crossfin.ui.resources.quicksand
-import org.jetbrains.compose.resources.Font
-import org.jetbrains.compose.resources.stringResource
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import androidx.navigation3.runtime.NavEntry
+import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.navigation3.ui.NavDisplay
+import dev.naison.crossfin.core.AccountRepository
+import dev.naison.crossfin.ui.design.Colors
+import dev.naison.crossfin.ui.design.ServerError
+import dev.naison.crossfin.ui.home.TemporaryHomeScreen
+import dev.naison.crossfin.ui.signin.AddressScreen
+import dev.naison.crossfin.ui.signin.AddressViewModel
+import dev.naison.crossfin.ui.signin.PasswordScreen
+import dev.naison.crossfin.ui.signin.PasswordViewModel
+import dev.naison.crossfin.ui.signin.QuickConnectScreen
+import dev.naison.crossfin.ui.signin.QuickConnectViewModel
+import dev.naison.crossfin.ui.signin.ServersScreen
+import dev.naison.crossfin.ui.signin.ServersViewModel
+import dev.naison.crossfin.ui.signin.UsersScreen
+import dev.naison.crossfin.ui.signin.UsersViewModel
+import dev.naison.crossfin.ui.start.StartScreen
+import dev.naison.crossfin.ui.start.StartViewModel
 
-/** Root of the common UI. Every target calls it from its entry point. */
+/**
+ * Root of the common UI. Every target calls it from its entry point. [onExit] leaves the app (Back
+ * on the first screen is left to the platform). Screens change with a cut: no transition.
+ */
 @Composable
-fun App() {
-    Box(
-        modifier = Modifier.fillMaxSize().background(Color.Black),
-        contentAlignment = Alignment.Center,
-    ) {
-        BasicText(
-            text = stringResource(Res.string.app_name),
-            style = TextStyle(
-                color = Color.White,
-                fontSize = 32.sp,
-                fontFamily = FontFamily(Font(Res.font.quicksand, FontWeight.Bold)),
-                fontWeight = FontWeight.Bold,
-            ),
-        )
+fun App(accounts: AccountRepository, onExit: () -> Unit) {
+    val backStack = remember { mutableStateListOf<Screen>(Screen.Start) }
+    val push: (Screen) -> Unit = { backStack.add(it) }
+    val back: () -> Unit = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) else onExit() }
+    val replace: (List<Screen>) -> Unit = { screens ->
+        backStack.addAll(screens)
+        backStack.removeRange(0, backStack.size - screens.size)
     }
+    val signedIn = { replace(listOf(Screen.Home)) }
+    NavDisplay(
+        backStack = backStack,
+        modifier = Modifier.fillMaxSize().background(Colors.Background),
+        onBack = back,
+        entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator(), rememberViewModelStoreNavEntryDecorator()),
+        transitionSpec = { CUT },
+        popTransitionSpec = { CUT },
+        predictivePopTransitionSpec = { CUT },
+        entryProvider = { key ->
+            NavEntry(key) {
+                when (key) {
+                    Screen.Start -> {
+                        val vm = viewModel { StartViewModel(accounts, replace) }
+                        val unreachable by vm.unreachable.collectAsState()
+                        if (unreachable) ServerError(vm::restore, onExit) else StartScreen()
+                    }
+                    Screen.Servers -> {
+                        val vm = viewModel { ServersViewModel(accounts) }
+                        val state by vm.state.collectAsState()
+                        ServersScreen(state, { push(Screen.Users(it)) }, { push(Screen.Address) }, vm::search)
+                    }
+                    Screen.Address -> {
+                        val vm = viewModel { AddressViewModel(accounts) { push(Screen.Users(it)) } }
+                        val state by vm.state.collectAsState()
+                        AddressScreen(state, vm::onAddressChange, vm::check, vm::connect, vm::cancel, back)
+                    }
+                    is Screen.Users -> {
+                        val vm = viewModel { UsersViewModel(accounts, key.server) }
+                        val state by vm.state.collectAsState()
+                        UsersScreen(
+                            key.server.name,
+                            state,
+                            onUser = { push(Screen.Password(key.server, it.name)) },
+                            onAnotherAccount = { push(Screen.Password(key.server, null)) },
+                            onRetry = vm::load,
+                            onBack = back,
+                        )
+                    }
+                    is Screen.Password -> {
+                        val vm = viewModel { PasswordViewModel(accounts, key.server, key.userName, key.expired, signedIn) }
+                        val state by vm.state.collectAsState()
+                        PasswordScreen(
+                            state,
+                            vm::onUserNameChange,
+                            vm::onPasswordChange,
+                            vm::onPasswordShownChange,
+                            vm::signIn,
+                            vm::cancel,
+                            onQuickConnect = { push(Screen.QuickConnect(key.server)) },
+                            onBack = back,
+                        )
+                    }
+                    is Screen.QuickConnect -> {
+                        val vm = viewModel { QuickConnectViewModel(accounts, key.server, signedIn) }
+                        val state by vm.state.collectAsState()
+                        QuickConnectScreen(state, vm::start, back)
+                    }
+                    Screen.Home -> TemporaryHomeScreen()
+                }
+            }
+        },
+    )
 }
+
+/** No transition between screens: motion is not designed yet. */
+private val CUT = ContentTransform(EnterTransition.None, ExitTransition.None)
