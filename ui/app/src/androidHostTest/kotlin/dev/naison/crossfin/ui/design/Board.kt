@@ -66,8 +66,9 @@ fun Board(content: @Composable BoxScope.() -> Unit) {
     CompositionLocalProvider(
         LocalInspectionMode provides true,
         LocalAsyncImagePreviewHandler provides AsyncImagePreviewHandler { ColorDrawable(0xFF34404C.toInt()).asImage() },
+        LocalClockMinute provides 21 * 60 + 47,
     ) {
-        Box(Modifier.fillMaxSize().background(Color.Black), content = content)
+        ProvideTextStyles { Box(Modifier.fillMaxSize().background(Color.Black), content = content) }
     }
 }
 

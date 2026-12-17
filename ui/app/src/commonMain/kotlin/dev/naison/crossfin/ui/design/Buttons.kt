@@ -26,16 +26,19 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 
-/** Sizes of the pill buttons, as drawn. */
+/**
+ * Sizes of the pill buttons, as drawn. [padding] is the board's side padding plus its 2 px border
+ * when not focused; the width does not change when the focus arrives.
+ */
 enum class ButtonSize(internal val height: Int, internal val padding: Int, internal val large: Boolean, internal val scale: Float) {
     /** Home carousel: Play, More. */
-    Hero(68, 36, true, 1.06f),
+    Hero(68, 38, true, 1.06f),
 
     /** Full-screen error, most screens. */
-    Regular(68, 32, false, 1.06f),
+    Regular(68, 30, false, 1.06f),
 
     /** Film detail: Resume or Play. The boards draw no enlargement there. */
-    Detail(68, 33, false, 1f),
+    Detail(68, 32, false, 1f),
 
     /** Film detail: Start over, Mark as watched. */
     DetailSecondary(68, 24, false, 1f),

@@ -37,7 +37,7 @@ import org.jetbrains.compose.resources.stringResource
  */
 @Composable
 fun TopBar(
-    clock: String,
+    timeFormat: TimeFormat,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
     tabs: List<String> = emptyList(),
@@ -68,7 +68,7 @@ fun TopBar(
             if (onSearch != null) IconButton(Icons.Search, stringResource(Res.string.search), onSearch)
             if (onSettings != null) IconButton(Icons.Settings, stringResource(Res.string.settings), onSettings)
             if (onSearch != null || onSettings != null) Box(Modifier.width(8.bp))
-            Clock(clock)
+            Clock(timeFormat)
         }
     }
 }

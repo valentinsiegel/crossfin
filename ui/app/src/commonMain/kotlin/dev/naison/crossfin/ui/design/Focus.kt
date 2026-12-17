@@ -17,6 +17,12 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.shadow.Shadow
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.zIndex
@@ -34,6 +40,10 @@ import kotlin.math.roundToInt
 /**
  * Focusable and clickable with the remote's OK key (and Enter), no press effect.
  * [onLongClick] is "hold OK". [onFocusChange] reports whether this element has the focus.
+ *
+ * Repeated key downs of a held OK are dropped: after a hold opens a window, the focus moves to its
+ * first line while OK is still down, and the clickable would take a repeat for a new press and click
+ * that line on release. The long press itself is timed from the first key down.
  */
 fun Modifier.focusClick(
     onClick: () -> Unit,
@@ -41,6 +51,8 @@ fun Modifier.focusClick(
     enabled: Boolean = true,
     onLongClick: (() -> Unit)? = null,
 ): Modifier = onFocusChanged { onFocusChange(it.isFocused) }
+    .onPreviewKeyEvent { it.type == KeyEventType.KeyDown && it.key in OK_KEYS && it.isRepeat() }
+    // Overrides the clickable's own focusability, which drops it in touch mode.
     .focusProperties { canFocus = enabled }
     .combinedClickable(
         interactionSource = null,
@@ -49,6 +61,11 @@ fun Modifier.focusClick(
         onLongClick = onLongClick,
         onClick = onClick,
     )
+
+/** Whether this key down is an automatic repeat of a held key. */
+internal expect fun KeyEvent.isRepeat(): Boolean
+
+private val OK_KEYS = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)
 
 /**
  * The focus ring: a gradient band [ring] wide outside the element's bounds, its glow, and a black

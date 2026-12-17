@@ -132,7 +132,8 @@ fun Toast(toast: ToastData, modifier: Modifier = Modifier) {
     Row(
         modifier
             .windowSurface()
-            .semantics { liveRegion = LiveRegionMode.Polite }
+            // Boards: failures are role="alert", confirmations role="status".
+            .semantics { liveRegion = if (toast.kind == ToastKind.Failure) LiveRegionMode.Assertive else LiveRegionMode.Polite }
             .padding(start = 24.bp, top = 18.bp, end = 32.bp, bottom = 18.bp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(18.bp),

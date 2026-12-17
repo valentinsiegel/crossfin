@@ -20,7 +20,6 @@ import dev.naison.crossfin.ui.design.Placeholder
 import dev.naison.crossfin.ui.design.TimeFormat
 import dev.naison.crossfin.ui.design.TopBar
 import dev.naison.crossfin.ui.design.bp
-import dev.naison.crossfin.ui.design.clockText
 
 /**
  * TEMPORARY: stands for Home until the Home screen is built, and is replaced by it. Shows only the
@@ -30,7 +29,7 @@ import dev.naison.crossfin.ui.design.clockText
 fun TemporaryHomeScreen() {
     Box(Modifier.fillMaxSize()) {
         HeroBackground()
-        TopBar(clockText(TimeFormat.System), tabsLoading = true, onSearch = {}, onSettings = {})
+        TopBar(TimeFormat.System, tabsLoading = true, onSearch = {}, onSettings = {})
         Column(Modifier.offset(x = 96.bp, y = 204.bp)) {
             Placeholder(560.bp, 72.bp, Modifier.padding(top = 12.bp))
             Placeholder(360.bp, 18.bp, Modifier.padding(top = 34.bp))

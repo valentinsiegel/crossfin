@@ -24,7 +24,7 @@ class HomeScreenshotTest {
     /** Board Main: focus on the first "Continue watching" card. */
     @Test
     fun main() = captureBoard {
-        TopBar("21:47", tabs = libraries, onSearch = {}, onSettings = {})
+        TopBar(TimeFormat.Hours24, tabs = libraries, onSearch = {}, onSettings = {})
         Column(Modifier.offset(x = 96.bp, y = 204.bp), verticalArrangement = Arrangement.spacedBy(16.bp)) {
             BasicText("L'Odyssée", style = Type.HeroTitle)
             Row(Modifier.padding(top = 12.bp), horizontalArrangement = Arrangement.spacedBy(16.bp)) {
@@ -47,7 +47,7 @@ class HomeScreenshotTest {
     /** Board HoHero: focus on Play. */
     @Test
     fun heroPlay() = captureBoard {
-        TopBar("21:47", tabs = libraries, onSearch = {}, onSettings = {})
+        TopBar(TimeFormat.Hours24, tabs = libraries, onSearch = {}, onSettings = {})
         Row(Modifier.offset(x = 96.bp, y = 478.bp), horizontalArrangement = Arrangement.spacedBy(16.bp)) {
             Button("Play", {}, Modifier.focusedAtStart(), icon = Icons.Play, size = ButtonSize.Hero)
             Button("More", {}, size = ButtonSize.Hero)
@@ -56,16 +56,16 @@ class HomeScreenshotTest {
 
     /** Board HoTab: focus on the first tab. */
     @Test
-    fun tabFocused() = captureBoard { TopBar("21:47", tabs = libraries, tabFocus = focusAtStart(), onSearch = {}, onSettings = {}) }
+    fun tabFocused() = captureBoard { TopBar(TimeFormat.Hours24, tabs = libraries, tabFocus = focusAtStart(), onSearch = {}, onSettings = {}) }
 
     /** Board ShFocusSearch, with the 12-hour clock of HoClock12. */
     @Test
-    fun searchFocused() = captureBoard { TopBar("9:47 PM", Modifier.focusedAtStart(), tabs = libraries, onSearch = {}, onSettings = {}) }
+    fun searchFocused() = captureBoard { TopBar(TimeFormat.Hours12, Modifier.focusedAtStart(), tabs = libraries, onSearch = {}, onSettings = {}) }
 
     /** Board HomeRows: posters with badges, focus on the first one. */
     @Test
     fun posterRows() = captureBoard {
-        TopBar("21:47", tabs = libraries, onSearch = {}, onSettings = {})
+        TopBar(TimeFormat.Hours24, tabs = libraries, onSearch = {}, onSettings = {})
         Column(Modifier.offset(y = 150.bp), verticalArrangement = Arrangement.spacedBy(56.bp)) {
             val films = listOf("Resident Evil", "You Can See Everything", "Primetime", "L'Odyssée", "Hope", "Undertone", "La Fin d'Oak Street", "Borderline")
             TitledRow("Recently added in Films", films, { it }) {
@@ -91,17 +91,17 @@ class HomeScreenshotTest {
 
     /** Boards HoTabsMany and HoTabsManyEnd: 12 libraries, focus on the first, then the last. */
     @Test
-    fun tabsManyStart() = captureBoard { TopBar("21:47", tabs = MANY, tabFocus = focusAtStart(), onSearch = {}, onSettings = {}) }
+    fun tabsManyStart() = captureBoard { TopBar(TimeFormat.Hours24, tabs = MANY, tabFocus = focusAtStart(), onSearch = {}, onSettings = {}) }
 
     @Test
     fun tabsManyEnd() = captureBoard {
-        TopBar("21:47", tabs = MANY, selectedTab = MANY.lastIndex, tabFocus = focusAtStart(), onSearch = {}, onSettings = {})
+        TopBar(TimeFormat.Hours24, tabs = MANY, selectedTab = MANY.lastIndex, tabFocus = focusAtStart(), onSearch = {}, onSettings = {})
     }
 
     /** Board HoLoad: loading blocks of the top bar, the hero and a row. */
     @Test
     fun loading() = captureBoard {
-        TopBar("21:47", tabsLoading = true, onSearch = {}, onSettings = {})
+        TopBar(TimeFormat.Hours24, tabsLoading = true, onSearch = {}, onSettings = {})
         Column(Modifier.offset(x = 96.bp, y = 204.bp)) {
             Placeholder(560.bp, 72.bp, Modifier.padding(top = 12.bp))
             Placeholder(360.bp, 18.bp, Modifier.padding(top = 34.bp))

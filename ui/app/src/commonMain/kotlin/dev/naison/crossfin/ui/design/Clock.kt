@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import dev.naison.crossfin.ui.resources.Res
 import dev.naison.crossfin.ui.resources.clock_am
@@ -25,14 +26,20 @@ internal expect fun systemUses24Hour(): Boolean
 /** Milliseconds since local midnight, now. */
 internal expect fun localMillisOfDay(): Long
 
-/** The current time as the clock shows it ("21:47", "9:47 PM"), updated every minute. */
+/**
+ * Clock of the top bar and the player: Quicksand 26 px, "21:47" or "9:47 PM". It reads the time
+ * itself and updates every minute, so only the clock recomposes.
+ */
 @Composable
-fun clockText(format: TimeFormat): String {
+fun Clock(format: TimeFormat, modifier: Modifier = Modifier) {
+    val fixed = LocalClockMinute.current
     var millis by remember { mutableLongStateOf(localMillisOfDay()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(MILLIS_PER_MINUTE - millis % MILLIS_PER_MINUTE)
-            millis = localMillisOfDay()
+    if (fixed == null) {
+        LaunchedEffect(Unit) {
+            while (true) {
+                delay(MILLIS_PER_MINUTE - millis % MILLIS_PER_MINUTE)
+                millis = localMillisOfDay()
+            }
         }
     }
     val h24 = when (format) {
@@ -40,18 +47,24 @@ fun clockText(format: TimeFormat): String {
         TimeFormat.Hours24 -> true
         TimeFormat.Hours12 -> false
     }
-    val minute = (millis / MILLIS_PER_MINUTE).toInt()
-    val h = minute / 60
-    val m = (minute % 60).toString().padStart(2, '0')
-    if (h24) return "${h.toString().padStart(2, '0')}:$m"
-    val time = "${if (h % 12 == 0) 12 else h % 12}:$m"
-    return stringResource(if (h < 12) Res.string.clock_am else Res.string.clock_pm, time)
-}
-
-/** Clock of the top bar and the player: Quicksand 26 px. */
-@Composable
-fun Clock(text: String, modifier: Modifier = Modifier) {
+    val text = clockText(
+        fixed ?: (millis / MILLIS_PER_MINUTE).toInt(),
+        h24,
+        stringResource(Res.string.clock_am),
+        stringResource(Res.string.clock_pm),
+    )
     BasicText(text, modifier.padding(horizontal = 6.bp), style = Type.Clock, maxLines = 1)
 }
+
+/** [am] and [pm] are the string formats with the time as argument ("%1$s PM"). */
+internal fun clockText(minuteOfDay: Int, h24: Boolean, am: String, pm: String): String {
+    val h = minuteOfDay / 60
+    val m = (minuteOfDay % 60).toString().padStart(2, '0')
+    if (h24) return "${h.toString().padStart(2, '0')}:$m"
+    return (if (h < 12) am else pm).replace("%1\$s", "${if (h % 12 == 0) 12 else h % 12}:$m")
+}
+
+/** Fixed time for screenshots, in minutes since midnight. */
+internal val LocalClockMinute = staticCompositionLocalOf<Int?> { null }
 
 private const val MILLIS_PER_MINUTE = 60_000L

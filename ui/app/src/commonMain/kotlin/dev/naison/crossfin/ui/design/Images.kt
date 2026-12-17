@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import coil3.compose.AsyncImage
@@ -30,9 +31,16 @@ enum class ImageKind(internal val icon: androidx.compose.ui.graphics.vector.Imag
  * loads, the box stays empty.
  */
 @Composable
-fun ItemImage(model: Any?, kind: ImageKind, modifier: Modifier = Modifier, alpha: Float = 1f, iconSize: Dp = kind.iconSize.bp) {
+fun ItemImage(
+    model: Any?,
+    kind: ImageKind,
+    modifier: Modifier = Modifier,
+    alpha: Float = 1f,
+    iconSize: Dp = kind.iconSize.bp,
+    shape: Shape = Corners.Card,
+) {
     var failed by remember(model) { mutableStateOf(false) }
-    Box(modifier.clip(Corners.Card).background(Colors.ImageBox), contentAlignment = Alignment.Center) {
+    Box(modifier.clip(shape).background(Colors.ImageBox), contentAlignment = Alignment.Center) {
         if (model == null || failed) {
             Icon(kind.icon, iconSize, Colors.NoImageIcon)
         } else {

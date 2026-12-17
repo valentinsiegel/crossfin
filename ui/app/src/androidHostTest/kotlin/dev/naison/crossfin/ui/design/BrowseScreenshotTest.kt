@@ -7,7 +7,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import dev.naison.crossfin.ui.TV_1080P
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -27,7 +29,7 @@ class BrowseScreenshotTest {
     /** Board Library: Séries selected, letter A current, focus on the first poster. */
     @Test
     fun library() = captureBoard {
-        TopBar("21:47", onBack = {}, tabs = libraries, selectedTab = 1, onSearch = {}, onSettings = {})
+        TopBar(TimeFormat.Hours24, onBack = {}, tabs = libraries, selectedTab = 1, onSearch = {}, onSettings = {})
         Rail(focusA = false)
         val shows = (1..24).map { "Show $it" }
         PosterGrid(
@@ -48,14 +50,14 @@ class BrowseScreenshotTest {
     /** Board LiLetter: focus on the letter A. */
     @Test
     fun letterFocused() = captureBoard {
-        TopBar("21:47", onBack = {}, tabs = libraries, selectedTab = 0, onSearch = {}, onSettings = {})
+        TopBar(TimeFormat.Hours24, onBack = {}, tabs = libraries, selectedTab = 0, onSearch = {}, onSettings = {})
         Rail(focusA = true)
     }
 
     /** Board ShLoad1: loading grid. */
     @Test
     fun libraryLoading() = captureBoard {
-        TopBar("21:47", onBack = {}, tabs = libraries, selectedTab = 0, onSearch = {}, onSettings = {})
+        TopBar(TimeFormat.Hours24, onBack = {}, tabs = libraries, selectedTab = 0, onSearch = {}, onSettings = {})
         Column(Modifier.offset(x = 180.bp, y = 134.bp), verticalArrangement = Arrangement.spacedBy(26.bp)) {
             repeat(2) {
                 Row(horizontalArrangement = Arrangement.spacedBy(20.bp)) { repeat(8) { PosterCardPlaceholder(size = PosterSize.Grid) } }
@@ -149,6 +151,16 @@ class BrowseScreenshotTest {
     @androidx.compose.runtime.Composable
     private fun Detail(focusEpisode: Boolean) {
         Box(Modifier.offset(x = 96.bp, y = 54.bp)) { IconButton(Icons.Back, "Back", {}) }
+        Column(Modifier.offset(x = 96.bp, y = 134.bp).width(760.bp)) {
+            BasicText("New Girl", style = Type.DetailTitle)
+            BasicText(
+                "Schmidt quickly regrets trying to understand the politics of a girl fight when one breaks out between Jess and Cece. Meanwhile, Nick goes on a date with Tran's granddaughter, whom Winston believes is hiding a secret.",
+                Modifier.padding(top = 200.bp),
+                style = Type.DetailSummary,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
         Row(Modifier.offset(x = 92.bp, y = 540.bp), horizontalArrangement = Arrangement.spacedBy(8.bp)) {
             (1..7).forEach { n ->
                 Pill("Season $n", n == 4, {}, if (!focusEpisode && n == 5) Modifier.focusedAtStart() else Modifier)

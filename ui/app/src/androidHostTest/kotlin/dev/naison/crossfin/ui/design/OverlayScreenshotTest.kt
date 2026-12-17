@@ -22,7 +22,7 @@ class OverlayScreenshotTest {
     /** Board ExitAsk. */
     @Test
     fun exitWindow() = captureBoard {
-        TopBar("21:47", tabs = listOf("Films", "Séries", "Animés", "True crime"), onSearch = {}, onSettings = {})
+        TopBar(TimeFormat.Hours24, tabs = listOf("Films", "Séries", "Animés", "True crime"), onSearch = {}, onSettings = {})
         ExitWindow({}, {})
     }
 

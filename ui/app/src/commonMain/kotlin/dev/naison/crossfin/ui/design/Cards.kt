@@ -82,7 +82,7 @@ fun PosterCard(
         verticalArrangement = Arrangement.spacedBy(CARD_TEXT_GAP),
     ) {
         CardFrame(size.width, size.width * 3 / 2, focused) {
-            ItemImage(image, kind, Modifier.fillMaxSize().padding(3.bp))
+            ItemImage(image, kind, Modifier.fillMaxSize().padding(3.bp), shape = Corners.Picture)
             if (newBadge != null) NewLabel(newBadge, Modifier.align(Alignment.BottomStart))
             when {
                 remaining != null -> CountBadge(remaining, Modifier.align(Alignment.TopEnd))
@@ -119,7 +119,7 @@ fun ContinueCard(
         verticalArrangement = Arrangement.spacedBy(10.bp),
     ) {
         CardFrame(396, 225, focused, modifier = Modifier.padding(6.bp)) {
-            ItemImage(image, kind, Modifier.fillMaxSize().padding(3.bp))
+            ItemImage(image, kind, Modifier.fillMaxSize().padding(3.bp), shape = Corners.Picture)
             if (progress != null) {
                 Box(Modifier.align(Alignment.BottomCenter).padding(3.bp).fillMaxWidth().height(72.bp).background(PROGRESS_SHADE))
                 ProgressBar(
@@ -161,7 +161,7 @@ fun EpisodeCard(
         verticalArrangement = Arrangement.spacedBy(CARD_TEXT_GAP),
     ) {
         CardFrame(320, 180, focused, selected) {
-            ItemImage(image, ImageKind.Episode, Modifier.fillMaxSize().padding(3.bp), alpha = if (watched) 0.55f else 1f)
+            ItemImage(image, ImageKind.Episode, Modifier.fillMaxSize().padding(3.bp), alpha = if (watched) 0.55f else 1f, shape = Corners.Picture)
             if (progress != null) {
                 ProgressBar(
                     progress,
@@ -189,7 +189,7 @@ fun PersonCard(name: String, role: String?, image: Any?, onClick: () -> Unit, mo
         verticalArrangement = Arrangement.spacedBy(CARD_TEXT_GAP),
     ) {
         CardFrame(168, 252, focused) {
-            ItemImage(image, ImageKind.Person, Modifier.fillMaxSize().padding(3.bp))
+            ItemImage(image, ImageKind.Person, Modifier.fillMaxSize().padding(3.bp), shape = Corners.Picture)
         }
         CardTexts(name, role, Type.CardTitle)
     }
