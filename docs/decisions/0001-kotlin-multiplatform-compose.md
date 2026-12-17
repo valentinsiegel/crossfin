@@ -11,7 +11,6 @@ One code base in Kotlin Multiplatform, with one common Compose Multiplatform UI 
 - On Android, Compose Multiplatform is Jetpack Compose, so Android libraries such as Media3 are used
   directly.
 - The owner is a Kotlin/Compose developer.
-- The desktop target is also the development harness.
 
 ## Consequences
 
