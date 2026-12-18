@@ -125,6 +125,15 @@ class ShowViewModel(
 
     init {
         load()
+        // Opened by the player in place of the detail below (HandPlayer): shown at once, asked again once
+        // the player's stop report is sent, for the new position.
+        if (PlayerStops.pending) {
+            viewModelScope.launch {
+                PlayerStops.sent()
+                loading?.join()
+                reload()
+            }
+        }
     }
 
     private fun selectedSeasonId() = seasonIds.getOrNull(_state.value.season)
@@ -176,7 +185,11 @@ class ShowViewModel(
 
     /** The screen is on screen again. Back from the player, the show and the open season are asked again. */
     fun onShown() {
-        if (!calls.backFromPlayer() || _state.value.show == null || loading?.isActive == true) return
+        if (calls.backFromPlayer()) reload()
+    }
+
+    private fun reload() {
+        if (_state.value.show == null || loading?.isActive == true) return
         val seasonId = selectedSeasonId()
         loading = viewModelScope.launch {
             PlayerStops.sent()

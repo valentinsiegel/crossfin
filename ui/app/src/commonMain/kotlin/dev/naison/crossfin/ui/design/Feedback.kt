@@ -27,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
@@ -63,11 +64,16 @@ fun Placeholder(width: Dp, height: Dp, modifier: Modifier = Modifier) {
 /** Loading spinner: a 72 px ring with a gradient arc that turns once every 1.1 s. */
 @Composable
 fun Spinner(modifier: Modifier = Modifier, label: String = stringResource(Res.string.loading)) {
-    val angle by rememberInfiniteTransition().animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(tween(1100, easing = LinearEasing), RepeatMode.Restart),
-    )
+    // Still in previews and screenshots, where an endless animation would keep the clock busy.
+    val angle = if (LocalInspectionMode.current) {
+        0f
+    } else {
+        rememberInfiniteTransition().animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(tween(1100, easing = LinearEasing), RepeatMode.Restart),
+        ).value
+    }
     Canvas(modifier.size(72.bp).semantics { contentDescription = label }.rotate(angle)) {
         val stroke = 7.bp.toPx()
         val inset = stroke / 2

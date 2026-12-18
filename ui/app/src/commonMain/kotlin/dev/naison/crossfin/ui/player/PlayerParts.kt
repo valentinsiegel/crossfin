@@ -84,6 +84,10 @@ import dev.naison.crossfin.core.MediaSegment
 import dev.naison.crossfin.core.PlayMethod
 import dev.naison.crossfin.core.SegmentKind
 import dev.naison.crossfin.core.Trickplay
+import dev.naison.crossfin.core.TrickplayPicture
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.platform.LocalDensity
 import dev.naison.crossfin.core.picture
 import dev.naison.crossfin.ui.design.Button
 import dev.naison.crossfin.ui.design.ButtonSize
@@ -101,6 +105,7 @@ import dev.naison.crossfin.ui.design.durationText
 import dev.naison.crossfin.ui.design.enlarge
 import dev.naison.crossfin.ui.design.focusClick
 import dev.naison.crossfin.ui.design.focusRing
+import dev.naison.crossfin.ui.design.unavailable
 import dev.naison.crossfin.ui.design.positionText
 import dev.naison.crossfin.ui.resources.Res
 import dev.naison.crossfin.ui.resources.player_chapter_playing
@@ -125,6 +130,13 @@ import dev.naison.crossfin.ui.resources.player_up_next
 import dev.naison.crossfin.ui.resources.player_up_next_show
 import dev.naison.crossfin.ui.resources.season_episode
 import dev.naison.crossfin.ui.resources.stats_audio_attributes
+import dev.naison.crossfin.ui.resources.unit_bits
+import dev.naison.crossfin.ui.resources.unit_decimal
+import dev.naison.crossfin.ui.resources.unit_frames
+import dev.naison.crossfin.ui.resources.unit_gigabytes
+import dev.naison.crossfin.ui.resources.unit_kilobits
+import dev.naison.crossfin.ui.resources.unit_kilobits_stats
+import dev.naison.crossfin.ui.resources.unit_megabits
 import dev.naison.crossfin.ui.resources.stats_audio_codec
 import dev.naison.crossfin.ui.resources.stats_container
 import dev.naison.crossfin.ui.resources.stats_direct_playing
@@ -237,7 +249,7 @@ internal fun BoxScope.ScrubRow(trickplay: Trickplay, scrub: Scrub, chapter: Stri
                 .background(PICTURE_BOX)
                 .then(if (centre) Modifier.border(3.bp, Color.White, Corners.Card) else Modifier),
         ) {
-            TrickplayPicture(trickplay, index, Modifier.fillMaxSize())
+            PreviewPicture(trickplay, index, Modifier.fillMaxSize())
         }
     }
     if (chapter != null) {
@@ -268,22 +280,41 @@ internal fun BoxScope.ScrubTexts(time: Duration, chapter: String?) {
 }
 
 /**
- * Picture [index] of [trickplay], cut out of its sheet. The sheet is loaded at its own size, so that the
- * crop is in the server's pixels.
+ * Picture [index] of [trickplay], cut out of its sheet. The sheet is decoded no larger than the centre
+ * picture needs (all slots share that one size, so one decode per sheet), which also keeps it under Coil's
+ * 4096 px limit for most grids. The crop does not depend on the decoded size: see [drawTrickplayPicture].
+ *
+ * Memory: one decoded sheet per sheet on screen. The five pictures of the row come from at most five sheets,
+ * usually one or two; a 10 × 10 sheet of 320 × 180 pictures is 23 MB decoded, so 46 MB usually, 115 MB at worst,
+ * within Coil's memory cache, which drops the oldest beyond its own limit.
  */
 @Composable
-private fun TrickplayPicture(trickplay: Trickplay, index: Int, modifier: Modifier) {
+private fun PreviewPicture(trickplay: Trickplay, index: Int, modifier: Modifier) {
     val picture = trickplay.picture(index)
-    val request = ImageRequest.Builder(LocalPlatformContext.current).data(picture.url).size(coil3.size.Size.ORIGINAL).build()
+    val shown = with(LocalDensity.current) { 520.bp.roundToPx() }
+    val width = minOf(trickplay.width, shown)
+    val height = width * trickplay.height / trickplay.width
+    val request = ImageRequest.Builder(LocalPlatformContext.current)
+        .data(picture.url)
+        .size(trickplay.columns * width, trickplay.rows * height)
+        .build()
     val sheet = rememberAsyncImagePainter(request)
     Canvas(modifier) {
-        val sheetSize = sheet.intrinsicSize
-        if (sheetSize == Size.Unspecified || sheetSize.width <= 0f) return@Canvas
-        val scale = size.width / trickplay.width
-        clipRect {
-            translate(-picture.x * scale, -picture.y * scale) {
-                with(sheet) { draw(Size(sheetSize.width * scale, sheetSize.height * scale)) }
-            }
+        if (sheet.intrinsicSize == Size.Unspecified) return@Canvas
+        drawTrickplayPicture(sheet, trickplay, picture)
+    }
+}
+
+/**
+ * Draws [picture] of [trickplay] from [sheet] to fill this area. The server pads every sheet to the full
+ * grid of columns × rows, so the picture is found by proportion: right whatever size the sheet was decoded at.
+ */
+internal fun DrawScope.drawTrickplayPicture(sheet: Painter, trickplay: Trickplay, picture: TrickplayPicture) {
+    val column = picture.x / trickplay.width
+    val row = picture.y / trickplay.height
+    clipRect {
+        translate(-column * size.width, -row * size.height) {
+            with(sheet) { draw(Size(trickplay.columns * size.width, trickplay.rows * size.height)) }
         }
     }
 }
@@ -447,13 +478,8 @@ private fun FillButton(
     }
 }
 
-/** "S1 E7 · VII.", or the name alone. */
 @Composable
-private fun episodeLine(card: UpNext) = episodeLine(card.episode.seasonNumber, card.episode.number, card.episode.name)
-
-@Composable
-private fun episodeLine(season: Int?, number: Int?, name: String) =
-    if (season != null && number != null) "${stringResource(Res.string.season_episode, season, number)} · $name" else name
+private fun episodeLine(card: UpNext) = episodeLine(card.episode.seasonNumber, card.episode.number, card.episode.name).orEmpty()
 
 /** Boards PlEnd2a, PlEndDismiss, PlEndNoAuto, PlEndNoAutoDismiss: bottom right, during the end segment. */
 @Composable
@@ -483,18 +509,52 @@ internal fun BoxScope.UpNextCard(card: UpNext, actions: PlayerActions, focus: Fo
 
 /** "Dismiss" of the small card: outline, no fill; focused, white (PlEndDismiss). */
 @Composable
-private fun SmallButton(text: String, onClick: () -> Unit) {
+private fun SmallButton(text: String, onClick: () -> Unit) =
+    PlayerButton(onClick, Modifier, height = 54, padding = 24, rest = Color.Transparent, outline = Colors.ButtonOutline) {
+        BasicText(text, style = SMALL_BUTTON.copy(color = it), maxLines = 1)
+    }
+
+/**
+ * The player's buttons that are not the design system's: focused, ring, white fill, black content, 1.06;
+ * else [rest] fill and an optional 2 px [outline]. A null [padding] is a circle as wide as [height]. A button
+ * that cannot be used takes no focus and shows at 35 %, unless [dimmedOutline] draws its own dimmed state.
+ */
+@Composable
+internal fun PlayerButton(
+    onClick: () -> Unit,
+    modifier: Modifier,
+    height: Int,
+    padding: Int?,
+    rest: Color,
+    outline: Color?,
+    enabled: Boolean = true,
+    dimmedOutline: Color? = null,
+    content: @Composable (Color) -> Unit,
+) {
     var focused by remember { mutableStateOf(false) }
-    Box(
-        Modifier.enlarge(focused, 1.06f).focusClick(onClick, { focused = it }).semantics { role = Role.Button }
-            .height(54.bp)
+    Row(
+        modifier
+            .unavailable(!enabled && dimmedOutline == null)
+            .enlarge(focused, 1.06f)
+            .focusClick(onClick, { focused = it }, enabled)
+            .semantics { role = Role.Button }
+            .height(height.bp)
+            .then(if (padding == null) Modifier.width(height.bp) else Modifier)
             .focusRing(focused, Corners.Full, ring = 4.bp)
-            .background(if (focused) Colors.Text else Color.Transparent, Corners.Full)
-            .then(if (focused) Modifier else Modifier.border(2.bp, Colors.ButtonOutline, Corners.Full))
-            .padding(horizontal = 24.bp),
-        contentAlignment = Alignment.Center,
+            .background(if (focused) Colors.Text else rest, Corners.Full)
+            .then(
+                when {
+                    focused -> Modifier
+                    !enabled && dimmedOutline != null -> Modifier.border(2.bp, dimmedOutline, Corners.Full)
+                    outline != null -> Modifier.border(2.bp, outline, Corners.Full)
+                    else -> Modifier
+                },
+            )
+            .padding(horizontal = (padding ?: 0).bp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
     ) {
-        BasicText(text, style = SMALL_BUTTON.copy(color = if (focused) Color.Black else Colors.Text), maxLines = 1)
+        content(if (focused) Color.Black else Colors.Text)
     }
 }
 
@@ -520,7 +580,7 @@ internal fun FullUpNext(card: UpNext, actions: PlayerActions, focus: FocusReques
 internal fun StillWatchingCard(still: StillWatching, actions: PlayerActions, focus: FocusRequester) {
     FullScreenCard(
         still.image,
-        "${stringResource(Res.string.player_up_next_show, still.show)} · ${episodeLine(still.episode.seasonNumber, still.episode.number, still.episode.name)}",
+        "${stringResource(Res.string.player_up_next_show, still.show)} · ${episodeLine(still.episode.seasonNumber, still.episode.number, still.episode.name).orEmpty()}",
         stringResource(Res.string.player_still_watching),
         stringResource(Res.string.player_still_stops, positionText(still.left)),
         gap = 24.bp,
@@ -548,7 +608,8 @@ private fun FullScreenCard(image: String?, above: String, title: String, below: 
 
 /** Board PlStats: top right, while "Playback statistics" is on. Lines without a value are left out. */
 @Composable
-internal fun BoxScope.StatsPanel(stats: PlaybackStats) {
+internal fun BoxScope.StatsPanel(playback: PlaybackStats) {
+    val stats = statsLines(playback, units())
     Column(
         Modifier.align(Alignment.TopEnd).padding(top = 96.bp, end = 96.bp)
             .background(PANEL, Corners.Window).border(1.bp, Colors.WindowBorder, Corners.Window)
@@ -569,7 +630,7 @@ internal fun BoxScope.StatsPanel(stats: PlaybackStats) {
         Heading(stringResource(Res.string.stats_playback))
         // The board draws direct play only: the other play methods have no text yet.
         Line(stringResource(Res.string.stats_play_method), if (stats.method == PlayMethod.DirectPlay) stringResource(Res.string.stats_direct_playing) else null)
-        Line(stringResource(Res.string.stats_speed), speedText(stats.speed))
+        Line(stringResource(Res.string.stats_speed), stats.speed)
         Spacer(Modifier.height(14.bp))
         Heading(stringResource(Res.string.stats_original_media))
         Line(stringResource(Res.string.stats_container), stats.container)
@@ -582,8 +643,17 @@ internal fun BoxScope.StatsPanel(stats: PlaybackStats) {
     }
 }
 
-/** "1×", "1.25×". */
-internal fun speedText(speed: Float) = "${short(speed.toDouble(), 2)}×"
+/** Numbers and units as the TV's language writes them. */
+@Composable
+internal fun units() = Units(
+    decimal = stringResource(Res.string.unit_decimal),
+    gigabytes = stringResource(Res.string.unit_gigabytes),
+    megabits = stringResource(Res.string.unit_megabits),
+    kilobits = stringResource(Res.string.unit_kilobits),
+    statsKilobits = stringResource(Res.string.unit_kilobits_stats),
+    frames = stringResource(Res.string.unit_frames),
+    bits = stringResource(Res.string.unit_bits),
+)
 
 /** "0 ms", "+750 ms", "−500 ms" (boards PlDelay0, PlayerDelay, PlDelayNeg). */
 internal fun delayText(delay: Duration): String {
@@ -603,7 +673,6 @@ internal fun delayText(delay: Duration): String {
 internal fun BoxScope.DelayPanel(delay: Duration, onDelay: (Duration) -> Unit, delayLabel: String) {
     val slider = remember { FocusRequester() }
     var sliderFocused by remember { mutableStateOf(false) }
-    var resetFocused by remember { mutableStateOf(false) }
     Column(
         Modifier.align(Alignment.BottomCenter).padding(start = 96.bp, end = 96.bp, bottom = 54.bp).fillMaxWidth()
             .background(DELAY_PANEL, Corners.Window).border(1.bp, Colors.WindowBorder, Corners.Window)
@@ -616,22 +685,17 @@ internal fun BoxScope.DelayPanel(delay: Duration, onDelay: (Duration) -> Unit, d
                 BasicText(delayLabel, style = DELAY_VALUE)
             }
             val enabled = delay != Duration.ZERO
-            Box(
-                Modifier.align(Alignment.CenterEnd)
-                    .enlarge(resetFocused, 1.06f)
-                    .focusClick({ onDelay(Duration.ZERO) }, { resetFocused = it }, enabled)
-                    .semantics { role = Role.Button }
-                    .height(56.bp)
-                    .focusRing(resetFocused, Corners.Full, ring = 4.bp)
-                    .background(if (resetFocused) Colors.Text else Color.Transparent, Corners.Full)
-                    .then(if (resetFocused) Modifier else Modifier.border(2.bp, if (enabled) RESET_OUTLINE else RESET_OUTLINE_OFF, Corners.Full))
-                    .padding(horizontal = 24.bp),
-                contentAlignment = Alignment.Center,
+            PlayerButton(
+                { onDelay(Duration.ZERO) },
+                Modifier.align(Alignment.CenterEnd),
+                height = 56,
+                padding = 24,
+                rest = Color.Transparent,
+                outline = RESET_OUTLINE,
+                enabled = enabled,
+                dimmedOutline = RESET_OUTLINE_OFF,
             ) {
-                BasicText(
-                    stringResource(Res.string.player_delay_reset),
-                    style = Type.Pill.copy(color = if (resetFocused) Color.Black else if (enabled) Colors.Text else RESET_TEXT_OFF),
-                )
+                BasicText(stringResource(Res.string.player_delay_reset), style = Type.Pill.copy(color = if (enabled) it else RESET_TEXT_OFF))
             }
         }
         BoxWithConstraints(

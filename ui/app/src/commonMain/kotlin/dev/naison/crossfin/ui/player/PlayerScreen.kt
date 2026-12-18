@@ -117,8 +117,8 @@ import dev.naison.crossfin.ui.design.TimeFormat
 import dev.naison.crossfin.ui.design.isRepeat
 import dev.naison.crossfin.ui.resources.player_delay
 import dev.naison.crossfin.ui.resources.player_direct_play
-import dev.naison.crossfin.ui.resources.player_off
-import dev.naison.crossfin.ui.resources.player_on
+import dev.naison.crossfin.ui.resources.player_stats_off
+import dev.naison.crossfin.ui.resources.player_stats_on
 import dev.naison.crossfin.ui.resources.player_quality
 import dev.naison.crossfin.ui.resources.player_quality_auto
 import dev.naison.crossfin.ui.resources.player_speed
@@ -291,10 +291,14 @@ private fun BoxScope.BackButton(actions: PlayerActions) {
 
 /** "S1 E6 · VI." for an episode, the year for a film. */
 @Composable
-private fun titleLine(title: PlayerTitle): String? = when {
-    title.episodeName == null -> title.year?.toString()
-    title.season != null && title.number != null -> "${stringResource(Res.string.season_episode, title.season, title.number)} · ${title.episodeName}"
-    else -> title.episodeName
+private fun titleLine(title: PlayerTitle): String? =
+    if (title.episodeName == null && title.number == null) title.year?.toString() else episodeLine(title.season, title.number, title.episodeName)
+
+/** "S1 E7 · VII.", "S1 E7" before the name is known, or the name alone. */
+@Composable
+internal fun episodeLine(season: Int?, number: Int?, name: String?): String? = when {
+    season != null && number != null -> stringResource(Res.string.season_episode, season, number) + (name?.let { " · $it" } ?: "")
+    else -> name
 }
 
 /**
@@ -455,7 +459,7 @@ private fun BoxScope.BottomShade(bottom: Float) {
 private const val CARD_SHADE = 0.5f
 private const val DELAY_SHADE = 0.55f
 
-/** Round button of the controls: icon, or the jump's text. Not focused: white at 14 %. */
+/** Round button of the controls: icon, or the jump's text. Not focused: white at 14 %; [open]: its menu shows. */
 @Composable
 private fun CircleButton(
     label: String,
@@ -464,62 +468,29 @@ private fun CircleButton(
     enabled: Boolean = true,
     open: Boolean = false,
     content: @Composable (Color) -> Unit,
-) {
-    var focused by remember { mutableStateOf(false) }
-    Box(
-        modifier
-            .unavailable(!enabled)
-            .enlarge(focused, 1.06f)
-            .focusClick(onClick, { focused = it }, enabled)
-            .semantics {
-                role = Role.Button
-                contentDescription = label
-            }
-            .size(56.bp)
-            .focusRing(focused, Corners.Full, ring = 4.bp)
-            .background(
-                when {
-                    focused -> Colors.Text
-                    open -> Color.Transparent
-                    else -> Colors.IconButton
-                },
-                CircleShape,
-            )
-            .then(if (open && !focused) Modifier.border(2.bp, Colors.Selected, CircleShape) else Modifier),
-        contentAlignment = Alignment.Center,
-    ) {
-        content(if (focused) Color.Black else Colors.Text)
-    }
-}
+) = PlayerButton(
+    onClick,
+    modifier.semantics { contentDescription = label },
+    height = 56,
+    padding = null,
+    rest = if (open) Color.Transparent else Colors.IconButton,
+    outline = if (open) Colors.Selected else null,
+    enabled = enabled,
+) { content(it) }
 
 /** Audio, Subtitles. [open]: its menu shows (2 px outline, no fill). */
 @Composable
-private fun PillButton(text: String, icon: ImageVector, open: Boolean, onClick: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    val content = if (focused) Color.Black else Colors.Text
-    Row(
-        Modifier
-            .enlarge(focused, 1.06f)
-            .focusClick(onClick, { focused = it })
-            .semantics { role = Role.Button }
-            .height(56.bp)
-            .focusRing(focused, Corners.Full, ring = 4.bp)
-            .background(
-                when {
-                    focused -> Colors.Text
-                    open -> Color.Transparent
-                    else -> Colors.IconButton
-                },
-                Corners.Full,
-            )
-            .then(if (open && !focused) Modifier.border(2.bp, Colors.Selected, Corners.Full) else Modifier)
-            .padding(horizontal = 24.bp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.bp),
-    ) {
-        Icon(icon, 26.bp, content)
-        BasicText(text, style = Type.Pill.copy(color = content), maxLines = 1)
-    }
+private fun PillButton(text: String, icon: ImageVector, open: Boolean, onClick: () -> Unit) = PlayerButton(
+    onClick,
+    Modifier,
+    height = 56,
+    padding = 24,
+    rest = if (open) Color.Transparent else Colors.IconButton,
+    outline = if (open) Colors.Selected else null,
+) { content ->
+    Icon(icon, 26.bp, content)
+    Box(Modifier.width(12.bp))
+    BasicText(text, style = Type.Pill.copy(color = content), maxLines = 1)
 }
 
 /** Boards MenuAudio, PlAudioMany: wide when tracks have titles, so that long names show. */
@@ -559,11 +530,12 @@ private fun BoxScope.SubtitlesMenu(state: PlayerUiState, actions: PlayerActions)
 /** Board PlMore2: the gear's menu. */
 @Composable
 private fun BoxScope.OptionsMenu(state: PlayerUiState, actions: PlayerActions) {
-    val quality = state.quality?.let(::qualityText) ?: stringResource(Res.string.player_quality_auto)
+    val units = units()
+    val quality = state.quality?.let(units::bitrate) ?: stringResource(Res.string.player_quality_auto)
     val rows = listOf(
-        MenuLine(stringResource(Res.string.player_speed), speedText(state.speed), false, true, arrow = true) { actions.openMenu(PlayerMenu.Speed) },
+        MenuLine(stringResource(Res.string.player_speed), units.speed(state.speed), false, true, arrow = true) { actions.openMenu(PlayerMenu.Speed) },
         MenuLine(stringResource(Res.string.player_quality), quality, false, true, arrow = true) { actions.openMenu(PlayerMenu.Quality) },
-        MenuLine(stringResource(Res.string.player_stats), stringResource(if (state.stats != null) Res.string.player_on else Res.string.player_off), false, true) {
+        MenuLine(stringResource(Res.string.player_stats), stringResource(if (state.stats != null) Res.string.player_stats_on else Res.string.player_stats_off), false, true) {
             actions.switchStats()
         },
     )
@@ -574,8 +546,9 @@ private fun BoxScope.OptionsMenu(state: PlayerUiState, actions: PlayerActions) {
 @Composable
 private fun BoxScope.SpeedMenu(state: PlayerUiState, actions: PlayerActions) {
     val normal = stringResource(Res.string.player_speed_normal)
+    val units = units()
     val rows = SPEEDS.map { speed ->
-        MenuLine(speedText(speed), normal.takeIf { speed == 1f }, speed == state.speed, true) { actions.chooseSpeed(speed) }
+        MenuLine(units.speed(speed), normal.takeIf { speed == 1f }, speed == state.speed, true) { actions.chooseSpeed(speed) }
     }
     TrackMenu(stringResource(Res.string.player_speed), rows, MenuWidth.Normal, Modifier.padding(end = 96.bp))
 }
@@ -585,16 +558,15 @@ private fun BoxScope.SpeedMenu(state: PlayerUiState, actions: PlayerActions) {
 private fun BoxScope.QualityMenu(state: PlayerUiState, actions: PlayerActions) {
     val source = state.sourceBitrate
     // The board draws Auto on direct play only: no line under it for a transcode.
-    val auto = if (state.directPlay && source != null) stringResource(Res.string.player_direct_play, qualityText(source)) else null
+    val units = units()
+    val auto = if (state.directPlay && source != null) stringResource(Res.string.player_direct_play, units.bitrate(source)) else null
     val rows = listOf(MenuLine(stringResource(Res.string.player_quality_auto), auto, state.quality == null, true) { actions.chooseQuality(null) }) +
         QUALITIES.filter { source == null || it < source }.map { bitrate ->
-            MenuLine(qualityText(bitrate), null, bitrate == state.quality, true) { actions.chooseQuality(bitrate) }
+            MenuLine(units.bitrate(bitrate), null, bitrate == state.quality, true) { actions.chooseQuality(bitrate) }
         }
     TrackMenu(stringResource(Res.string.player_quality), rows, MenuWidth.Normal, Modifier.padding(end = 96.bp))
 }
 
-/** "6 Mbps", "1.5 Mbps", "720 kbps" (PlQuality). */
-internal fun qualityText(bitrate: Int) = if (bitrate >= 1_000_000) "${short(bitrate / 1e6, 1)} Mbps" else "${bitrate / 1000} kbps"
 
 private fun TrackOption.detail(external: String) =
     listOfNotNull(language, format, external.takeIf { this.external }).joinToString(" · ").ifEmpty { null }

@@ -164,7 +164,7 @@
     <string name="player_options">Options de lecture</string>
     <string name="player_subtitles_off">Désactivés</string>
     <string name="player_subtitle_delay">Décalage des sous-titres</string>
-    <string name="player_delay_ms">%1$d ms</string>
+    <string name="player_delay_ms">%1$d ms</string>
     <string name="player_external">Externe</string>
     <string name="player_count">%1$d sur %2$d</string>
     <string name="player_buffering">Mise en mémoire tampon</string>
@@ -196,12 +196,12 @@
     <string name="player_quality_auto">Auto</string>
     <string name="player_direct_play">Lecture directe · %1$s</string>
     <string name="player_stats">Statistiques de lecture</string>
-    <string name="player_on">Activées</string>
-    <string name="player_off">Désactivées</string>
-    <string name="player_delay">%1$s ms</string>
+    <string name="player_stats_on">Activées</string>
+    <string name="player_stats_off">Désactivées</string>
+    <string name="player_delay">%1$s ms</string>
     <string name="player_delay_reset">Réinitialiser</string>
-    <string name="player_delay_min">−3 s</string>
-    <string name="player_delay_max">+3 s</string>
+    <string name="player_delay_min">−3 s</string>
+    <string name="player_delay_max">+3 s</string>
     <string name="stats_playback">Lecture</string>
     <string name="stats_play_method">Méthode de lecture</string>
     <string name="stats_direct_playing">Lecture directe</string>
@@ -216,4 +216,11 @@
     <string name="stats_audio_attributes">Attributs audio</string>
     <string name="toast_cant_change_quality">Impossible de changer la qualité</string>
     <string name="toast_previous_quality_kept">La qualité précédente est conservée.</string>
+    <string name="unit_decimal">,</string>
+    <string name="unit_gigabytes">%1$s Go</string>
+    <string name="unit_megabits">%1$s Mbit/s</string>
+    <string name="unit_kilobits">%1$s kbit/s</string>
+    <string name="unit_kilobits_stats">%1$s kbit/s</string>
+    <string name="unit_frames">%1$s i/s</string>
+    <string name="unit_bits">%1$s bits</string>
 </resources>

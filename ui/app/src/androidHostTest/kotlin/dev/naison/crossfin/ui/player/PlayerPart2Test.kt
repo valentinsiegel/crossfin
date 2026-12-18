@@ -40,6 +40,9 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.toJavaDuration
 
 /** Player part 2: scrubbing, chapters, segments, "Up next", still watching, options, delay, track choices. */
+private val ENGLISH = Units(".", "%1\$s GB", "%1\$s Mbps", "%1\$s kbps", "%1\$s Kbps", "%1\$s fps", "%1\$s Bit")
+private val FRENCH = Units(",", "%1\$s\u00A0Go", "%1\$s\u00A0Mbit/s", "%1\$s\u00A0kbit/s", "%1\$s\u00A0kbit/s", "%1\$s\u00A0i/s", "%1\$s\u00A0bits")
+
 @RunWith(RobolectricTestRunner::class)
 class PlayerPart2Test {
     private val playback = FakePlayback()
@@ -260,6 +263,23 @@ class PlayerPart2Test {
     }
 
     @Test
+    fun leavingTheCreditsHidesTheCardAndStopsItsCountdownComingBackShowsItAgain() {
+        withNext()
+        val vm = playing(segments(credits))
+        engine.position = 50.minutes
+        run(500.milliseconds)
+        assertNotNull(vm.state.value.upNext)
+        engine.position = 40.minutes
+        run(500.milliseconds)
+        assertNull(vm.state.value.upNext)
+        run(15.seconds)
+        assertTrue("the next episode did not start", playback.calls.none { it == "item e7" })
+        engine.position = 51.minutes
+        run(500.milliseconds)
+        assertNotNull(vm.state.value.upNext)
+    }
+
+    @Test
     fun playNowStartsTheNextAtOnce() {
         withNext()
         val vm = playing(segments(credits))
@@ -460,8 +480,9 @@ class PlayerPart2Test {
             source = SourceFacts("mkv", 2_970_000_000, 7_700_000, VideoFacts("hevc", "Main", 120.0, 7_100_000, 23.976f, 8, "yuv420p", null, "bt709", "bt709", "bt709")),
             audioTracks = listOf(AudioTrack(1, "eng", null, "eac3", null, "5.1", true, null, 6, 640_000, 48_000)),
         )
-        val stats = playbackStats(plan, 1f)
+        val stats = statsLines(PlaybackStats(plan, 1f), ENGLISH)
         assertEquals(PlayMethod.DirectPlay, stats.method)
+        assertEquals("1×", stats.speed)
         assertEquals("mkv, 2.97 GB, 7.7 Mbps", stats.container)
         assertEquals("HEVC", stats.videoCodec)
         assertEquals("Main, Lv 120, 7.1 Mbps, 23.98 fps", stats.videoAttributes)
@@ -469,11 +490,39 @@ class PlayerPart2Test {
         assertEquals("bt709", stats.videoColors)
         assertEquals("EAC3", stats.audioCodec)
         assertEquals("6 Ch, 640 Kbps, 48000 Hz", stats.audioAttributes)
-        val hdr = playbackStats(plan.copy(source = plan.source.copy(video = plan.source.video?.copy(hdr = HdrFormat.Hdr10, bitDepth = 10))), 1f)
+        val hdr = statsLines(PlaybackStats(plan.copy(source = plan.source.copy(video = plan.source.video?.copy(hdr = HdrFormat.Hdr10, bitDepth = 10))), 1f), ENGLISH)
         assertEquals("10 Bit, yuv420p, HDR10", hdr.videoBitDepth)
-        assertEquals("1.25×", speedText(1.25f))
-        assertEquals("720 kbps", qualityText(720_000))
-        assertEquals("1.5 Mbps", qualityText(1_500_000))
+        assertEquals("1.25×", ENGLISH.speed(1.25f))
+        assertEquals("720 kbps", ENGLISH.bitrate(720_000))
+        assertEquals("1.5 Mbps", ENGLISH.bitrate(1_500_000))
+        val french = statsLines(PlaybackStats(plan, 1.25f), FRENCH)
+        assertEquals("mkv, 2,97\u00A0Go, 7,7\u00A0Mbit/s", french.container)
+        assertEquals("Main, Lv 120, 7,1\u00A0Mbit/s, 23,98\u00A0i/s", french.videoAttributes)
+        assertEquals("8\u00A0bits, yuv420p, SDR", french.videoBitDepth)
+        assertEquals("6 Ch, 640\u00A0kbit/s, 48000 Hz", french.audioAttributes)
+        assertEquals("1,25×", french.speed)
+    }
+
+    @Test
+    fun aSubtitleFileThatFailsAfterAQualityChangeKeepsTheNewPlan() {
+        val vm = playing()
+        vm.chooseSubtitle(4)
+        run()
+        val next = playback.plan()
+        vm.chooseQuality(4_000_000)
+        run()
+        next.complete(Outcome.Success(plan("p2", transcoded = true, subtitleIndex = 4)))
+        run()
+        engine.ready()
+        run()
+        engine.listener?.onSubtitleFailed()
+        run()
+        assertNull("no subtitles: the choice before the quality change belonged to the old plan", vm.state.value.subtitleIndex)
+        assertEquals(PlayerMenu.Subtitles, vm.state.value.failedTrack)
+        assertTrue("reports go on for the new plan", playback.reports.last().startsWith("progress p2"))
+        vm.back()
+        run()
+        assertEquals("stop p2 10m", playback.reports.last())
     }
 
     // Subtitle delay (PlayerDelay)

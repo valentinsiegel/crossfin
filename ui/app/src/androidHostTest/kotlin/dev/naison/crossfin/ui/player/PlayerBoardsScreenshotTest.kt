@@ -9,8 +9,10 @@ import dev.naison.crossfin.ui.TV_1080P
 import dev.naison.crossfin.ui.design.Board
 import dev.naison.crossfin.ui.design.PICTURE
 import dev.naison.crossfin.ui.design.registerActivity
+import dev.naison.crossfin.core.AudioTrack
 import dev.naison.crossfin.core.MediaSegment
-import dev.naison.crossfin.core.PlayMethod
+import dev.naison.crossfin.core.SourceFacts
+import dev.naison.crossfin.core.VideoFacts
 import dev.naison.crossfin.core.SegmentKind
 import dev.naison.crossfin.core.Trickplay
 import org.junit.Rule
@@ -141,8 +143,11 @@ open class PlayerBoardsScreenshotTest {
         PLAYING.copy(
             controls = false,
             stats = PlaybackStats(
-                PlayMethod.DirectPlay, 1f, "mkv, 2.97 GB, 7.7 Mbps", "HEVC", "Main, Lv 120, 7.1 Mbps, 23.98 fps", "8 Bit, yuv420p, SDR", "bt709",
-                "EAC3", "6 Ch, 640 Kbps, 48000 Hz",
+                plan("p1").copy(
+                    source = SourceFacts("mkv", 2_970_000_000, 7_700_000, VideoFacts("hevc", "Main", 120.0, 7_100_000, 23.976f, 8, "yuv420p", null, "bt709", "bt709", "bt709")),
+                    audioTracks = listOf(AudioTrack(1, "eng", null, "eac3", null, "5.1", true, null, 6, 640_000, 48_000)),
+                ),
+                1f,
             ),
         ),
     )

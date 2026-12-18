@@ -62,6 +62,7 @@ internal class ExoPlayerEngine(private val context: Context) : PlayerEngine {
     override var subtitleDelay: Duration by mutableStateOf(Duration.ZERO)
 
     private val scope = MainScope()
+    private var externalUrl: String? = null
     private var subtitleLoad: Job? = null
 
     /** The plan whose tracks are selected once the file's tracks are known. */
@@ -100,7 +101,10 @@ internal class ExoPlayerEngine(private val context: Context) : PlayerEngine {
                     pending = null
                     if (!plan.isTranscoded) plan.audioIndex?.let { selectAudio(plan, it) }
                     val subtitle = plan.subtitleTracks.firstOrNull { it.index == plan.subtitleIndex }
-                    if (subtitle?.delivery == SubtitleDelivery.Embedded && !selectSubtitle(plan, plan.subtitleIndex)) Log.w(TAG, "subtitle track not found")
+                    if (subtitle?.delivery == SubtitleDelivery.Embedded && !selectSubtitle(plan, plan.subtitleIndex)) {
+                        Log.w(TAG, "subtitle track not found")
+                        listener?.onSubtitleFailed()
+                    }
                 }
 
                 override fun onRenderedFirstFrame() {
@@ -190,12 +194,17 @@ internal class ExoPlayerEngine(private val context: Context) : PlayerEngine {
 
     /** Reads and parses the separate subtitle file [track]; a failure goes to [PlayerEngine.Listener.onSubtitleFailed]. */
     private fun showExternal(track: SubtitleTrack?) {
+        val url = track?.url
+        // A new plan of the same item (quality, audio) keeps the same file: its cues stay.
+        if (url != null && url == externalUrl && (externalCues != null || subtitleLoad?.isActive == true)) return
         subtitleLoad?.cancel()
         externalCues = null
-        val url = track?.url ?: return
+        externalUrl = url
+        if (url == null) return
         subtitleLoad = scope.launch {
             val cues = withContext(Dispatchers.IO) { runCatching { parseSubtitles(download(url), track.urlFormat) }.getOrNull() }
             if (cues == null) {
+                externalUrl = null
                 Log.w(TAG, "subtitle file ${track.urlFormat} not loaded")
                 listener?.onSubtitleFailed()
             } else {
@@ -215,6 +224,8 @@ internal class ExoPlayerEngine(private val context: Context) : PlayerEngine {
 
     override fun stop() {
         subtitleLoad?.cancel()
+        externalUrl = null
+        externalCues = null
         player.stop()
     }
 
@@ -299,10 +310,24 @@ internal fun parseSubtitles(bytes: ByteArray, format: String?): List<CuesWithTim
     return cues.sortedBy { it.startTimeUs }
 }
 
-/** The cues of [cues] shown at [timeUs]; a cue with no end lasts until the next one starts. */
+/**
+ * The cues of a parsed subtitle file over time. [at] finds the cues shown at a time by a binary search of the
+ * times where they change, and says how long they stay the same, so that nothing is done until then.
+ */
 @OptIn(UnstableApi::class)
-internal fun cuesAt(cues: List<CuesWithTiming>, timeUs: Long): List<androidx.media3.common.text.Cue> = cues.indices.flatMap { i ->
-    val cue = cues[i]
-    val end = if (cue.durationUs == C.TIME_UNSET) cues.getOrNull(i + 1)?.startTimeUs ?: Long.MAX_VALUE else cue.endTimeUs
-    if (timeUs >= cue.startTimeUs && timeUs < end) cue.cues else emptyList()
+internal class CueTimeline(private val cues: List<CuesWithTiming>) {
+    /** A cue with no end lasts until the next one starts. */
+    private val ends = cues.mapIndexed { i, cue ->
+        if (cue.durationUs == C.TIME_UNSET) cues.getOrNull(i + 1)?.startTimeUs ?: Long.MAX_VALUE else cue.endTimeUs
+    }
+    private val changes = (cues.map { it.startTimeUs } + ends).distinct().sorted().toLongArray()
+
+    /** The cues shown at [timeUs], the same from [Shown.from] until [Shown.until]. */
+    fun at(timeUs: Long): Shown {
+        val i = changes.binarySearch(timeUs).let { if (it >= 0) it else -it - 2 }
+        val shown = cues.indices.filter { cues[it].startTimeUs <= timeUs && timeUs < ends[it] }.flatMap { cues[it].cues }
+        return Shown(shown, if (i < 0) Long.MIN_VALUE else changes[i], changes.getOrNull(i + 1) ?: Long.MAX_VALUE)
+    }
+
+    class Shown(val cues: List<androidx.media3.common.text.Cue>, val from: Long, val until: Long)
 }

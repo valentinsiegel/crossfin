@@ -1,6 +1,7 @@
 package dev.naison.crossfin.ui.player
 
 import android.content.Context
+import android.util.Log
 import android.hardware.display.DisplayManager
 import android.media.AudioFormat
 import android.media.MediaCodecInfo
@@ -81,8 +82,34 @@ fun preloadCapabilities(context: Context) {
 }
 
 internal fun capabilitiesOf(context: Context): Deferred<PlayerCapabilities> = synchronized(CONTAINERS) {
-    loaded ?: CoroutineScope(Dispatchers.Default).async { deviceCapabilities(context.applicationContext) }.also { loaded = it }
+    loaded ?: CoroutineScope(Dispatchers.Default).async {
+        try {
+            deviceCapabilities(context.applicationContext)
+        } catch (e: RuntimeException) {
+            Log.w("CrossfinPlayer", "decoder scan failed, minimum TV formats used: ${e.javaClass.simpleName}")
+            MINIMUM
+        }
+    }.also { loaded = it }
 }
+
+/**
+ * What every Android TV must decode (Android 11 CDD 2.3.2, 5.1/T-0-1, 5.3.1/T-1-1, 5.3.4/T-1-3, 5.3.6/T-1-1):
+ * AAC, MPEG-2, H.264 up to High Profile Level 4.2 and VP8, in 1080p. For when the decoders cannot be read.
+ */
+private val MINIMUM = PlayerCapabilities(
+    containers = CONTAINERS,
+    videoCodecs = setOf("h264", "mpeg2video", "vp8"),
+    audioCodecs = setOf("aac") + PCM,
+    hdrFormats = emptySet(),
+    maxWidth = 1920,
+    maxHeight = 1080,
+    maxAudioChannels = 2,
+    maxBitrate = PlaybackDefaults.MAX_BITRATE,
+    externalSubtitleFormats = TEXT_SUBTITLES,
+    embeddedSubtitleFormats = TEXT_SUBTITLES,
+    videoDecoders = mapOf("h264" to VideoDecoder(setOf("high", "main", "baseline", "constrained baseline"), mapOf("high" to 42, "main" to 42, "baseline" to 42, "constrained baseline" to 42), 1920, 1080)),
+    dolbyVisionProfile7 = false,
+)
 
 private fun deviceCapabilities(context: Context): PlayerCapabilities {
     val decoders = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos

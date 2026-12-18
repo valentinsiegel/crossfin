@@ -52,11 +52,13 @@ class EngineTracksTest {
     fun aSubtitleFileIsParsedAndItsCuesFoundAtATime() {
         val srt = "1\n00:00:01,000 --> 00:00:02,500\nHello\n\n2\n00:00:02,000 --> 00:00:04,000\nWorld\n".toByteArray()
         val cues = parseSubtitles(srt, "srt")
-        assertEquals(listOf<String>(), cuesAt(cues, 500_000).map { it.text.toString() })
-        assertEquals(listOf("Hello"), cuesAt(cues, 1_000_000).map { it.text.toString() })
-        assertEquals(listOf("Hello", "World"), cuesAt(cues, 2_200_000).map { it.text.toString() })
-        assertEquals(listOf("World"), cuesAt(cues, 3_000_000).map { it.text.toString() })
+        assertEquals(listOf<String>(), CueTimeline(cues).at(500_000).cues.map { it.text.toString() })
+        assertEquals(listOf("Hello"), CueTimeline(cues).at(1_000_000).cues.map { it.text.toString() })
+        assertEquals(listOf("Hello", "World"), CueTimeline(cues).at(2_200_000).cues.map { it.text.toString() })
+        assertEquals(listOf("World"), CueTimeline(cues).at(3_000_000).cues.map { it.text.toString() })
+        val shown = CueTimeline(cues).at(2_200_000)
+        assertEquals("the same cues until the first one ends", 2_000_000L to 2_500_000L, shown.from to shown.until)
         val vtt = "WEBVTT\n\n00:01.000 --> 00:02.000\nBonjour\n".toByteArray()
-        assertEquals(listOf("Bonjour"), cuesAt(parseSubtitles(vtt, "vtt"), 1_500_000).map { it.text.toString() })
+        assertEquals(listOf("Bonjour"), CueTimeline(parseSubtitles(vtt, "vtt")).at(1_500_000).cues.map { it.text.toString() })
     }
 }

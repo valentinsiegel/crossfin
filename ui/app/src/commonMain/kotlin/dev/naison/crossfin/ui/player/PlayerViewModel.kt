@@ -24,7 +24,6 @@ import dev.naison.crossfin.core.SubtitleTrack
 import dev.naison.crossfin.ui.Screen
 import dev.naison.crossfin.ui.signInAgainIfEnded
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Job
@@ -75,9 +74,15 @@ object PlayerStops {
         last?.join()
     }
 
+    /** A stop report is still on its way. */
+    val pending: Boolean get() = last?.isActive == true
+
     /** jellyfin-androidtv waits as long for its stop report. */
     private val STOP_WAIT = 2.seconds
 }
+
+/** A subtitle index that was chosen, null being "Off". */
+private class Previous(val index: Int?)
 
 /** Title lines: a film's name and [year], or a show's name and "S1 E6 · [episodeName]". */
 data class PlayerTitle(val title: String, val episodeName: String? = null, val season: Int? = null, val number: Int? = null, val year: Int? = null)
@@ -110,10 +115,13 @@ data class UpNext(val episode: Episode, val show: String, val image: String?, va
 /** "Are you still watching?" (PlStill) before [episode] of [show]; the player closes after [left]. */
 data class StillWatching(val episode: Episode, val show: String, val image: String?, val left: Duration)
 
-/** Values of the statistics panel (PlStats). A null value leaves its line out. */
-data class PlaybackStats(
+/** What the statistics panel shows (PlStats): the plan's facts and the speed the engine plays at. */
+data class PlaybackStats(val plan: PlaybackPlan, val speed: Float)
+
+/** Lines of the statistics panel, written for the TV's language. A null value leaves its line out. */
+data class StatsLines(
     val method: PlayMethod,
-    val speed: Float,
+    val speed: String,
     val container: String?,
     val videoCodec: String?,
     val videoAttributes: String?,
@@ -122,6 +130,33 @@ data class PlaybackStats(
     val audioCodec: String?,
     val audioAttributes: String?,
 )
+
+/**
+ * How numbers and units are written in the TV's language: [decimal] is "." or ","; the others are formats
+ * with the number as "%1${'$'}s", such as "%1${'$'}s Mbps". [statsKilobits] is the "Kbps" of PlStats, [kilobits] the
+ * "kbps" of PlQuality.
+ */
+class Units(
+    val decimal: String,
+    val gigabytes: String,
+    val megabits: String,
+    val kilobits: String,
+    val statsKilobits: String,
+    val frames: String,
+    val bits: String,
+) {
+    /** [value] rounded to [decimals], without trailing zeros: "7.7", "2,97", "25". */
+    fun number(value: Double, decimals: Int) = short(value, decimals).replace(".", decimal)
+
+    fun format(format: String, value: String) = format.replace("%1${'$'}s", value)
+
+    /** "6 Mbps", "720 kbps" (PlQuality). */
+    fun bitrate(bitrate: Int, kilo: String = kilobits) =
+        if (bitrate >= 1_000_000) format(megabits, number(bitrate / 1e6, 1)) else format(kilo, "${bitrate / 1000}")
+
+    /** "1×", "1.25×". */
+    fun speed(speed: Float) = "${number(speed.toDouble(), 2)}×"
+}
 
 /** Toast on the screen the player closes to (boards PbErrStart, PbErrStop). */
 enum class PlayerToast { CantPlayEpisode, CantPlayFilm, Stopped }
@@ -272,8 +307,11 @@ class PlayerViewModel(
     /** Episode moved to with Previous or Next. */
     private var movedTo: Episode? = null
 
-    /** The plan to go back to if the new separate subtitle file cannot be read. */
-    private var beforeSubtitle: PlaybackPlan? = null
+    /**
+     * The subtitle chosen before the separate file being read, to go back to if it cannot be read; set
+     * for the current plan only.
+     */
+    private var subtitleBefore: Previous? = null
     private var closing = false
 
     /** A film, as the opener said until the item is known: for the failure toast. */
@@ -320,7 +358,7 @@ class PlayerViewModel(
         itemId = id
         item = null
         plan = null
-        beforeSubtitle = null
+        subtitleBefore = null
         started = false
         play = true
         film = opening.film
@@ -455,8 +493,9 @@ class PlayerViewModel(
     /** The previous choice comes back, else no subtitles, with the toast (PlToastTrack). */
     override fun onSubtitleFailed() {
         if (closing) return
-        val previous = beforeSubtitle ?: plan?.copy(subtitleIndex = null) ?: return
-        beforeSubtitle = null
+        val plan = plan ?: return
+        val previous = plan.copy(subtitleIndex = subtitleBefore?.index)
+        subtitleBefore = null
         engine.selectSubtitle(previous, previous.subtitleIndex)
         changed(previous)
         _state.update { it.copy(failedTrack = PlayerMenu.Subtitles) }
@@ -485,6 +524,13 @@ class PlayerViewModel(
         val segment = _state.value.segments.firstOrNull { position >= it.start && position < it.end }
         // The Skip button would go back once its segment is over.
         if (skipping != null && skipping != segment) hideSkip()
+        // The small card is for the end segment only (HandPlayer): it goes when playback leaves it, and comes back with it.
+        val card = _state.value.upNext
+        if (card != null && !card.full && segment?.kind != SegmentKind.Credits) {
+            upNextTimer?.cancel()
+            _state.update { it.copy(upNext = null) }
+            seenSegments.removeAll { it.kind == SegmentKind.Credits }
+        }
         if (segment == null || !seenSegments.add(segment)) return
         if (segment.kind == SegmentKind.Credits) {
             val next = _state.value.next
@@ -521,11 +567,12 @@ class PlayerViewModel(
      * episodes played in a row with no key pressed (HandNew, HandSettings).
      */
     private fun endOfEpisode(next: Episode, full: Boolean) {
+        val first = !cardShown
         cardShown = true
         val auto = playNextByItself
         val show = item?.seriesName ?: _state.value.title?.title.orEmpty()
         val image = next.image?.let { images.url(it, 1920, 1080) }
-        if (auto && ++episodesInARow >= PlaybackDefaults.STILL_WATCHING_AFTER) return askStillWatching(next, show, image)
+        if (auto && first && ++episodesInARow >= PlaybackDefaults.STILL_WATCHING_AFTER) return askStillWatching(next, show, image)
         if (full) hideControls()
         _state.update { it.copy(upNext = UpNext(next, show, image, full, if (auto) 0f else null)) }
         upNextTimer?.cancel()
@@ -749,7 +796,7 @@ class PlayerViewModel(
             new?.delivery == SubtitleDelivery.BurnedIn || old?.delivery == SubtitleDelivery.BurnedIn ->
                 replan(plan.audioIndex, index, PlayerMenu.Subtitles)
             engine.selectSubtitle(plan, index) -> {
-                beforeSubtitle = plan
+                subtitleBefore = Previous(plan.subtitleIndex)
                 changed(plan.copy(subtitleIndex = index))
             }
             else -> _state.update { it.copy(failedTrack = PlayerMenu.Subtitles) }
@@ -783,7 +830,7 @@ class PlayerViewModel(
         _state.update { it.copy(subtitleDelay = delay) }
     }
 
-    private fun stats(plan: PlaybackPlan) = playbackStats(plan, engine.speed)
+    private fun stats(plan: PlaybackPlan) = PlaybackStats(plan, engine.speed)
 
     private fun changed(plan: PlaybackPlan) {
         setPlan(plan)
@@ -793,6 +840,7 @@ class PlayerViewModel(
     /** A change the stream cannot make itself: a new plan from the server, as the KDoc of [PlaybackPlan] says. */
     private fun replan(audio: Int?, subtitle: Int?, menu: PlayerMenu, bitrate: Int? = _state.value.quality) {
         val old = plan ?: return
+        subtitleBefore = null
         trackChange = viewModelScope.launch {
             reporter?.cancel()
             val wasReported = reportedSession == old.playSessionId
@@ -834,13 +882,14 @@ class PlayerViewModel(
         }
     }
 
-    /** The stop of the current plan, sent in order after the reports before it. */
+    /** The stop of the current plan, sent in order after the reports before it, even if the player closes. */
     private fun stopReporting() {
         reporter?.cancel()
         val plan = plan ?: return
         val position = engine.position
         if (reportedSession == plan.playSessionId) {
-            viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) { report { playback.reportStop(plan, position) } }
+            // Through PlayerStops: Back right after Next must not cancel it.
+            PlayerStops.send { reports.withLock { playback.reportStop(plan, position) } }
         }
         reportedSession = null
     }
@@ -975,28 +1024,33 @@ internal fun sameSubtitle(before: PlaybackPlan, now: PlaybackPlan): Int? {
     return (matching.firstOrNull { it.isExternalFile == track.isExternalFile } ?: matching.first()).index
 }
 
-/** The statistics panel's values (PlStats), as the board writes them: "mkv, 2.97 GB, 7.7 Mbps". */
-internal fun playbackStats(plan: PlaybackPlan, speed: Float): PlaybackStats {
+/** The statistics panel's lines (PlStats), as the board writes them: "mkv, 2.97 GB, 7.7 Mbps". */
+internal fun statsLines(stats: PlaybackStats, units: Units): StatsLines {
+    val plan = stats.plan
     val source = plan.source
     val video = source.video
     val audio = plan.audioTracks.firstOrNull { it.index == plan.audioIndex }
     fun line(vararg parts: String?) = parts.filterNotNull().joinToString(", ").ifEmpty { null }
-    return PlaybackStats(
+    fun bitrate(value: Int) = units.bitrate(value, units.statsKilobits)
+    return StatsLines(
         method = plan.method,
-        speed = speed,
-        container = line(source.container, source.size?.let { "${short(it / 1e9, 2)} GB" }, source.bitrate?.let(::statsBitrate)),
+        speed = units.speed(stats.speed),
+        container = line(source.container, source.size?.let { units.format(units.gigabytes, units.number(it / 1e9, 2)) }, source.bitrate?.let(::bitrate)),
         videoCodec = video?.codec?.uppercase(),
         videoAttributes = video?.let {
-            line(it.profile, it.level?.let { level -> "Lv ${short(level, 1)}" }, it.bitrate?.let(::statsBitrate), it.frameRate?.let { rate -> "${short(rate.toDouble(), 2)} fps" })
+            line(
+                it.profile,
+                it.level?.let { level -> "Lv ${units.number(level, 1)}" },
+                it.bitrate?.let(::bitrate),
+                it.frameRate?.let { rate -> units.format(units.frames, units.number(rate.toDouble(), 2)) },
+            )
         },
-        videoBitDepth = video?.let { line(it.bitDepth?.let { depth -> "$depth Bit" }, it.pixelFormat, it.hdr?.let(::hdrName) ?: "SDR") },
+        videoBitDepth = video?.let { line(it.bitDepth?.let { depth -> units.format(units.bits, "$depth") }, it.pixelFormat, it.hdr?.let(::hdrName) ?: "SDR") },
         videoColors = video?.let { listOfNotNull(it.colorPrimaries, it.colorTransfer, it.colorSpace).distinct().joinToString(", ").ifEmpty { null } },
         audioCodec = audio?.codec?.uppercase(),
-        audioAttributes = audio?.let { line(it.channels?.let { channels -> "$channels Ch" }, it.bitrate?.let(::statsBitrate), it.sampleRate?.let { rate -> "$rate Hz" }) },
+        audioAttributes = audio?.let { line(it.channels?.let { channels -> "$channels Ch" }, it.bitrate?.let(::bitrate), it.sampleRate?.let { rate -> "$rate Hz" }) },
     )
 }
-
-private fun statsBitrate(bitrate: Int) = if (bitrate >= 1_000_000) "${short(bitrate / 1e6, 1)} Mbps" else "${bitrate / 1000} Kbps"
 
 private fun hdrName(hdr: HdrFormat) = when (hdr) {
     HdrFormat.Hdr10 -> "HDR10"
@@ -1005,8 +1059,8 @@ private fun hdrName(hdr: HdrFormat) = when (hdr) {
     HdrFormat.Hlg -> "HLG"
 }
 
-/** [value] rounded to [decimals], without trailing zeros: "7.7", "2.97", "25". */
-internal fun short(value: Double, decimals: Int): String {
+/** [value] rounded to [decimals], without trailing zeros, with a dot: "7.7", "2.97", "25". */
+private fun short(value: Double, decimals: Int): String {
     var factor = 1L
     repeat(decimals) { factor *= 10 }
     val rounded = (value * factor).roundToLong()

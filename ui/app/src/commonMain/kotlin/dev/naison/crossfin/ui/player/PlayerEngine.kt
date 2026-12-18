@@ -67,7 +67,10 @@ interface PlayerEngine {
         /** Playback failed; the engine stopped. */
         fun onError()
 
-        /** The separate subtitle file asked with [open] or [selectSubtitle] could not be read; nothing shows. */
+        /**
+         * The subtitles asked with [open] or [selectSubtitle] cannot show: a separate file that could not be
+         * read, or one in the stream that the file does not have. Nothing shows.
+         */
         fun onSubtitleFailed()
     }
 }

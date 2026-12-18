@@ -16,10 +16,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
-import androidx.media3.common.text.Cue
 import androidx.media3.common.text.CueGroup
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.withFrameMillis
+import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.AspectRatioFrameLayout
@@ -93,14 +93,15 @@ internal actual fun Subtitles(engine: PlayerEngine, bottom: Int, modifier: Modif
         }
     } else {
         LaunchedEffect(external) {
-            var shown: List<Cue>? = null
+            val timeline = CueTimeline(external)
+            var shown: CueTimeline.Shown? = null
             while (true) {
-                withFrameMillis { }
-                val cues = cuesAt(external, (player.currentPosition.milliseconds - exo.subtitleDelay).inWholeMicroseconds)
-                if (cues != shown) {
-                    shown = cues
-                    view.setCues(cues)
-                }
+                // Each frame while playing; while paused, often enough to follow a seek.
+                if (player.isPlaying) withFrameMillis { } else delay(PAUSED_CHECK)
+                val time = (player.currentPosition.milliseconds - exo.subtitleDelay).inWholeMicroseconds
+                if (shown != null && time >= shown.from && time < shown.until) continue
+                shown = timeline.at(time)
+                view.setCues(shown.cues)
             }
         }
     }
@@ -125,3 +126,5 @@ private fun subtitleView(context: android.content.Context) = SubtitleView(contex
 }
 
 private const val BOARD_HEIGHT = 1080f
+
+private val PAUSED_CHECK = 100.milliseconds

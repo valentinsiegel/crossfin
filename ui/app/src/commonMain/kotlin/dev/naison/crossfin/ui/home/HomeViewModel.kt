@@ -188,7 +188,8 @@ class HomeViewModel(
 
     override fun play(entry: ContinueEntry) {
         val film = entry.kind == ImageKind.Film
-        open(Screen.Player(entry.id, entry.start, PlayerOpening(PlayerTitle(entry.title, year = entry.year.takeIf { film }), film, backdrop = null)))
+        val title = PlayerTitle(entry.title, season = entry.season, number = entry.episode, year = entry.year.takeIf { film })
+        open(Screen.Player(entry.id, entry.start, PlayerOpening(title, film, backdrop = entry.image)))
     }
 
     override fun open(entry: PosterEntry) {

@@ -196,8 +196,8 @@
     <string name="player_quality_auto">Auto</string>
     <string name="player_direct_play">Direct play · %1$s</string>
     <string name="player_stats">Playback statistics</string>
-    <string name="player_on">On</string>
-    <string name="player_off">Off</string>
+    <string name="player_stats_on">On</string>
+    <string name="player_stats_off">Off</string>
     <string name="player_delay">%1$s ms</string>
     <string name="player_delay_reset">Reset</string>
     <string name="player_delay_min">−3 s</string>
@@ -216,4 +216,11 @@
     <string name="stats_audio_attributes">Audio attributes</string>
     <string name="toast_cant_change_quality">Can’t change the quality</string>
     <string name="toast_previous_quality_kept">The previous quality is kept.</string>
+    <string name="unit_decimal">.</string>
+    <string name="unit_gigabytes">%1$s GB</string>
+    <string name="unit_megabits">%1$s Mbps</string>
+    <string name="unit_kilobits">%1$s kbps</string>
+    <string name="unit_kilobits_stats">%1$s Kbps</string>
+    <string name="unit_frames">%1$s fps</string>
+    <string name="unit_bits">%1$s Bit</string>
 </resources>
