@@ -1,5 +1,6 @@
 package dev.naison.crossfin.ui.film
 
+import dev.naison.crossfin.ui.played
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.initializer
@@ -86,7 +87,7 @@ class FilmViewModelTest {
         assertTrue(state.film!!.inProgress)
         vm.resume()
         vm.startOver()
-        assertEquals(listOf(Screen.Player("film", 60.minutes), Screen.Player("film", Duration.ZERO)), opened)
+        assertEquals(listOf(("film" to 60.minutes), ("film" to Duration.ZERO)), opened.played())
     }
 
     @Test
@@ -94,7 +95,7 @@ class FilmViewModelTest {
         load(WatchState(true, Duration.ZERO, null, null))
         assertFalse(state.film!!.inProgress)
         vm.play()
-        assertEquals(listOf(Screen.Player("film", Duration.ZERO)), opened)
+        assertEquals(listOf(("film" to Duration.ZERO)), opened.played())
     }
 
     @Test

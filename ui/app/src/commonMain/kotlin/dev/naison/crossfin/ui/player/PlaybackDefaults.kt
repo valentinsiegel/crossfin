@@ -1,5 +1,6 @@
 package dev.naison.crossfin.ui.player
 
+import dev.naison.crossfin.core.SegmentKind
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
@@ -15,10 +16,10 @@ internal object PlaybackDefaults {
     val ResumeEarlier: Duration = Duration.ZERO
 
     /**
-     * "Video quality" (SetQuality): Auto, so the app sets no limit of its own. Bits per second: the
-     * highest choice of jellyfin-androidtv (200 Mbps), above the 120 Mbps of the board's list.
+     * "Video quality" (SetQuality): Auto. The boards do not say what Auto allows: the highest value of
+     * the board's list, 120 Mbps, in bits per second.
      */
-    const val MAX_BITRATE = 200_000_000
+    const val MAX_BITRATE = 120_000_000
 
     /** "Sound output" (SetAudioOut): Passthrough, not Stereo, so up to 8 channels as jellyfin-androidtv. */
     const val MAX_AUDIO_CHANNELS = 8
@@ -39,4 +40,32 @@ internal object PlaybackDefaults {
     const val SUBTITLE_TEXT_SIZE = 40
     const val SUBTITLE_BOTTOM = 92
     const val SUBTITLE_BOTTOM_RAISED = 268
+
+    /** With the chapters row (PlayerChapters): the line ends 578 px above the bottom. */
+    const val SUBTITLE_BOTTOM_CHAPTERS = 578
+
+    /** "Play the next episode by itself" (SetPlayEnd): On. */
+    const val PLAY_NEXT_BY_ITSELF = true
+
+    /** "“Up next” card" (SetPlayEnd): 10 seconds. */
+    val UpNextTime: Duration = 10.seconds
+
+    /** "Ask if you’re still watching" (SetStill): after 3 episodes. */
+    const val STILL_WATCHING_AFTER = 3
+
+    /** "Intro", "Recap", "Preview", "Credits", "Ads" (SetPlaySeg, HandSettings): all on "Show a Skip button". */
+    val SegmentActions: Map<SegmentKind, SegmentAction> = SegmentKind.entries.associateWith { SegmentAction.ShowSkipButton }
+
+    /** "Skip button" (SetSkipTime): 8 seconds. */
+    val SkipButtonTime: Duration = 8.seconds
+
+    /** "Keep my choice for the next episode" of Subtitles (SetSubs) and of Audio (SetAudio): On. */
+    const val KEEP_AUDIO_CHOICE = true
+    const val KEEP_SUBTITLE_CHOICE = true
+
+    /** "Clock" (SetClock, HandNew): While browsing, so not in the player. During playback or Always would show it (PlClock). */
+    const val CLOCK_IN_PLAYER = false
 }
+
+/** Choices of the segment settings (SetPlaySeg). */
+enum class SegmentAction { ShowSkipButton, SkipByItself, DoNothing }

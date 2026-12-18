@@ -1,5 +1,6 @@
 package dev.naison.crossfin.ui.show
 
+import dev.naison.crossfin.ui.played
 import android.view.KeyEvent
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -227,7 +228,7 @@ class ShowFocusTest {
         press(KeyEvent.KEYCODE_DPAD_CENTER) // nothing to focus yet
         answer("s2", ep(2, 1, played = true), ep(2, 2, played = true), ep(2, 3), ep(2, 4))
         press(KeyEvent.KEYCODE_DPAD_CENTER)
-        assertEquals(listOf(Screen.Player("s2e3", kotlin.time.Duration.ZERO)), opened)
+        assertEquals(listOf(("s2e3" to kotlin.time.Duration.ZERO)), opened.played())
     }
 
     @Test(timeout = TEST_TIMEOUT)
@@ -240,7 +241,7 @@ class ShowFocusTest {
         answer("s1", ep(1, 1, played = true), ep(1, 2), ep(1, 3))
         press(KeyEvent.KEYCODE_DPAD_DOWN)
         press(KeyEvent.KEYCODE_DPAD_CENTER)
-        assertEquals(listOf(Screen.Player("s1e2", kotlin.time.Duration.ZERO)), opened)
+        assertEquals(listOf(("s1e2" to kotlin.time.Duration.ZERO)), opened.played())
     }
 
     @Test(timeout = TEST_TIMEOUT)
@@ -258,7 +259,7 @@ class ShowFocusTest {
         vm.onShown()
         answer("s2", ep(2, 1), ep(2, 2), ep(2, 3), ep(2, 4, position = 3.minutes))
         press(KeyEvent.KEYCODE_DPAD_CENTER)
-        assertEquals(listOf(Screen.Player("s2e4", kotlin.time.Duration.ZERO), Screen.Player("s2e4", 3.minutes)), opened)
+        assertEquals(listOf(("s2e4" to kotlin.time.Duration.ZERO), ("s2e4" to 3.minutes)), opened.played())
     }
 
     private fun show(state: ShowUiState = NEW_GIRL, test: Keys.() -> Unit) {

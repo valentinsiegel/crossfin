@@ -22,6 +22,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import dev.naison.crossfin.ui.player.PlayerOpening
+import dev.naison.crossfin.ui.player.PlayerStops
+import dev.naison.crossfin.ui.player.PlayerTitle
 import kotlin.time.Duration
 
 /** What the film detail shows. [badges]: see [qualityBadges]. */
@@ -97,6 +100,7 @@ class FilmViewModel(
     fun onShown() {
         if (!calls.backFromPlayer() || _state.value.film == null || loading?.isActive == true) return
         loading = viewModelScope.launch {
+            PlayerStops.sent()
             when (val result = details.film(filmId)) {
                 is Outcome.Success -> _state.update { it.copy(film = result.value.toDetail()) }
                 is Outcome.Failure -> calls.signInEnded(result.error)
@@ -104,11 +108,13 @@ class FilmViewModel(
         }
     }
 
-    override fun resume() = _state.value.film?.let { calls.play(it.id, it.position) } ?: Unit
+    override fun resume() = _state.value.film?.let { calls.play(it.id, it.position, it.opening()) } ?: Unit
 
     override fun startOver() = play()
 
-    override fun play() = _state.value.film?.let { calls.play(it.id, Duration.ZERO) } ?: Unit
+    override fun play() = _state.value.film?.let { calls.play(it.id, Duration.ZERO, it.opening()) } ?: Unit
+
+    private fun FilmDetail.opening() = PlayerOpening(PlayerTitle(name, year = year), film = true, backdrop = backdrop)
 
     override fun toggleWatched() {
         val film = _state.value.film ?: return

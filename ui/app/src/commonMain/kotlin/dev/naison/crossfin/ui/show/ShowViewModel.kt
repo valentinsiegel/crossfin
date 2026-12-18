@@ -24,6 +24,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import dev.naison.crossfin.ui.player.PlayerOpening
+import dev.naison.crossfin.ui.player.PlayerStops
+import dev.naison.crossfin.ui.player.PlayerTitle
 import kotlin.time.Duration
 
 /** "2011–2018 · 7 seasons · Comedy · TV-14": the parts the server gave. */
@@ -176,6 +179,7 @@ class ShowViewModel(
         if (!calls.backFromPlayer() || _state.value.show == null || loading?.isActive == true) return
         val seasonId = selectedSeasonId()
         loading = viewModelScope.launch {
+            PlayerStops.sent()
             val show = async { details.show(showId) }
             val episodes = seasonId?.let { details.episodes(showId, it) }
             val s = show.await()
@@ -226,7 +230,13 @@ class ShowViewModel(
     }
 
     /** An episode in progress resumes where it stopped (HandNew4). */
-    override fun play(episode: EpisodeEntry) = calls.play(episode.id, if (episode.inProgress) episode.position else Duration.ZERO)
+    override fun play(episode: EpisodeEntry) = play(episode, if (episode.inProgress) episode.position else Duration.ZERO)
+
+    private fun play(episode: EpisodeEntry, start: Duration) {
+        val show = _state.value.show
+        val title = show?.let { PlayerTitle(it.name, episode.name, episode.season, episode.number) }
+        calls.play(episode.id, start, PlayerOpening(title, film = false, backdrop = show?.backdrop))
+    }
 
     override fun hold(episode: EpisodeEntry) = _state.update { it.copy(holding = episode) }
 
@@ -236,7 +246,7 @@ class ShowViewModel(
         closeWindow()
         when (action) {
             EpisodeAction.Resume, EpisodeAction.Play -> play(episode)
-            EpisodeAction.StartOver -> calls.play(episode.id, Duration.ZERO)
+            EpisodeAction.StartOver -> play(episode, Duration.ZERO)
             EpisodeAction.MarkWatched, EpisodeAction.MarkUnwatched -> calls.setWatched(
                 episode.id,
                 action == EpisodeAction.MarkWatched,

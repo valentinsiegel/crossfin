@@ -1,0 +1,663 @@
+package dev.naison.crossfin.ui.player
+
+import android.os.Looper
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import dev.naison.crossfin.core.AudioTrack
+import dev.naison.crossfin.core.DataError
+import dev.naison.crossfin.core.HdrFormat
+import dev.naison.crossfin.core.ItemKind
+import dev.naison.crossfin.core.MediaSegment
+import dev.naison.crossfin.core.Neighbours
+import dev.naison.crossfin.core.Outcome
+import dev.naison.crossfin.core.PlayMethod
+import dev.naison.crossfin.core.PlaybackPlan
+import dev.naison.crossfin.core.PlayerItem
+import dev.naison.crossfin.core.SegmentKind
+import dev.naison.crossfin.core.SourceFacts
+import dev.naison.crossfin.core.TrackChoice
+import dev.naison.crossfin.core.Trickplay
+import dev.naison.crossfin.core.VideoFacts
+import dev.naison.crossfin.ui.ACCOUNT
+import dev.naison.crossfin.ui.FakeAccounts
+import dev.naison.crossfin.ui.FakeImages
+import dev.naison.crossfin.ui.Screen
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.toJavaDuration
+
+/** Player part 2: scrubbing, chapters, segments, "Up next", still watching, options, delay, track choices. */
+@RunWith(RobolectricTestRunner::class)
+class PlayerPart2Test {
+    private val playback = FakePlayback()
+    private val engine = FakeEngine()
+    private val accounts = FakeAccounts().apply { currentAccount.value = ACCOUNT }
+    private val exits = mutableListOf<PlayerExit>()
+    private val store = ViewModelStore()
+
+    private fun player() = ViewModelProvider.create(
+        store,
+        viewModelFactory { initializer { PlayerViewModel(playback, accounts, FakeImages, engine, "e6", 10.minutes, OPENING, {}) { exits += it } } },
+    )[PlayerViewModel::class]
+
+    private fun run(time: Duration = Duration.ZERO) {
+        shadowOf(Looper.getMainLooper()).idle()
+        if (time > Duration.ZERO) shadowOf(Looper.getMainLooper()).idleFor(time.toJavaDuration())
+    }
+
+    /** Plays e6 (plan p1, direct play) with what [item] gives. */
+    private fun playing(
+        item: PlayerItem = playerItem("e6"),
+        plan: PlaybackPlan = plan("p1"),
+        settings: PlayerViewModel.() -> Unit = {},
+    ): PlayerViewModel {
+        val answer = playback.plan()
+        val vm = player()
+        vm.settings()
+        run()
+        answer.complete(Outcome.Success(plan))
+        playback.item("e6").complete(Outcome.Success(item))
+        run()
+        engine.ready()
+        run()
+        return vm
+    }
+
+    private fun trickplay(interval: Duration = 4.seconds, count: Int = 100) =
+        Trickplay(width = 320, height = 180, columns = 10, rows = 10, count = count, interval = interval, sheetUrls = listOf("sheet0"))
+
+    // Scrubbing (HandScrub)
+
+    @Test
+    fun scrubbingStepsByTheServersIntervalFromTheNearestPictureAndJumpsHalfASecondAfterTheLastPress() {
+        val vm = playing(playerItem("e6").copy(trickplay = listOf(trickplay())))
+        engine.position = 21.seconds
+        vm.showControls()
+        engine.pause()
+        vm.scrub(forward = true, repeat = false)
+        assertEquals("nearest to 21 s is picture 5 (20 s), then one picture", Scrub(6, 1), vm.state.value.scrub)
+        vm.scrubReleased()
+        run(400.milliseconds)
+        vm.scrub(forward = true, repeat = false)
+        vm.scrubReleased()
+        run(400.milliseconds)
+        assertEquals(21.seconds, engine.position)
+        run(100.milliseconds)
+        assertEquals(28.seconds, engine.position)
+        assertFalse("the OSD closes", vm.state.value.controls)
+        assertNull(vm.state.value.scrub)
+        assertTrue("playback resumes", engine.playing)
+    }
+
+    @Test
+    fun aHeldKeyStepsBy30SecondsAfter2SecondsAnd60After5() {
+        val vm = playing(playerItem("e6").copy(trickplay = listOf(trickplay(interval = 4.seconds, count = 10_000))))
+        vm.showControls()
+        engine.position = 400.seconds
+        vm.scrub(forward = true, repeat = false)
+        assertEquals(101, vm.state.value.scrub?.index)
+        // The remote repeats a held key every 50 ms or so.
+        fun hold(time: Duration) = repeat((time / 100.milliseconds).toInt()) {
+            run(100.milliseconds)
+            vm.onKey()
+            vm.scrub(forward = true, repeat = true)
+        }
+        hold(1.9.seconds)
+        assertEquals(1, vm.state.value.scrub?.step)
+        hold(200.milliseconds)
+        assertEquals("30 s is 8 pictures of 4 s, shown one per step", 8, vm.state.value.scrub?.step)
+        hold(3.2.seconds)
+        assertEquals(15, vm.state.value.scrub?.step)
+        val index = vm.state.value.scrub!!.index
+        vm.scrubReleased()
+        vm.scrub(forward = true, repeat = false)
+        assertEquals(Scrub(index + 1, 1), vm.state.value.scrub)
+    }
+
+    @Test
+    fun nothingBeforeTheFirstPictureNorAfterTheLast() {
+        val vm = playing(playerItem("e6").copy(trickplay = listOf(trickplay(count = 10))))
+        vm.showControls()
+        engine.position = 2.seconds
+        vm.scrub(forward = false, repeat = false)
+        vm.scrub(forward = false, repeat = false)
+        assertEquals(0, vm.state.value.scrub?.index)
+        repeat(20) { vm.scrub(forward = true, repeat = false) }
+        assertEquals(9, vm.state.value.scrub?.index)
+    }
+
+    @Test
+    fun withoutPicturesTheStepIs10SecondsAndTheLastStopsBeforeTheEnd() {
+        val vm = playing()
+        vm.showControls()
+        engine.position = 54.minutes + 55.seconds
+        vm.scrub(forward = true, repeat = false)
+        vm.scrub(forward = true, repeat = false)
+        run(500.milliseconds)
+        assertEquals("plan of 55 min: 54:50 is the last step", 54.minutes + 50.seconds, engine.position)
+    }
+
+    @Test
+    fun theTrickplayWidthNearestTheDrawnPictureIsUsed() {
+        val vm = playing(playerItem("e6").copy(trickplay = listOf(trickplay().copy(width = 320), trickplay().copy(width = 480), trickplay().copy(width = 1280))))
+        assertEquals(480, vm.state.value.trickplay?.width)
+    }
+
+    @Test
+    fun aChapterJumpsThereAndClosesTheControls() {
+        val vm = playing()
+        vm.showControls()
+        engine.pause()
+        vm.chooseChapter(5.minutes)
+        run()
+        assertEquals(5.minutes, engine.position)
+        assertFalse(vm.state.value.controls)
+        assertTrue(engine.playing)
+    }
+
+    // Segments (HandPlayer, HandNew, HandSettings)
+
+    private fun segments(vararg segments: MediaSegment) = playerItem("e6").copy(segments = segments.toList())
+
+    @Test
+    fun eachKindShowsItsSkipButtonForItsTimeAndOkSkips() {
+        for (kind in listOf(SegmentKind.Intro, SegmentKind.Recap, SegmentKind.Preview, SegmentKind.Ad, SegmentKind.Credits)) {
+            exits.clear()
+            store.clear()
+            playback.items.clear()
+            val vm = playing(segments(MediaSegment(kind, 11.minutes, 12.minutes)), plan("p-$kind"))
+            engine.position = 11.minutes
+            run(500.milliseconds)
+            assertEquals(kind, vm.state.value.skip?.kind)
+            run(4.seconds)
+            assertEquals(0.5f, vm.state.value.skip?.fill ?: 0f, 0.05f)
+            vm.skip()
+            run()
+            assertEquals(12.minutes, engine.position)
+            assertNull(vm.state.value.skip)
+        }
+    }
+
+    @Test
+    fun theSkipButtonGoesAfter8SecondsOrBack() {
+        val vm = playing(segments(MediaSegment(SegmentKind.Intro, 11.minutes, 13.minutes)))
+        engine.position = 11.minutes
+        run(500.milliseconds)
+        run(8.seconds)
+        assertNull(vm.state.value.skip)
+        store.clear()
+        playback.items.clear()
+        val again = playing(segments(MediaSegment(SegmentKind.Intro, 11.minutes, 13.minutes)), plan("p2"))
+        engine.position = 11.minutes
+        run(500.milliseconds)
+        again.back()
+        assertNull(again.state.value.skip)
+        assertTrue("Back closes the button, the video goes on", exits.isEmpty())
+    }
+
+    @Test
+    fun skipByItselfAndDoNothing() {
+        val vm = playing(segments(MediaSegment(SegmentKind.Intro, 11.minutes, 12.minutes), MediaSegment(SegmentKind.Recap, 20.minutes, 21.minutes))) {
+            segmentActions = mapOf(
+                SegmentKind.Intro to SegmentAction.SkipByItself,
+                SegmentKind.Recap to SegmentAction.DoNothing,
+            ).withDefault { SegmentAction.ShowSkipButton }
+        }
+        engine.position = 11.minutes
+        run(500.milliseconds)
+        assertEquals(12.minutes, engine.position)
+        engine.position = 20.minutes
+        run(500.milliseconds)
+        assertNull(vm.state.value.skip)
+        assertEquals(20.minutes, engine.position)
+    }
+
+    @Test
+    fun noSegmentNothingShows() {
+        val vm = playing()
+        engine.position = 54.minutes
+        run(2.seconds)
+        assertNull(vm.state.value.skip)
+        assertNull(vm.state.value.upNext)
+    }
+
+    // "Up next" (HandPlayer)
+
+    private val credits = MediaSegment(SegmentKind.Credits, 50.minutes, 55.minutes)
+
+    private fun withNext() {
+        playback.neighboursAnswer = Outcome.Success(Neighbours(null, neighbour("e7")))
+    }
+
+    @Test
+    fun theCreditsShowTheSmallCardWhoseCountdownPlaysTheNext() {
+        withNext()
+        val vm = playing(segments(credits))
+        engine.position = 50.minutes
+        run(500.milliseconds)
+        val card = vm.state.value.upNext
+        assertNotNull(card)
+        assertFalse(card!!.full)
+        assertNull("no Skip credits beside the card", vm.state.value.skip)
+        run(5.seconds)
+        assertEquals(0.5f, vm.state.value.upNext?.fill ?: 0f, 0.05f)
+        run(5.seconds)
+        assertEquals("prepare e7 0s a=null s=null", playback.calls.last { it.startsWith("prepare") })
+        assertEquals("stop p1 50m", playback.reports.last())
+    }
+
+    @Test
+    fun playNowStartsTheNextAtOnce() {
+        withNext()
+        val vm = playing(segments(credits))
+        engine.position = 50.minutes
+        run(500.milliseconds)
+        vm.playNow()
+        run()
+        assertEquals("item e7", playback.calls.last { it.startsWith("item") })
+    }
+
+    @Test
+    fun dismissThenTheEndClosesToTheShowOnTheNextEpisode() {
+        withNext()
+        val vm = playing(segments(credits))
+        engine.position = 50.minutes
+        run(500.milliseconds)
+        vm.dismissUpNext()
+        assertNull(vm.state.value.upNext)
+        run(20.seconds)
+        assertTrue(exits.isEmpty())
+        engine.position = 55.minutes
+        engine.ended()
+        run()
+        assertEquals(listOf(PlayerExit(show = Screen.Show("show", "e7", "s1"), following = true)), exits)
+    }
+
+    @Test
+    fun withoutAnEndSegmentTheFullCardShowsAfterTheEnd() {
+        withNext()
+        val vm = playing()
+        vm.showControls()
+        engine.ended()
+        run()
+        assertEquals(true, vm.state.value.upNext?.full)
+        assertFalse(vm.state.value.controls)
+        run(10.seconds)
+        assertEquals("item e7", playback.calls.last { it.startsWith("item") })
+    }
+
+    @Test
+    fun dismissOrBackOnTheFullCardClosesToTheShowOnTheNextEpisode() {
+        withNext()
+        val vm = playing()
+        engine.ended()
+        run()
+        vm.back()
+        run()
+        assertEquals(listOf(PlayerExit(show = Screen.Show("show", "e7", "s1"), following = true)), exits)
+    }
+
+    @Test
+    fun withTheSettingOffTheCardHasNoCountdownAndTheEndClosesToTheShow() {
+        withNext()
+        val vm = playing(segments(credits)) { playNextByItself = false }
+        engine.position = 50.minutes
+        run(500.milliseconds)
+        assertNull(vm.state.value.upNext?.fill)
+        assertNotNull(vm.state.value.upNext)
+        run(10.seconds)
+        assertNull("the card goes after its time", vm.state.value.upNext)
+        engine.ended()
+        run()
+        assertEquals(listOf(PlayerExit(show = Screen.Show("show", "e7", "s1"), following = true)), exits)
+    }
+
+    @Test
+    fun aFilmOrTheLastEpisodeClosesAtTheEnd() {
+        playing(playerItem("e6", ItemKind.Movie))
+        engine.ended()
+        run()
+        assertEquals(listOf(PlayerExit()), exits)
+    }
+
+    @Test
+    fun unknownNeighboursCloseAtTheEndAsWithNone() {
+        playback.neighboursAnswer = Outcome.Failure(DataError.Unreachable)
+        playing(segments(credits))
+        engine.position = 50.minutes
+        run(500.milliseconds)
+        engine.ended()
+        run()
+        assertEquals(listOf(PlayerExit()), exits)
+    }
+
+    // "Are you still watching?" (HandNew, SetStill)
+
+    /** Ends the episode playing; the full card's countdown starts [next] with plan [session]. */
+    private fun endAndPlay(next: String, session: String) {
+        val answer = playback.plan()
+        engine.ended()
+        run()
+        run(10.seconds)
+        answer.complete(Outcome.Success(plan(session, itemId = next)))
+        playback.item(next).complete(Outcome.Success(playerItem(next)))
+        run()
+        engine.ready()
+        run()
+    }
+
+    @Test
+    fun afterThreeEpisodesWithNoKeyItAsksThenCloses() {
+        withNext()
+        val vm = playing()
+        endAndPlay("e7", "p2")
+        endAndPlay("e7b", "p3")
+        engine.ended()
+        run()
+        assertNotNull(vm.state.value.stillWatching)
+        assertNull(vm.state.value.upNext)
+        assertFalse("playback pauses", engine.playing)
+        run(15.seconds)
+        assertEquals(45.seconds, vm.state.value.stillWatching?.left)
+        run(45.seconds)
+        assertEquals(1, exits.size)
+    }
+
+    @Test
+    fun aKeyStartsTheCountAgain() {
+        withNext()
+        val vm = playing()
+        endAndPlay("e7", "p2")
+        vm.onKey()
+        endAndPlay("e7b", "p3")
+        engine.ended()
+        run()
+        assertNull(vm.state.value.stillWatching)
+        assertNotNull(vm.state.value.upNext)
+    }
+
+    @Test
+    fun keepWatchingPlaysTheNext() {
+        withNext()
+        val vm = playing()
+        endAndPlay("e7", "p2")
+        endAndPlay("e7b", "p3")
+        engine.ended()
+        run()
+        vm.keepWatching()
+        run()
+        assertNull(vm.state.value.stillWatching)
+        assertEquals("prepare e7 0s a=null s=null", playback.calls.last { it.startsWith("prepare") })
+    }
+
+    // Playback options (PlMore2, PlSpeed, PlQuality, PlStats)
+
+    @Test
+    fun speedIsSetOnTheEngine() {
+        val vm = playing()
+        vm.showControls()
+        vm.chooseSpeed(1.5f)
+        assertEquals(1.5f, engine.speed)
+        assertEquals(1.5f, vm.state.value.speed)
+        assertFalse(vm.state.value.controls)
+    }
+
+    @Test
+    fun statisticsShowTheSpeedTheEnginePlays() {
+        engine.fixedSpeed = 1f
+        val vm = playing()
+        vm.switchStats()
+        vm.chooseSpeed(2f)
+        assertEquals("passthrough sound keeps 1×", 1f, vm.state.value.stats?.speed)
+        vm.switchStats()
+        assertNull(vm.state.value.stats)
+    }
+
+    @Test
+    fun aQualityStopsThePlanAndPreparesAgainAtThePositionWithItsLimit() {
+        val vm = playing(plan = plan("p1").copy(source = SourceFacts("mkv", null, 7_700_000, null)))
+        val next = playback.plan()
+        engine.position = 20.minutes
+        vm.chooseQuality(4_000_000)
+        run()
+        assertEquals("stop p1 20m", playback.reports.last())
+        assertEquals("prepare e6 20m a=1 s=null", playback.calls.last())
+        assertEquals(4_000_000, playback.bitrates.last())
+        next.complete(Outcome.Success(plan("p2", transcoded = true)))
+        run()
+        assertEquals("p2 20m s=null", engine.opened.last())
+        assertEquals(4_000_000, vm.state.value.quality)
+        assertFalse(vm.state.value.directPlay)
+    }
+
+    @Test
+    fun aFailedQualityKeepsThePreviousOneWithItsToast() {
+        val vm = playing()
+        playback.plan().complete(Outcome.Failure(DataError.Unexpected))
+        vm.chooseQuality(4_000_000)
+        run()
+        assertEquals(PlayerMenu.Quality, vm.state.value.failedTrack)
+        assertNull(vm.state.value.quality)
+        assertEquals(listOf("stop p1 10m", "start p1 10m"), playback.reports.takeLast(2))
+    }
+
+    @Test
+    fun statisticsValuesAsTheBoardWritesThem() {
+        val plan = plan("p1").copy(
+            source = SourceFacts("mkv", 2_970_000_000, 7_700_000, VideoFacts("hevc", "Main", 120.0, 7_100_000, 23.976f, 8, "yuv420p", null, "bt709", "bt709", "bt709")),
+            audioTracks = listOf(AudioTrack(1, "eng", null, "eac3", null, "5.1", true, null, 6, 640_000, 48_000)),
+        )
+        val stats = playbackStats(plan, 1f)
+        assertEquals(PlayMethod.DirectPlay, stats.method)
+        assertEquals("mkv, 2.97 GB, 7.7 Mbps", stats.container)
+        assertEquals("HEVC", stats.videoCodec)
+        assertEquals("Main, Lv 120, 7.1 Mbps, 23.98 fps", stats.videoAttributes)
+        assertEquals("8 Bit, yuv420p, SDR", stats.videoBitDepth)
+        assertEquals("bt709", stats.videoColors)
+        assertEquals("EAC3", stats.audioCodec)
+        assertEquals("6 Ch, 640 Kbps, 48000 Hz", stats.audioAttributes)
+        val hdr = playbackStats(plan.copy(source = plan.source.copy(video = plan.source.video?.copy(hdr = HdrFormat.Hdr10, bitDepth = 10))), 1f)
+        assertEquals("10 Bit, yuv420p, HDR10", hdr.videoBitDepth)
+        assertEquals("1.25×", speedText(1.25f))
+        assertEquals("720 kbps", qualityText(720_000))
+        assertEquals("1.5 Mbps", qualityText(1_500_000))
+    }
+
+    // Subtitle delay (PlayerDelay)
+
+    @Test
+    fun theDelayIsSetOnTheEngineOnlyForASeparateFile() {
+        val vm = playing()
+        assertFalse(vm.state.value.delayAvailable)
+        vm.chooseSubtitle(4)
+        run()
+        assertTrue(vm.state.value.delayAvailable)
+        vm.setSubtitleDelay(750.milliseconds)
+        assertEquals(750.milliseconds, engine.subtitleDelay)
+        assertEquals(750.milliseconds, vm.state.value.subtitleDelay)
+        vm.chooseSubtitle(3)
+        run()
+        assertFalse("embedded subtitles cannot move", vm.state.value.delayAvailable)
+        assertEquals("+750", delayText(750.milliseconds))
+        assertEquals("−500", delayText((-500).milliseconds))
+        assertEquals("0", delayText(Duration.ZERO))
+    }
+
+    // Starting tracks and "Keep my choice for the next episode"
+
+    @Test
+    fun theServersChoiceStartsTheItem() {
+        val answer = playback.plan()
+        player()
+        run()
+        answer.complete(Outcome.Success(plan("p1").copy(serverChoice = TrackChoice(2, 4))))
+        run()
+        assertEquals("p1 10m s=4", engine.opened.last())
+    }
+
+    @Test
+    fun theServersChoiceOnATranscodeAsksANewPlan() {
+        val answer = playback.plan()
+        val second = playback.plan()
+        player()
+        run()
+        answer.complete(Outcome.Success(plan("p1", transcoded = true).copy(serverChoice = TrackChoice(2, 3))))
+        run()
+        assertEquals("prepare e6 10m a=2 s=3", playback.calls.last())
+        second.complete(Outcome.Success(plan("p2", transcoded = true, audioIndex = 2, subtitleIndex = 3)))
+        run()
+        assertEquals(listOf("p2 10m s=3"), engine.opened)
+    }
+
+    @Test
+    fun theNextEpisodeKeepsTheLanguageAndTheSubtitles() {
+        withNext()
+        val vm = playing(plan = plan("p1", subtitleIndex = 4))
+        val next = playback.plan()
+        vm.next()
+        run()
+        // The next file lists the same tracks under other numbers.
+        val nextPlan = plan("p2", itemId = "e7").let { p ->
+            p.copy(
+                audioTracks = listOf(audio(11, language = "fre"), audio(12, language = "eng")),
+                audioIndex = 11,
+                subtitleTracks = listOf(subtitle(13, dev.naison.crossfin.core.SubtitleDelivery.Embedded), subtitle(14, dev.naison.crossfin.core.SubtitleDelivery.External, external = true, language = "eng")),
+                subtitleIndex = null,
+            )
+        }
+        next.complete(Outcome.Success(nextPlan))
+        run()
+        assertEquals("p2 0s s=14", engine.opened.last())
+        assertEquals(12, vm.state.value.audioIndex)
+    }
+
+    @Test
+    fun subtitlesOffStayOff() {
+        assertNull(sameSubtitle(plan("a", subtitleIndex = null), plan("b", subtitleIndex = 3)))
+        assertEquals(1, sameAudio(plan("a"), plan("b")))
+    }
+
+    // Part 1 review: reports and closing
+
+    @Test
+    fun backBeforeTheVideoShowsSendsNoStop() {
+        val answer = playback.plan()
+        val vm = player()
+        run()
+        answer.complete(Outcome.Success(plan("p1")))
+        run()
+        vm.back()
+        run()
+        assertEquals(1, exits.size)
+        assertTrue(playback.reports.isEmpty())
+        assertTrue("the decoders are let go", engine.stopped)
+    }
+
+    @Test
+    fun backDuringAReplanStopsOnce() {
+        val vm = playing(plan = plan("p1", transcoded = true))
+        playback.plan()
+        vm.chooseAudio(2)
+        run()
+        vm.back()
+        run()
+        assertEquals(listOf("start p1 10m", "stop p1 10m"), playback.reports)
+    }
+
+    @Test
+    fun aPauseDuringAReplanSendsNothingForTheStoppedSession() {
+        val vm = playing(plan = plan("p1", transcoded = true))
+        playback.plan()
+        vm.chooseAudio(2)
+        run()
+        vm.playPause()
+        vm.jumpForward()
+        run(5.seconds)
+        assertEquals(listOf("start p1 10m", "stop p1 10m"), playback.reports)
+    }
+
+    @Test
+    fun nextDuringAReplanDropsIt() {
+        withNext()
+        val vm = playing(plan = plan("p1", transcoded = true))
+        val replan = playback.plan()
+        vm.chooseAudio(2)
+        run()
+        val next = playback.plan()
+        vm.next()
+        run()
+        replan.complete(Outcome.Success(plan("old", transcoded = true)))
+        next.complete(Outcome.Success(plan("p2", itemId = "e7")))
+        run()
+        assertTrue(engine.opened.none { it.startsWith("old") })
+    }
+
+    @Test
+    fun thePlayerClosesAtOnceWhileTheStopIsStillOnItsWay() {
+        playing()
+        playback.reportAnswer = Outcome.Success(Unit)
+        val hanging = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val slow = object : dev.naison.crossfin.core.PlaybackRepository by playback {
+            override suspend fun reportStop(plan: PlaybackPlan, position: Duration, failed: Boolean): Outcome<Unit> {
+                hanging.await()
+                return Outcome.Success(Unit)
+            }
+        }
+        store.clear()
+        exits.clear()
+        val answer = playback.plan()
+        val vm = ViewModelProvider.create(
+            store,
+            viewModelFactory { initializer { PlayerViewModel(slow, accounts, FakeImages, engine, "e6", 10.minutes, OPENING, {}) { exits += it } } },
+        )[PlayerViewModel::class]
+        run()
+        answer.complete(Outcome.Success(plan("p9")))
+        playback.item("e6").complete(Outcome.Success(playerItem("e6")))
+        run()
+        engine.ready()
+        run()
+        vm.back()
+        run()
+        assertEquals(1, exits.size)
+        run(3.seconds)
+        hanging.complete(Unit)
+    }
+
+    @Test
+    fun theOldPlansStopComesBeforeTheNewPrepareForASubtitleDrawnByTheServer() {
+        val vm = playing()
+        playback.plan()
+        vm.chooseSubtitle(5)
+        run()
+        val stop = playback.calls.indexOf("stop p1 10m")
+        val prepare = playback.calls.indexOf("prepare e6 10m a=1 s=5")
+        assertTrue(stop in 0 until prepare)
+    }
+
+    @Test
+    fun aFailedItemRequestKeepsThePlaybackGoing() {
+        val answer = playback.plan()
+        player()
+        run()
+        answer.complete(Outcome.Success(plan("p1")))
+        playback.item("e6").complete(Outcome.Failure(DataError.Unreachable))
+        run()
+        engine.ready()
+        run()
+        assertTrue(exits.isEmpty())
+        assertEquals("start p1 10m", playback.reports.last())
+    }
+}

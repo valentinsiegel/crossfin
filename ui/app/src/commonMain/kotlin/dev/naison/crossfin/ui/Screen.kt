@@ -1,6 +1,7 @@
 package dev.naison.crossfin.ui
 
 import dev.naison.crossfin.core.Server
+import dev.naison.crossfin.ui.player.PlayerOpening
 import kotlin.time.Duration
 
 /** Destinations of the app's back stack. */
@@ -48,6 +49,6 @@ sealed interface Screen {
     /** Cast detail. */
     data class Person(val personId: String) : Screen
 
-    /** Plays a film or an episode from [start]. */
-    data class Player(val itemId: String, val start: Duration) : Screen
+    /** Plays a film or an episode from [start]. [opening]: what the opener knows, shown while it loads. */
+    data class Player(val itemId: String, val start: Duration, val opening: PlayerOpening) : Screen
 }

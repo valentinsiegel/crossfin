@@ -120,7 +120,12 @@ private fun Screens(
             exit.toast?.let { playerToasts.show(toastTexts.getValue(it)) }
             val below = backStack.getOrNull(backStack.size - 2)
             val show = exit.show
-            if (show != null && below is Screen.Show && below.showId == show.showId) replace(backStack.dropLast(2) + show) else back()
+            when {
+                show != null && below is Screen.Show && below.showId == show.showId -> replace(backStack.dropLast(2) + show)
+                // The next episode was not played: its show detail opens over the screen playback started from.
+                show != null && exit.following -> replace(backStack.dropLast(1) + show)
+                else -> back()
+            }
         }
     }
     Box(Modifier.fillMaxSize()) {
@@ -244,16 +249,18 @@ private fun Screens(
                             val newEngine = rememberEngineFactory()
                             val vm = viewModel {
                                 with(repositories) {
-                                    PlayerViewModel(playback, accounts, images, newEngine(), key.itemId, key.start, replace) { closePlayer(key, it) }
+                                    PlayerViewModel(playback, accounts, images, newEngine(), key.itemId, key.start, key.opening, replace) { closePlayer(key, it) }
                                 }
                             }
                             val state by vm.state.collectAsState()
+                            val position = vm.position.collectAsState()
                             LifecycleStartEffect(vm) { onStopOrDispose { vm.onBackground() } }
                             PlayerScreen(
                                 state,
                                 vm,
+                                position = { position.value },
                                 video = { VideoSurface(vm.engine, keepScreenOn = state.playing) },
-                                subtitles = { Subtitles(vm.engine, raised = state.controls) },
+                                subtitles = { bottom -> Subtitles(vm.engine, bottom) },
                             )
                         }
                     }

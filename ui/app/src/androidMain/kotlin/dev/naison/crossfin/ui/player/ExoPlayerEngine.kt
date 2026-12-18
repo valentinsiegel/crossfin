@@ -1,11 +1,14 @@
 package dev.naison.crossfin.ui.player
 
 import android.content.Context
-import android.net.Uri
 import android.util.Log
 import androidx.annotation.OptIn
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
@@ -15,21 +18,34 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.extractor.text.CuesWithTiming
+import androidx.media3.extractor.text.DefaultSubtitleParserFactory
+import androidx.media3.extractor.text.SubtitleParser
 import dev.naison.crossfin.core.PlaybackPlan
 import dev.naison.crossfin.core.SubtitleDelivery
 import dev.naison.crossfin.core.SubtitleTrack
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.net.URL
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * [PlayerEngine] on Media3 ExoPlayer. Audio focus and "becoming noisy" (headphones unplugged) are
- * Media3's own handling. Tracks of a file are matched to the server's streams by their order: the
- * n-th audio stream of the plan is the n-th audio track of the file, and the same for subtitles in
- * the file. Logs never hold URLs: they carry the access token.
+ * Media3's own handling. Tracks of a file are matched to the server's streams with [matchTrack].
+ *
+ * A subtitle in a separate text file is not given to the player: the engine reads and parses it
+ * itself into [externalCues], which [Subtitles] draws at the playing position minus [subtitleDelay].
+ * Media3 1.11.1 has no subtitle offset, and the player hands out cues only when they are due, which
+ * cannot show them earlier. Logs never hold URLs: they carry the access token.
  */
 @OptIn(UnstableApi::class)
 internal class ExoPlayerEngine(private val context: Context) : PlayerEngine {
-    override val capabilities by lazy { deviceCapabilities(context) }
+    override suspend fun capabilities() = capabilitiesOf(context).await()
 
     val player: ExoPlayer = ExoPlayer.Builder(context)
         .setRenderersFactory(DefaultRenderersFactory(context).setEnableDecoderFallback(true))
@@ -39,8 +55,20 @@ internal class ExoPlayerEngine(private val context: Context) : PlayerEngine {
 
     override var listener: PlayerEngine.Listener? = null
 
+    /** The cues of the separate subtitle file shown, sorted by start; null when none is shown. */
+    var externalCues: List<CuesWithTiming>? by mutableStateOf(null)
+        private set
+
+    override var subtitleDelay: Duration by mutableStateOf(Duration.ZERO)
+
+    private val scope = MainScope()
+    private var subtitleLoad: Job? = null
+
     /** The plan whose tracks are selected once the file's tracks are known. */
     private var pending: PlaybackPlan? = null
+
+    /** Ready waits for the first picture after [open], so that no black frame shows. */
+    private var waitingFirstFrame = false
     private var openedAt = 0L
 
     init {
@@ -49,7 +77,10 @@ internal class ExoPlayerEngine(private val context: Context) : PlayerEngine {
                 override fun onPlaybackStateChanged(playbackState: Int) {
                     when (playbackState) {
                         Player.STATE_BUFFERING -> listener?.onState(EngineState.Loading)
-                        Player.STATE_READY -> listener?.onState(EngineState.Ready)
+                        Player.STATE_READY -> if (!waitingFirstFrame || !hasVideo()) {
+                            waitingFirstFrame = false
+                            listener?.onState(EngineState.Ready)
+                        }
                         Player.STATE_ENDED -> listener?.onState(EngineState.Ended)
                     }
                 }
@@ -68,38 +99,41 @@ internal class ExoPlayerEngine(private val context: Context) : PlayerEngine {
                     if (tracks.isEmpty) return
                     pending = null
                     if (!plan.isTranscoded) plan.audioIndex?.let { selectAudio(plan, it) }
-                    if (plan.subtitleIndex != null && !selectSubtitle(plan, plan.subtitleIndex)) Log.w(TAG, "subtitle track not found")
+                    val subtitle = plan.subtitleTracks.firstOrNull { it.index == plan.subtitleIndex }
+                    if (subtitle?.delivery == SubtitleDelivery.Embedded && !selectSubtitle(plan, plan.subtitleIndex)) Log.w(TAG, "subtitle track not found")
                 }
 
                 override fun onRenderedFirstFrame() {
                     Log.d(TAG, "first frame ${System.currentTimeMillis() - openedAt} ms after open")
+                    if (waitingFirstFrame && player.playbackState == Player.STATE_READY) {
+                        waitingFirstFrame = false
+                        listener?.onState(EngineState.Ready)
+                    }
+                    waitingFirstFrame = false
                 }
             },
         )
     }
 
+    private fun hasVideo() = player.currentTracks.groups.any { it.type == C.TRACK_TYPE_VIDEO && it.isSelected }
+
     override val position: Duration get() = player.currentPosition.milliseconds
 
     override fun open(plan: PlaybackPlan, start: Duration, play: Boolean) {
         val subtitle = plan.subtitleTracks.firstOrNull { it.index == plan.subtitleIndex }
-        val external = subtitle?.takeIf { it.delivery == SubtitleDelivery.External && it.url != null }
-        val item = MediaItem.Builder()
-            .setUri(plan.url)
-            .setMimeType(if (plan.isTranscoded) MimeTypes.APPLICATION_M3U8 else null)
-            .setSubtitleConfigurations(listOfNotNull(external?.toConfiguration()))
-            .build()
         pending = plan
-        // A subtitle drawn by the server, or none: no text track, even one the file marks as default.
-        val text = subtitle != null && subtitle.delivery != SubtitleDelivery.BurnedIn
+        // Only a subtitle in the stream is the player's; a separate file is read here, one drawn by the server is in the picture.
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
             .clearOverrides()
-            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !text)
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, subtitle?.delivery != SubtitleDelivery.Embedded)
             .build()
+        showExternal(subtitle?.takeIf { it.delivery == SubtitleDelivery.External })
         openedAt = System.currentTimeMillis()
-        player.setMediaItem(item, start.inWholeMilliseconds)
+        waitingFirstFrame = true
+        player.setMediaItem(MediaItem.Builder().setUri(plan.url).setMimeType(if (plan.isTranscoded) MimeTypes.APPLICATION_M3U8 else null).build(), start.inWholeMilliseconds)
         player.playWhenReady = play
         player.prepare()
-        Log.d(TAG, "open ${if (plan.isTranscoded) "transcoded" else "direct play"} ${plan.container}, video ${plan.source.video?.codec}")
+        Log.d(TAG, "open ${plan.method} ${plan.container}, video ${plan.source.video?.codec}")
     }
 
     override fun play() {
@@ -112,12 +146,20 @@ internal class ExoPlayerEngine(private val context: Context) : PlayerEngine {
 
     override fun seekTo(position: Duration) = player.seekTo(position.inWholeMilliseconds)
 
+    override fun setSpeed(speed: Float) = player.setPlaybackSpeed(speed)
+
+    override val speed: Float get() = player.playbackParameters.speed
+
     override fun selectAudio(plan: PlaybackPlan, index: Int): Boolean {
-        val ordinal = plan.audioTracks.sortedBy { it.index }.indexOfFirst { it.index == index }
+        val streams = plan.audioTracks.sortedBy { it.index }
+        val wanted = streams.firstOrNull { it.index == index } ?: return false
         val groups = groups(C.TRACK_TYPE_AUDIO)
-        val group = groups.getOrNull(ordinal)?.takeIf { it.isSupported }
+        val found = matchTrack(streams.indexOf(wanted), streams.size, groups.map { it.toEngineTrack() }) {
+            it.matches(wanted.language, AUDIO_MIMES[wanted.codec?.lowercase()], wanted.channels, wanted.title)
+        }
+        val group = found?.let(groups::get)?.takeIf { it.isSupported }
         if (group == null) {
-            Log.w(TAG, "audio $ordinal of ${groups.size} not playable, supported: ${groups.map { it.isSupported }}")
+            Log.w(TAG, "audio $index not matched among ${groups.size} tracks")
             return false
         }
         select(group)
@@ -125,21 +167,41 @@ internal class ExoPlayerEngine(private val context: Context) : PlayerEngine {
     }
 
     override fun selectSubtitle(plan: PlaybackPlan, index: Int?): Boolean {
-        if (index == null) {
-            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
-            return true
+        val track = plan.subtitleTracks.firstOrNull { it.index == index }
+        if (track == null || track.delivery != SubtitleDelivery.Embedded) {
+            disableText()
+            showExternal(track?.takeIf { it.delivery == SubtitleDelivery.External })
+            return index == null || track?.delivery == SubtitleDelivery.External
         }
-        val track = plan.subtitleTracks.firstOrNull { it.index == index } ?: return false
-        val (loaded, inFile) = groups(C.TRACK_TYPE_TEXT).partition { it.getTrackFormat(0).id?.contains(EXTERNAL_ID) == true }
-        val group = if (track.delivery == SubtitleDelivery.External) {
-            loaded.firstOrNull()
-        } else {
-            val ordinal = plan.subtitleTracks.filter { !it.isExternalFile }.sortedBy { it.index }.indexOf(track)
-            inFile.getOrNull(ordinal)
+        showExternal(null)
+        val streams = plan.subtitleTracks.filter { !it.isExternalFile }.sortedBy { it.index }
+        val groups = groups(C.TRACK_TYPE_TEXT)
+        val found = matchTrack(streams.indexOf(track), streams.size, groups.map { it.toEngineTrack() }) {
+            it.matches(track.language, SUBTITLE_MIMES[track.codec?.lowercase()], null, track.title)
         }
-        if (group == null || !group.isSupported) return false
+        val group = found?.let(groups::get)?.takeIf { it.isSupported } ?: return false
         select(group)
         return true
+    }
+
+    private fun disableText() {
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
+    }
+
+    /** Reads and parses the separate subtitle file [track]; a failure goes to [PlayerEngine.Listener.onSubtitleFailed]. */
+    private fun showExternal(track: SubtitleTrack?) {
+        subtitleLoad?.cancel()
+        externalCues = null
+        val url = track?.url ?: return
+        subtitleLoad = scope.launch {
+            val cues = withContext(Dispatchers.IO) { runCatching { parseSubtitles(download(url), track.urlFormat) }.getOrNull() }
+            if (cues == null) {
+                Log.w(TAG, "subtitle file ${track.urlFormat} not loaded")
+                listener?.onSubtitleFailed()
+            } else {
+                externalCues = cues
+            }
+        }
     }
 
     private fun groups(type: Int) = player.currentTracks.groups.filter { it.type == type }
@@ -151,26 +213,96 @@ internal class ExoPlayerEngine(private val context: Context) : PlayerEngine {
             .build()
     }
 
+    override fun stop() {
+        subtitleLoad?.cancel()
+        player.stop()
+    }
+
     override fun release() {
+        scope.cancel()
         player.release()
     }
 
-    private fun SubtitleTrack.toConfiguration() = MediaItem.SubtitleConfiguration.Builder(Uri.parse(url))
-        .setMimeType(
-            when (urlFormat?.lowercase()) {
-                "vtt", "webvtt" -> MimeTypes.TEXT_VTT
-                "ttml" -> MimeTypes.APPLICATION_TTML
-                "ass", "ssa" -> MimeTypes.TEXT_SSA
-                else -> MimeTypes.APPLICATION_SUBRIP
-            },
-        )
-        .setLanguage(language)
-        .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
-        .setId(EXTERNAL_ID)
-        .build()
-
     private companion object {
         const val TAG = "CrossfinPlayer"
-        const val EXTERNAL_ID = "crossfin-external"
+
+        /** DefaultHttpDataSource's own timeouts. */
+        const val TIMEOUT_MS = 8_000
     }
+
+    private fun download(url: String): ByteArray {
+        val connection = URL(url).openConnection().apply {
+            connectTimeout = TIMEOUT_MS
+            readTimeout = TIMEOUT_MS
+        }
+        return connection.getInputStream().use { it.readBytes() }
+    }
+}
+
+/** A Media3 track as [matchTrack] compares it. [language] is Media3's normalised code ("en"). */
+internal data class EngineTrack(val language: String?, val mime: String?, val channels: Int?, val label: String?) {
+    /** Every fact both sides know is the same. [serverLanguage] is the server's ISO 639-2 code ("eng", "fre"). */
+    @OptIn(UnstableApi::class)
+    fun matches(serverLanguage: String?, mime: String?, channels: Int?, title: String?): Boolean {
+        val wanted = serverLanguage?.let { androidx.media3.common.util.Util.normalizeLanguageCode(it) }
+        return (wanted == null || language == null || wanted.equals(language, ignoreCase = true)) &&
+            (mime == null || this.mime == null || mime.equals(this.mime, ignoreCase = true)) &&
+            (channels == null || this.channels == null || channels == this.channels) &&
+            (title == null || label == null || title == label)
+    }
+}
+
+/**
+ * Which of [tracks] (Media3's tracks of one type in the file) is the server's stream number [ordinal] of [count]
+ * (the server's streams of that type in the file, in order). By order when Media3 shows as many tracks as the
+ * server lists; else the one track that [matches], since Media3 skips tracks it cannot read and can add some
+ * (a CEA-608 track of a TS file). Null when none or several match: better a failed change than a wrong track.
+ */
+internal fun matchTrack(ordinal: Int, count: Int, tracks: List<EngineTrack>, matches: (EngineTrack) -> Boolean): Int? {
+    if (ordinal < 0) return null
+    if (tracks.size == count) return ordinal
+    return tracks.indices.filter { matches(tracks[it]) }.singleOrNull()
+}
+
+@OptIn(UnstableApi::class)
+private fun Tracks.Group.toEngineTrack(): EngineTrack {
+    val format = getTrackFormat(0)
+    // Text read during extraction shows as Media3 cues, with the file's own format in codecs.
+    val mime = if (format.sampleMimeType == MimeTypes.APPLICATION_MEDIA3_CUES) format.codecs else format.sampleMimeType
+    return EngineTrack(format.language, mime, format.channelCount.takeIf { it != Format.NO_VALUE }, format.label)
+}
+
+private val AUDIO_MIMES = mapOf(
+    "aac" to MimeTypes.AUDIO_AAC, "ac3" to MimeTypes.AUDIO_AC3, "eac3" to MimeTypes.AUDIO_E_AC3, "dts" to MimeTypes.AUDIO_DTS,
+    "dca" to MimeTypes.AUDIO_DTS, "truehd" to MimeTypes.AUDIO_TRUEHD, "flac" to MimeTypes.AUDIO_FLAC, "mp3" to MimeTypes.AUDIO_MPEG,
+    "opus" to MimeTypes.AUDIO_OPUS, "vorbis" to MimeTypes.AUDIO_VORBIS,
+)
+
+private val SUBTITLE_MIMES = mapOf(
+    "subrip" to MimeTypes.APPLICATION_SUBRIP, "srt" to MimeTypes.APPLICATION_SUBRIP, "ass" to MimeTypes.TEXT_SSA, "ssa" to MimeTypes.TEXT_SSA,
+    "webvtt" to MimeTypes.TEXT_VTT, "pgssub" to MimeTypes.APPLICATION_PGS, "dvdsub" to MimeTypes.APPLICATION_VOBSUB,
+    "dvbsub" to MimeTypes.APPLICATION_DVBSUBS,
+)
+
+/** The cues of a subtitle file in [format] ("srt", "vtt"…), with Media3's own parsers. */
+@OptIn(UnstableApi::class)
+internal fun parseSubtitles(bytes: ByteArray, format: String?): List<CuesWithTiming> {
+    val mime = when (format?.lowercase()) {
+        "vtt", "webvtt" -> MimeTypes.TEXT_VTT
+        "ttml" -> MimeTypes.APPLICATION_TTML
+        "ass", "ssa" -> MimeTypes.TEXT_SSA
+        else -> MimeTypes.APPLICATION_SUBRIP
+    }
+    val parser = DefaultSubtitleParserFactory().create(Format.Builder().setSampleMimeType(mime).build())
+    val cues = mutableListOf<CuesWithTiming>()
+    parser.parse(bytes, SubtitleParser.OutputOptions.allCues()) { cues += it }
+    return cues.sortedBy { it.startTimeUs }
+}
+
+/** The cues of [cues] shown at [timeUs]; a cue with no end lasts until the next one starts. */
+@OptIn(UnstableApi::class)
+internal fun cuesAt(cues: List<CuesWithTiming>, timeUs: Long): List<androidx.media3.common.text.Cue> = cues.indices.flatMap { i ->
+    val cue = cues[i]
+    val end = if (cue.durationUs == C.TIME_UNSET) cues.getOrNull(i + 1)?.startTimeUs ?: Long.MAX_VALUE else cue.endTimeUs
+    if (timeUs >= cue.startTimeUs && timeUs < end) cue.cues else emptyList()
 }

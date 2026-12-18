@@ -1,5 +1,6 @@
 package dev.naison.crossfin.ui.show
 
+import dev.naison.crossfin.ui.played
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.initializer
@@ -211,8 +212,8 @@ class ShowViewModelTest {
         vm.play(new)
         vm.play(watched)
         assertEquals(
-            listOf(Screen.Player("s2e2", 9.minutes), Screen.Player("s2e3", Duration.ZERO), Screen.Player("s2e1", Duration.ZERO)),
-            opened,
+            listOf(("s2e2" to 9.minutes), ("s2e3" to Duration.ZERO), ("s2e1" to Duration.ZERO)),
+            opened.played(),
         )
     }
 
@@ -228,7 +229,7 @@ class ShowViewModelTest {
         vm.hold(inProgress)
         vm.closeWindow()
         assertNull(vm.state.value.holding)
-        assertEquals(listOf(Screen.Player("s2e2", 9.minutes), Screen.Player("s2e2", Duration.ZERO)), opened)
+        assertEquals(listOf(("s2e2" to 9.minutes), ("s2e2" to Duration.ZERO)), opened.played())
     }
 
     @Test

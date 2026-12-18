@@ -8,8 +8,8 @@ import kotlin.time.Duration
 
 /** The platform's video player. Call it from the main thread; [Listener] is called there too. */
 interface PlayerEngine {
-    /** What this device plays, for [dev.naison.crossfin.core.PlaybackRepository.prepare]. */
-    val capabilities: PlayerCapabilities
+    /** What this device plays, for [dev.naison.crossfin.core.PlaybackRepository.prepare]. Read once per process. */
+    suspend fun capabilities(): PlayerCapabilities
 
     val position: Duration
 
@@ -28,14 +28,33 @@ interface PlayerEngine {
 
     fun seekTo(position: Duration)
 
+    /** Asks for a playback speed, 1 being normal. */
+    fun setSpeed(speed: Float)
+
+    /**
+     * The speed the video plays at. It stays 1 when the sound goes untouched to the receiver
+     * (passthrough), whatever [setSpeed] asked: the player cannot change the speed of that sound.
+     */
+    val speed: Float
+
+    /**
+     * Shifts the subtitles of a separate text file ([dev.naison.crossfin.core.SubtitleDelivery.External]):
+     * positive shows them later. Kept from one subtitle file to the next.
+     */
+    var subtitleDelay: Duration
+
     /** Switches to the audio track [index] of the file of a direct-play [plan]. False when the file has none. */
     fun selectAudio(plan: PlaybackPlan, index: Int): Boolean
 
     /**
-     * Shows the subtitle [index] of [plan], or none. Only for a subtitle in the stream
-     * ([dev.naison.crossfin.core.SubtitleDelivery.Embedded]) or one already loaded with [open]. False when there is none.
+     * Shows the subtitle [index] of [plan], or none: one in the stream
+     * ([dev.naison.crossfin.core.SubtitleDelivery.Embedded]), or a separate file, which loads meanwhile. False
+     * when the stream has none that matches.
      */
     fun selectSubtitle(plan: PlaybackPlan, index: Int?): Boolean
+
+    /** Stops playback and lets go of the decoders; [open] can start again. */
+    fun stop()
 
     fun release()
 
@@ -47,6 +66,9 @@ interface PlayerEngine {
 
         /** Playback failed; the engine stopped. */
         fun onError()
+
+        /** The separate subtitle file asked with [open] or [selectSubtitle] could not be read; nothing shows. */
+        fun onSubtitleFailed()
     }
 }
 
@@ -69,8 +91,8 @@ internal expect fun rememberEngineFactory(): () -> PlayerEngine
 internal expect fun VideoSurface(engine: PlayerEngine, keepScreenOn: Boolean, modifier: Modifier = Modifier)
 
 /**
- * The subtitles of [engine]. [raised]: the controls are on screen, so the subtitles sit higher
- * (boards PlPlaying, PlControls).
+ * The subtitles of [engine], their line ending [bottom] board px above the bottom of the screen: higher
+ * while the controls show (boards PlPlaying, PlControls, PlayerChapters).
  */
 @Composable
-internal expect fun Subtitles(engine: PlayerEngine, raised: Boolean, modifier: Modifier = Modifier)
+internal expect fun Subtitles(engine: PlayerEngine, bottom: Int, modifier: Modifier = Modifier)

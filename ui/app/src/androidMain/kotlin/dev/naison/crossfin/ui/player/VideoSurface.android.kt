@@ -16,7 +16,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
+import androidx.media3.common.text.Cue
 import androidx.media3.common.text.CueGroup
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameMillis
+import kotlin.time.Duration.Companion.milliseconds
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.CaptionStyleCompat
@@ -37,51 +41,73 @@ internal actual fun rememberEngineFactory(): () -> PlayerEngine {
 @Composable
 internal actual fun VideoSurface(engine: PlayerEngine, keepScreenOn: Boolean, modifier: Modifier) {
     val player = (engine as ExoPlayerEngine).player
-    val context = LocalContext.current
-    val frame = remember { AspectRatioFrameLayout(context).apply { resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT } }
-    val surface = remember { SurfaceView(context) }
-    DisposableEffect(player) {
-        player.setVideoSurfaceView(surface)
-        val listener = object : Player.Listener {
-            override fun onVideoSizeChanged(videoSize: VideoSize) {
-                if (videoSize.height > 0) frame.setAspectRatio(videoSize.width * videoSize.pixelWidthHeightRatio / videoSize.height)
-            }
-        }
-        player.addListener(listener)
-        onDispose {
-            player.removeListener(listener)
-            player.clearVideoSurfaceView(surface)
-        }
-    }
     AndroidView(
-        factory = { ctx ->
-            FrameLayout(ctx).apply {
-                frame.addView(surface, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        factory = { context ->
+            val frame = AspectRatioFrameLayout(context).apply { resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT }
+            val surface = SurfaceView(context)
+            frame.addView(surface, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+            player.setVideoSurfaceView(surface)
+            val listener = object : Player.Listener {
+                override fun onVideoSizeChanged(videoSize: VideoSize) {
+                    if (videoSize.height > 0) frame.setAspectRatio(videoSize.width * videoSize.pixelWidthHeightRatio / videoSize.height)
+                }
+            }
+            player.addListener(listener)
+            FrameLayout(context).apply {
                 addView(frame, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT, Gravity.CENTER))
+                tag = VideoViews(surface, listener)
             }
         },
         modifier = modifier.fillMaxSize(),
         update = { it.keepScreenOn = keepScreenOn },
+        onRelease = {
+            val views = it.tag as VideoViews
+            player.removeListener(views.listener)
+            player.clearVideoSurfaceView(views.surface)
+        },
     )
 }
 
+private class VideoViews(val surface: SurfaceView, val listener: Player.Listener)
+
+/**
+ * The subtitles: the player's cues for a subtitle in the stream; for a separate file, the cues the engine
+ * parsed, chosen at each frame at the playing position minus the delay.
+ */
 @OptIn(UnstableApi::class)
 @Composable
-internal actual fun Subtitles(engine: PlayerEngine, raised: Boolean, modifier: Modifier) {
-    val player = (engine as ExoPlayerEngine).player
+internal actual fun Subtitles(engine: PlayerEngine, bottom: Int, modifier: Modifier) {
+    val exo = engine as ExoPlayerEngine
+    val player = exo.player
     val context = LocalContext.current
     val view = remember { subtitleView(context) }
-    DisposableEffect(player) {
-        val listener = object : Player.Listener {
-            override fun onCues(cueGroup: CueGroup) = view.setCues(cueGroup.cues)
+    val external = exo.externalCues
+    if (external == null) {
+        DisposableEffect(player) {
+            view.setCues(player.currentCues.cues)
+            val listener = object : Player.Listener {
+                override fun onCues(cueGroup: CueGroup) = view.setCues(cueGroup.cues)
+            }
+            player.addListener(listener)
+            onDispose { player.removeListener(listener) }
         }
-        player.addListener(listener)
-        onDispose { player.removeListener(listener) }
+    } else {
+        LaunchedEffect(external) {
+            var shown: List<Cue>? = null
+            while (true) {
+                withFrameMillis { }
+                val cues = cuesAt(external, (player.currentPosition.milliseconds - exo.subtitleDelay).inWholeMicroseconds)
+                if (cues != shown) {
+                    shown = cues
+                    view.setCues(cues)
+                }
+            }
+        }
     }
     AndroidView(
         factory = { view },
         modifier = modifier.fillMaxSize(),
-        update = { it.setBottomPaddingFraction((if (raised) PlaybackDefaults.SUBTITLE_BOTTOM_RAISED else PlaybackDefaults.SUBTITLE_BOTTOM) / BOARD_HEIGHT) },
+        update = { it.setBottomPaddingFraction(bottom / BOARD_HEIGHT) },
     )
 }
 

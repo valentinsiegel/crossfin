@@ -1,0 +1,725 @@
+package dev.naison.crossfin.ui.player
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.dropShadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.shadow.Shadow
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.zIndex
+import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.compose.rememberAsyncImagePainter
+import coil3.request.ImageRequest
+import dev.naison.crossfin.core.MediaSegment
+import dev.naison.crossfin.core.PlayMethod
+import dev.naison.crossfin.core.SegmentKind
+import dev.naison.crossfin.core.Trickplay
+import dev.naison.crossfin.core.picture
+import dev.naison.crossfin.ui.design.Button
+import dev.naison.crossfin.ui.design.ButtonSize
+import dev.naison.crossfin.ui.design.Colors
+import dev.naison.crossfin.ui.design.Corners
+import dev.naison.crossfin.ui.design.Icon
+import dev.naison.crossfin.ui.design.Icons
+import dev.naison.crossfin.ui.design.ImageKind
+import dev.naison.crossfin.ui.design.ItemImage
+import dev.naison.crossfin.ui.design.RingColors
+import dev.naison.crossfin.ui.design.Type
+import dev.naison.crossfin.ui.design.bp
+import dev.naison.crossfin.ui.design.bsp
+import dev.naison.crossfin.ui.design.durationText
+import dev.naison.crossfin.ui.design.enlarge
+import dev.naison.crossfin.ui.design.focusClick
+import dev.naison.crossfin.ui.design.focusRing
+import dev.naison.crossfin.ui.design.positionText
+import dev.naison.crossfin.ui.resources.Res
+import dev.naison.crossfin.ui.resources.player_chapter_playing
+import dev.naison.crossfin.ui.resources.player_chapters
+import dev.naison.crossfin.ui.resources.player_count
+import dev.naison.crossfin.ui.resources.player_delay_max
+import dev.naison.crossfin.ui.resources.player_delay_min
+import dev.naison.crossfin.ui.resources.player_delay_reset
+import dev.naison.crossfin.ui.resources.player_dismiss
+import dev.naison.crossfin.ui.resources.player_keep_watching
+import dev.naison.crossfin.ui.resources.player_play_now
+import dev.naison.crossfin.ui.resources.player_skip_ad
+import dev.naison.crossfin.ui.resources.player_skip_credits
+import dev.naison.crossfin.ui.resources.player_skip_intro
+import dev.naison.crossfin.ui.resources.player_skip_preview
+import dev.naison.crossfin.ui.resources.player_skip_recap
+import dev.naison.crossfin.ui.resources.player_still_stops
+import dev.naison.crossfin.ui.resources.player_still_watching
+import dev.naison.crossfin.ui.resources.player_stop
+import dev.naison.crossfin.ui.resources.player_subtitle_delay
+import dev.naison.crossfin.ui.resources.player_up_next
+import dev.naison.crossfin.ui.resources.player_up_next_show
+import dev.naison.crossfin.ui.resources.season_episode
+import dev.naison.crossfin.ui.resources.stats_audio_attributes
+import dev.naison.crossfin.ui.resources.stats_audio_codec
+import dev.naison.crossfin.ui.resources.stats_container
+import dev.naison.crossfin.ui.resources.stats_direct_playing
+import dev.naison.crossfin.ui.resources.stats_original_media
+import dev.naison.crossfin.ui.resources.stats_play_method
+import dev.naison.crossfin.ui.resources.stats_playback
+import dev.naison.crossfin.ui.resources.stats_speed
+import dev.naison.crossfin.ui.resources.stats_video_attributes
+import dev.naison.crossfin.ui.resources.stats_video_bit_depth
+import dev.naison.crossfin.ui.resources.stats_video_codec
+import dev.naison.crossfin.ui.resources.stats_video_colors
+import org.jetbrains.compose.resources.stringResource
+import kotlin.math.roundToInt
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+
+/**
+ * Progress bar of the player (boards PlControls, PlSegAll, ScrubB): the track, the [scrub] point in white
+ * 60 %, the played part in the focus gradient, each segment in its colour, the chapter marks, and the knob.
+ * [focused]: the knob is the focus knob, at [scrub] while scrubbing, else at the playing position.
+ */
+@Composable
+fun ProgressBar(
+    position: Duration,
+    duration: Duration?,
+    modifier: Modifier = Modifier,
+    segments: List<MediaSegment> = emptyList(),
+    chapters: List<Duration> = emptyList(),
+    scrub: Duration? = null,
+    focused: Boolean = false,
+) {
+    fun fraction(time: Duration) = if (duration == null || duration <= Duration.ZERO) 0f else (time / duration).toFloat().coerceIn(0f, 1f)
+    BoxWithConstraints(modifier.height(8.bp).fillMaxWidth()) {
+        val width = constraints.maxWidth
+        Canvas(Modifier.matchParentSize()) {
+            val corner = CornerRadius(size.height / 2)
+            clipPath(Path().apply { addRoundRect(RoundRect(0f, 0f, size.width, size.height, corner)) }) {
+                drawRect(BAR_TRACK)
+                if (scrub != null) drawRect(BAR_SCRUB, size = Size(size.width * fraction(scrub), size.height))
+                val played = size.width * fraction(position)
+                if (played > 0f) drawRoundRect(Brush.horizontalGradient(RingColors, 0f, played), size = Size(played, size.height), cornerRadius = corner)
+                segments.forEach {
+                    val start = size.width * fraction(it.start)
+                    drawRect(segmentColor(it.kind), Offset(start, 0f), Size(size.width * fraction(it.end) - start, size.height))
+                }
+                val mark = 3.bp.toPx()
+                chapters.filter { it > Duration.ZERO }.forEach {
+                    drawRect(Color.Black, Offset(size.width * fraction(it), 0f), Size(mark, size.height))
+                }
+            }
+        }
+        val knob = fraction(scrub ?: position) * width
+        if (focused) {
+            Box(
+                // Taller than the bar: the layout centres it on the bar.
+                Modifier.offset { IntOffset((knob - 18.bp.toPx()).roundToInt(), 0) }
+                    .requiredSize(36.bp)
+                    .dropShadow(CircleShape, Shadow(radius = 36.bp, color = Colors.Glow))
+                    .background(Brush.linearGradient(RingColors), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(Modifier.size(22.bp).background(Color.White, CircleShape).border(3.bp, Color.Black, CircleShape))
+            }
+        } else {
+            Box(
+                Modifier.offset { IntOffset((knob - 9.bp.toPx()).roundToInt(), 0) }
+                    .requiredSize(18.bp)
+                    .background(Color.White, CircleShape),
+            )
+        }
+    }
+}
+
+/** Board PlSegAll and HandScrub. */
+private fun segmentColor(kind: SegmentKind) = when (kind) {
+    SegmentKind.Recap -> Color(0xFFFDE047)
+    SegmentKind.Intro -> Color(0xFF4ADE80)
+    SegmentKind.Ad -> Color(0xFFF87171)
+    SegmentKind.Preview -> Color(0xFFF472B6)
+    SegmentKind.Credits -> Color(0xFFFF9F1C)
+}
+
+/** The name of the chapter playing at [time], if it has one. */
+internal fun chapterAt(chapters: List<ChapterOption>, time: Duration): String? = chapters.lastOrNull { it.start <= time }?.name
+
+/**
+ * Board ScrubB: the row of preview pictures above the bar, the centre one at [scrub], two on each side
+ * [Scrub.step] pictures apart, none before the first or after the last (ScrubBStart, ScrubBEnd); the
+ * chapter name above, the time below.
+ */
+@Composable
+internal fun BoxScope.ScrubRow(trickplay: Trickplay, scrub: Scrub, chapter: String?) {
+    for (slot in -2..2) {
+        val index = scrub.index + slot * scrub.step
+        if (index !in 0 until trickplay.count) continue
+        val centre = slot == 0
+        val x = when (slot) {
+            -2 -> -172
+            -1 -> 264
+            0 -> 700
+            1 -> 1240
+            else -> 1676
+        }
+        Box(
+            Modifier.offset(x.bp, if (centre) 570.bp else 599.bp)
+                .size(if (centre) 520.bp else 416.bp, if (centre) 292.bp else 234.bp)
+                .then(if (centre) Modifier.dropShadow(Corners.Card, Shadow(radius = 40.bp, color = PICTURE_SHADOW, offset = androidx.compose.ui.unit.DpOffset(0.bp, 12.bp))) else Modifier.alpha(0.55f))
+                .clip(Corners.Card)
+                .background(PICTURE_BOX)
+                .then(if (centre) Modifier.border(3.bp, Color.White, Corners.Card) else Modifier),
+        ) {
+            TrickplayPicture(trickplay, index, Modifier.fillMaxSize())
+        }
+    }
+    if (chapter != null) {
+        BasicText(
+            chapter,
+            Modifier.offset(480.bp, 526.bp).width(960.bp),
+            style = SCRUB_CHAPTER.copy(textAlign = TextAlign.Center),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+    BasicText(positionText(trickplay.interval * scrub.index), Modifier.offset(760.bp, 872.bp).width(400.bp), style = SCRUB_TIME.copy(textAlign = TextAlign.Center))
+}
+
+/** Board ScrubBNone: without preview pictures, the chapter name and the time just above the bar. */
+@Composable
+internal fun BoxScope.ScrubTexts(time: Duration, chapter: String?) {
+    if (chapter != null) {
+        BasicText(
+            chapter,
+            Modifier.offset(360.bp, 878.bp).width(1200.bp),
+            style = SCRUB_CHAPTER.copy(textAlign = TextAlign.Center),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+    BasicText(positionText(time), Modifier.offset(660.bp, 910.bp).width(600.bp), style = SCRUB_TIME.copy(textAlign = TextAlign.Center))
+}
+
+/**
+ * Picture [index] of [trickplay], cut out of its sheet. The sheet is loaded at its own size, so that the
+ * crop is in the server's pixels.
+ */
+@Composable
+private fun TrickplayPicture(trickplay: Trickplay, index: Int, modifier: Modifier) {
+    val picture = trickplay.picture(index)
+    val request = ImageRequest.Builder(LocalPlatformContext.current).data(picture.url).size(coil3.size.Size.ORIGINAL).build()
+    val sheet = rememberAsyncImagePainter(request)
+    Canvas(modifier) {
+        val sheetSize = sheet.intrinsicSize
+        if (sheetSize == Size.Unspecified || sheetSize.width <= 0f) return@Canvas
+        val scale = size.width / trickplay.width
+        clipRect {
+            translate(-picture.x * scale, -picture.y * scale) {
+                with(sheet) { draw(Size(sheetSize.width * scale, sheetSize.height * scale)) }
+            }
+        }
+    }
+}
+
+/**
+ * Board PlayerChapters: "Chapters" and "11 of 27", then the chapter cards. Focus comes in on the chapter
+ * playing, which starts the row. [onFocus]: the row has the focus, so the controls move up.
+ */
+@Composable
+internal fun ChaptersRow(chapters: List<ChapterOption>, position: () -> Duration, onChoose: (Duration) -> Unit, onFocus: (Boolean) -> Unit, modifier: Modifier) {
+    val playing = remember { chapters.indexOfLast { it.start <= position() }.coerceAtLeast(0) }
+    var focusedIndex by remember { mutableIntStateOf(playing) }
+    val first = remember { FocusRequester() }
+    val list = rememberLazyListState(initialFirstVisibleItemIndex = playing)
+    Column(modifier.onFocusChanged { onFocus(it.hasFocus) }) {
+        Row(Modifier.padding(start = 96.bp)) {
+            BasicText(stringResource(Res.string.player_chapters), Modifier.alignByBaseline(), style = Type.MenuTitle)
+            BasicText(
+                stringResource(Res.string.player_count, focusedIndex + 1, chapters.size),
+                Modifier.alignByBaseline().padding(start = 14.bp),
+                style = Type.MenuDetail.copy(color = Colors.TextSecondary),
+            )
+        }
+        LazyRow(
+            // The row starts with the chapter playing: the one before it stays hidden, only the focus ring has room.
+            Modifier.padding(start = 80.bp, top = 20.bp).focusRestorer(first),
+            state = list,
+            contentPadding = PaddingValues(start = 16.bp, end = 96.bp),
+            horizontalArrangement = Arrangement.spacedBy(20.bp),
+        ) {
+            itemsIndexed(chapters, key = { i, _ -> i }) { i, chapter ->
+                ChapterCard(
+                    chapter,
+                    playing = i == playing,
+                    onClick = { onChoose(chapter.start) },
+                    modifier = Modifier
+                        .then(if (i == playing) Modifier.focusRequester(first) else Modifier)
+                        .onFocusChanged { if (it.isFocused) focusedIndex = i },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChapterCard(chapter: ChapterOption, playing: Boolean, onClick: () -> Unit, modifier: Modifier) {
+    var focused by remember { mutableStateOf(false) }
+    Column(
+        modifier.enlarge(focused, 1.06f).focusClick(onClick, { focused = it }).semantics(mergeDescendants = true) { role = Role.Button }.width(256.bp),
+        verticalArrangement = Arrangement.spacedBy(4.bp),
+    ) {
+        Box(Modifier.size(256.bp, 144.bp).focusRing(focused, Corners.Card, ring = 6.bp).background(Colors.ImageBox, Corners.Card)) {
+            ItemImage(chapter.image, ImageKind.Episode, Modifier.fillMaxSize().padding(3.bp), shape = Corners.Picture)
+        }
+        Column(Modifier.padding(horizontal = 4.bp), verticalArrangement = Arrangement.spacedBy(2.bp)) {
+            BasicText(chapter.name.orEmpty(), style = CHAPTER_NAME, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val time = positionText(chapter.start)
+            BasicText(if (playing) stringResource(Res.string.player_chapter_playing, time) else time, style = CHAPTER_TIME, maxLines = 1)
+        }
+    }
+}
+
+/** The Skip button of each segment kind (PlayerSkip, PlSkipRecap, PlSkipPreview, PlSkipCredits, PlSkipAd). */
+@Composable
+internal fun skipText(kind: SegmentKind) = stringResource(
+    when (kind) {
+        SegmentKind.Intro -> Res.string.player_skip_intro
+        SegmentKind.Recap -> Res.string.player_skip_recap
+        SegmentKind.Preview -> Res.string.player_skip_preview
+        SegmentKind.Credits -> Res.string.player_skip_credits
+        SegmentKind.Ad -> Res.string.player_skip_ad
+    },
+)
+
+/**
+ * Board PlayerSkip: bottom right, as wide as its label with 28 px on each side, 270 px at least (PlSkipLong).
+ * It fills in white as its time goes.
+ */
+@Composable
+internal fun BoxScope.SkipButtonView(skip: SkipButton, onClick: () -> Unit, focus: FocusRequester) {
+    FillButton(
+        skipText(skip.kind),
+        Icons.NextEpisode,
+        skip.fill,
+        onClick,
+        Modifier.align(Alignment.BottomEnd).padding(end = 96.bp, bottom = 54.bp).focusRequester(focus),
+        height = 64,
+        minWidth = 270,
+        padding = 28,
+        textStyle = Type.Button,
+        iconSize = 26.bp,
+        gap = 12.bp,
+        origin = TransformOrigin(1f, 1f),
+    )
+}
+
+/**
+ * Button whose white fill grows with [fill] (Skip, "Play now" with a countdown); null [fill] is a plain
+ * button, white when focused. Not focused, with a fill: dark grey under the fill (PlEndDismiss).
+ */
+@Composable
+private fun FillButton(
+    text: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    fill: Float?,
+    onClick: () -> Unit,
+    modifier: Modifier,
+    height: Int,
+    minWidth: Int,
+    padding: Int,
+    textStyle: TextStyle,
+    iconSize: Dp,
+    gap: Dp,
+    origin: TransformOrigin = TransformOrigin.Center,
+) {
+    var focused by remember { mutableStateOf(false) }
+    @Composable
+    fun Content(color: Color) = Row(
+        Modifier.height((height - 6).bp).padding(horizontal = (padding - 3).bp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally),
+    ) {
+        Icon(icon, iconSize, color)
+        BasicText(text, style = textStyle.copy(color = color), maxLines = 1, softWrap = false)
+    }
+    Box(
+        modifier
+            // The boards put the ring in a 4 px wrapper that takes room in the layout.
+            .padding(4.bp)
+            .zIndex(if (focused) 1f else 0f)
+            .graphicsLayer {
+                val s = if (focused) 1.06f else 1f
+                scaleX = s
+                scaleY = s
+                transformOrigin = origin
+            }
+            .focusClick(onClick, { focused = it })
+            .semantics { role = Role.Button }
+            .height(height.bp)
+            .widthIn(min = minWidth.bp)
+            .focusRing(focused, Corners.Full, ring = 4.bp)
+            .clip(Corners.Full)
+            .background(
+                when {
+                    fill != null -> FILL_DARK
+                    focused -> Colors.Text
+                    else -> Color.Transparent
+                },
+            )
+            .then(if (fill == null && !focused) Modifier.border(2.bp, Colors.ButtonOutline, Corners.Full) else Modifier)
+            .padding(3.bp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Content(if (fill == null && focused) Color.Black else Colors.Text)
+        if (fill != null) {
+            Box(
+                Modifier.matchParentSize().drawWithContent { clipRect(right = size.width * fill) { this@drawWithContent.drawContent() } }.background(Color.White),
+                contentAlignment = Alignment.Center,
+            ) { Content(Color.Black) }
+        }
+    }
+}
+
+/** "S1 E7 · VII.", or the name alone. */
+@Composable
+private fun episodeLine(card: UpNext) = episodeLine(card.episode.seasonNumber, card.episode.number, card.episode.name)
+
+@Composable
+private fun episodeLine(season: Int?, number: Int?, name: String) =
+    if (season != null && number != null) "${stringResource(Res.string.season_episode, season, number)} · $name" else name
+
+/** Boards PlEnd2a, PlEndDismiss, PlEndNoAuto, PlEndNoAutoDismiss: bottom right, during the end segment. */
+@Composable
+internal fun BoxScope.UpNextCard(card: UpNext, actions: PlayerActions, focus: FocusRequester) {
+    Column(
+        Modifier.align(Alignment.BottomEnd).padding(end = 96.bp, bottom = 54.bp).width(500.bp)
+            .background(PANEL, CARD_SHAPE).border(1.bp, Colors.WindowBorder, CARD_SHAPE).padding(20.bp),
+        verticalArrangement = Arrangement.spacedBy(20.bp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.bp)) {
+            ItemImage(card.image, ImageKind.Episode, Modifier.size(192.bp, 108.bp), shape = RoundedCornerShape(12.bp))
+            Column(verticalArrangement = Arrangement.spacedBy(2.bp)) {
+                BasicText(stringResource(Res.string.player_up_next), style = CARD_LINE)
+                BasicText(episodeLine(card), style = CARD_TITLE, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                card.episode.runtime?.let { BasicText(durationText(it), style = CARD_LINE) }
+            }
+        }
+        Row(Modifier.padding(start = 4.bp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.bp)) {
+            FillButton(
+                stringResource(Res.string.player_play_now), Icons.Play, card.fill, actions::playNow, Modifier.focusRequester(focus),
+                height = 54, minWidth = 208, padding = 24, textStyle = SMALL_BUTTON, iconSize = 20.bp, gap = 10.bp,
+            )
+            SmallButton(stringResource(Res.string.player_dismiss), actions::dismissUpNext)
+        }
+    }
+}
+
+/** "Dismiss" of the small card: outline, no fill; focused, white (PlEndDismiss). */
+@Composable
+private fun SmallButton(text: String, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    Box(
+        Modifier.enlarge(focused, 1.06f).focusClick(onClick, { focused = it }).semantics { role = Role.Button }
+            .height(54.bp)
+            .focusRing(focused, Corners.Full, ring = 4.bp)
+            .background(if (focused) Colors.Text else Color.Transparent, Corners.Full)
+            .then(if (focused) Modifier else Modifier.border(2.bp, Colors.ButtonOutline, Corners.Full))
+            .padding(horizontal = 24.bp),
+        contentAlignment = Alignment.Center,
+    ) {
+        BasicText(text, style = SMALL_BUTTON.copy(color = if (focused) Color.Black else Colors.Text), maxLines = 1)
+    }
+}
+
+/** Boards EndFullA, EndFullADismiss: after the end of an item with no end segment. */
+@Composable
+internal fun FullUpNext(card: UpNext, actions: PlayerActions, focus: FocusRequester) {
+    FullScreenCard(
+        card.image,
+        stringResource(Res.string.player_up_next_show, card.show),
+        episodeLine(card),
+        card.episode.runtime?.let { durationText(it) },
+    ) {
+        FillButton(
+            stringResource(Res.string.player_play_now), Icons.Play, card.fill, actions::playNow, Modifier.focusRequester(focus),
+            height = 64, minWidth = 250, padding = 30, textStyle = Type.Button, iconSize = 24.bp, gap = 12.bp,
+        )
+        Button(stringResource(Res.string.player_dismiss), actions::dismissUpNext, size = ButtonSize.Window)
+    }
+}
+
+/** Board PlStill: full screen in place of the "Up next" card, focus on "Keep watching". */
+@Composable
+internal fun StillWatchingCard(still: StillWatching, actions: PlayerActions, focus: FocusRequester) {
+    FullScreenCard(
+        still.image,
+        "${stringResource(Res.string.player_up_next_show, still.show)} · ${episodeLine(still.episode.seasonNumber, still.episode.number, still.episode.name)}",
+        stringResource(Res.string.player_still_watching),
+        stringResource(Res.string.player_still_stops, positionText(still.left)),
+        gap = 24.bp,
+    ) {
+        Button(stringResource(Res.string.player_keep_watching), actions::keepWatching, Modifier.focusRequester(focus), size = ButtonSize.Window)
+        Button(stringResource(Res.string.player_stop), actions::stopWatching, size = ButtonSize.Window)
+    }
+}
+
+@Composable
+private fun FullScreenCard(image: String?, above: String, title: String, below: String?, gap: Dp = 20.bp, buttons: @Composable () -> Unit) {
+    Box(Modifier.fillMaxSize().background(Colors.Background)) {
+        if (image != null) AsyncImage(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(0xE0000000), 0.4f to Color(0x8C000000), 0.75f to Color.Transparent)))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color(0xD9000000))))
+        Column(Modifier.align(Alignment.BottomStart).padding(start = 96.bp, bottom = 96.bp), verticalArrangement = Arrangement.spacedBy(6.bp)) {
+            BasicText(above, style = FULL_LINE, maxLines = 1)
+            BasicText(title, style = FULL_TITLE, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (below != null) BasicText(below, style = FULL_LINE, maxLines = 1)
+            Spacer(Modifier.height(26.bp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap)) { buttons() }
+        }
+    }
+}
+
+/** Board PlStats: top right, while "Playback statistics" is on. Lines without a value are left out. */
+@Composable
+internal fun BoxScope.StatsPanel(stats: PlaybackStats) {
+    Column(
+        Modifier.align(Alignment.TopEnd).padding(top = 96.bp, end = 96.bp)
+            .background(PANEL, Corners.Window).border(1.bp, Colors.WindowBorder, Corners.Window)
+            .padding(start = 28.bp, top = 22.bp, end = 28.bp, bottom = 24.bp),
+        verticalArrangement = Arrangement.spacedBy(2.bp),
+    ) {
+        @Composable
+        fun Heading(text: String) = BasicText(text, Modifier.padding(bottom = 6.bp), style = STATS_HEADING)
+
+        @Composable
+        fun Line(label: String, value: String?) {
+            if (value == null) return
+            Row(horizontalArrangement = Arrangement.spacedBy(20.bp)) {
+                BasicText(label, Modifier.width(210.bp), style = STATS_LINE.copy(color = Colors.TextSecondary), maxLines = 1)
+                BasicText(value, style = STATS_LINE, maxLines = 1, softWrap = false)
+            }
+        }
+        Heading(stringResource(Res.string.stats_playback))
+        // The board draws direct play only: the other play methods have no text yet.
+        Line(stringResource(Res.string.stats_play_method), if (stats.method == PlayMethod.DirectPlay) stringResource(Res.string.stats_direct_playing) else null)
+        Line(stringResource(Res.string.stats_speed), speedText(stats.speed))
+        Spacer(Modifier.height(14.bp))
+        Heading(stringResource(Res.string.stats_original_media))
+        Line(stringResource(Res.string.stats_container), stats.container)
+        Line(stringResource(Res.string.stats_video_codec), stats.videoCodec)
+        Line(stringResource(Res.string.stats_video_attributes), stats.videoAttributes)
+        Line(stringResource(Res.string.stats_video_bit_depth), stats.videoBitDepth)
+        Line(stringResource(Res.string.stats_video_colors), stats.videoColors)
+        Line(stringResource(Res.string.stats_audio_codec), stats.audioCodec)
+        Line(stringResource(Res.string.stats_audio_attributes), stats.audioAttributes)
+    }
+}
+
+/** "1×", "1.25×". */
+internal fun speedText(speed: Float) = "${short(speed.toDouble(), 2)}×"
+
+/** "0 ms", "+750 ms", "−500 ms" (boards PlDelay0, PlayerDelay, PlDelayNeg). */
+internal fun delayText(delay: Duration): String {
+    val ms = delay.inWholeMilliseconds
+    return when {
+        ms > 0 -> "+$ms"
+        ms < 0 -> "−${-ms}"
+        else -> "0"
+    }
+}
+
+/**
+ * Boards PlayerDelay, PlDelay0, PlDelayNeg: Left and Right on the slider move the delay by [DELAY_STEP]
+ * between −3 s and +3 s, at once; Reset goes back to 0, dimmed at 0 (NavWin).
+ */
+@Composable
+internal fun BoxScope.DelayPanel(delay: Duration, onDelay: (Duration) -> Unit, delayLabel: String) {
+    val slider = remember { FocusRequester() }
+    var sliderFocused by remember { mutableStateOf(false) }
+    var resetFocused by remember { mutableStateOf(false) }
+    Column(
+        Modifier.align(Alignment.BottomCenter).padding(start = 96.bp, end = 96.bp, bottom = 54.bp).fillMaxWidth()
+            .background(DELAY_PANEL, Corners.Window).border(1.bp, Colors.WindowBorder, Corners.Window)
+            .padding(start = 32.bp, top = 24.bp, end = 32.bp, bottom = 20.bp),
+        verticalArrangement = Arrangement.spacedBy(22.bp),
+    ) {
+        Box(Modifier.fillMaxWidth().height(56.bp)) {
+            Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.bp)) {
+                BasicText(stringResource(Res.string.player_subtitle_delay), style = DELAY_LABEL)
+                BasicText(delayLabel, style = DELAY_VALUE)
+            }
+            val enabled = delay != Duration.ZERO
+            Box(
+                Modifier.align(Alignment.CenterEnd)
+                    .enlarge(resetFocused, 1.06f)
+                    .focusClick({ onDelay(Duration.ZERO) }, { resetFocused = it }, enabled)
+                    .semantics { role = Role.Button }
+                    .height(56.bp)
+                    .focusRing(resetFocused, Corners.Full, ring = 4.bp)
+                    .background(if (resetFocused) Colors.Text else Color.Transparent, Corners.Full)
+                    .then(if (resetFocused) Modifier else Modifier.border(2.bp, if (enabled) RESET_OUTLINE else RESET_OUTLINE_OFF, Corners.Full))
+                    .padding(horizontal = 24.bp),
+                contentAlignment = Alignment.Center,
+            ) {
+                BasicText(
+                    stringResource(Res.string.player_delay_reset),
+                    style = Type.Pill.copy(color = if (resetFocused) Color.Black else if (enabled) Colors.Text else RESET_TEXT_OFF),
+                )
+            }
+        }
+        BoxWithConstraints(
+            Modifier.fillMaxWidth().height(36.bp)
+                .focusRequester(slider)
+                .onFocusChanged { sliderFocused = it.isFocused }
+                .onKeyDown { key ->
+                    val step = when (key) {
+                        Key.DirectionLeft -> -DELAY_STEP
+                        Key.DirectionRight -> DELAY_STEP
+                        else -> return@onKeyDown false
+                    }
+                    onDelay((delay + step).coerceIn(-DELAY_MAX, DELAY_MAX))
+                    true
+                }
+                .focusable(),
+        ) {
+            val fraction = (delay / DELAY_MAX).toFloat()
+            val width = constraints.maxWidth
+            Canvas(Modifier.fillMaxSize()) {
+                val bar = 8.bp.toPx()
+                val top = 14.bp.toPx()
+                drawRoundRect(BAR_TRACK, Offset(0f, top), Size(size.width, bar), CornerRadius(bar / 2))
+                val centre = size.width / 2
+                val end = centre + fraction * centre
+                if (end != centre) {
+                    val left = minOf(centre, end)
+                    drawRect(Brush.horizontalGradient(RingColors, left, maxOf(centre, end)), Offset(left, top), Size(kotlin.math.abs(end - centre), bar))
+                }
+                drawRect(Color.White, Offset(centre - 1.bp.toPx(), 6.bp.toPx()), Size(2.bp.toPx(), 24.bp.toPx()))
+            }
+            val knob = width / 2f * (1 + fraction)
+            Box(
+                Modifier.offset { IntOffset((knob - 18.bp.toPx()).roundToInt(), 0) }
+                    .size(36.bp)
+                    .then(if (sliderFocused) Modifier.dropShadow(CircleShape, Shadow(radius = 36.bp, color = Colors.Glow)) else Modifier)
+                    .background(Brush.linearGradient(RingColors), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(Modifier.size(22.bp).background(Color.White, CircleShape).border(3.bp, Color.Black, CircleShape))
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            BasicText(stringResource(Res.string.player_delay_min), Modifier.width(120.bp), style = DELAY_SCALE)
+            BasicText("0", Modifier.width(120.bp), style = DELAY_SCALE.copy(textAlign = TextAlign.Center))
+            BasicText(stringResource(Res.string.player_delay_max), Modifier.width(120.bp), style = DELAY_SCALE.copy(textAlign = TextAlign.End))
+        }
+    }
+    LaunchedEffect(Unit) {
+        withFrameNanos { }
+        slider.requestFocus()
+    }
+}
+
+/** A key down goes to [onKey]; true when it used it. */
+internal fun Modifier.onKeyDown(onKey: (Key) -> Boolean): Modifier = onKeyEvent { it.type == KeyEventType.KeyDown && onKey(it.key) }
+
+/** Subtitle delay: values drawn are 0, −500 and +750 ms; the step is not given, 250 ms fits them all. */
+internal val DELAY_STEP = 250.milliseconds
+internal val DELAY_MAX = 3.seconds
+
+internal val BAR_TRACK = Color(0x47FFFFFF)
+private val BAR_SCRUB = Color(0x99FFFFFF)
+private val PICTURE_BOX = Color(0xFF1A1A1A)
+private val PICTURE_SHADOW = Color(0xB3000000)
+private val FILL_DARK = Color(0xFF2B2B2B)
+private val PANEL = Color(0xF00C0C0C)
+private val DELAY_PANEL = Color(0xDB0C0C0C)
+private val CARD_SHAPE = RoundedCornerShape(22.bp)
+private val RESET_OUTLINE = Color(0x66FFFFFF)
+private val RESET_OUTLINE_OFF = Color(0x29FFFFFF)
+private val RESET_TEXT_OFF = Color(0xFF6E6E6E)
+
+private val SCRUB_CHAPTER: TextStyle
+    @Composable get() = Type.PlayerTime.copy(
+        fontWeight = FontWeight.Medium,
+        shadow = androidx.compose.ui.graphics.Shadow(Color(0xE6000000), Offset(0f, 1f), 4f),
+    )
+private val SCRUB_TIME: TextStyle @Composable get() = Type.PlayerTitle.copy(lineHeight = 18.sp)
+private val CHAPTER_NAME: TextStyle @Composable get() = Type.CardLine.copy(fontWeight = FontWeight.SemiBold)
+private val CHAPTER_TIME: TextStyle @Composable get() = Type.CardLine.copy(fontSize = 18.bsp, color = Colors.TextSecondary)
+private val CARD_LINE: TextStyle @Composable get() = CHAPTER_TIME
+private val CARD_TITLE: TextStyle @Composable get() = Type.PlayerTitle.copy(fontSize = 26.bsp, lineHeight = 16.sp)
+private val SMALL_BUTTON: TextStyle @Composable get() = Type.Button.copy(fontSize = 20.bsp)
+private val FULL_LINE: TextStyle @Composable get() = Type.Button.copy(fontWeight = FontWeight.Normal, color = Colors.TextSecondary, lineHeight = 16.sp)
+private val FULL_TITLE: TextStyle @Composable get() = Type.DetailTitle.copy(lineHeight = 41.sp)
+private val STATS_HEADING: TextStyle @Composable get() = Type.PlayerTitle.copy(fontSize = 22.bsp, lineHeight = 15.sp)
+private val STATS_LINE: TextStyle @Composable get() = Type.CardLine.copy(lineHeight = 15.sp)
+private val DELAY_LABEL: TextStyle @Composable get() = Type.Pill.copy(fontWeight = FontWeight.Medium, color = Colors.TextSecondary)
+private val DELAY_VALUE: TextStyle @Composable get() = Type.PlayerTitle.copy(fontSize = 36.bsp, lineHeight = 18.sp)
+private val DELAY_SCALE: TextStyle @Composable get() = Type.CardLine.copy(color = Colors.TextSecondary)

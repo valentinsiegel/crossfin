@@ -210,7 +210,7 @@ class HomeViewModelTest {
     fun continueCardPlaysWhereItStopped() {
         val vm = loaded()
         vm.play(vm.state.value.content!!.continueWatching.first())
-        assertEquals(listOf(Screen.Player("f3", 25.minutes)), opened)
+        assertEquals(listOf(("f3" to 25.minutes)), opened.played())
     }
 
     @Test
@@ -219,7 +219,7 @@ class HomeViewModelTest {
         details.showAnswer = Outcome.Success(show("s1", episode("e7", 3.minutes)))
         vm.play(vm.state.value.content!!.slides[1])
         idle()
-        assertEquals(listOf(Screen.Player("e7", 3.minutes)), opened)
+        assertEquals(listOf(("e7" to 3.minutes)), opened.played())
         vm.more(vm.state.value.content!!.slides[1])
         assertEquals(Screen.Show("s1"), opened.last())
     }

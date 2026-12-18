@@ -26,6 +26,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import dev.naison.crossfin.ui.player.PlayerOpening
+import dev.naison.crossfin.ui.player.PlayerStops
+import dev.naison.crossfin.ui.player.PlayerTitle
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
@@ -155,6 +158,7 @@ class HomeViewModel(
         updateTimer()
         if (_state.value.content == null || loading?.isActive == true) return
         loading = viewModelScope.launch {
+            PlayerStops.sent()
             when (val loaded = fetch()) {
                 is Outcome.Success -> _state.update {
                     val slides = loaded.value.slides.size
@@ -182,7 +186,10 @@ class HomeViewModel(
 
     override fun more(slide: Slide) = open(if (slide.kind == ItemKind.Series) Screen.Show(slide.id) else Screen.Film(slide.id))
 
-    override fun play(entry: ContinueEntry) = open(Screen.Player(entry.id, entry.start))
+    override fun play(entry: ContinueEntry) {
+        val film = entry.kind == ImageKind.Film
+        open(Screen.Player(entry.id, entry.start, PlayerOpening(PlayerTitle(entry.title, year = entry.year.takeIf { film }), film, backdrop = null)))
+    }
 
     override fun open(entry: PosterEntry) {
         entry.open?.let(open)
@@ -190,12 +197,21 @@ class HomeViewModel(
 
     /** A film plays from where it stopped; a show plays its start episode (see [dev.naison.crossfin.core.Show.startEpisode]). */
     override fun play(slide: Slide) {
-        if (slide.kind != ItemKind.Series) return open(Screen.Player(slide.id, slide.start))
+        if (slide.kind != ItemKind.Series) {
+            val opening = PlayerOpening(PlayerTitle(slide.title, year = slide.film?.year), film = slide.kind == ItemKind.Movie, backdrop = slide.image)
+            return open(Screen.Player(slide.id, slide.start, opening))
+        }
         if (playing?.isActive == true) return
         playing = viewModelScope.launch {
             val episode = (details.show(slide.id) as? Outcome.Success)?.value?.startEpisode
             if (episode == null) _state.update { it.copy(toast = HomeToast.CantPlayEpisode) }
-            else open(Screen.Player(episode.id, episode.watch.position))
+            else open(
+                Screen.Player(
+                    episode.id,
+                    episode.watch.position,
+                    PlayerOpening(PlayerTitle(slide.title, episode.name, episode.seasonNumber, episode.number), film = false, backdrop = slide.image),
+                ),
+            )
         }
     }
 

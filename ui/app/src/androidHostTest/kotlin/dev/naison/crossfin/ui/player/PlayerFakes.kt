@@ -24,6 +24,9 @@ import kotlin.time.Duration.Companion.minutes
  */
 class FakePlayback : PlaybackRepository {
     val calls = mutableListOf<String>()
+
+    /** The bitrate limit of each [prepare]. */
+    val bitrates = mutableListOf<Int>()
     val items = mutableMapOf<String, CompletableDeferred<Outcome<PlayerItem>>>()
     val plans = ArrayDeque<CompletableDeferred<Outcome<PlaybackPlan>>>()
     var neighboursAnswer: Outcome<Neighbours> = Outcome.Success(Neighbours(null, null))
@@ -46,6 +49,7 @@ class FakePlayback : PlaybackRepository {
 
     override suspend fun prepare(itemId: String, start: Duration, audioIndex: Int?, subtitleIndex: Int?, capabilities: PlayerCapabilities): Outcome<PlaybackPlan> {
         calls += "prepare $itemId $start a=$audioIndex s=$subtitleIndex"
+        bitrates += capabilities.maxBitrate
         return (plans.removeFirstOrNull() ?: CompletableDeferred()).await()
     }
 
@@ -55,6 +59,9 @@ class FakePlayback : PlaybackRepository {
         report("progress ${plan.playSessionId} a=${plan.audioIndex} s=${plan.subtitleIndex} $position${if (paused) " paused" else ""}")
 
     override suspend fun reportStop(plan: PlaybackPlan, position: Duration) = report("stop ${plan.playSessionId} $position")
+
+    override suspend fun reportStop(plan: PlaybackPlan, position: Duration, failed: Boolean) =
+        report("stop ${plan.playSessionId} $position${if (failed) " failed" else ""}")
 
     private fun report(call: String): Outcome<Unit> {
         calls += call
@@ -66,8 +73,15 @@ class FakePlayback : PlaybackRepository {
 
 /** [PlayerEngine] that plays nothing: the test moves [position] and sends the events. */
 class FakeEngine : PlayerEngine {
-    override val capabilities = PlayerCapabilities(emptySet(), emptySet(), emptySet(), emptySet(), 1920, 1080, 8, 1, emptySet(), emptySet())
+    override suspend fun capabilities() = PlayerCapabilities(emptySet(), emptySet(), emptySet(), emptySet(), 1920, 1080, 8, 120_000_000, emptySet(), emptySet())
     override var position: Duration = Duration.ZERO
+    private var actualSpeed = 1f
+    override val speed get() = actualSpeed
+
+    /** The speed the engine keeps whatever is asked, as with passthrough sound; null plays what is asked. */
+    var fixedSpeed: Float? = null
+    override var subtitleDelay: Duration = Duration.ZERO
+    var stopped = false
     override var listener: PlayerEngine.Listener? = null
     val opened = mutableListOf<String>()
     val selected = mutableListOf<String>()
@@ -102,9 +116,20 @@ class FakeEngine : PlayerEngine {
 
     override fun selectSubtitle(plan: PlaybackPlan, index: Int?) = selects.also { if (it) selected += "subtitle $index" }
 
+    override fun setSpeed(speed: Float) {
+        actualSpeed = fixedSpeed ?: speed
+    }
+
+    override fun stop() {
+        stopped = true
+        playing = false
+    }
+
     override fun release() {
         released = true
     }
+
+    fun ended() = listener?.onState(EngineState.Ended)
 }
 
 fun playerItem(id: String, kind: ItemKind = ItemKind.Episode) = PlayerItem(
@@ -138,3 +163,6 @@ fun neighbour(id: String, position: Duration = Duration.ZERO) = Episode(
     id = id, name = "Name $id", seasonId = "s1", seasonNumber = 1, number = 7, runtime = 57.minutes, overview = null,
     watch = WatchState(false, position, null, null), image = null, guestStars = emptyList(),
 )
+
+/** The opener knows nothing: the loading board shows the spinner alone until the item answers. */
+val OPENING = PlayerOpening(null, film = false, backdrop = null)

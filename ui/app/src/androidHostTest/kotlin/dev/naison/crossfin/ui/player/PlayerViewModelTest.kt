@@ -38,7 +38,7 @@ class PlayerViewModelTest {
 
     private fun player(start: Duration = 10.minutes) = ViewModelProvider.create(
         store,
-        viewModelFactory { initializer { PlayerViewModel(playback, accounts, FakeImages, engine, "e6", start, { replaced = it }) { exits += it } } },
+        viewModelFactory { initializer { PlayerViewModel(playback, accounts, FakeImages, engine, "e6", start, OPENING, { replaced = it }) { exits += it } } },
     )[PlayerViewModel::class]
 
     /** Runs what is due on the main thread, then lets [time] pass. */
@@ -224,11 +224,10 @@ class PlayerViewModelTest {
         assertEquals(listOf("subtitle 3"), engine.selected)
         vm.chooseSubtitle(4)
         run()
-        assertEquals("a file is loaded with the video again, at the same place", "p1 10m s=4", engine.opened.last())
-        engine.ready()
+        assertEquals("a file is read by the engine, the video goes on", listOf("p1 10m s=null"), engine.opened)
         vm.chooseSubtitle(null)
         run()
-        assertEquals(listOf("subtitle 3", "subtitle null"), engine.selected)
+        assertEquals(listOf("subtitle 3", "subtitle 4", "subtitle null"), engine.selected)
         val burned = playback.plan()
         vm.chooseSubtitle(5)
         run()
@@ -244,9 +243,9 @@ class PlayerViewModelTest {
         val vm = playing(subtitleIndex = 3)
         vm.chooseSubtitle(4)
         run()
-        engine.listener?.onError()
+        engine.listener?.onSubtitleFailed()
         run()
-        assertEquals("p1 10m s=3", engine.opened.last())
+        assertEquals("subtitle 3", engine.selected.last())
         assertEquals(PlayerMenu.Subtitles, vm.state.value.failedTrack)
         assertEquals(3, vm.state.value.subtitleIndex)
         assertTrue(exits.isEmpty())
@@ -269,7 +268,7 @@ class PlayerViewModelTest {
         engine.listener?.onError()
         run()
         assertEquals(listOf(PlayerExit(PlayerToast.CantPlayFilm)), exits)
-        assertEquals("stop p1 10m", playback.reports.last())
+        assertTrue("the server never heard of this session", playback.reports.isEmpty())
     }
 
     @Test
@@ -278,7 +277,7 @@ class PlayerViewModelTest {
         engine.position = 30.minutes
         engine.listener?.onError()
         run()
-        assertEquals("stop p1 30m", playback.reports.last())
+        assertEquals("stop p1 30m failed", playback.reports.last())
         assertEquals(listOf(PlayerExit(PlayerToast.Stopped)), exits)
     }
 

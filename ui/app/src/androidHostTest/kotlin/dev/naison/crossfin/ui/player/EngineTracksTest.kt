@@ -1,0 +1,62 @@
+package dev.naison.crossfin.ui.player
+
+import androidx.media3.common.MimeTypes
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/** How the engine finds the server's streams among Media3's tracks, and reads a subtitle file. */
+@RunWith(RobolectricTestRunner::class)
+class EngineTracksTest {
+    private val english51 = EngineTrack("en", MimeTypes.AUDIO_E_AC3, 6, null)
+    private val commentary = EngineTrack("en", MimeTypes.AUDIO_AC3, 2, "Commentary")
+    private val french = EngineTrack("fr", MimeTypes.AUDIO_AC3, 6, null)
+
+    @Test
+    fun asManyTracksAsStreamsMatchByOrder() {
+        assertEquals(1, matchTrack(1, 3, listOf(english51, commentary, french)) { false })
+    }
+
+    @Test
+    fun aSkippedTrackMatchesOnLanguageCodecAndChannels() {
+        // The server lists a DTS track Media3 could not read: the file shows one track fewer.
+        val tracks = listOf(english51, french)
+        assertEquals(1, matchTrack(2, 3, tracks) { it.matches("fre", MimeTypes.AUDIO_AC3, 6, null) })
+        assertEquals(0, matchTrack(0, 3, tracks) { it.matches("eng", MimeTypes.AUDIO_E_AC3, 6, null) })
+    }
+
+    @Test
+    fun theTitleTellsTwoTracksOfTheSameLanguageApart() {
+        val tracks = listOf(english51, commentary, EngineTrack("en", MimeTypes.AUDIO_AC3, 2, "Director"))
+        assertEquals(1, matchTrack(1, 4, tracks) { it.matches("eng", MimeTypes.AUDIO_AC3, 2, "Commentary") })
+    }
+
+    @Test
+    fun anAmbiguousOrMissingTrackIsNotGuessed() {
+        val tracks = listOf(english51, EngineTrack("en", MimeTypes.AUDIO_E_AC3, 6, null))
+        assertNull(matchTrack(0, 3, tracks) { it.matches("eng", MimeTypes.AUDIO_E_AC3, 6, null) })
+        assertNull(matchTrack(0, 3, tracks) { it.matches("ger", null, null, null) })
+        assertNull(matchTrack(-1, 2, tracks) { true })
+    }
+
+    @Test
+    fun anAddedCaptionTrackIsSkipped() {
+        // A TS file shows a CEA-608 track the server does not list.
+        val tracks = listOf(EngineTrack(null, MimeTypes.APPLICATION_CEA608, null, null), EngineTrack("fr", MimeTypes.APPLICATION_SUBRIP, null, null))
+        assertEquals(1, matchTrack(0, 1, tracks) { it.matches("fre", MimeTypes.APPLICATION_SUBRIP, null, null) })
+    }
+
+    @Test
+    fun aSubtitleFileIsParsedAndItsCuesFoundAtATime() {
+        val srt = "1\n00:00:01,000 --> 00:00:02,500\nHello\n\n2\n00:00:02,000 --> 00:00:04,000\nWorld\n".toByteArray()
+        val cues = parseSubtitles(srt, "srt")
+        assertEquals(listOf<String>(), cuesAt(cues, 500_000).map { it.text.toString() })
+        assertEquals(listOf("Hello"), cuesAt(cues, 1_000_000).map { it.text.toString() })
+        assertEquals(listOf("Hello", "World"), cuesAt(cues, 2_200_000).map { it.text.toString() })
+        assertEquals(listOf("World"), cuesAt(cues, 3_000_000).map { it.text.toString() })
+        val vtt = "WEBVTT\n\n00:01.000 --> 00:02.000\nBonjour\n".toByteArray()
+        assertEquals(listOf("Bonjour"), cuesAt(parseSubtitles(vtt, "vtt"), 1_500_000).map { it.text.toString() })
+    }
+}

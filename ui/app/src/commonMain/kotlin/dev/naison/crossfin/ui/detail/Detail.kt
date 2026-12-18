@@ -22,6 +22,7 @@ import dev.naison.crossfin.ui.signInAgainIfEnded
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import dev.naison.crossfin.ui.player.PlayerOpening
 import kotlin.time.Duration
 
 /** A cast or guest card of the show and film details. */
@@ -61,9 +62,9 @@ class DetailCalls(
 ) {
     private var playing = false
 
-    fun play(itemId: String, start: Duration) {
+    fun play(itemId: String, start: Duration, opening: PlayerOpening) {
         playing = true
-        navigate(Screen.Player(itemId, start))
+        navigate(Screen.Player(itemId, start, opening))
     }
 
     /** True the first time it is asked after [play]: the screen is back from the player. */

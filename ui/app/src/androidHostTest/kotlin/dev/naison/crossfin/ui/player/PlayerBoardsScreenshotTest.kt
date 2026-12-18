@@ -9,6 +9,10 @@ import dev.naison.crossfin.ui.TV_1080P
 import dev.naison.crossfin.ui.design.Board
 import dev.naison.crossfin.ui.design.PICTURE
 import dev.naison.crossfin.ui.design.registerActivity
+import dev.naison.crossfin.core.MediaSegment
+import dev.naison.crossfin.core.PlayMethod
+import dev.naison.crossfin.core.SegmentKind
+import dev.naison.crossfin.core.Trickplay
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TestName
@@ -19,6 +23,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.Duration
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
@@ -83,17 +88,117 @@ open class PlayerBoardsScreenshotTest {
     @Test
     fun plToastTrack() = capture(PLAYING.copy(failedTrack = PlayerMenu.Audio))
 
+    @Test
+    fun plSegAll() = capture(PLAYING.copy(segments = ALL_SEGMENTS))
+
+    @Test
+    fun scrubB() = capture(SCRUB.copy(scrub = Scrub(130, 1)))
+
+    @Test
+    fun scrubBStart() = capture(SCRUB.copy(scrub = Scrub(1, 1)))
+
+    @Test
+    fun scrubBEnd() = capture(SCRUB.copy(scrub = Scrub(334, 1)))
+
+    @Test
+    fun scrubBNone() = capture(SCRUB.copy(trickplay = null, scrub = Scrub(130, 1)))
+
+    @Test
+    fun playerChapters() = capture(PLAYING.copy(chapters = CHAPTERS), keys = listOf(DOWN))
+
+    @Test
+    fun plChapNoImg() = capture(PLAYING.copy(chapters = CHAPTERS.map { it.copy(image = null) }), keys = listOf(DOWN))
+
+    @Test
+    fun plChapSomeImg() = capture(PLAYING.copy(chapters = CHAPTERS.mapIndexed { i, c -> if (i == 11 || i == 12) c.copy(image = null) else c }), keys = listOf(DOWN))
+
+    @Test
+    fun playerSkip() = capture(SKIP.copy(skip = SkipButton(SegmentKind.Intro, 0.4f)))
+
+    @Test
+    fun plSkipRecap() = capture(SKIP.copy(skip = SkipButton(SegmentKind.Recap, 0.4f)))
+
+    @Test
+    fun plSkipPreview() = capture(SKIP.copy(skip = SkipButton(SegmentKind.Preview, 0.4f)))
+
+    @Test
+    fun plSkipCredits() = capture(SKIP.copy(skip = SkipButton(SegmentKind.Credits, 0.4f)))
+
+    @Test
+    fun plSkipAd() = capture(SKIP.copy(skip = SkipButton(SegmentKind.Ad, 0.4f)))
+
+    @Test
+    fun plMore2() = capture(PLAYING.copy(menu = PlayerMenu.Options))
+
+    @Test
+    fun plSpeed() = capture(PLAYING.copy(menu = PlayerMenu.Speed))
+
+    @Test
+    fun plQuality() = capture(PLAYING.copy(menu = PlayerMenu.Quality, sourceBitrate = 7_700_000))
+
+    @Test
+    fun plStats() = capture(
+        PLAYING.copy(
+            controls = false,
+            stats = PlaybackStats(
+                PlayMethod.DirectPlay, 1f, "mkv, 2.97 GB, 7.7 Mbps", "HEVC", "Main, Lv 120, 7.1 Mbps, 23.98 fps", "8 Bit, yuv420p, SDR", "bt709",
+                "EAC3", "6 Ch, 640 Kbps, 48000 Hz",
+            ),
+        ),
+    )
+
+    @Test
+    fun playerDelay() = capture(DELAY.copy(subtitleDelay = 750.milliseconds))
+
+    @Test
+    fun plDelay0() = capture(DELAY)
+
+    @Test
+    fun plDelayNeg() = capture(DELAY.copy(subtitleDelay = (-500).milliseconds))
+
+    @Test
+    fun plEnd2a() = capture(SKIP.copy(upNext = UP_NEXT))
+
+    @Test
+    fun plEndDismiss() = capture(SKIP.copy(upNext = UP_NEXT), keys = listOf(RIGHT))
+
+    @Test
+    fun plEndNoAuto() = capture(SKIP.copy(upNext = UP_NEXT.copy(fill = null)))
+
+    @Test
+    fun plEndNoAutoDismiss() = capture(SKIP.copy(upNext = UP_NEXT.copy(fill = null)), keys = listOf(RIGHT))
+
+    @Test
+    fun endFullA() = capture(SKIP.copy(upNext = UP_NEXT.copy(full = true)))
+
+    @Test
+    fun endFullADismiss() = capture(SKIP.copy(upNext = UP_NEXT.copy(full = true)), keys = listOf(RIGHT))
+
+    @Test
+    fun plStill() = capture(SKIP.copy(stillWatching = StillWatching(UP_NEXT.episode, "Black Sails", PICTURE, 45.seconds)))
+
+    @Test
+    fun plTitleLong() = capture(
+        PLAYING.copy(
+            clock = true,
+            title = PlayerTitle("Hunger Games - La ballade du serpent et de l'oiseau chanteur · Version longue commentée par toute l’équipe du film, avec les scènes coupées", "VI.", 1, 6),
+        ),
+    )
+
+    @Test
+    fun plClock() = capture(PLAYING.copy(clock = true))
+
     @get:Rule
     val test = TestName()
 
-    private fun capture(state: PlayerUiState, focusMoves: Int = 0) {
+    private fun capture(state: PlayerUiState, focusMoves: Int = 0, keys: List<Int> = List(focusMoves) { RIGHT }) {
         registerActivity()
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
-            scenario.onActivity { it.setContent { Board { PlayerScreen(state, object : PlayerActions {}) } } }
+            scenario.onActivity { it.setContent { Board { PlayerScreen(state, object : PlayerActions {}, position = { if (state.episode) PLAYING_POSITION else FILM_POSITION }) } } }
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
-            repeat(focusMoves) {
-                scenario.onActivity { it.window.decorView.dispatchKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_DPAD_RIGHT)) }
-                scenario.onActivity { it.window.decorView.dispatchKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_DPAD_RIGHT)) }
+            keys.forEach { code ->
+                scenario.onActivity { it.window.decorView.dispatchKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, code)) }
+                scenario.onActivity { it.window.decorView.dispatchKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, code)) }
                 shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(300))
             }
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
@@ -102,12 +207,40 @@ open class PlayerBoardsScreenshotTest {
     }
 
     companion object {
+        val PLAYING_POSITION = 17.minutes + 20.seconds
+        val FILM_POSITION = 16.minutes + 47.seconds
+        const val RIGHT = android.view.KeyEvent.KEYCODE_DPAD_RIGHT
+        const val UP = android.view.KeyEvent.KEYCODE_DPAD_UP
+        const val DOWN = android.view.KeyEvent.KEYCODE_DPAD_DOWN
+
+        /** Board times: 55:45 drawn over 1728 px from 96 px. */
+        private fun at(px: Int) = (55.minutes + 45.seconds) * ((px - 96) / 1728.0)
+
+        /** The chapter marks of PlControls; the names of PlayerChapters for chapters 11 to 18. */
+        val CHAPTERS = (listOf(96) + listOf(104, 139, 186, 201, 270, 348, 418, 467, 522, 624, 677, 765, 812, 914, 1030, 1135, 1217, 1341, 1361, 1432, 1542, 1644, 1682, 1715, 1752, 1774))
+            .mapIndexed { i, px ->
+                val names = listOf(
+                    "Pastor Lambrick goes to see Miranda", "Anne talks to Eleanor about Max", "Eleanor comes to John with a proposal",
+                    "Miranda talks with Pastor Lambrick", "Flint comes up with a new plan", "Scott takes matters into his own hands",
+                    "The tables turn when the slaves become free", "Hamund confronts Rackham about the pearls",
+                )
+                ChapterOption(names.getOrNull(i - 10) ?: "Chapter ${i + 1}", at(px), PICTURE)
+            }
+
+        /** Intro and credits as PlControls draws them. */
+        val SEGMENTS = listOf(MediaSegment(SegmentKind.Intro, at(140), at(191)), MediaSegment(SegmentKind.Credits, at(1773), at(1824)))
+
+        val ALL_SEGMENTS = listOf(
+            MediaSegment(SegmentKind.Recap, at(96), at(140)),
+            MediaSegment(SegmentKind.Ad, at(1030), at(1135)),
+            MediaSegment(SegmentKind.Preview, at(1715), at(1773)),
+        ) + SEGMENTS
+
         val PLAYING = PlayerUiState(
             title = PlayerTitle("Black Sails", "VI.", 1, 6),
             loading = false,
             playing = true,
             controls = true,
-            position = 17.minutes + 20.seconds,
             duration = 55.minutes + 45.seconds,
             audio = listOf(TrackOption(1, "English", null, "Dolby Digital+ 5.1")),
             audioIndex = 1,
@@ -115,12 +248,23 @@ open class PlayerBoardsScreenshotTest {
             episode = true,
             previous = neighbour("e5"),
             next = neighbour("e7"),
+            segments = SEGMENTS,
+            chapters = CHAPTERS,
         )
+
+        /** ScrubB: pictures every 10 s, the playing position at 17:20. */
+        val SCRUB = PLAYING.copy(trickplay = Trickplay(320, 180, 10, 10, 335, 10.seconds, listOf(PICTURE, PICTURE, PICTURE, PICTURE)))
+
+        /** Nothing on screen but the button or the card. */
+        val SKIP = PLAYING.copy(controls = false)
+
+        val DELAY = PLAYING.copy(menu = PlayerMenu.SubtitleDelay, delayAvailable = true)
+
+        val UP_NEXT = UpNext(neighbour("e7").copy(name = "VII."), "Black Sails", PICTURE, full = false, fill = 0.4f)
 
         val FILM = PLAYING.copy(
             title = PlayerTitle("Matrix", year = 1999),
             playing = false,
-            position = 16.minutes + 47.seconds,
             duration = 2.hours + 16.minutes + 18.seconds,
             episode = false,
             previous = null,

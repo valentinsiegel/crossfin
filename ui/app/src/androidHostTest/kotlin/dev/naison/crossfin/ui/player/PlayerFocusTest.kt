@@ -58,7 +58,41 @@ class PlayerFocusTest {
             clicks += "next"
         }
 
+        override fun scrub(forward: Boolean, repeat: Boolean) {
+            clicks += "scrub ${if (forward) "+" else "-"}${if (repeat) " held" else ""}"
+        }
+
+        override fun scrubReleased() {
+            clicks += "released"
+        }
+
+        override fun chooseChapter(start: kotlin.time.Duration) {
+            clicks += "chapter $start"
+        }
+
+        override fun skip() {
+            clicks += "skip"
+        }
+
+        override fun playNow() {
+            clicks += "playNow"
+        }
+
+        override fun dismissUpNext() {
+            clicks += "dismiss"
+        }
+
+        override fun chooseSpeed(speed: Float) {
+            clicks += "speed $speed"
+        }
+
+        override fun setSubtitleDelay(delay: kotlin.time.Duration) {
+            clicks += "delay $delay"
+            state = state.copy(subtitleDelay = delay)
+        }
+
         override fun openMenu(menu: PlayerMenu) {
+            if (menu == PlayerMenu.Options) clicks += "options"
             state = state.copy(menu = menu)
         }
 
@@ -70,10 +104,6 @@ class PlayerFocusTest {
         override fun chooseSubtitle(index: Int?) {
             clicks += "subtitle $index"
             state = state.copy(controls = false, menu = null)
-        }
-
-        override fun options() {
-            clicks += "options"
         }
     }
 
@@ -140,6 +170,74 @@ class PlayerFocusTest {
         assertEquals(listOf("controls", "subtitle 3"), clicks)
     }
 
+    @Test(timeout = TEST_TIMEOUT)
+    fun upFromTheButtonsGoesToTheBarWhereLeftAndRightScrub() = player {
+        show(KeyEvent.KEYCODE_DPAD_UP)
+        press(KeyEvent.KEYCODE_DPAD_UP)
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        hold(KeyEvent.KEYCODE_DPAD_LEFT, repeats = 2)
+        assertEquals(listOf("controls", "scrub +", "released", "scrub -", "scrub - held", "scrub - held", "released"), clicks)
+    }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun aHeldArrowWithNothingOnScreenOnlyOpensTheControls() = player {
+        hold(KeyEvent.KEYCODE_DPAD_RIGHT, repeats = 3)
+        draw()
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        assertEquals(listOf("controls", "playPause"), clicks)
+    }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun downFromTheButtonsGoesToThePlayingChapterAndOkJumps() = player(PLAYING.copy(controls = false, chapters = PlayerBoardsScreenshotTest.CHAPTERS)) {
+        show(KeyEvent.KEYCODE_DPAD_UP)
+        show(KeyEvent.KEYCODE_DPAD_DOWN)
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        assertEquals("controls", clicks.first())
+        assertEquals("chapter ${PlayerBoardsScreenshotTest.CHAPTERS[11].start}", clicks.last())
+    }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun okOnTheSkipButtonSkipsAndAnArrowOpensTheControls() = player(PLAYING.copy(controls = false, skip = SkipButton(dev.naison.crossfin.core.SegmentKind.Intro, 0f))) {
+        draw()
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        show(KeyEvent.KEYCODE_DPAD_UP)
+        assertEquals(listOf("skip", "controls"), clicks)
+    }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun leftAndRightMoveBetweenPlayNowAndDismiss() = player(PLAYING.copy(controls = false, upNext = PlayerBoardsScreenshotTest.UP_NEXT)) {
+        draw()
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        press(KeyEvent.KEYCODE_DPAD_LEFT)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        show(KeyEvent.KEYCODE_DPAD_UP)
+        assertEquals(listOf("dismiss", "playNow", "controls"), clicks)
+    }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun theGearOpensItsMenuWhoseSpeedLineOpensTheSpeeds() = player(PLAYING.copy(controls = true)) {
+        draw()
+        press(KeyEvent.KEYCODE_DPAD_RIGHT, times = 5)
+        show(KeyEvent.KEYCODE_DPAD_CENTER)
+        show(KeyEvent.KEYCODE_DPAD_CENTER)
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        assertEquals(listOf("options", "speed 1.25"), clicks)
+    }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun theDelaySliderMovesBy250MillisecondsAndResetGoesBackToZero() = player(PLAYING.copy(controls = true, menu = PlayerMenu.SubtitleDelay)) {
+        draw()
+        press(KeyEvent.KEYCODE_DPAD_RIGHT, times = 3)
+        press(KeyEvent.KEYCODE_DPAD_LEFT)
+        draw()
+        press(KeyEvent.KEYCODE_DPAD_UP)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        assertEquals(listOf("delay 250ms", "delay 500ms", "delay 750ms", "delay 500ms", "delay 0s"), clicks)
+    }
+
     /** A key that changes what is on screen: Robolectric lays it out when something draws. */
     private fun Remote.show(code: Int) {
         press(code)
@@ -149,7 +247,7 @@ class PlayerFocusTest {
     private fun player(state: PlayerUiState = PLAYING.copy(controls = false), test: Remote.() -> Unit) {
         actions.state = state
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
-            scenario.onActivity { it.setContent { Board { PlayerScreen(actions.state, actions) } } }
+            scenario.onActivity { it.setContent { Board { PlayerScreen(actions.state, actions, position = { PlayerBoardsScreenshotTest.PLAYING_POSITION }) } } }
             idle()
             Remote(scenario).test()
         }
