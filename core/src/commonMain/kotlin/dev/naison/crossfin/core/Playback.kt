@@ -117,7 +117,20 @@ data class PlaybackPlan(
     val source: SourceFacts,
     /** The tracks the server itself would start this item with for this user; null when it could not be read. */
     val serverChoice: TrackChoice? = null,
+    val method: PlayMethod = if (isTranscoded) PlayMethod.Transcode else PlayMethod.DirectPlay,
 )
+
+/** How the server sends the item, as the playback reports and the statistics panel name it. */
+enum class PlayMethod {
+    /** The file itself. */
+    DirectPlay,
+
+    /** Remux: the server only changes the container, streams are copied. [PlaybackPlan.isTranscoded] is true. */
+    DirectStream,
+
+    /** The server re-encodes video or audio (or both). */
+    Transcode,
+}
 
 /**
  * The server's pick (MediaSourceManager.SetDefaultAudioAndSubtitleStreamIndices, 12.4): the track last chosen for
@@ -254,4 +267,12 @@ interface PlaybackRepository {
     suspend fun reportProgress(plan: PlaybackPlan, position: Duration, paused: Boolean): Outcome<Unit>
 
     suspend fun reportStop(plan: PlaybackPlan, position: Duration): Outcome<Unit>
+
+    /**
+     * [failed]: playback stopped on an error (player or stream error, not the user's Stop or Back). The server
+     * then saves nothing from this report: the position stays the one of the last [reportProgress], and the item
+     * is never marked played (SessionManager.OnPlaybackStopped, 12.4). False is [reportStop] above.
+     */
+    suspend fun reportStop(plan: PlaybackPlan, position: Duration, failed: Boolean): Outcome<Unit> =
+        reportStop(plan, position)
 }

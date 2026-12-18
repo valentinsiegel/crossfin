@@ -9,6 +9,7 @@ import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ItemFields
 import dev.naison.crossfin.core.picture
 import dev.naison.crossfin.core.Neighbours
+import dev.naison.crossfin.core.PlayMethod
 import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.SortOrder
 import org.jellyfin.sdk.model.serializer.toUUID
@@ -111,7 +112,7 @@ class ServerTest {
         println("film: media facts ${film.media != null}, hdr ${film.media?.hdr}, directors ${film.directors.size}, cast ${film.cast.size}")
 
         val plan = data.playback.prepare(film.id, Duration.ZERO, null, null, shieldLikeCapabilities).ok("prepare")
-        println("playback: transcoded ${plan.isTranscoded}, container ${plan.container}, audio ${plan.audioTracks.size}, subtitles ${plan.subtitleTracks.groupingBy { it.delivery }.eachCount()}")
+        println("playback: method ${plan.method}, transcoded ${plan.isTranscoded}, container ${plan.container}, audio ${plan.audioTracks.size}, subtitles ${plan.subtitleTracks.groupingBy { it.delivery }.eachCount()}")
 
         val image = film.primaryImage ?: film.backdropImage
         assumeTrue("first film has no image", image != null)
@@ -291,6 +292,7 @@ class ServerTest {
         val videoBitrate = query["videobitrate"]?.toInt()
         println("limited to $limit: transcoded ${limited.isTranscoded}, video bitrate $videoBitrate, audio bitrate ${query["audiobitrate"]}")
         assertTrue(limited.isTranscoded)
+        assertEquals(PlayMethod.Transcode, limited.method)
         assertTrue(videoBitrate != null && videoBitrate <= limit)
     }
 

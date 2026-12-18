@@ -3,6 +3,7 @@ package dev.naison.crossfin.data.jellyfin
 import dev.naison.crossfin.core.AudioTrack
 import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.Outcome
+import dev.naison.crossfin.core.PlayMethod
 import dev.naison.crossfin.core.PlaybackPlan
 import dev.naison.crossfin.core.Item
 import dev.naison.crossfin.core.ItemKind
@@ -28,7 +29,7 @@ import org.jellyfin.sdk.model.api.ItemFields
 import org.jellyfin.sdk.model.api.MediaSourceInfo
 import org.jellyfin.sdk.model.api.MediaStream
 import org.jellyfin.sdk.model.api.MediaStreamType
-import org.jellyfin.sdk.model.api.PlayMethod
+import org.jellyfin.sdk.model.api.PlayMethod as SdkPlayMethod
 import org.jellyfin.sdk.model.api.PlaybackErrorCode
 import org.jellyfin.sdk.model.api.PlaybackInfoDto
 import org.jellyfin.sdk.model.api.PlaybackOrder
@@ -168,6 +169,7 @@ internal class JellyfinPlayback(private val connection: Connection) : PlaybackRe
                         subtitleIndex = subtitleIndex,
                         source = source.toSourceFacts(),
                         serverChoice = sources.await()?.firstOrNull { it.id == source.id }?.toTrackChoice(),
+                        method = source.playMethod(),
                     ),
                 )
             }
@@ -218,20 +220,26 @@ internal class JellyfinPlayback(private val connection: Connection) : PlaybackRe
         Unit
     }
 
-    override suspend fun reportStop(plan: PlaybackPlan, position: Duration) = connection.withUser {
+    override suspend fun reportStop(plan: PlaybackPlan, position: Duration) = reportStop(plan, position, failed = false)
+
+    override suspend fun reportStop(plan: PlaybackPlan, position: Duration, failed: Boolean) = connection.withUser {
         api.sessionApi.reportPlaybackStopped(
             PlaybackStopInfo(
                 itemId = plan.itemId.toUUID(),
                 mediaSourceId = plan.mediaSourceId,
                 positionTicks = position.toTicks(),
                 playSessionId = plan.playSessionId,
-                failed = false,
+                failed = failed,
             ),
         )
         Unit
     }
 
-    private val PlaybackPlan.playMethod get() = if (isTranscoded) PlayMethod.TRANSCODE else PlayMethod.DIRECT_PLAY
+    private val PlaybackPlan.playMethod get() = when (method) {
+        PlayMethod.DirectPlay -> SdkPlayMethod.DIRECT_PLAY
+        PlayMethod.DirectStream -> SdkPlayMethod.DIRECT_STREAM
+        PlayMethod.Transcode -> SdkPlayMethod.TRANSCODE
+    }
 }
 
 internal fun MediaStream.toAudioTrack() = AudioTrack(
@@ -247,6 +255,16 @@ internal fun MediaStream.toAudioTrack() = AudioTrack(
     bitrate = bitRate,
     sampleRate = sampleRate,
 )
+
+/**
+ * As jellyfin-androidtv's PlaybackManager: SupportsDirectStream is only true when the server's own pick was direct
+ * play or a remux, and then the transcoding URL copies the streams (MediaInfoHelper, 12.4).
+ */
+internal fun MediaSourceInfo.playMethod(): PlayMethod = when {
+    supportsDirectPlay -> PlayMethod.DirectPlay
+    supportsDirectStream -> PlayMethod.DirectStream
+    else -> PlayMethod.Transcode
+}
 
 /** Jellyfin's -1 is "no subtitles". */
 internal fun MediaSourceInfo.toTrackChoice() =

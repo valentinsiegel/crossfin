@@ -9,6 +9,7 @@ import dev.naison.crossfin.core.MediaSegment
 import dev.naison.crossfin.core.SegmentKind
 import dev.naison.crossfin.core.TrickplayPicture
 import dev.naison.crossfin.core.TrackChoice
+import dev.naison.crossfin.core.PlayMethod
 import dev.naison.crossfin.core.VideoDecoder
 import dev.naison.crossfin.core.picture
 import org.jellyfin.sdk.model.DateTime
@@ -242,6 +243,9 @@ class MappingTest {
         )
         assertEquals(TrackChoice(1, null), source.toTrackChoice())
         assertEquals(TrackChoice(1, 3), source.copy(defaultSubtitleStreamIndex = 3).toTrackChoice())
+        assertEquals(PlayMethod.DirectPlay, source.playMethod())
+        assertEquals(PlayMethod.DirectStream, source.copy(supportsDirectPlay = false).playMethod())
+        assertEquals(PlayMethod.Transcode, source.copy(supportsDirectPlay = false, supportsDirectStream = false).playMethod())
     }
 
     @Test
