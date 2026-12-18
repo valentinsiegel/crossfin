@@ -13,7 +13,9 @@ import dev.naison.crossfin.ui.FakeImages
 import dev.naison.crossfin.ui.SERVER
 import dev.naison.crossfin.ui.Screen
 import dev.naison.crossfin.ui.design.EpisodeAction
+import dev.naison.crossfin.ui.detail.WatchToast
 import dev.naison.crossfin.ui.idle
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -26,31 +28,38 @@ import kotlin.time.Duration.Companion.minutes
 
 @RunWith(RobolectricTestRunner::class)
 class ShowViewModelTest {
+    /** Season n: episode 1 watched, 2 in progress, 3 and 4 not watched. */
+    private fun season(n: Int) = listOf(ep(n, 1, played = true), ep(n, 2, position = 9.minutes), ep(n, 3), ep(n, 4))
+
+    /** Answers waiting for the test, by season id; a season without one answers at once. */
+    private val waiting = mutableMapOf<String, CompletableDeferred<Outcome<List<Episode>>>>()
+
     private val details = FakeDetailsRepository().apply {
-        episodesAnswer = { season ->
-            val n = season.removePrefix("s").toInt()
-            Outcome.Success(
-                listOf(ep(n, 1, played = true), ep(n, 2, position = 9.minutes), ep(n, 3), ep(n, 4)),
-            )
-        }
+        episodesAnswer = { id -> waiting.remove(id)?.await() ?: Outcome.Success(season(id.removePrefix("s").toInt())) }
     }
     private val accounts = FakeAccounts().apply { currentAccount.value = ACCOUNT }
     private val opened = mutableListOf<Screen>()
     private var replaced: List<Screen>? = null
 
-    private fun vm(openOn: Episode? = null) = ViewModelProvider.create(
+    private fun vm(episodeId: String? = null, seasonId: String? = null) = ViewModelProvider.create(
         ViewModelStore(),
         viewModelFactory {
-            initializer { ShowViewModel(details, accounts, FakeImages, "show", openOn, { opened += it }, { replaced = it }, { opened += Screen.Home }) }
+            initializer {
+                ShowViewModel(details, accounts, FakeImages, "show", episodeId, seasonId, { opened += it }, { replaced = it }, { opened += Screen.Home })
+            }
         },
     )[ShowViewModel::class]
 
-    private fun loaded(start: Episode?, openOn: Episode? = null): ShowViewModel {
-        val vm = vm(openOn)
-        details.showAnswer.complete(Outcome.Success(testShow(start)))
+    private fun loaded(start: Episode?, seasons: Int = 2): ShowViewModel {
+        val vm = vm()
+        details.showAnswer.complete(Outcome.Success(testShow(start, seasons)))
         idle()
         return vm
     }
+
+    private fun wait(seasonId: String) = CompletableDeferred<Outcome<List<Episode>>>().also { waiting[seasonId] = it }
+
+    private val ShowViewModel.ids get() = state.value.episodes?.map { it.id }
 
     @Test
     fun loadingUntilTheShowAnswers() {
@@ -60,6 +69,19 @@ class ShowViewModelTest {
         details.showAnswer.complete(Outcome.Success(testShow(ep(2, 3))))
         idle()
         assertEquals("New Girl", vm.state.value.show?.name)
+    }
+
+    @Test
+    fun theHeaderShowsBeforeTheEpisodes() {
+        val episodes = wait("s2")
+        val vm = vm()
+        details.showAnswer.complete(Outcome.Success(testShow(ep(2, 3))))
+        idle()
+        assertEquals("s2e3", vm.state.value.current?.id)
+        assertNull(vm.state.value.episodes)
+        episodes.complete(Outcome.Success(season(2)))
+        idle()
+        assertEquals(4, vm.state.value.episodes?.size)
     }
 
     @Test
@@ -86,7 +108,7 @@ class ShowViewModelTest {
 
     @Test
     fun anEpisodeGivenToTheScreenWinsAndItsSeasonLoadsAtOnce() {
-        val vm = vm(openOn = ep(1, 4))
+        val vm = vm(episodeId = "s1e4", seasonId = "s1")
         idle()
         // The episodes are asked with the show, not after it.
         assertEquals(listOf("episodes s1", "show show"), details.calls.sorted())
@@ -98,22 +120,30 @@ class ShowViewModelTest {
     }
 
     @Test
-    fun noEpisodeAtAll() {
-        val state = loaded(null, null).state.value
+    fun noStartEpisodeGoesToTheFirstCardOfTheFirstSeason() {
+        val state = loaded(null).state.value
         assertNull(state.current)
         assertEquals(0, state.season)
+        assertEquals("s1e1", state.rowFocus)
+    }
+
+    @Test
+    fun noSeasonAtAllShowsNoEpisode() {
+        val state = loaded(null, seasons = 0).state.value
+        assertEquals(emptyList<EpisodeEntry>(), state.episodes)
+        assertNull(state.rowFocus)
+        assertEquals(listOf("show show"), details.calls)
     }
 
     @Test
     fun theHeaderFollowsTheFocusAndStaysWhenASeasonOpens() {
         val vm = loaded(ep(2, 3))
-        val shark = vm.state.value.episodes!![3]
-        vm.focusEpisode(shark)
+        vm.focusEpisode(vm.state.value.episodes!![3])
         assertEquals("s2e4", vm.state.value.current?.id)
         vm.openSeason(0)
         idle()
         assertEquals("s2e4", vm.state.value.current?.id)
-        assertEquals("s1e1", vm.state.value.episodes!!.first().id)
+        assertEquals("s1e1", vm.ids?.first())
     }
 
     @Test
@@ -128,6 +158,49 @@ class ShowViewModelTest {
         vm.openSeason(0)
         idle()
         assertEquals(listOf("show show", "episodes s2", "episodes s1"), details.calls)
+    }
+
+    @Test
+    fun aSeasonThatFailsKeepsTheScreenAndTheSeasonBefore() {
+        val vm = loaded(ep(2, 3))
+        val failing = wait("s1")
+        vm.openSeason(0)
+        idle()
+        assertEquals(0, vm.state.value.season)
+        assertNull(vm.state.value.episodes)
+        failing.complete(Outcome.Failure(DataError.Unreachable))
+        idle()
+        assertFalse(vm.state.value.unreachable)
+        assertEquals(1, vm.state.value.season)
+        assertEquals("s2e1", vm.ids?.first())
+    }
+
+    @Test
+    fun aLateAnswerForASeasonLeftIsIgnored() {
+        val vm = loaded(ep(2, 3))
+        val late = wait("s1")
+        vm.openSeason(0)
+        vm.openSeason(1) // back to the season already loaded, while season 1 loads
+        late.complete(Outcome.Failure(DataError.Unreachable))
+        idle()
+        assertEquals(1, vm.state.value.season)
+        assertEquals("s2e1", vm.ids?.first())
+        // A late success is kept for later but not shown.
+        val second = wait("s1")
+        vm.openSeason(0)
+        vm.openSeason(1)
+        second.complete(Outcome.Success(season(1)))
+        idle()
+        assertEquals("s2e1", vm.ids?.first())
+    }
+
+    @Test
+    fun theOpeningSeasonThatFailsKeepsTheScreen() {
+        details.episodesAnswer = { Outcome.Failure(DataError.Unreachable) }
+        val vm = loaded(ep(1, 2))
+        assertFalse(vm.state.value.unreachable)
+        assertEquals(emptyList<EpisodeEntry>(), vm.state.value.episodes)
+        assertEquals("s1e2", vm.state.value.current?.id)
     }
 
     @Test
@@ -161,8 +234,7 @@ class ShowViewModelTest {
     @Test
     fun markAsWatchedShowsAtOnce() {
         val vm = loaded(ep(2, 3))
-        val episode = vm.state.value.current!!
-        vm.apply(episode, EpisodeAction.MarkWatched)
+        vm.apply(vm.state.value.current!!, EpisodeAction.MarkWatched)
         idle()
         assertTrue(vm.state.value.episodes!![2].played)
         assertTrue(vm.state.value.current!!.played)
@@ -174,16 +246,20 @@ class ShowViewModelTest {
     }
 
     @Test
-    fun markAsUnwatchedFailsGoesBackWithAToast() {
+    fun aRefusedMarkGoesBackWithItsPositionAndAToast() {
         val vm = loaded(ep(2, 3))
-        val watched = vm.state.value.episodes!![0]
-        vm.apply(watched, EpisodeAction.MarkUnwatched)
+        val inProgress = vm.state.value.episodes!![1]
+        vm.apply(inProgress, EpisodeAction.MarkWatched)
         idle()
-        assertFalse(vm.state.value.episodes!![0].played)
+        assertTrue(vm.state.value.episodes!![1].played)
+        // The user moves on meanwhile: that change stays.
+        vm.focusEpisode(vm.state.value.episodes!![3])
         details.watchedAnswer.complete(Outcome.Failure(DataError.Unreachable))
         idle()
-        assertTrue(vm.state.value.episodes!![0].played)
-        assertEquals(ShowToast.CantMarkUnwatched, vm.state.value.toast)
+        assertFalse(vm.state.value.episodes!![1].played)
+        assertEquals(9.minutes, vm.state.value.episodes!![1].position)
+        assertEquals("s2e4", vm.state.value.current?.id)
+        assertEquals(WatchToast.CantMarkWatched, vm.state.value.toast)
         vm.toastShown()
         assertNull(vm.state.value.toast)
     }
@@ -194,18 +270,11 @@ class ShowViewModelTest {
         details.showAnswer.complete(Outcome.Failure(DataError.Unreachable))
         idle()
         assertTrue(vm.state.value.unreachable)
-        details.showAnswer = kotlinx.coroutines.CompletableDeferred(Outcome.Success(testShow(ep(1, 2))))
+        details.showAnswer = CompletableDeferred(Outcome.Success(testShow(ep(1, 2))))
         vm.retry()
         idle()
         assertFalse(vm.state.value.unreachable)
         assertEquals("s1e2", vm.state.value.current?.id)
-    }
-
-    @Test
-    fun seasonThatFailsShowsTheError() {
-        details.episodesAnswer = { Outcome.Failure(DataError.Unreachable) }
-        val vm = loaded(ep(1, 2))
-        assertTrue(vm.state.value.unreachable)
     }
 
     @Test
@@ -217,13 +286,20 @@ class ShowViewModelTest {
     }
 
     @Test
-    fun comingBackAsksAgainWithoutTheLoadingState() {
+    fun backFromAnotherScreenAsksNothing() {
         val vm = loaded(ep(2, 3))
+        vm.openPerson(vm.state.value.cast.first())
         vm.onShown()
         idle()
-        assertEquals(2, details.calls.size)
-        vm.onHidden()
-        details.showAnswer = kotlinx.coroutines.CompletableDeferred()
+        assertEquals(listOf("show show", "episodes s2"), details.calls)
+        assertEquals(listOf(Screen.Person("a1")), opened)
+    }
+
+    @Test
+    fun backFromThePlayerAsksAgainWithoutTheLoadingState() {
+        val vm = loaded(ep(2, 3))
+        vm.play(vm.state.value.current!!)
+        details.showAnswer = CompletableDeferred()
         details.episodesAnswer = { Outcome.Success(listOf(ep(2, 1, played = true), ep(2, 2, played = true), ep(2, 3, position = 5.minutes))) }
         vm.onShown()
         idle()
@@ -233,6 +309,26 @@ class ShowViewModelTest {
         assertEquals(5.minutes, vm.state.value.current?.position)
         // Both at once.
         assertEquals(listOf("episodes s2", "show show"), details.calls.drop(2).sorted())
+        vm.onShown()
+        idle()
+        assertEquals(4, details.calls.size)
+    }
+
+    @Test
+    fun theReloadAfterThePlayerDoesNotReplaceASeasonOpenedMeanwhile() {
+        val vm = loaded(ep(2, 3))
+        vm.openSeason(0)
+        idle()
+        vm.openSeason(1)
+        vm.play(vm.state.value.current!!)
+        val reload = wait("s2")
+        vm.onShown()
+        idle()
+        vm.openSeason(0) // already loaded
+        reload.complete(Outcome.Success(season(2)))
+        idle()
+        assertEquals(0, vm.state.value.season)
+        assertEquals("s1e1", vm.ids?.first())
     }
 
     @Test

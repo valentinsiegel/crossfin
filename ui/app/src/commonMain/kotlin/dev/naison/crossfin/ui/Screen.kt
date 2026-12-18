@@ -37,10 +37,10 @@ sealed interface Screen {
     data object Settings : Screen
 
     /**
-     * Show detail, on [episode] when given (after playback, board HandPlayer), else on the show's
-     * start episode (board NavBack).
+     * Show detail, on the episode [episodeId] of season [seasonId] when given (after playback, board
+     * HandPlayer), else on the show's start episode (board NavBack).
      */
-    data class Show(val showId: String, val episode: dev.naison.crossfin.core.Episode? = null) : Screen
+    data class Show(val showId: String, val episodeId: String? = null, val seasonId: String? = null) : Screen
 
     /** Film detail. */
     data class Film(val filmId: String) : Screen

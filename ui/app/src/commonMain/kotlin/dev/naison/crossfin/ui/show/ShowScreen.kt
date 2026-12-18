@@ -1,5 +1,7 @@
 package dev.naison.crossfin.ui.show
 
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,21 +17,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -41,6 +42,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -54,23 +56,24 @@ import dev.naison.crossfin.ui.design.EpisodeActionsWindow
 import dev.naison.crossfin.ui.design.EpisodeCard
 import dev.naison.crossfin.ui.design.EpisodeCardPlaceholder
 import dev.naison.crossfin.ui.design.EpisodeState
+import dev.naison.crossfin.ui.design.FocusRow
+import dev.naison.crossfin.ui.design.FocusRows
 import dev.naison.crossfin.ui.design.PersonCard
 import dev.naison.crossfin.ui.design.PersonCardPlaceholder
 import dev.naison.crossfin.ui.design.Pill
 import dev.naison.crossfin.ui.design.Placeholder
-import dev.naison.crossfin.ui.design.RowStack
 import dev.naison.crossfin.ui.design.SHOW_HEADER_TOP
 import dev.naison.crossfin.ui.design.ServerError
 import dev.naison.crossfin.ui.design.ShowTitle
 import dev.naison.crossfin.ui.design.TimeFormat
 import dev.naison.crossfin.ui.design.TitledRow
-import dev.naison.crossfin.ui.design.ToastData
-import dev.naison.crossfin.ui.design.ToastHost
-import dev.naison.crossfin.ui.design.ToastState
 import dev.naison.crossfin.ui.design.TopBar
 import dev.naison.crossfin.ui.design.Type
 import dev.naison.crossfin.ui.design.bp
 import dev.naison.crossfin.ui.design.positionText
+import dev.naison.crossfin.ui.design.roundedMinutes
+import dev.naison.crossfin.ui.detail.PersonEntry
+import dev.naison.crossfin.ui.detail.WatchToastHost
 import dev.naison.crossfin.ui.focusMemory
 import dev.naison.crossfin.ui.rememberFocusMemory
 import dev.naison.crossfin.ui.resources.Res
@@ -81,12 +84,8 @@ import dev.naison.crossfin.ui.resources.detail_time_left
 import dev.naison.crossfin.ui.resources.loading
 import dev.naison.crossfin.ui.resources.runtime_minutes
 import dev.naison.crossfin.ui.resources.season_episode
-import dev.naison.crossfin.ui.resources.toast_cant_mark_unwatched
-import dev.naison.crossfin.ui.resources.toast_cant_mark_watched
-import dev.naison.crossfin.ui.resources.toast_server_no_answer
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import kotlin.math.ceil
 
 /**
  * Show detail (boards Detail, SdEpisode, SdSeason, SdPillFocus, SdPillOpen, SdSeasonsMany,
@@ -97,15 +96,6 @@ import kotlin.math.ceil
 @Composable
 fun ShowScreen(state: ShowUiState, actions: ShowActions, focus: FocusMemory = rememberFocusMemory("")) {
     NavigationBackHandler(rememberNavigationEventState(NavigationEventInfo.None), isBackEnabled = state.holding != null, onBackCompleted = actions::closeWindow)
-    val toasts = remember { ToastState() }
-    val watchedTitle = stringResource(Res.string.toast_cant_mark_watched)
-    val unwatchedTitle = stringResource(Res.string.toast_cant_mark_unwatched)
-    val toastText = stringResource(Res.string.toast_server_no_answer)
-    LaunchedEffect(state.toast) {
-        val toast = state.toast ?: return@LaunchedEffect
-        toasts.show(ToastData(if (toast == ShowToast.CantMarkWatched) watchedTitle else unwatchedTitle, toastText))
-        actions.toastShown()
-    }
     Box(Modifier.fillMaxSize()) {
         val show = state.show
         when {
@@ -129,25 +119,25 @@ fun ShowScreen(state: ShowUiState, actions: ShowActions, focus: FocusMemory = re
                 resumeAt = positionText(holding.position),
             )
         }
-        ToastHost(toasts)
+        WatchToastHost(state.toast, actions::toastShown)
     }
 }
 
 @Composable
 private fun Loaded(show: ShowFacts, state: ShowUiState, actions: ShowActions, focus: FocusMemory) {
-    // The focus is in the rows under the episodes (Cast, guests): [lowerRow] is the one with it.
-    var lower by remember { mutableStateOf(false) }
-    var lowerRow by remember { mutableIntStateOf(0) }
+    // The row under the episodes (Cast, guests) that has the focus, if any.
+    var lowerRow by remember { mutableStateOf<Int?>(null) }
+    val lower = lowerRow != null
     val pills = state.seasons.size > 1
     val cardsTop = when {
         pills -> if (lower) 216 else 644
         else -> if (lower) 134 else 572
     }
-    val rowsTop = cardsTop + if (lower) 284 else 262
     val selectedPill = state.seasons.getOrNull(state.season)?.takeIf { pills }?.let { focus.requester(seasonKey(it.id)) }
     val episodesRow = remember { FocusRequester() }
     val list = rememberLazyListState()
-    val lowerRows = lowerRows(state, actions, focus)
+    val rows = lowerRows(state, !lower, actions, focus)
+    val firstLower = rows.firstOrNull()?.let { focus.requester("row:${it.key}") }
     Box(Modifier.fillMaxSize()) {
         if (!lower) {
             DetailBackdrop(show.backdrop)
@@ -155,52 +145,38 @@ private fun Loaded(show: ShowFacts, state: ShowUiState, actions: ShowActions, fo
         }
         if (pills) {
             // Focus properties go on each element: a group's own do not apply to its children.
-            val down = Modifier.focusProperties { state.rowFocus?.let { down = focus.requester(episodeKey(it)) } }
+            val rowFocus = state.rowFocus
+            val down = remember(rowFocus) { Modifier.focusProperties { if (rowFocus != null) down = focus.requester(episodeKey(rowFocus)) } }
             PillStrip(Modifier.offset(y = (if (lower) 134 else 568).bp)) {
                 state.seasons.forEachIndexed { i, season ->
                     Pill(season.name, i == state.season, { actions.openSeason(i) }, down.focusMemory(focus, seasonKey(season.id)))
                 }
             }
         }
-        Episodes(
-            state,
-            list,
-            actions,
-            focus,
-            Modifier.offset(y = cardsTop.bp).focusRequester(episodesRow),
+        val moves = remember(selectedPill, firstLower) {
             Modifier.focusProperties {
                 if (selectedPill != null) up = selectedPill
-                if (lowerRows.isNotEmpty()) down = lowerRows.first().requester
-            },
-        )
-        if (lowerRows.isNotEmpty()) {
-            Box(
-                Modifier.fillMaxSize().padding(top = (rowsTop - CLIP_ROOM).bp).clipToBounds().onFocusChanged { lower = it.hasFocus },
-            ) {
-                RowStack(if (lower) lowerRow else 0, 36.bp, Modifier.padding(top = CLIP_ROOM.bp)) {
-                    lowerRows.forEachIndexed { i, row ->
-                        val above = if (i == 0) episodesRow else lowerRows[i - 1].requester
-                        val below = lowerRows.getOrNull(i + 1)?.requester
-                        Box(Modifier.focusRequester(row.requester).onFocusChanged { if (it.hasFocus) lowerRow = i }) {
-                            row.content(
-                                !lower,
-                                Modifier.focusProperties {
-                                    up = above
-                                    if (below != null) down = below
-                                },
-                            )
-                        }
-                    }
-                }
+                if (firstLower != null) down = firstLower
             }
         }
-        TopBar(TimeFormat.System, onBack = actions::back)
+        Episodes(state.episodes, state.holding?.id, list, actions, focus, Modifier.offset(y = cardsTop.bp).focusRequester(episodesRow), moves)
+        if (rows.isNotEmpty()) {
+            FocusRows(rows, cardsTop + if (lower) 284 else 262, lowerRow ?: 0, episodesRow) { lowerRow = it }
+        }
+        TopBar(TimeFormat.System, Modifier.focusMemory(focus, BACK), onBack = actions::back)
         if (lower) BarTitle(show.name)
     }
     // Opening: the episode to open on, its row starting one card before it. Coming back: the element
     // that had the focus. After OK on a season: its row moves, the focus stays on the pill.
     val shownStart = rememberSaveable { mutableStateOf("") }
     val episodes = state.episodes
+    // When the card to open on is not there: the first card, else the open season, else Back.
+    val openingFocus: suspend () -> Unit = {
+        val ok = state.rowFocus?.let { focus.focus(episodeKey(it)) } == true ||
+            episodes?.firstOrNull()?.let { focus.focus(episodeKey(it.id)) } == true ||
+            (pills && state.seasons.getOrNull(state.season)?.let { focus.focus(seasonKey(it.id)) } == true)
+        if (!ok) focus.focus(BACK)
+    }
     LaunchedEffect(state.season, state.rowStart, episodes != null) {
         if (episodes == null) return@LaunchedEffect
         val start = "${state.season}:${state.rowStart}"
@@ -208,71 +184,105 @@ private fun Loaded(show: ShowFacts, state: ShowUiState, actions: ShowActions, fo
             val first = shownStart.value.isEmpty()
             shownStart.value = start
             list.scrollToItem(state.rowStart)
-            if (first && focus.key.isEmpty()) {
-                state.current?.let { focus.focus(episodeKey(it.id)) }
-                return@LaunchedEffect
-            }
+            // A key pressed while the episodes load can leave the focus on Back: the opening rule still applies.
+            if (first && (focus.key.isEmpty() || focus.key == BACK)) return@LaunchedEffect openingFocus()
         }
-        if (focus.key.isNotEmpty() && state.holding == null) focus.focus()
+        if (focus.key.isNotEmpty() && state.holding == null && !focus.focus()) openingFocus()
     }
+    // The card under the window gets the focus back when it closes; the TV may have given it to Back meanwhile.
+    val beforeWindow = remember { arrayOf("") }
     LaunchedEffect(state.holding) {
-        if (state.holding == null && focus.key.isNotEmpty()) focus.focus()
+        if (state.holding != null) beforeWindow[0] = focus.key
+        else if (beforeWindow[0].isNotEmpty()) focus.focus(beforeWindow[0])
     }
 }
 
-/** A row under the episodes, with the focus requester that brings the focus back to it. */
-private class LowerRow(val requester: FocusRequester, val content: @Composable (small: Boolean, moves: Modifier) -> Unit)
-
+/**
+ * Cast, then the current episode's guests; a row with nobody is left out. Titles of 28 px under the
+ * header, 34 px once scrolled ([small] false, board DetailCast). Each row answers to the focus
+ * requester "row:<key>" of [focus], for Down from the episodes.
+ */
 @Composable
-private fun lowerRows(state: ShowUiState, actions: ShowActions, focus: FocusMemory): List<LowerRow> {
-    val rows = mutableListOf<LowerRow>()
+private fun lowerRows(state: ShowUiState, small: Boolean, actions: ShowActions, focus: FocusMemory): List<FocusRow> {
     val castTitle = stringResource(Res.string.detail_cast)
     val guestsTitle = stringResource(Res.string.detail_guests)
-    val cast = remember { FocusRequester() }
-    val guests = remember { FocusRequester() }
-    if (state.cast.isNotEmpty()) rows += LowerRow(cast) { small, moves -> People(castTitle, "cast", state.cast, small, moves, actions, focus) }
-    val guestList = state.current?.guests.orEmpty()
-    if (guestList.isNotEmpty()) rows += LowerRow(guests) { small, moves -> People(guestsTitle, "guest", guestList, small, moves, actions, focus) }
-    return rows
+    val guests = state.current?.guests.orEmpty()
+    // Kept while the people do not change, so that a focus move in the episodes does not redraw them.
+    return remember(state.cast, guests, small, castTitle, guestsTitle) { peopleRows(state.cast, guests, small, castTitle, guestsTitle, actions, focus) }
 }
 
-/** "Cast" and "Guests in this episode": 28 px titles under the header, 34 px once scrolled (board DetailCast). */
-@Composable
-private fun People(title: String, prefix: String, people: List<PersonEntry>, small: Boolean, moves: Modifier, actions: ShowActions, focus: FocusMemory) {
-    // A person can appear twice (two roles): the position makes the key.
-    TitledRow(title, people.withIndex().toList(), { it.index }, small = small) { (i, person) ->
-        PersonCard(person.name, person.role, person.image, { actions.openPerson(person) }, moves.focusMemory(focus, "$prefix:$i:${person.personId}"))
+private fun peopleRows(
+    cast: List<PersonEntry>,
+    guests: List<PersonEntry>,
+    small: Boolean,
+    castTitle: String,
+    guestsTitle: String,
+    actions: ShowActions,
+    focus: FocusMemory,
+): List<FocusRow> {
+    return listOfNotNull(
+        cast.takeIf { it.isNotEmpty() }?.let { "cast" to (castTitle to it) },
+        guests.takeIf { it.isNotEmpty() }?.let { "guest" to (guestsTitle to it) },
+    ).map { (key, row) ->
+        FocusRow(key) { moves ->
+            // A person can appear twice (two roles): the position makes the key.
+            TitledRow(row.first, row.second.withIndex().toList(), { it.index }, Modifier.focusRequester(focus.requester("row:$key")), small = small) { (i, person) ->
+                PersonCard(person.name, person.role, person.image, { actions.openPerson(person) }, moves.focusMemory(focus, "$key:$i:${person.personId}"))
+            }
+        }
     }
 }
 
 @Composable
-private fun Episodes(state: ShowUiState, list: LazyListState, actions: ShowActions, focus: FocusMemory, modifier: Modifier, moves: Modifier) {
-    val episodes = state.episodes
+private fun Episodes(
+    episodes: List<EpisodeEntry>?,
+    holding: String?,
+    list: LazyListState,
+    actions: ShowActions,
+    focus: FocusMemory,
+    modifier: Modifier,
+    moves: Modifier,
+) {
     if (episodes == null) {
         Row(modifier.padding(start = 96.bp), horizontalArrangement = Arrangement.spacedBy(20.bp)) {
             repeat(6) { EpisodeCardPlaceholder() }
         }
         return
     }
-    LazyRow(
-        modifier.focusRestorer(),
-        state = list,
-        contentPadding = PaddingValues(horizontal = 96.bp),
-        horizontalArrangement = Arrangement.spacedBy(20.bp),
-    ) {
-        items(episodes, { it.id }) { episode ->
-            EpisodeCard(
-                cardTitle(episode),
-                episode.runtime?.let { minutesText(it.inWholeMinutes.toInt()) },
-                episode.image,
-                { actions.play(episode) },
-                moves.focusMemory(focus, episodeKey(episode.id)).onFocusChanged { if (it.isFocused) actions.focusEpisode(episode) },
-                progress = episode.progress,
-                watched = episode.played,
-                selected = state.holding?.id == episode.id,
-                onLongClick = { actions.hold(episode) },
-            )
+    val margin = with(LocalDensity.current) { 96.bp.toPx() }
+    CompositionLocalProvider(LocalBringIntoViewSpec provides remember(margin) { KeepMargins(margin) }) {
+        LazyRow(
+            modifier.focusRestorer(),
+            state = list,
+            contentPadding = PaddingValues(horizontal = 96.bp),
+            horizontalArrangement = Arrangement.spacedBy(20.bp),
+        ) {
+            itemsIndexed(episodes, { _, it -> it.id }) { i, episode ->
+                EpisodeCard(
+                    cardTitle(episode),
+                    episode.runtime?.let { minutesText(it.roundedMinutes()) },
+                    episode.image,
+                    { actions.play(episode) },
+                    moves.focusMemory(focus, episodeKey(episode.id))
+                        .onFocusChanged { if (it.isFocused) actions.focusEpisode(episode) }
+                        // Nothing shows left of the margin (board Detail): a card that starts there is not drawn.
+                        .drawWithContent { if ((list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == i }?.offset ?: 0) >= 0) drawContent() },
+                    progress = episode.progress,
+                    watched = episode.played,
+                    selected = holding == episode.id,
+                    onLongClick = { actions.hold(episode) },
+                )
+            }
         }
+    }
+}
+
+/** The focused card stays between the 96 px margins: a card brought into view stops there. */
+private class KeepMargins(private val margin: Float) : BringIntoViewSpec {
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float = when {
+        offset < margin -> offset - margin
+        offset + size > containerSize - margin -> offset + size - (containerSize - margin)
+        else -> 0f
     }
 }
 
@@ -310,9 +320,9 @@ private fun showFacts(show: ShowFacts): String {
 @Composable
 private fun episodeLength(episode: EpisodeEntry): String {
     val runtime = episode.runtime ?: return ""
-    val length = minutesText(runtime.inWholeMinutes.toInt())
+    val length = minutesText(runtime.roundedMinutes())
     if (!episode.inProgress || runtime <= episode.position) return length
-    val left = minutesText(ceil((runtime - episode.position).inWholeSeconds / 60.0).toInt())
+    val left = minutesText((runtime - episode.position).roundedMinutes())
     return "$length · ${stringResource(Res.string.detail_time_left, left)}"
 }
 
@@ -339,7 +349,8 @@ private fun PillStrip(modifier: Modifier, content: @Composable () -> Unit) {
     val scroll = rememberScrollState()
     Box(
         modifier
-            .offset(x = 76.bp, y = (-24).bp)
+            .offset(y = (-24).bp)
+            .padding(start = 76.bp)
             .fillMaxWidth()
             .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
             .drawWithContent {
@@ -397,8 +408,7 @@ private fun seasonKey(id: String) = "season:$id"
 
 private fun episodeKey(id: String) = "episode:$id"
 
-/** Room above the rows under the episodes for the focus ring of their cards; the glow is cut. */
-private const val CLIP_ROOM = 30
+private const val BACK = "back"
 
 /** Share of the pill strip that fades at a hidden edge: 9 % (board SdSeasonsMany). */
 private const val PILL_FADE = 0.09f

@@ -41,6 +41,14 @@ object Icons {
     /** Check mark of the "Watched" badge on cards. */
     val CheckBadge = stroke(3f, CHECK)
 
+    // Player controls (board PlControls).
+    val Pause = fill(rect(6f, 5f, 4f, 14f, 1f), rect(14f, 5f, 4f, 14f, 1f))
+    val PlayerPlay = fill("M7 4.5v15l12-7.5z")
+    val PreviousEpisode = stroke(2f, "M19 20L9 12l10-8v16z", "M5 19V5")
+    val NextEpisode = stroke(2f, "M5 4l10 8-10 8V4z", "M19 5v14")
+    val Audio = stroke(2f, "M11 5L6 9H2v6h4l5 4V5z", "M15.5 8.5a5 5 0 0 1 0 7", "M19 5a10 10 0 0 1 0 14")
+    val Subtitles = stroke(2f, rect(2f, 5f, 20f, 14f, 2f), "M6 12h4M13 12h5M6 15.5h7M16 15.5h2")
+
     /** Arrow at the end of a menu line that opens a list. */
     val ChevronRight = stroke(2f, "M9 5l7 7-7 7")
 
@@ -130,4 +138,6 @@ private fun stroke(width: Float, vararg paths: String): ImageVector = builder().
     }
 }.build()
 
-private fun fill(path: String): ImageVector = builder().addPath(addPathNodes(path), fill = SolidColor(Color.White)).build()
+private fun fill(vararg paths: String): ImageVector = builder().apply {
+    paths.forEach { addPath(addPathNodes(it), fill = SolidColor(Color.White)) }
+}.build()

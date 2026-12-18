@@ -7,11 +7,18 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -23,12 +30,11 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import coil3.compose.AsyncImage
 import dev.naison.crossfin.ui.resources.Res
-import dev.naison.crossfin.ui.resources.clock_am
-import dev.naison.crossfin.ui.resources.clock_pm
 import dev.naison.crossfin.ui.resources.runtime_hours_minutes
 import dev.naison.crossfin.ui.resources.runtime_minutes
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /** Picture of a show or film detail: 1280 × 720 px at the top right, faded to black at its left and bottom. */
 @Composable
@@ -53,12 +59,39 @@ fun BarTitle(title: String) {
     )
 }
 
+/** A row of [FocusRows]. [content] puts the given modifier on each of its cards: it moves the focus between rows. */
+class FocusRow(val key: Any, val content: @Composable (moves: Modifier) -> Unit)
+
 /**
- * Rows one under the other, [gap] apart, with row [first] at the top: the rows before it are placed
- * above the top, where the parent's clip hides them, and keep their place for the focus.
+ * Rows of cards under the header of a detail screen, from [top] px, [first] at the top: the rows
+ * before it go up behind a clip and keep their place for the focus (boards DetailGuests, PersonDown).
+ * Up from the first row goes to [above], if given. [onFocus] tells the row with the focus, or null.
  */
 @Composable
-fun RowStack(first: Int, gap: Dp, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+fun FocusRows(rows: List<FocusRow>, top: Int, first: Int, above: FocusRequester?, onFocus: (Int?) -> Unit) {
+    val requesters = remember { HashMap<Any, FocusRequester>() }
+    val requester = { key: Any -> requesters.getOrPut(key) { FocusRequester() } }
+    // Room above the rows for the focus ring of their cards; the glow above is cut.
+    Box(Modifier.fillMaxSize().padding(top = (top - ROWS_CLIP_ROOM).bp).clipToBounds().onFocusChanged { if (!it.hasFocus) onFocus(null) }) {
+        RowStack(first, 36.bp, Modifier.padding(top = ROWS_CLIP_ROOM.bp)) {
+            rows.forEachIndexed { i, row ->
+                val up = if (i == 0) above else requester(rows[i - 1].key)
+                val down = rows.getOrNull(i + 1)?.let { requester(it.key) }
+                val moves = remember(up, down) {
+                    Modifier.focusProperties {
+                        if (up != null) this.up = up
+                        if (down != null) this.down = down
+                    }
+                }
+                Box(Modifier.focusRequester(requester(row.key)).onFocusChanged { if (it.hasFocus) onFocus(i) }) { row.content(moves) }
+            }
+        }
+    }
+}
+
+/** Rows one under the other, [gap] apart, with row [first] at the top and the rows before it above the top. */
+@Composable
+private fun RowStack(first: Int, gap: Dp, modifier: Modifier, content: @Composable () -> Unit) {
     Layout(content, modifier) { measurables, constraints ->
         val placeables = measurables.map { it.measure(Constraints(maxWidth = constraints.maxWidth)) }
         val space = gap.roundToPx()
@@ -70,10 +103,13 @@ fun RowStack(first: Int, gap: Dp, modifier: Modifier = Modifier, content: @Compo
     }
 }
 
+/** [duration] in whole minutes, rounded to the nearest: the same rounding for every length on screen. */
+fun Duration.roundedMinutes(): Int = (this + 30.seconds).inWholeMinutes.toInt()
+
 /** "2 h 52 min", "22 min". */
 @Composable
 fun durationText(duration: Duration): String {
-    val minutes = duration.inWholeMinutes.toInt()
+    val minutes = duration.roundedMinutes()
     return if (minutes >= 60) stringResource(Res.string.runtime_hours_minutes, minutes / 60, minutes % 60)
     else stringResource(Res.string.runtime_minutes, minutes)
 }
@@ -87,19 +123,16 @@ fun positionText(position: Duration): String {
     return if (h > 0) "$h:${m.toString().padStart(2, '0')}:$s" else "$m:$s"
 }
 
-/** The time of day [remaining] from now, as the clock writes it with [format]: "23:45", "11:45 PM". */
+/**
+ * The time of day [remaining] from now, as the clock writes it with [format]: "23:45", "11:45 PM".
+ * It moves with the clock.
+ */
 @Composable
-fun timeAfter(remaining: Duration, format: TimeFormat): String {
-    val now = LocalClockMinute.current ?: (localMillisOfDay() / 60_000).toInt()
-    val h24 = when (format) {
-        TimeFormat.System -> systemUses24Hour()
-        TimeFormat.Hours24 -> true
-        TimeFormat.Hours12 -> false
-    }
-    val minute = ((now + remaining.inWholeMinutes) % MINUTES_PER_DAY).toInt()
-    return clockText(minute, h24, stringResource(Res.string.clock_am), stringResource(Res.string.clock_pm))
-}
+fun timeAfter(remaining: Duration, format: TimeFormat): String =
+    timeText(((minuteOfDay() + remaining.roundedMinutes()) % MINUTES_PER_DAY), format)
 
 private const val MINUTES_PER_DAY = 24 * 60
 
 private val BACKDROP = Color(0xFF141414)
+
+private const val ROWS_CLIP_ROOM = 24

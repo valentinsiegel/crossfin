@@ -3,19 +3,20 @@ package dev.naison.crossfin.ui.show
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.naison.crossfin.core.AccountRepository
-import dev.naison.crossfin.core.Credit
 import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.DetailsRepository
 import dev.naison.crossfin.core.Episode
 import dev.naison.crossfin.core.ImageUrls
 import dev.naison.crossfin.core.Outcome
-import dev.naison.crossfin.core.Season
 import dev.naison.crossfin.core.Show
 import dev.naison.crossfin.ui.Screen
 import dev.naison.crossfin.ui.design.EpisodeAction
 import dev.naison.crossfin.ui.design.LOGO_REQUEST_HEIGHT
 import dev.naison.crossfin.ui.design.LOGO_REQUEST_WIDTH
-import dev.naison.crossfin.ui.signInAgainIfEnded
+import dev.naison.crossfin.ui.detail.DetailCalls
+import dev.naison.crossfin.ui.detail.PersonEntry
+import dev.naison.crossfin.ui.detail.WatchToast
+import dev.naison.crossfin.ui.detail.toEntry
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,8 +40,6 @@ data class ShowFacts(
 
 data class SeasonPill(val id: String, val name: String)
 
-data class PersonEntry(val personId: String, val name: String, val role: String?, val image: String?)
-
 data class EpisodeEntry(
     val id: String,
     val name: String,
@@ -60,8 +59,6 @@ data class EpisodeEntry(
         get() = runtime?.takeIf { inProgress && it > Duration.ZERO }?.let { (position / it).toFloat() }
 }
 
-enum class ShowToast { CantMarkWatched, CantMarkUnwatched }
-
 /**
  * [show] null: loading (board SdLoad). [season]: index in [seasons] of the open season, whose
  * [episodes] are null while they load. [current]: the episode in the header, the focused one or the
@@ -79,7 +76,7 @@ data class ShowUiState(
     val cast: List<PersonEntry> = emptyList(),
     val holding: EpisodeEntry? = null,
     val unreachable: Boolean = false,
-    val toast: ShowToast? = null,
+    val toast: WatchToast? = null,
 )
 
 /** What the user can do on a show detail. Default bodies do nothing, for screenshots. */
@@ -97,106 +94,102 @@ interface ShowActions {
 }
 
 /**
- * Show detail. One call for the show, then one for the season of the episode to open on (both at
- * once when the screen was given that episode). A season already loaded is not asked again; coming
- * back to the screen ([onShown]) asks again for the show and the open season, without the loading
- * state, for what playback changed.
+ * Show detail. One call for the show, then one for the season of the episode to open on: both at
+ * once when the screen is given that episode's season ([openSeasonId]). A season already loaded is
+ * not asked again. A season that fails keeps the screen: the season open before stays selected (no
+ * toast fits on board ToastErrors). Back from the player ([onShown]), the show and the open season
+ * are asked again, for what playback changed.
  */
 class ShowViewModel(
     private val details: DetailsRepository,
-    private val accounts: AccountRepository,
+    accounts: AccountRepository,
     private val images: ImageUrls,
     private val showId: String,
-    private val openOn: Episode?,
+    private val openEpisodeId: String?,
+    private val openSeasonId: String?,
     private val navigate: (Screen) -> Unit,
-    private val replace: (List<Screen>) -> Unit,
+    replace: (List<Screen>) -> Unit,
     private val leave: () -> Unit,
 ) : ViewModel(), ShowActions {
     private val _state = MutableStateFlow(ShowUiState())
     val state: StateFlow<ShowUiState> = _state.asStateFlow()
 
+    private val calls = DetailCalls(viewModelScope, details, accounts, navigate, replace)
     private val loaded = mutableMapOf<String, List<EpisodeEntry>>()
     private var seasonIds = emptyList<String>()
     private var loading: Job? = null
-    private var hidden = false
+    private var seasonLoading: Job? = null
 
     init {
         load()
     }
 
+    private fun selectedSeasonId() = seasonIds.getOrNull(_state.value.season)
+
     private fun load() {
         loading?.cancel()
+        seasonLoading?.cancel()
         loaded.clear()
         _state.value = ShowUiState()
         loading = viewModelScope.launch {
-            val early = openOn?.seasonId?.let { async { details.episodes(showId, it) } }
+            val early = openSeasonId?.let { async { details.episodes(showId, it) } }
             val show = when (val result = details.show(showId)) {
                 is Outcome.Success -> result.value
                 is Outcome.Failure -> return@launch failed(result.error)
             }
-            val start = openOn ?: show.startEpisode
-            val index = seasonIndex(show.seasons, start)
             seasonIds = show.seasons.map { it.id }
+            val index = seasonIndex(show)
+            val start = show.startEpisode?.takeIf { openEpisodeId == null || it.id == openEpisodeId }
             _state.update {
                 it.copy(
                     show = show.toFacts(),
                     seasons = show.seasons.map { s -> SeasonPill(s.id, s.name) },
                     season = index ?: 0,
                     current = start?.toEntry(),
-                    rowFocus = start?.id,
-                    cast = show.cast.map { c -> c.toEntry() },
+                    rowFocus = openEpisodeId ?: start?.id,
+                    cast = show.cast.map { c -> c.toEntry(images) },
                 )
             }
             val seasonId = index?.let { seasonIds[it] } ?: return@launch _state.update { it.copy(episodes = emptyList()) }
-            val episodes = if (early != null && seasonId == openOn?.seasonId) early.await() else details.episodes(showId, seasonId)
-            when (episodes) {
-                is Outcome.Success -> {
-                    val list = episodes.value.map { it.toEntry() }
-                    loaded[seasonId] = list
-                    _state.update { s ->
-                        val focus = list.indexOfFirst { it.id == start?.id }
-                        s.copy(
-                            episodes = list,
-                            current = list.getOrNull(focus) ?: s.current,
-                            // The row starts one card before the episode to open on (boards Detail, SdOneSeason).
-                            rowStart = (focus - 1).coerceAtLeast(0),
-                        )
-                    }
-                }
-                is Outcome.Failure -> failed(episodes.error)
+            val result = if (early != null && seasonId == openSeasonId) early.await() else details.episodes(showId, seasonId)
+            val list = when (result) {
+                is Outcome.Success -> result.value.map { it.toEntry() }.also { loaded[seasonId] = it }
+                // The screen stays, with no episode; the pills can still open the other seasons.
+                is Outcome.Failure -> if (calls.signInEnded(result.error)) return@launch else emptyList()
             }
-        }
-    }
-
-    /** The screen is shown: the first time, or coming back from the player or another screen. */
-    fun onShown() {
-        if (!hidden) return
-        hidden = false
-        val shown = _state.value
-        if (shown.show == null || shown.episodes == null || loading?.isActive == true) return
-        loading = viewModelScope.launch {
-            val seasonId = seasonIds.getOrNull(shown.season) ?: return@launch
-            val show = async { details.show(showId) }
-            val episodes = details.episodes(showId, seasonId)
-            val s = show.await()
-            if (s is Outcome.Failure) return@launch failed(s.error, showError = false)
-            if (episodes is Outcome.Failure) return@launch failed(episodes.error, showError = false)
-            val list = (episodes as Outcome.Success).value.map { it.toEntry() }
-            loaded.clear()
-            loaded[seasonId] = list
-            _state.update { st ->
-                st.copy(
-                    show = (s as Outcome.Success).value.toFacts(),
-                    cast = s.value.cast.map { it.toEntry() },
+            if (selectedSeasonId() != seasonId) return@launch
+            _state.update { s ->
+                val focus = list.indexOfFirst { it.id == s.rowFocus }
+                s.copy(
                     episodes = list,
-                    current = list.firstOrNull { it.id == st.current?.id } ?: st.current,
+                    current = list.getOrNull(focus) ?: s.current,
+                    rowFocus = list.getOrNull(focus.coerceAtLeast(0))?.id,
+                    // The row starts one card before the episode to open on (boards Detail, SdOneSeason).
+                    rowStart = (focus - 1).coerceAtLeast(0),
                 )
             }
         }
     }
 
-    fun onHidden() {
-        hidden = true
+    /** The screen is on screen again. Back from the player, the show and the open season are asked again. */
+    fun onShown() {
+        if (!calls.backFromPlayer() || _state.value.show == null || loading?.isActive == true) return
+        val seasonId = selectedSeasonId()
+        loading = viewModelScope.launch {
+            val show = async { details.show(showId) }
+            val episodes = seasonId?.let { details.episodes(showId, it) }
+            val s = show.await()
+            if (s is Outcome.Failure) calls.signInEnded(s.error)
+            if (s is Outcome.Success) _state.update { it.copy(show = s.value.toFacts(), cast = s.value.cast.map { c -> c.toEntry(images) }) }
+            if (episodes is Outcome.Failure) calls.signInEnded(episodes.error)
+            if (episodes !is Outcome.Success || seasonId == null) return@launch
+            val list = episodes.value.map { it.toEntry() }
+            // Other seasons may have changed too (next episode, watched marks): they are asked again when opened.
+            loaded.clear()
+            loaded[seasonId] = list
+            if (selectedSeasonId() != seasonId) return@launch
+            _state.update { st -> st.copy(episodes = list, current = list.firstOrNull { it.id == st.current?.id } ?: st.current) }
+        }
     }
 
     override fun focusEpisode(episode: EpisodeEntry) = _state.update { it.copy(current = episode, rowFocus = episode.id) }
@@ -204,22 +197,25 @@ class ShowViewModel(
     /** OK on a pill: the season opens, its row starting at its first unwatched episode (board SdPillOpen). */
     override fun openSeason(index: Int) {
         val seasonId = seasonIds.getOrNull(index) ?: return
-        if (index == _state.value.season) return
+        val previous = _state.value.season
+        if (index == previous) return
+        seasonLoading?.cancel()
         val cached = loaded[seasonId]
         _state.update { it.copy(season = index, episodes = cached) }
         if (cached != null) return showSeason(cached)
-        loading?.cancel()
-        loading = viewModelScope.launch {
-            when (val result = details.episodes(showId, seasonId)) {
+        seasonLoading = viewModelScope.launch {
+            val result = details.episodes(showId, seasonId)
+            if (result is Outcome.Success) loaded[seasonId] = result.value.map { it.toEntry() }
+            if (selectedSeasonId() != seasonId) return@launch
+            when (result) {
                 is Outcome.Success -> {
-                    val list = result.value.map { it.toEntry() }
-                    loaded[seasonId] = list
-                    if (_state.value.season == index) {
-                        _state.update { it.copy(episodes = list) }
-                        showSeason(list)
-                    }
+                    val list = loaded.getValue(seasonId)
+                    _state.update { it.copy(episodes = list) }
+                    showSeason(list)
                 }
-                is Outcome.Failure -> failed(result.error)
+                is Outcome.Failure -> if (!calls.signInEnded(result.error)) {
+                    _state.update { it.copy(season = previous, episodes = seasonIds.getOrNull(previous)?.let(loaded::get) ?: emptyList()) }
+                }
             }
         }
     }
@@ -230,8 +226,7 @@ class ShowViewModel(
     }
 
     /** An episode in progress resumes where it stopped (HandNew4). */
-    override fun play(episode: EpisodeEntry) =
-        navigate(Screen.Player(episode.id, if (episode.inProgress) episode.position else Duration.ZERO))
+    override fun play(episode: EpisodeEntry) = calls.play(episode.id, if (episode.inProgress) episode.position else Duration.ZERO)
 
     override fun hold(episode: EpisodeEntry) = _state.update { it.copy(holding = episode) }
 
@@ -241,33 +236,21 @@ class ShowViewModel(
         closeWindow()
         when (action) {
             EpisodeAction.Resume, EpisodeAction.Play -> play(episode)
-            EpisodeAction.StartOver -> navigate(Screen.Player(episode.id, Duration.ZERO))
-            EpisodeAction.MarkWatched -> setWatched(episode, true)
-            EpisodeAction.MarkUnwatched -> setWatched(episode, false)
-        }
-    }
-
-    /** The card changes at once and goes back with a toast if the server refuses (HandBehave). */
-    private fun setWatched(episode: EpisodeEntry, watched: Boolean) {
-        val before = episode
-        replaceEpisode(episode.copy(played = watched, position = Duration.ZERO))
-        viewModelScope.launch {
-            val result = details.setWatched(episode.id, watched)
-            if (result is Outcome.Failure && !signInAgainIfEnded(result.error, accounts, replace)) {
-                replaceEpisode(before)
-                _state.update { it.copy(toast = if (watched) ShowToast.CantMarkWatched else ShowToast.CantMarkUnwatched) }
-            }
-        }
-    }
-
-    private fun replaceEpisode(episode: EpisodeEntry) {
-        loaded.entries.forEach { entry -> entry.setValue(entry.value.map { if (it.id == episode.id) episode else it }) }
-        _state.update { s ->
-            s.copy(
-                episodes = s.episodes?.map { if (it.id == episode.id) episode else it },
-                current = if (s.current?.id == episode.id) episode else s.current,
+            EpisodeAction.StartOver -> calls.play(episode.id, Duration.ZERO)
+            EpisodeAction.MarkWatched, EpisodeAction.MarkUnwatched -> calls.setWatched(
+                episode.id,
+                action == EpisodeAction.MarkWatched,
+                episode.position,
+                { watched, position -> changeEpisode(episode.id) { it.copy(played = watched, position = position) } },
+                { toast -> _state.update { it.copy(toast = toast) } },
             )
         }
+    }
+
+    private fun changeEpisode(id: String, change: (EpisodeEntry) -> EpisodeEntry) {
+        val update = { e: EpisodeEntry -> if (e.id == id) change(e) else e }
+        loaded.entries.forEach { entry -> entry.setValue(entry.value.map(update)) }
+        _state.update { s -> s.copy(episodes = s.episodes?.map(update), current = s.current?.let(update)) }
     }
 
     override fun openPerson(person: PersonEntry) = navigate(Screen.Person(person.personId))
@@ -278,16 +261,17 @@ class ShowViewModel(
 
     override fun toastShown() = _state.update { it.copy(toast = null) }
 
-    /** [showError]: the full-screen error; else the screen keeps what it shows. */
-    private fun failed(error: DataError, showError: Boolean = true) {
-        if (!signInAgainIfEnded(error, accounts, replace) && showError) _state.update { it.copy(unreachable = true) }
+    private fun failed(error: DataError) {
+        if (!calls.signInEnded(error)) _state.update { it.copy(unreachable = true) }
     }
 
-    private fun seasonIndex(seasons: List<Season>, episode: Episode?): Int? {
-        if (seasons.isEmpty()) return null
-        if (episode == null) return 0
-        return seasons.indexOfFirst { it.id == episode.seasonId }.takeIf { it >= 0 }
-            ?: seasons.indexOfFirst { it.number != null && it.number == episode.seasonNumber }.takeIf { it >= 0 }
+    /** The season to open: the given one, else the start episode's; null without seasons. */
+    private fun seasonIndex(show: Show): Int? {
+        if (show.seasons.isEmpty()) return null
+        openSeasonId?.let { id -> show.seasons.indexOfFirst { it.id == id }.takeIf { it >= 0 }?.let { return it } }
+        val episode = show.startEpisode ?: return 0
+        return show.seasons.indexOfFirst { it.id == episode.seasonId }.takeIf { it >= 0 }
+            ?: show.seasons.indexOfFirst { it.number != null && it.number == episode.seasonNumber }.takeIf { it >= 0 }
             ?: 0
     }
 
@@ -312,8 +296,6 @@ class ShowViewModel(
         image = image?.let { images.url(it, 320, 180) },
         played = watch.played,
         position = watch.position,
-        guests = guestStars.map { it.toEntry() },
+        guests = guestStars.map { it.toEntry(images) },
     )
-
-    private fun Credit.toEntry() = PersonEntry(personId, name, character, image?.let { images.url(it, 168, 252) })
 }

@@ -18,6 +18,7 @@ import dev.naison.crossfin.ui.SERVER
 import dev.naison.crossfin.ui.Screen
 import dev.naison.crossfin.ui.idle
 import dev.naison.crossfin.ui.show.FakeDetailsRepository
+import dev.naison.crossfin.ui.detail.WatchToast
 import dev.naison.crossfin.ui.show.credit
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
@@ -106,7 +107,7 @@ class FilmViewModelTest {
         details.watchedAnswer.complete(Outcome.Success(Unit))
         idle()
         assertTrue(state.film!!.played)
-        assertNull(state.failedMark)
+        assertNull(state.toast)
         assertEquals("watched film true", details.calls.last())
     }
 
@@ -119,9 +120,9 @@ class FilmViewModelTest {
         details.watchedAnswer.complete(Outcome.Failure(DataError.Unreachable))
         idle()
         assertTrue(state.film!!.played)
-        assertEquals(false, state.failedMark)
+        assertEquals(WatchToast.CantMarkUnwatched, state.toast)
         vm.toastShown()
-        assertNull(state.failedMark)
+        assertNull(state.toast)
     }
 
     @Test
@@ -151,11 +152,54 @@ class FilmViewModelTest {
     }
 
     @Test
-    fun badges() {
+    fun backFromThePlayerAsksAgainOnlyThen() {
+        load(WatchState(false, 60.minutes, null, null))
+        vm.onShown()
+        idle()
+        assertEquals(1, details.calls.size)
+        vm.resume()
+        details.filmAnswer = CompletableDeferred(Outcome.Success(testFilm(WatchState(false, 70.minutes, null, null))))
+        vm.onShown()
+        idle()
+        assertEquals(70.minutes, state.film?.position)
+        vm.onShown()
+        idle()
+        assertEquals(2, details.calls.size)
+    }
+
+    @Test
+    fun resolutionAndHdrBadges() {
         assertEquals(emptyList<String>(), qualityBadges(null))
-        assertEquals(listOf("1080p", "AC3 5.1"), qualityBadges(MediaFacts(1920, 800, null, "ac3", null, "5.1")))
-        assertEquals(listOf("720p", "Dolby Vision", "EAC3"), qualityBadges(MediaFacts(1280, 720, HdrFormat.DolbyVision, "eac3", null, null)))
+        assertEquals(listOf("4K", "HDR10+"), qualityBadges(MediaFacts(3840, 2160, HdrFormat.Hdr10Plus, null, null, null)))
+        assertEquals(listOf("1080p"), qualityBadges(MediaFacts(1920, 800, null, null, null, null)))
+        assertEquals(listOf("720p", "Dolby Vision"), qualityBadges(MediaFacts(1280, 720, HdrFormat.DolbyVision, null, null, null)))
         assertEquals(listOf("SD", "HLG"), qualityBadges(MediaFacts(720, 576, HdrFormat.Hlg, null, null, null)))
-        assertEquals(listOf("4K", "HDR10+", "TrueHD 7.1"), qualityBadges(MediaFacts(3840, 2160, HdrFormat.Hdr10Plus, "truehd", "TrueHD", "7.1")))
+    }
+
+    /** Codec, profile and layout as ffprobe gives them to the server, and the badge (server labels, v12.4). */
+    @Test
+    fun soundBadge() {
+        val cases = listOf(
+            Triple("dts", "DTS-HD MA", "5.1(side)") to "DTS-HD MA 5.1",
+            Triple("dts", "DTS-HD MA + DTS:X", "7.1") to "DTS-HD MA + DTS:X 7.1",
+            Triple("dts", "DTS", "5.1") to "DTS 5.1",
+            Triple("dca", null, "5.1") to "DTS 5.1",
+            Triple("truehd", "Dolby TrueHD + Dolby Atmos", "7.1") to "Dolby TrueHD + Dolby Atmos 7.1",
+            Triple("truehd", null, "7.1") to "TRUEHD 7.1",
+            Triple("eac3", "Dolby Digital Plus + Dolby Atmos", "5.1(side)") to "Dolby Digital Plus + Dolby Atmos 5.1",
+            Triple("eac3", null, "5.1") to "Dolby Digital+ 5.1",
+            Triple("ac3", null, "5.1(side)") to "Dolby Digital 5.1",
+            Triple("aac", "LC", "stereo") to "AAC 2.0",
+            Triple("aac", "HE-AAC", "5.1") to "HE-AAC 5.1",
+            Triple("mp3", null, "mono") to "MP3 1.0",
+            Triple("flac", null, "quad") to "FLAC 4.0",
+            Triple("opus", null, null) to "OPUS",
+            Triple(null, null, "stereo") to "2.0",
+            Triple("aac", "LC", "hexagonal") to "AAC",
+        )
+        cases.forEach { (stream, badge) ->
+            val (codec, profile, layout) = stream
+            assertEquals(stream.toString(), listOf(badge), qualityBadges(MediaFacts(null, null, null, codec, profile, layout)))
+        }
     }
 }

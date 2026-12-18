@@ -4,11 +4,13 @@ import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -22,10 +24,28 @@ import dev.naison.crossfin.core.DetailsRepository
 import dev.naison.crossfin.core.HomeRepository
 import dev.naison.crossfin.core.ImageUrls
 import dev.naison.crossfin.core.LibraryRepository
+import dev.naison.crossfin.core.PlaybackRepository
 import dev.naison.crossfin.core.SearchRepository
 import dev.naison.crossfin.ui.design.Colors
 import dev.naison.crossfin.ui.design.ProvideTextStyles
 import dev.naison.crossfin.ui.design.ServerError
+import dev.naison.crossfin.ui.design.ToastData
+import dev.naison.crossfin.ui.design.ToastHost
+import dev.naison.crossfin.ui.design.ToastState
+import dev.naison.crossfin.ui.player.PlayerExit
+import dev.naison.crossfin.ui.player.PlayerScreen
+import dev.naison.crossfin.ui.player.PlayerToast
+import dev.naison.crossfin.ui.player.PlayerViewModel
+import dev.naison.crossfin.ui.player.Subtitles
+import dev.naison.crossfin.ui.player.VideoSurface
+import dev.naison.crossfin.ui.player.rememberEngineFactory
+import dev.naison.crossfin.ui.resources.Res
+import dev.naison.crossfin.ui.resources.toast_cant_play_episode
+import dev.naison.crossfin.ui.resources.toast_cant_play_film
+import dev.naison.crossfin.ui.resources.toast_connection_lost
+import dev.naison.crossfin.ui.resources.toast_playback_not_started
+import dev.naison.crossfin.ui.resources.toast_playback_stopped
+import org.jetbrains.compose.resources.stringResource
 import dev.naison.crossfin.ui.home.HomeScreen
 import dev.naison.crossfin.ui.home.HomeViewModel
 import dev.naison.crossfin.ui.film.FilmScreen
@@ -65,6 +85,7 @@ fun App(
     images: ImageUrls,
     search: SearchRepository,
     library: LibraryRepository,
+    playback: PlaybackRepository,
     onExit: () -> Unit,
 ) {
     // Held by a view model of the activity, so that it survives a recreation (TV language change)
@@ -76,7 +97,7 @@ fun App(
         backStack.addAll(screens)
         backStack.removeRange(0, backStack.size - screens.size)
     }
-    ProvideTextStyles { Screens(Repositories(accounts, home, details, images, search, library), backStack, push, back, replace, onExit) }
+    ProvideTextStyles { Screens(Repositories(accounts, home, details, images, search, library, playback), backStack, push, back, replace, onExit) }
 }
 
 @Composable
@@ -90,126 +111,166 @@ private fun Screens(
 ) {
     val accounts = repositories.accounts
     val signedIn = { replace(listOf(Screen.Home)) }
-    NavDisplay(
-        backStack = backStack,
-        modifier = Modifier.fillMaxSize().background(Colors.Background),
-        onBack = back,
-        entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator(), rememberViewModelStoreNavEntryDecorator()),
-        transitionSpec = { CUT },
-        popTransitionSpec = { CUT },
-        predictivePopTransitionSpec = { CUT },
-        entryProvider = { key ->
-            NavEntry(key) {
-                when (key) {
-                    Screen.Start -> {
-                        val vm = viewModel { StartViewModel(accounts, replace) }
-                        val unreachable by vm.unreachable.collectAsState()
-                        if (unreachable) ServerError(vm::restore, onExit) else StartScreen()
-                    }
-                    Screen.Servers -> {
-                        val vm = viewModel { ServersViewModel(accounts) }
-                        val state by vm.state.collectAsState()
-                        ServersScreen(state, { push(Screen.Users(it)) }, { push(Screen.Address) }, vm::search)
-                    }
-                    Screen.Address -> {
-                        val vm = viewModel { AddressViewModel(accounts) { push(Screen.Users(it)) } }
-                        val state by vm.state.collectAsState()
-                        AddressScreen(state, vm::onAddressChange, vm::check, vm::connect, vm::cancel, back)
-                    }
-                    is Screen.Users -> {
-                        val vm = viewModel {
-                            UsersViewModel(accounts, key.server, signedIn) { push(Screen.Password(key.server, it.name, expired = true)) }
+    val playerToasts = remember { ToastState() }
+    val toastTexts = playerToastTexts()
+    // Back to the screen playback started from, with the toast of a failure (HandBehave); the show
+    // detail below opens on the episode played last (NavBack).
+    val closePlayer: (Screen.Player, PlayerExit) -> Unit = { key, exit ->
+        if (backStack.lastOrNull() == key) {
+            exit.toast?.let { playerToasts.show(toastTexts.getValue(it)) }
+            val below = backStack.getOrNull(backStack.size - 2)
+            val show = exit.show
+            if (show != null && below is Screen.Show && below.showId == show.showId) replace(backStack.dropLast(2) + show) else back()
+        }
+    }
+    Box(Modifier.fillMaxSize()) {
+        NavDisplay(
+            backStack = backStack,
+            modifier = Modifier.fillMaxSize().background(Colors.Background),
+            onBack = back,
+            entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator(), rememberViewModelStoreNavEntryDecorator()),
+            transitionSpec = { CUT },
+            popTransitionSpec = { CUT },
+            predictivePopTransitionSpec = { CUT },
+            entryProvider = { key ->
+                NavEntry(key) {
+                    when (key) {
+                        Screen.Start -> {
+                            val vm = viewModel { StartViewModel(accounts, replace) }
+                            val unreachable by vm.unreachable.collectAsState()
+                            if (unreachable) ServerError(vm::restore, onExit) else StartScreen()
                         }
-                        val state by vm.state.collectAsState()
-                        UsersScreen(
-                            key.server.name,
-                            state,
-                            onUser = { tile -> tile.saved?.let(vm::open) ?: push(Screen.Password(key.server, tile.user.name)) },
-                            onAnotherAccount = { push(Screen.Password(key.server, null)) },
-                            onRetry = vm::load,
-                            onBack = back,
-                        )
-                    }
-                    is Screen.Password -> {
-                        val vm = viewModel { PasswordViewModel(accounts, key.server, key.userName, key.expired, signedIn) }
-                        val state by vm.state.collectAsState()
-                        PasswordScreen(
-                            state,
-                            vm::onUserNameChange,
-                            vm::onPasswordChange,
-                            vm::onPasswordShownChange,
-                            vm::signIn,
-                            vm::cancel,
-                            onQuickConnect = { push(Screen.QuickConnect(key.server)) },
-                            onBack = back,
-                        )
-                    }
-                    is Screen.QuickConnect -> {
-                        val vm = viewModel { QuickConnectViewModel(accounts, key.server, signedIn) }
-                        val state by vm.state.collectAsState()
-                        LifecycleStartEffect(vm) {
-                            vm.resume()
-                            onStopOrDispose { vm.pause() }
+                        Screen.Servers -> {
+                            val vm = viewModel { ServersViewModel(accounts) }
+                            val state by vm.state.collectAsState()
+                            ServersScreen(state, { push(Screen.Users(it)) }, { push(Screen.Address) }, vm::search)
                         }
-                        QuickConnectScreen(state, vm::start, back)
-                    }
-                    Screen.Home -> {
-                        val vm = viewModel {
-                            with(repositories) { HomeViewModel(home, details, accounts, images, push, replace, onExit) }
+                        Screen.Address -> {
+                            val vm = viewModel { AddressViewModel(accounts) { push(Screen.Users(it)) } }
+                            val state by vm.state.collectAsState()
+                            AddressScreen(state, vm::onAddressChange, vm::check, vm::connect, vm::cancel, back)
                         }
-                        val state by vm.state.collectAsState()
-                        LifecycleStartEffect(vm) {
-                            vm.onShown()
-                            onStopOrDispose { vm.onHidden() }
+                        is Screen.Users -> {
+                            val vm = viewModel {
+                                UsersViewModel(accounts, key.server, signedIn) { push(Screen.Password(key.server, it.name, expired = true)) }
+                            }
+                            val state by vm.state.collectAsState()
+                            UsersScreen(
+                                key.server.name,
+                                state,
+                                onUser = { tile -> tile.saved?.let(vm::open) ?: push(Screen.Password(key.server, tile.user.name)) },
+                                onAnotherAccount = { push(Screen.Password(key.server, null)) },
+                                onRetry = vm::load,
+                                onBack = back,
+                            )
                         }
-                        HomeScreen(state, vm)
-                    }
-                    Screen.Settings -> {
-                        val vm = viewModel { SettingsViewModel(accounts, replace) }
-                        val state by vm.state.collectAsState()
-                        SettingsScreen(state, vm, back)
-                    }
-                    Screen.Search -> {
-                        val vm = viewModel { with(repositories) { SearchViewModel(search, accounts, images, push, replace) } }
-                        val state by vm.state.collectAsState()
-                        SearchScreen(state, vm, back)
-                    }
-                    is Screen.Library -> {
-                        val vm = viewModel {
-                            with(repositories) { LibraryViewModel(library, accounts, images, key.libraryId, key.libraries, push, replace, back) }
+                        is Screen.Password -> {
+                            val vm = viewModel { PasswordViewModel(accounts, key.server, key.userName, key.expired, signedIn) }
+                            val state by vm.state.collectAsState()
+                            PasswordScreen(
+                                state,
+                                vm::onUserNameChange,
+                                vm::onPasswordChange,
+                                vm::onPasswordShownChange,
+                                vm::signIn,
+                                vm::cancel,
+                                onQuickConnect = { push(Screen.QuickConnect(key.server)) },
+                                onBack = back,
+                            )
                         }
-                        val state by vm.state.collectAsState()
-                        LibraryScreen(state, vm)
-                    }
-                    is Screen.Show -> {
-                        val vm = viewModel {
-                            with(repositories) { ShowViewModel(details, accounts, images, key.showId, key.episode, push, replace, back) }
+                        is Screen.QuickConnect -> {
+                            val vm = viewModel { QuickConnectViewModel(accounts, key.server, signedIn) }
+                            val state by vm.state.collectAsState()
+                            LifecycleStartEffect(vm) {
+                                vm.resume()
+                                onStopOrDispose { vm.pause() }
+                            }
+                            QuickConnectScreen(state, vm::start, back)
                         }
-                        val state by vm.state.collectAsState()
-                        LifecycleStartEffect(vm) {
-                            vm.onShown()
-                            onStopOrDispose { vm.onHidden() }
+                        Screen.Home -> {
+                            val vm = viewModel {
+                                with(repositories) { HomeViewModel(home, details, accounts, images, push, replace, onExit) }
+                            }
+                            val state by vm.state.collectAsState()
+                            LifecycleStartEffect(vm) {
+                                vm.onShown()
+                                onStopOrDispose { vm.onHidden() }
+                            }
+                            HomeScreen(state, vm)
                         }
-                        ShowScreen(state, vm)
-                    }
-                    is Screen.Film -> {
-                        val vm = viewModel { with(repositories) { FilmViewModel(details, accounts, images, key.filmId, push, replace, back) } }
-                        val state by vm.state.collectAsState()
-                        LifecycleStartEffect(vm) {
-                            vm.onShown()
-                            onStopOrDispose { vm.onHidden() }
+                        Screen.Settings -> {
+                            val vm = viewModel { SettingsViewModel(accounts, replace) }
+                            val state by vm.state.collectAsState()
+                            SettingsScreen(state, vm, back)
                         }
-                        FilmScreen(state, vm)
+                        Screen.Search -> {
+                            val vm = viewModel { with(repositories) { SearchViewModel(search, accounts, images, push, replace) } }
+                            val state by vm.state.collectAsState()
+                            SearchScreen(state, vm, back)
+                        }
+                        is Screen.Library -> {
+                            val vm = viewModel {
+                                with(repositories) { LibraryViewModel(library, accounts, images, key.libraryId, key.libraries, push, replace, back) }
+                            }
+                            val state by vm.state.collectAsState()
+                            LibraryScreen(state, vm)
+                        }
+                        is Screen.Show -> {
+                            val vm = viewModel {
+                                with(repositories) { ShowViewModel(details, accounts, images, key.showId, key.episodeId, key.seasonId, push, replace, back) }
+                            }
+                            val state by vm.state.collectAsState()
+                            LifecycleStartEffect(vm) {
+                                vm.onShown()
+                                onStopOrDispose { }
+                            }
+                            ShowScreen(state, vm)
+                        }
+                        is Screen.Film -> {
+                            val vm = viewModel { with(repositories) { FilmViewModel(details, accounts, images, key.filmId, push, replace, back) } }
+                            val state by vm.state.collectAsState()
+                            LifecycleStartEffect(vm) {
+                                vm.onShown()
+                                onStopOrDispose { }
+                            }
+                            FilmScreen(state, vm)
+                        }
+                        is Screen.Person -> {
+                            val vm = viewModel { with(repositories) { PersonViewModel(details, accounts, images, key.personId, push, replace, back) } }
+                            val state by vm.state.collectAsState()
+                            PersonScreen(state, vm)
+                        }
+                        is Screen.Player -> {
+                            val newEngine = rememberEngineFactory()
+                            val vm = viewModel {
+                                with(repositories) {
+                                    PlayerViewModel(playback, accounts, images, newEngine(), key.itemId, key.start, replace) { closePlayer(key, it) }
+                                }
+                            }
+                            val state by vm.state.collectAsState()
+                            LifecycleStartEffect(vm) { onStopOrDispose { vm.onBackground() } }
+                            PlayerScreen(
+                                state,
+                                vm,
+                                video = { VideoSurface(vm.engine, keepScreenOn = state.playing) },
+                                subtitles = { Subtitles(vm.engine, raised = state.controls) },
+                            )
+                        }
                     }
-                    is Screen.Person -> {
-                        val vm = viewModel { with(repositories) { PersonViewModel(details, accounts, images, key.personId, push, replace, back) } }
-                        val state by vm.state.collectAsState()
-                        PersonScreen(state, vm)
-                    }
-                    is Screen.Player -> TemporaryScreen()
                 }
-            }
-        },
+            },
+        )
+        ToastHost(playerToasts)
+    }
+}
+
+@Composable
+private fun playerToastTexts(): Map<PlayerToast, ToastData> {
+    val notStarted = stringResource(Res.string.toast_playback_not_started)
+    return mapOf(
+        PlayerToast.CantPlayEpisode to ToastData(stringResource(Res.string.toast_cant_play_episode), notStarted),
+        PlayerToast.CantPlayFilm to ToastData(stringResource(Res.string.toast_cant_play_film), notStarted),
+        PlayerToast.Stopped to ToastData(stringResource(Res.string.toast_playback_stopped), stringResource(Res.string.toast_connection_lost)),
     )
 }
 
@@ -223,6 +284,7 @@ private class Repositories(
     val images: ImageUrls,
     val search: SearchRepository,
     val library: LibraryRepository,
+    val playback: PlaybackRepository,
 )
 
 /** The app's back stack. */

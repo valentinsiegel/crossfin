@@ -12,8 +12,10 @@ import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.ui.Screen
 import dev.naison.crossfin.ui.design.LOGO_REQUEST_HEIGHT
 import dev.naison.crossfin.ui.design.LOGO_REQUEST_WIDTH
-import dev.naison.crossfin.ui.show.PersonEntry
-import dev.naison.crossfin.ui.signInAgainIfEnded
+import dev.naison.crossfin.ui.detail.DetailCalls
+import dev.naison.crossfin.ui.detail.PersonEntry
+import dev.naison.crossfin.ui.detail.WatchToast
+import dev.naison.crossfin.ui.detail.toEntry
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -42,12 +44,7 @@ data class FilmDetail(
 }
 
 /** [film] null: loading (board FiLoad). [unreachable]: board ShErr1. */
-data class FilmUiState(
-    val film: FilmDetail? = null,
-    val unreachable: Boolean = false,
-    /** The server refused a change of the watched mark, until the toast shows: true for "Mark as watched". */
-    val failedMark: Boolean? = null,
-)
+data class FilmUiState(val film: FilmDetail? = null, val unreachable: Boolean = false, val toast: WatchToast? = null)
 
 /** What the user can do on a film detail. Default bodies do nothing, for screenshots. */
 interface FilmActions {
@@ -63,23 +60,23 @@ interface FilmActions {
 
 /**
  * Film detail: one call. "Mark as watched" changes the buttons at once and goes back with a toast
- * if the server refuses (HandBehave). Coming back to the screen ([onShown]) asks again, without the
- * loading state, for what playback changed.
+ * if the server refuses (HandBehave). Back from the player ([onShown]), the film is asked again,
+ * without the loading state, for what playback changed.
  */
 class FilmViewModel(
     private val details: DetailsRepository,
-    private val accounts: AccountRepository,
+    accounts: AccountRepository,
     private val images: ImageUrls,
     private val filmId: String,
     private val navigate: (Screen) -> Unit,
-    private val replace: (List<Screen>) -> Unit,
+    replace: (List<Screen>) -> Unit,
     private val leave: () -> Unit,
 ) : ViewModel(), FilmActions {
     private val _state = MutableStateFlow(FilmUiState())
     val state: StateFlow<FilmUiState> = _state.asStateFlow()
 
+    private val calls = DetailCalls(viewModelScope, details, accounts, navigate, replace)
     private var loading: Job? = null
-    private var hidden = false
 
     init {
         load()
@@ -91,43 +88,37 @@ class FilmViewModel(
         loading = viewModelScope.launch {
             when (val result = details.film(filmId)) {
                 is Outcome.Success -> _state.update { it.copy(film = result.value.toDetail()) }
-                is Outcome.Failure -> if (!signInAgainIfEnded(result.error, accounts, replace)) _state.update { it.copy(unreachable = true) }
+                is Outcome.Failure -> if (!calls.signInEnded(result.error)) _state.update { it.copy(unreachable = true) }
             }
         }
     }
 
+    /** The screen is on screen again. Back from the player, the film is asked again. */
     fun onShown() {
-        if (!hidden) return
-        hidden = false
-        if (_state.value.film == null || loading?.isActive == true) return
+        if (!calls.backFromPlayer() || _state.value.film == null || loading?.isActive == true) return
         loading = viewModelScope.launch {
             when (val result = details.film(filmId)) {
                 is Outcome.Success -> _state.update { it.copy(film = result.value.toDetail()) }
-                is Outcome.Failure -> signInAgainIfEnded(result.error, accounts, replace)
+                is Outcome.Failure -> calls.signInEnded(result.error)
             }
         }
     }
 
-    fun onHidden() {
-        hidden = true
-    }
-
-    override fun resume() = _state.value.film?.let { navigate(Screen.Player(it.id, it.position)) } ?: Unit
+    override fun resume() = _state.value.film?.let { calls.play(it.id, it.position) } ?: Unit
 
     override fun startOver() = play()
 
-    override fun play() = _state.value.film?.let { navigate(Screen.Player(it.id, Duration.ZERO)) } ?: Unit
+    override fun play() = _state.value.film?.let { calls.play(it.id, Duration.ZERO) } ?: Unit
 
     override fun toggleWatched() {
-        val before = _state.value.film ?: return
-        val watched = !before.played
-        _state.update { it.copy(film = before.copy(played = watched, position = Duration.ZERO)) }
-        viewModelScope.launch {
-            val result = details.setWatched(before.id, watched)
-            if (result is Outcome.Failure && !signInAgainIfEnded(result.error, accounts, replace)) {
-                _state.update { it.copy(film = before, failedMark = watched) }
-            }
-        }
+        val film = _state.value.film ?: return
+        calls.setWatched(
+            film.id,
+            !film.played,
+            film.position,
+            { watched, position -> _state.update { s -> s.copy(film = s.film?.copy(played = watched, position = position)) } },
+            { toast -> _state.update { it.copy(toast = toast) } },
+        )
     }
 
     override fun openPerson(person: PersonEntry) = navigate(Screen.Person(person.personId))
@@ -136,7 +127,7 @@ class FilmViewModel(
 
     override fun back() = leave()
 
-    override fun toastShown() = _state.update { it.copy(failedMark = null) }
+    override fun toastShown() = _state.update { it.copy(toast = null) }
 
     private fun Film.toDetail() = FilmDetail(
         id = id,
@@ -151,14 +142,14 @@ class FilmViewModel(
         overview = overview,
         badges = qualityBadges(media),
         directors = directors.map { it.name },
-        cast = cast.map { PersonEntry(it.personId, it.name, it.character, it.image?.let { image -> images.url(image, 168, 252) }) },
+        cast = cast.map { it.toEntry(images) },
     )
 }
 
 /**
- * The badges after the film's facts (board Film): resolution ("4K", "1080p", "720p", "SD") from the
- * picture size, HDR format (none for a standard picture), and the sound: format and channel layout
- * of the default audio track ("DTS-HD MA 5.1"). Rule confirmed by the owner.
+ * The badges after the film's facts (board Film), a rule of the owner: resolution ("4K", "1080p",
+ * "720p", "SD") from the picture size; HDR format, none for a standard picture; sound, the format
+ * and channel layout of the default audio track ("DTS-HD MA 5.1").
  */
 fun qualityBadges(media: MediaFacts?): List<String> {
     if (media == null) return emptyList()
@@ -179,7 +170,36 @@ fun qualityBadges(media: MediaFacts?): List<String> {
         HdrFormat.Hlg -> "HLG"
         null -> null
     }
-    val format = media.audioProfile ?: media.audioCodec?.uppercase()
-    val sound = listOfNotNull(format, media.audioChannelLayout).joinToString(" ").ifEmpty { null }
-    return listOfNotNull(resolution, hdr, sound)
+    val sound = listOfNotNull(soundFormat(media.audioProfile, media.audioCodec), channels(media.audioChannelLayout)).joinToString(" ")
+    return listOfNotNull(resolution, hdr, sound.ifEmpty { null })
 }
+
+/**
+ * The format as the server's own track titles write it (jellyfin v12.4, MediaStream.DisplayTitle
+ * and AudioCodec.GetFriendlyName): the profile when it names the format ("DTS-HD MA"), not AAC's
+ * "LC"; else the codec, with the server's names for ac3, eac3 and dca.
+ */
+private fun soundFormat(profile: String?, codec: String?): String? {
+    if (!profile.isNullOrBlank() && !profile.equals("lc", ignoreCase = true)) return profile
+    return when (codec?.lowercase()) {
+        null, "" -> null
+        "ac3" -> "Dolby Digital"
+        "eac3" -> "Dolby Digital+"
+        "dca", "dts" -> "DTS"
+        else -> codec.uppercase()
+    }
+}
+
+/** The layout as the board writes it, "2.0", "5.1", "7.1", from ffmpeg's names ("stereo", "5.1(side)"). */
+private fun channels(layout: String?): String? {
+    val name = layout?.lowercase()?.substringBefore('(')?.trim() ?: return null
+    return when {
+        name == "mono" -> "1.0"
+        name == "stereo" -> "2.0"
+        name == "quad" -> "4.0"
+        CHANNELS.matches(name) -> name
+        else -> null
+    }
+}
+
+private val CHANNELS = Regex("""\d+\.\d+(\.\d+)?""")

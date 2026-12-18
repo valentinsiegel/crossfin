@@ -24,7 +24,7 @@ import kotlin.time.Duration.Companion.minutes
 class FakeDetailsRepository : DetailsRepository {
     val calls = mutableListOf<String>()
     var showAnswer = CompletableDeferred<Outcome<Show>>()
-    var episodesAnswer: (String) -> Outcome<List<Episode>> = { Outcome.Failure(DataError.NotFound) }
+    var episodesAnswer: suspend (String) -> Outcome<List<Episode>> = { Outcome.Failure(DataError.NotFound) }
     var filmAnswer = CompletableDeferred<Outcome<Film>>()
     var personAnswer = CompletableDeferred<Outcome<Person>>()
     var watchedAnswer = CompletableDeferred<Outcome<Unit>>()

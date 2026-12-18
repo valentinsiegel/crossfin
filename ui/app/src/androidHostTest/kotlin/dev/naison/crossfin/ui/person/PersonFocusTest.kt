@@ -17,7 +17,7 @@ import dev.naison.crossfin.ui.film.FilmUiState
 import dev.naison.crossfin.ui.idle
 import dev.naison.crossfin.ui.person.PersonBoardsScreenshotTest.Companion.LEGUIZAMO
 import dev.naison.crossfin.ui.rememberFocusMemory
-import dev.naison.crossfin.ui.show.PersonEntry
+import dev.naison.crossfin.ui.detail.PersonEntry
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test

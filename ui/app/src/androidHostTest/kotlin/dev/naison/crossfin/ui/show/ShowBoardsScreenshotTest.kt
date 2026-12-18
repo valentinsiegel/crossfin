@@ -9,10 +9,14 @@ import androidx.compose.runtime.Composable
 import androidx.test.core.app.ActivityScenario
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.naison.crossfin.ui.TV_1080P
+import dev.naison.crossfin.ui.detail.PersonEntry
 import dev.naison.crossfin.ui.design.Board
 import dev.naison.crossfin.ui.design.PICTURE
 import dev.naison.crossfin.ui.design.registerActivity
 import dev.naison.crossfin.ui.rememberFocusMemory
+import android.graphics.Color
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -79,6 +83,15 @@ open class ShowBoardsScreenshotTest {
     @Test
     fun sdLoad() = capture { Show(ShowUiState(), "") }
 
+    /** Board Detail with its logo: cropped, bottom left of its 100 px box from 155 px (HandNew7). */
+    @Test
+    fun detailWithLogo() = captureWithPictures({ Show(NEW_GIRL.copy(show = NEW_GIRL.show!!.copy(logo = LOGO)), "episode:s4e10") }) { scenario ->
+        assertEquals(Color.WHITE, pixel(scenario, 97, 156))
+        assertEquals(Color.WHITE, pixel(scenario, 96 + LOGO_WIDTH - 2, 155 + LOGO_HEIGHT - 2))
+        assertNotEquals(Color.WHITE, pixel(scenario, 96 + LOGO_WIDTH + 2, 200))
+        assertNotEquals(Color.WHITE, pixel(scenario, 97, 152))
+    }
+
     @get:Rule
     val test = TestName()
 
@@ -91,6 +104,22 @@ open class ShowBoardsScreenshotTest {
             scenario.onActivity { it.setContent { Board(content) } }
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
             scenario.onActivity { it.window.decorView.captureRoboImage("build/outputs/roborazzi/${javaClass.simpleName}.${test.methodName}.png") }
+        }
+    }
+
+    /** [capture] with Coil's real pipeline, so that the logo is cropped; [check] reads the screen. */
+    private fun captureWithPictures(content: @Composable BoxScope.() -> Unit, check: (ActivityScenario<ComponentActivity>) -> Unit) {
+        registerActivity()
+        useTestPictures()
+        try {
+            ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
+                scenario.onActivity { it.setContent { Board { WithRealPictures { content() } } } }
+                waitForPictures(scenario)
+                scenario.onActivity { it.window.decorView.captureRoboImage("build/outputs/roborazzi/${javaClass.simpleName}.${test.methodName}.png") }
+                check(scenario)
+            }
+        } finally {
+            resetPictures()
         }
     }
 

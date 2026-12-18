@@ -32,6 +32,12 @@ internal expect fun localMillisOfDay(): Long
  */
 @Composable
 fun Clock(format: TimeFormat, modifier: Modifier = Modifier) {
+    BasicText(timeText(minuteOfDay(), format), modifier.padding(horizontal = 6.bp), style = Type.Clock, maxLines = 1)
+}
+
+/** Minutes since local midnight, read again at each new minute. */
+@Composable
+internal fun minuteOfDay(): Int {
     val fixed = LocalClockMinute.current
     var millis by remember { mutableLongStateOf(localMillisOfDay()) }
     if (fixed == null) {
@@ -42,18 +48,18 @@ fun Clock(format: TimeFormat, modifier: Modifier = Modifier) {
             }
         }
     }
+    return fixed ?: (millis / MILLIS_PER_MINUTE).toInt()
+}
+
+/** [minuteOfDay] as the clocks write it with [format]: "21:47" or "9:47 PM". */
+@Composable
+internal fun timeText(minuteOfDay: Int, format: TimeFormat): String {
     val h24 = when (format) {
         TimeFormat.System -> systemUses24Hour()
         TimeFormat.Hours24 -> true
         TimeFormat.Hours12 -> false
     }
-    val text = clockText(
-        fixed ?: (millis / MILLIS_PER_MINUTE).toInt(),
-        h24,
-        stringResource(Res.string.clock_am),
-        stringResource(Res.string.clock_pm),
-    )
-    BasicText(text, modifier.padding(horizontal = 6.bp), style = Type.Clock, maxLines = 1)
+    return clockText(minuteOfDay, h24, stringResource(Res.string.clock_am), stringResource(Res.string.clock_pm))
 }
 
 /** [am] and [pm] are the string formats with the time as argument ("%1$s PM"). */

@@ -135,7 +135,8 @@
     <string name="toast_cant_mark_watched">Can’t mark as watched</string>
     <string name="toast_cant_mark_unwatched">Can’t mark as unwatched</string>
     <string name="person_born">Born %1$s</string>
-    <string name="person_date">%1$d %2$s %3$d</string>
+    <string name="person_date">%1$s %2$s %3$d</string>
+    <string name="person_day_first">1</string>
     <string-array name="months">
         <item>January</item>
         <item>February</item>
@@ -152,4 +153,26 @@
     </string-array>
     <string name="role_director">Director</string>
     <string name="role_writer">Writer</string>
+    <!-- Player -->
+    <string name="player_previous_episode">Previous episode</string>
+    <string name="player_next_episode">Next episode</string>
+    <string name="player_jump_back">Back %1$d seconds</string>
+    <string name="player_jump_forward">Forward %1$d seconds</string>
+    <string name="player_pause">Pause</string>
+    <string name="player_audio">Audio</string>
+    <string name="player_subtitles">Subtitles</string>
+    <string name="player_options">Playback options</string>
+    <string name="player_subtitles_off">Off</string>
+    <string name="player_subtitle_delay">Subtitle delay</string>
+    <string name="player_delay_ms">%1$d ms</string>
+    <string name="player_external">External</string>
+    <string name="player_count">%1$d of %2$d</string>
+    <string name="player_buffering">Buffering</string>
+    <string name="toast_cant_play_film">Can’t play this film</string>
+    <string name="toast_playback_stopped">Playback stopped</string>
+    <string name="toast_connection_lost">The connection to the server was lost.</string>
+    <string name="toast_cant_change_audio">Can’t change the audio</string>
+    <string name="toast_previous_track_kept">The previous track keeps playing.</string>
+    <string name="toast_cant_load_subtitles">Can’t load these subtitles</string>
+    <string name="toast_previous_choice_kept">The previous choice is kept.</string>
 </resources>

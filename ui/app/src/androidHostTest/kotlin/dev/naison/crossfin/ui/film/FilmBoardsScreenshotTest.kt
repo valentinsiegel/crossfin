@@ -13,7 +13,18 @@ import dev.naison.crossfin.ui.design.Board
 import dev.naison.crossfin.ui.design.PICTURE
 import dev.naison.crossfin.ui.design.registerActivity
 import dev.naison.crossfin.ui.rememberFocusMemory
-import dev.naison.crossfin.ui.show.PersonEntry
+import dev.naison.crossfin.ui.detail.PersonEntry
+import android.graphics.Color
+import dev.naison.crossfin.ui.show.LOGO
+import dev.naison.crossfin.ui.show.LOGO_HEIGHT
+import dev.naison.crossfin.ui.show.LOGO_WIDTH
+import dev.naison.crossfin.ui.show.WithRealPictures
+import dev.naison.crossfin.ui.show.pixel
+import dev.naison.crossfin.ui.show.resetPictures
+import dev.naison.crossfin.ui.show.useTestPictures
+import dev.naison.crossfin.ui.show.waitForPictures
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -51,6 +62,16 @@ open class FilmBoardsScreenshotTest {
     @Test
     fun fiLoad() = capture { Film(FilmUiState(), "first") }
 
+    /** Board Film with its logo: cropped, centred top to bottom in its box of 326 px from 110 px, at the left (HandNew7). */
+    @Test
+    fun filmWithLogo() = captureWithPictures({ Film(FilmUiState(ODYSSEY.copy(logo = LOGO)), "first") }) { scenario ->
+        val top = 110 + (326 - LOGO_HEIGHT) / 2
+        assertEquals(Color.WHITE, pixel(scenario, 97, top + 1))
+        assertEquals(Color.WHITE, pixel(scenario, 96 + LOGO_WIDTH - 2, top + LOGO_HEIGHT - 2))
+        assertNotEquals(Color.WHITE, pixel(scenario, 97, top - 3))
+        assertNotEquals(Color.WHITE, pixel(scenario, 96 + LOGO_WIDTH + 2, top + 50))
+    }
+
     @get:Rule
     val test = TestName()
 
@@ -63,6 +84,22 @@ open class FilmBoardsScreenshotTest {
             scenario.onActivity { it.setContent { Board(content) } }
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
             scenario.onActivity { it.window.decorView.captureRoboImage("build/outputs/roborazzi/${javaClass.simpleName}.${test.methodName}.png") }
+        }
+    }
+
+    /** [capture] with Coil's real pipeline, so that the logo is cropped; [check] reads the screen. */
+    private fun captureWithPictures(content: @Composable BoxScope.() -> Unit, check: (ActivityScenario<ComponentActivity>) -> Unit) {
+        registerActivity()
+        useTestPictures()
+        try {
+            ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
+                scenario.onActivity { it.setContent { Board { WithRealPictures { content() } } } }
+                waitForPictures(scenario)
+                scenario.onActivity { it.window.decorView.captureRoboImage("build/outputs/roborazzi/${javaClass.simpleName}.${test.methodName}.png") }
+                check(scenario)
+            }
+        } finally {
+            resetPictures()
         }
     }
 

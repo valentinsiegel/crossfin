@@ -12,6 +12,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.naison.crossfin.ui.TEST_TIMEOUT
 import dev.naison.crossfin.ui.TV_1080P
+import dev.naison.crossfin.ui.detail.PersonEntry
 import dev.naison.crossfin.ui.design.Board
 import dev.naison.crossfin.ui.design.EpisodeAction
 import dev.naison.crossfin.ui.design.registerActivity
@@ -19,6 +20,19 @@ import dev.naison.crossfin.ui.idle
 import dev.naison.crossfin.ui.rememberFocusMemory
 import dev.naison.crossfin.ui.show.ShowBoardsScreenshotTest.Companion.NEW_GIRL
 import dev.naison.crossfin.ui.show.ShowBoardsScreenshotTest.Companion.WHEN_THEY_SEE_US
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import dev.naison.crossfin.core.Episode
+import dev.naison.crossfin.core.Outcome
+import dev.naison.crossfin.ui.FakeAccounts
+import dev.naison.crossfin.ui.FakeImages
+import dev.naison.crossfin.ui.Screen
+import kotlinx.coroutines.CompletableDeferred
+import kotlin.time.Duration.Companion.minutes
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
@@ -150,6 +164,103 @@ class ShowFocusTest {
         assertEquals(listOf("w1", "back"), clicks)
     }
 
+    @Test(timeout = TEST_TIMEOUT)
+    fun noCardToOpenOnGoesToTheFirstCard() = show(NEW_GIRL.copy(rowFocus = "gone", current = null, rowStart = 0)) {
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        assertEquals(listOf("s4e1"), clicks)
+    }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun noEpisodeGoesToTheOpenSeason() = show(NEW_GIRL.copy(episodes = emptyList(), rowFocus = null, current = null)) {
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        assertEquals(listOf("season 4"), clicks)
+    }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun noSeasonGoesToBack() = show(NEW_GIRL.copy(seasons = emptyList(), episodes = emptyList(), rowFocus = null, current = null, cast = emptyList())) {
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        assertEquals(listOf("back"), clicks)
+    }
+
+    // With the view model: the show answers first, its episodes later.
+
+    private val details = FakeDetailsRepository()
+    private val opened = mutableListOf<Screen>()
+    private val waiting = mutableMapOf<String, CompletableDeferred<Outcome<List<Episode>>>>()
+
+    private fun real(test: Keys.(ShowViewModel, (Boolean) -> Unit) -> Unit) {
+        details.episodesAnswer = { id -> waiting.getOrPut(id) { CompletableDeferred() }.await() }
+        val vm = ViewModelProvider.create(
+            ViewModelStore(),
+            viewModelFactory { initializer { ShowViewModel(details, FakeAccounts(), FakeImages, "show", null, null, { opened += it }, {}, {}) } },
+        )[ShowViewModel::class]
+        var shown by mutableStateOf(true)
+        ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
+            scenario.onActivity {
+                it.setContent {
+                    Board {
+                        // As the back stack keeps a screen's state while another one is on top.
+                        val holder = rememberSaveableStateHolder()
+                        if (shown) {
+                            holder.SaveableStateProvider("show") {
+                                val state by vm.state.collectAsState()
+                                ShowScreen(state, vm, rememberFocusMemory(""))
+                            }
+                        }
+                    }
+                }
+            }
+            idle()
+            Keys(scenario).test(vm) { shown = it }
+        }
+    }
+
+    private fun Keys.answer(seasonId: String, vararg episodes: Episode) {
+        waiting.getOrPut(seasonId) { CompletableDeferred() }.complete(Outcome.Success(episodes.toList()))
+        draw()
+    }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun theFocusComesWithTheEpisodes() = real { _, _ ->
+        details.showAnswer.complete(Outcome.Success(testShow(ep(2, 3))))
+        draw()
+        press(KeyEvent.KEYCODE_DPAD_CENTER) // nothing to focus yet
+        answer("s2", ep(2, 1, played = true), ep(2, 2, played = true), ep(2, 3), ep(2, 4))
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        assertEquals(listOf(Screen.Player("s2e3", kotlin.time.Duration.ZERO)), opened)
+    }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun aSeasonThatLoadsAfterOkThenDown() = real { _, _ ->
+        details.showAnswer.complete(Outcome.Success(testShow(ep(2, 3))))
+        answer("s2", ep(2, 1), ep(2, 2), ep(2, 3))
+        press(KeyEvent.KEYCODE_DPAD_UP)
+        press(KeyEvent.KEYCODE_DPAD_LEFT)
+        press(KeyEvent.KEYCODE_DPAD_CENTER) // Season 1, loading
+        answer("s1", ep(1, 1, played = true), ep(1, 2), ep(1, 3))
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        assertEquals(listOf(Screen.Player("s1e2", kotlin.time.Duration.ZERO)), opened)
+    }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun backFromThePlayerOnTheCardPlayed() = real { vm, show ->
+        details.showAnswer.complete(Outcome.Success(testShow(ep(2, 3))))
+        answer("s2", ep(2, 1), ep(2, 2), ep(2, 3), ep(2, 4))
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        press(KeyEvent.KEYCODE_DPAD_CENTER) // plays episode 4
+        show(false)
+        draw()
+        details.showAnswer = CompletableDeferred(Outcome.Success(testShow(ep(2, 4))))
+        waiting.remove("s2")
+        show(true)
+        draw()
+        vm.onShown()
+        answer("s2", ep(2, 1), ep(2, 2), ep(2, 3), ep(2, 4, position = 3.minutes))
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        assertEquals(listOf(Screen.Player("s2e4", kotlin.time.Duration.ZERO), Screen.Player("s2e4", 3.minutes)), opened)
+    }
+
     private fun show(state: ShowUiState = NEW_GIRL, test: Keys.() -> Unit) {
         actions.state = state
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
@@ -172,12 +283,16 @@ class ShowFocusTest {
             idle()
             (1..5).forEach { send(KeyEvent(0, 0, KeyEvent.ACTION_DOWN, code, it)) }
             send(KeyEvent(KeyEvent.ACTION_UP, code))
-            // Under Robolectric the window that just opened is laid out only when the screen draws;
-            // until then a move of the focus inside it finds nothing.
+            draw()
+        }
+
+        /** Robolectric lays out a screen that changed only when something draws it; on a TV the next frame does. */
+        fun draw() {
             scenario.onActivity {
                 val view = it.window.decorView
                 view.draw(Canvas(Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)))
             }
+            idle()
         }
 
         private fun send(event: KeyEvent) {

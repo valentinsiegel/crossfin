@@ -132,6 +132,21 @@ class LibraryFocusTest {
         assertEquals(listOf("back"), clicks)
     }
 
+    @Test(timeout = TEST_TIMEOUT)
+    fun downIntoAPartialLastRowGoesToItsLastTitle() {
+        // 12 titles: a full row of 8, then 4.
+        val twelve = FILMS_STATE.copy(posters = FILMS_STATE.posters!!.take(12), letters = LibraryBoards.letters(listOf(0) + List(26) { 12 }, 12))
+        library(loaded = false) {
+            state = twelve
+            draw()
+            press(KeyEvent.KEYCODE_DPAD_DOWN)
+            press(KeyEvent.KEYCODE_DPAD_RIGHT, 6) // the 7th title, above no title
+            press(KeyEvent.KEYCODE_DPAD_DOWN)
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            assertEquals(listOf(twelve.posters!![11]!!.title), clicks)
+        }
+    }
+
     /** Back from a detail screen: the poster that was opened has the focus again, the grid where it was. */
     @Test(timeout = TEST_TIMEOUT)
     fun backFromADetailScreenRestoresTheFocus() {

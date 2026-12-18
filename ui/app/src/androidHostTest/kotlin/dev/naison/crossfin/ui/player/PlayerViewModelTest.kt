@@ -1,0 +1,342 @@
+package dev.naison.crossfin.ui.player
+
+import android.os.Looper
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import dev.naison.crossfin.core.DataError
+import dev.naison.crossfin.core.ItemKind
+import dev.naison.crossfin.core.Neighbours
+import dev.naison.crossfin.core.Outcome
+import dev.naison.crossfin.ui.ACCOUNT
+import dev.naison.crossfin.ui.FakeAccounts
+import dev.naison.crossfin.ui.FakeImages
+import dev.naison.crossfin.ui.Screen
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.toJavaDuration
+
+@RunWith(RobolectricTestRunner::class)
+class PlayerViewModelTest {
+    private val playback = FakePlayback()
+    private val engine = FakeEngine()
+    private val accounts = FakeAccounts().apply { currentAccount.value = ACCOUNT }
+    private val exits = mutableListOf<PlayerExit>()
+    private var replaced: List<Screen>? = null
+    private val store = ViewModelStore()
+
+    private fun player(start: Duration = 10.minutes) = ViewModelProvider.create(
+        store,
+        viewModelFactory { initializer { PlayerViewModel(playback, accounts, FakeImages, engine, "e6", start, { replaced = it }) { exits += it } } },
+    )[PlayerViewModel::class]
+
+    /** Runs what is due on the main thread, then lets [time] pass. */
+    private fun run(time: Duration = Duration.ZERO) {
+        shadowOf(Looper.getMainLooper()).idle()
+        if (time > Duration.ZERO) shadowOf(Looper.getMainLooper()).idleFor(time.toJavaDuration())
+    }
+
+    /** A player whose video shows: plan p1 on direct play, the episode known. */
+    private fun playing(transcoded: Boolean = false, subtitleIndex: Int? = null): PlayerViewModel {
+        val plan = playback.plan()
+        val vm = player()
+        run()
+        plan.complete(Outcome.Success(plan("p1", transcoded, subtitleIndex = subtitleIndex)))
+        playback.item("e6").complete(Outcome.Success(playerItem("e6")))
+        run()
+        engine.ready()
+        run()
+        return vm
+    }
+
+    @Test
+    fun itemAndStreamAreAskedAtOnceAndPlaybackStartsWithTheStream() {
+        val answer = playback.plan()
+        val vm = player()
+        run()
+        assertEquals(listOf("item e6", "prepare e6 10m a=null s=null"), playback.calls)
+        assertTrue(vm.state.value.loading)
+        answer.complete(Outcome.Success(plan("p1")))
+        run()
+        assertEquals("the item has not answered yet", listOf("p1 10m s=null"), engine.opened)
+        engine.ready()
+        run()
+        assertFalse(vm.state.value.loading)
+        assertEquals(listOf("start p1 10m"), playback.reports)
+        playback.item("e6").complete(Outcome.Success(playerItem("e6")))
+        run()
+        assertEquals(PlayerTitle("Black Sails", "Name e6", 1, 6), vm.state.value.title)
+        assertTrue(vm.state.value.episode)
+    }
+
+    @Test
+    fun progressEvery3SecondsWhilePlayingAnd15WhilePausedAndAtOnceOnPauseAndSeek() {
+        val vm = playing()
+        run(3.seconds)
+        assertEquals(listOf("start p1 10m", "progress p1 a=1 s=null 10m"), playback.reports)
+        vm.playPause()
+        run()
+        assertEquals("progress p1 a=1 s=null 10m paused", playback.reports.last())
+        run(14.seconds)
+        assertEquals(3, playback.reports.size)
+        run(1.seconds)
+        assertEquals(4, playback.reports.size)
+        vm.jumpForward()
+        run()
+        assertEquals("progress p1 a=1 s=null 10m 10s paused", playback.reports.last())
+        vm.jumpBack()
+        vm.jumpBack()
+        run()
+        assertEquals("progress p1 a=1 s=null 9m 50s paused", playback.reports.last())
+    }
+
+    @Test
+    fun theControlsHideAfter3SecondsWithoutAKeyAlsoWhilePaused() {
+        val vm = playing()
+        vm.playPause()
+        vm.showControls()
+        run(2.seconds)
+        vm.onKey()
+        run(2.seconds)
+        assertTrue(vm.state.value.controls)
+        run(1.seconds)
+        assertFalse(vm.state.value.controls)
+    }
+
+    @Test
+    fun nothingOpensTheControlsWhileLoading() {
+        val vm = player()
+        run()
+        vm.showControls()
+        assertFalse(vm.state.value.controls)
+    }
+
+    @Test
+    fun backHidesTheControlsIsIgnoredForHalfASecondThenLeavesAfterTheStopReport() {
+        val vm = playing()
+        engine.position = 12.minutes
+        vm.showControls()
+        vm.openMenu(PlayerMenu.Audio)
+        vm.back()
+        assertFalse(vm.state.value.controls)
+        assertNull(vm.state.value.menu)
+        run(400.milliseconds)
+        vm.back()
+        run()
+        assertTrue(exits.isEmpty())
+        run(100.milliseconds)
+        vm.back()
+        run()
+        assertEquals(listOf(PlayerExit()), exits)
+        assertEquals("stop p1 12m", playback.reports.last())
+        assertFalse(engine.playing)
+        run(10.seconds)
+        assertEquals("nothing is sent after the player closed", "stop p1 12m", playback.reports.last())
+    }
+
+    @Test
+    fun theEndAndTheBackgroundStopAndClose() {
+        val vm = playing()
+        engine.position = 55.minutes
+        engine.listener?.onState(EngineState.Ended)
+        run()
+        assertEquals("stop p1 55m", playback.reports.last())
+        assertEquals(listOf(PlayerExit()), exits)
+        vm.onBackground()
+        run()
+        assertEquals("closes once", 1, exits.size)
+    }
+
+    @Test
+    fun theAppGoingToTheBackgroundStopsAndCloses() {
+        val vm = playing()
+        engine.position = 11.minutes
+        vm.onBackground()
+        run()
+        assertEquals("stop p1 11m", playback.reports.last())
+        assertEquals(1, exits.size)
+    }
+
+    @Test
+    fun audioOnDirectPlayChangesInThePlayer() {
+        val vm = playing()
+        vm.showControls()
+        vm.chooseAudio(2)
+        run()
+        assertFalse("OK closes the whole OSD", vm.state.value.controls)
+        assertEquals(listOf("audio 2"), engine.selected)
+        assertEquals(2, vm.state.value.audioIndex)
+        assertEquals("progress p1 a=2 s=null 10m", playback.reports.last())
+        engine.selects = false
+        vm.chooseAudio(1)
+        run()
+        assertEquals(PlayerMenu.Audio, vm.state.value.failedTrack)
+        assertEquals(2, vm.state.value.audioIndex)
+    }
+
+    @Test
+    fun audioOnATranscodeStopsThePlanThenAsksANewOne() {
+        val vm = playing(transcoded = true)
+        val next = playback.plan()
+        engine.position = 20.minutes
+        vm.chooseAudio(2)
+        run()
+        assertEquals("stop p1 20m", playback.reports.last())
+        assertEquals("prepare e6 20m a=2 s=null", playback.calls.last())
+        next.complete(Outcome.Success(plan("p2", transcoded = true, audioIndex = 2)))
+        run()
+        assertEquals("p2 20m s=null", engine.opened.last())
+        engine.ready()
+        run()
+        assertEquals("start p2 20m", playback.reports.last())
+    }
+
+    @Test
+    fun aFailedChangeOnATranscodeKeepsThePreviousTrackPlaying() {
+        val vm = playing(transcoded = true)
+        playback.plan().complete(Outcome.Failure(DataError.Unexpected))
+        vm.chooseAudio(2)
+        run()
+        assertEquals(PlayerMenu.Audio, vm.state.value.failedTrack)
+        assertEquals(1, vm.state.value.audioIndex)
+        assertEquals(listOf("stop p1 10m", "start p1 10m"), playback.reports.takeLast(2))
+        assertEquals(1, engine.opened.size)
+        vm.toastShown()
+        assertNull(vm.state.value.failedTrack)
+    }
+
+    @Test
+    fun subtitlesInTheStreamOrAFileOrDrawnByTheServer() {
+        val vm = playing()
+        vm.chooseSubtitle(3)
+        run()
+        assertEquals(listOf("subtitle 3"), engine.selected)
+        vm.chooseSubtitle(4)
+        run()
+        assertEquals("a file is loaded with the video again, at the same place", "p1 10m s=4", engine.opened.last())
+        engine.ready()
+        vm.chooseSubtitle(null)
+        run()
+        assertEquals(listOf("subtitle 3", "subtitle null"), engine.selected)
+        val burned = playback.plan()
+        vm.chooseSubtitle(5)
+        run()
+        assertEquals("prepare e6 10m a=1 s=5", playback.calls.last())
+        burned.complete(Outcome.Success(plan("p2", transcoded = true, subtitleIndex = 5)))
+        run()
+        assertEquals("p2 10m s=5", engine.opened.last())
+        assertEquals("start p1 10m", playback.reports.first())
+    }
+
+    @Test
+    fun aSubtitleFileThatFailsToLoadGoesBackToThePreviousChoice() {
+        val vm = playing(subtitleIndex = 3)
+        vm.chooseSubtitle(4)
+        run()
+        engine.listener?.onError()
+        run()
+        assertEquals("p1 10m s=3", engine.opened.last())
+        assertEquals(PlayerMenu.Subtitles, vm.state.value.failedTrack)
+        assertEquals(3, vm.state.value.subtitleIndex)
+        assertTrue(exits.isEmpty())
+    }
+
+    @Test
+    fun playbackThatDoesNotStartClosesWithTheToastOfItsKind() {
+        playback.plan().complete(Outcome.Failure(DataError.Unexpected))
+        player()
+        run()
+        assertEquals(listOf(PlayerExit(PlayerToast.CantPlayEpisode)), exits)
+    }
+
+    @Test
+    fun aFilmThatFailsInThePlayerSaysFilm() {
+        playback.plan().complete(Outcome.Success(plan("p1")))
+        playback.item("e6").complete(Outcome.Success(playerItem("e6", ItemKind.Movie)))
+        player()
+        run()
+        engine.listener?.onError()
+        run()
+        assertEquals(listOf(PlayerExit(PlayerToast.CantPlayFilm)), exits)
+        assertEquals("stop p1 10m", playback.reports.last())
+    }
+
+    @Test
+    fun playbackThatStopsClosesWithThePositionKept() {
+        playing()
+        engine.position = 30.minutes
+        engine.listener?.onError()
+        run()
+        assertEquals("stop p1 30m", playback.reports.last())
+        assertEquals(listOf(PlayerExit(PlayerToast.Stopped)), exits)
+    }
+
+    @Test
+    fun anEndedSignInOpensThePasswordForm() {
+        playback.plan().complete(Outcome.Failure(DataError.Unauthorized))
+        player()
+        run()
+        assertEquals(Screen.Password(ACCOUNT.server, "Alex", expired = true), replaced?.last())
+        assertTrue(exits.isEmpty())
+    }
+
+    @Test
+    fun unknownNeighboursLeaveTheButtonsAsWithNone() {
+        playback.neighboursAnswer = Outcome.Failure(DataError.Unreachable)
+        val vm = playing()
+        assertNull(vm.state.value.previous)
+        assertNull(vm.state.value.next)
+        assertTrue(vm.state.value.episode)
+    }
+
+    @Test
+    fun nextStopsThisEpisodeAndPlaysTheNextWhereItStopped() {
+        playback.neighboursAnswer = Outcome.Success(Neighbours(null, neighbour("e7", 3.minutes)))
+        val vm = playing()
+        assertEquals("e7", vm.state.value.next?.id)
+        engine.position = 50.minutes
+        val next = playback.plan()
+        vm.next()
+        run()
+        assertEquals("stop p1 50m", playback.reports.last())
+        assertTrue(vm.state.value.loading)
+        assertEquals(PlayerTitle("Black Sails", "Name e7", 1, 7), vm.state.value.title)
+        assertEquals("prepare e7 3m a=null s=null", playback.calls.last { it.startsWith("prepare") })
+        next.complete(Outcome.Success(plan("p2", itemId = "e7")))
+        playback.item("e7").complete(Outcome.Success(playerItem("e7")))
+        run()
+        engine.ready()
+        run()
+        assertEquals("start p2 3m", playback.reports.last())
+        vm.back()
+        run()
+        assertEquals(listOf(PlayerExit(show = Screen.Show("show", "e7", "s1"))), exits)
+    }
+
+    @Test
+    fun leavingReleasesThePlayer() {
+        playing()
+        store.clear()
+        assertTrue(engine.released)
+    }
+
+    @Test
+    fun trackLabelsFollowTheServer() {
+        val vm = playing()
+        assertEquals(TrackOption(1, "English", null, "Dolby Digital+ 5.1"), vm.state.value.audio[0])
+        assertEquals(TrackOption(2, "Commentary", "English", "Dolby Digital Stereo"), vm.state.value.audio[1])
+        assertEquals(TrackOption(3, "French", null, "SRT"), vm.state.value.subtitles[0])
+        assertEquals(TrackOption(4, "English", null, "SRT", external = true), vm.state.value.subtitles[1])
+    }
+}

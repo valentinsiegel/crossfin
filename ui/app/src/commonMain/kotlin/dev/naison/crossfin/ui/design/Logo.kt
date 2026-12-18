@@ -32,7 +32,10 @@ import kotlin.math.roundToInt
  * Title logos of the detail screens (HandNew7). Every size and place of a logo title is in this file.
  */
 
-/** Removes the fully transparent rows and columns around a logo picture: its "empty margins". */
+/**
+ * Removes the transparent rows and columns around a logo picture, its "empty margins"; pixels almost
+ * transparent (anti-aliasing) count as empty. A picture with nothing visible is an error.
+ */
 internal expect val CropTransparentMargins: Transformation
 
 /**
@@ -71,7 +74,8 @@ fun Logo(url: String, title: String, maxWidth: Int, maxHeight: Int, onFailed: ()
 fun ShowTitle(title: String, logo: String?) {
     var failed by remember(logo) { mutableStateOf(false) }
     if (logo != null && !failed) {
-        Box(Modifier.padding(bottom = 32.bp).height(100.bp), contentAlignment = Alignment.BottomStart) {
+        // 32 px to the metadata line, whose own 10 px top margin counts in them, as CSS margins collapse.
+        Box(Modifier.padding(bottom = 22.bp).height(100.bp), contentAlignment = Alignment.BottomStart) {
             Logo(logo, title, 720, 100, { failed = true })
         }
         return

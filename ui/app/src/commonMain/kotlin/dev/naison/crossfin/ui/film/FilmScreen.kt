@@ -14,7 +14,6 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
@@ -39,15 +38,13 @@ import dev.naison.crossfin.ui.design.RatingBadge
 import dev.naison.crossfin.ui.design.ServerError
 import dev.naison.crossfin.ui.design.TimeFormat
 import dev.naison.crossfin.ui.design.TitledRow
-import dev.naison.crossfin.ui.design.ToastData
-import dev.naison.crossfin.ui.design.ToastHost
-import dev.naison.crossfin.ui.design.ToastState
 import dev.naison.crossfin.ui.design.TopBar
 import dev.naison.crossfin.ui.design.Type
 import dev.naison.crossfin.ui.design.bp
 import dev.naison.crossfin.ui.design.durationText
 import dev.naison.crossfin.ui.design.positionText
 import dev.naison.crossfin.ui.design.timeAfter
+import dev.naison.crossfin.ui.detail.WatchToastHost
 import dev.naison.crossfin.ui.focusMemory
 import dev.naison.crossfin.ui.rememberFocusMemory
 import dev.naison.crossfin.ui.resources.Res
@@ -60,9 +57,6 @@ import dev.naison.crossfin.ui.resources.mark_watched
 import dev.naison.crossfin.ui.resources.play
 import dev.naison.crossfin.ui.resources.resume_at
 import dev.naison.crossfin.ui.resources.start_over
-import dev.naison.crossfin.ui.resources.toast_cant_mark_unwatched
-import dev.naison.crossfin.ui.resources.toast_cant_mark_watched
-import dev.naison.crossfin.ui.resources.toast_server_no_answer
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Duration
 
@@ -73,15 +67,6 @@ import kotlin.time.Duration
  */
 @Composable
 fun FilmScreen(state: FilmUiState, actions: FilmActions, focus: FocusMemory = rememberFocusMemory(FIRST)) {
-    val toasts = remember { ToastState() }
-    val watchedTitle = stringResource(Res.string.toast_cant_mark_watched)
-    val unwatchedTitle = stringResource(Res.string.toast_cant_mark_unwatched)
-    val toastText = stringResource(Res.string.toast_server_no_answer)
-    LaunchedEffect(state.failedMark) {
-        val watched = state.failedMark ?: return@LaunchedEffect
-        toasts.show(ToastData(if (watched) watchedTitle else unwatchedTitle, toastText))
-        actions.toastShown()
-    }
     Box(Modifier.fillMaxSize()) {
         val film = state.film
         when {
@@ -95,7 +80,7 @@ fun FilmScreen(state: FilmUiState, actions: FilmActions, focus: FocusMemory = re
                 TopBar(TimeFormat.System, onBack = actions::back)
             }
         }
-        ToastHost(toasts)
+        WatchToastHost(state.toast, actions::toastShown)
     }
     val film = state.film
     // On opening, coming back, and when the buttons change with the watched mark: the element that

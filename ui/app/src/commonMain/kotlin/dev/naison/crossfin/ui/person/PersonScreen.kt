@@ -42,7 +42,8 @@ import dev.naison.crossfin.ui.design.Placeholder
 import dev.naison.crossfin.ui.design.Portrait
 import dev.naison.crossfin.ui.design.PosterCard
 import dev.naison.crossfin.ui.design.PosterCardPlaceholder
-import dev.naison.crossfin.ui.design.RowStack
+import dev.naison.crossfin.ui.design.FocusRow
+import dev.naison.crossfin.ui.design.FocusRows
 import dev.naison.crossfin.ui.design.ServerError
 import dev.naison.crossfin.ui.design.TimeFormat
 import dev.naison.crossfin.ui.design.TitledRow
@@ -56,6 +57,7 @@ import dev.naison.crossfin.ui.resources.loading
 import dev.naison.crossfin.ui.resources.months
 import dev.naison.crossfin.ui.resources.person_born
 import dev.naison.crossfin.ui.resources.person_date
+import dev.naison.crossfin.ui.resources.person_day_first
 import dev.naison.crossfin.ui.resources.role_director
 import dev.naison.crossfin.ui.resources.role_writer
 import dev.naison.crossfin.ui.resources.search_episodes
@@ -93,27 +95,14 @@ fun PersonScreen(state: PersonUiState, actions: PersonActions, focus: FocusMemor
 
 @Composable
 private fun Loaded(person: PersonDetail, actions: PersonActions, focus: FocusMemory) {
-    var rowsFocused by remember { mutableStateOf(false) }
-    var row by remember { mutableIntStateOf(0) }
-    val scrolled = rowsFocused && row > 0
-    val requesters = remember(person.rows.size) { List(person.rows.size) { FocusRequester() } }
+    var row by remember { mutableStateOf<Int?>(null) }
+    val scrolled = (row ?: 0) > 0
+    val rows = remember(person.rows) {
+        person.rows.map { (kind, cards) -> FocusRow(kind) { moves -> CreditRow(kind, cards, moves, actions, focus) } }
+    }
     Box(Modifier.fillMaxSize()) {
         if (!scrolled) Header(person)
-        val top = if (scrolled) 134 else 540
-        Box(Modifier.fillMaxSize().padding(top = (top - CLIP_ROOM).bp).clipToBounds().onFocusChanged { rowsFocused = it.hasFocus }) {
-            RowStack(if (scrolled) row else 0, 36.bp, Modifier.padding(top = CLIP_ROOM.bp)) {
-                person.rows.forEachIndexed { i, (kind, cards) ->
-                    // Focus properties go on each card: a group's own do not apply to its children.
-                    val moves = Modifier.focusProperties {
-                        if (i > 0) up = requesters[i - 1]
-                        requesters.getOrNull(i + 1)?.let { down = it }
-                    }
-                    Box(Modifier.focusRequester(requesters[i]).onFocusChanged { if (it.hasFocus) row = i }) {
-                        CreditRow(kind, cards, moves, actions, focus)
-                    }
-                }
-            }
-        }
+        FocusRows(rows, if (scrolled) 134 else 540, row ?: 0, null) { row = it }
         TopBar(TimeFormat.System, onBack = actions::back)
         if (scrolled) BarTitle(person.name)
     }
@@ -191,7 +180,9 @@ private fun secondLine(card: CreditCard): String? {
 @Composable
 private fun dateText(date: Date): String {
     val months = stringArrayResource(Res.array.months)
-    return stringResource(Res.string.person_date, date.day, months.getOrElse(date.month - 1) { "" }, date.year)
+    // French writes the first day "1er".
+    val day = if (date.day == 1) stringResource(Res.string.person_day_first) else date.day.toString()
+    return stringResource(Res.string.person_date, day, months.getOrElse(date.month - 1) { "" }, date.year)
 }
 
 /** Board CaLoad: grey blocks for the photo, the texts and two rows of posters. */
@@ -216,6 +207,3 @@ private fun BoxScope.Loading() {
 }
 
 private fun cardKey(row: CreditRow, index: Int, card: CreditCard) = "${row.name}:$index:${card.id}"
-
-/** Room above the rows for the focus ring of their cards; the glow is cut. */
-private const val CLIP_ROOM = 24

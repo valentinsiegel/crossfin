@@ -163,9 +163,18 @@ fun EpisodeActionsWindow(
 /** Width of a player menu, as drawn: most menus, and the audio menu with long track names. */
 enum class MenuWidth(internal val width: Int) { Normal(500), Wide(820) }
 
-/** Player menu panel: Audio, Subtitles, Playback options (boards MenuAudio, Menu1, PlMore2). */
+/**
+ * Player menu panel: Audio, Subtitles, Playback options (boards MenuAudio, Menu1, PlMore2). [count]:
+ * grey text after the title, "18 of 45" in a list that scrolls (board PlSubsLong).
+ */
 @Composable
-fun MenuPanel(title: String, modifier: Modifier = Modifier, width: MenuWidth = MenuWidth.Normal, content: @Composable ColumnScope.() -> Unit) {
+fun MenuPanel(
+    title: String,
+    modifier: Modifier = Modifier,
+    width: MenuWidth = MenuWidth.Normal,
+    count: String? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     Column(
         modifier
             .width(width.width.bp)
@@ -174,7 +183,12 @@ fun MenuPanel(title: String, modifier: Modifier = Modifier, width: MenuWidth = M
             .padding(start = 16.bp, top = 20.bp, end = 16.bp, bottom = 16.bp),
         verticalArrangement = Arrangement.spacedBy(4.bp),
     ) {
-        BasicText(title, Modifier.padding(start = 20.bp, bottom = 8.bp), style = Type.MenuTitle)
+        Row(Modifier.padding(start = 20.bp, bottom = 8.bp)) {
+            BasicText(title, Modifier.alignByBaseline(), style = Type.MenuTitle)
+            if (count != null) {
+                BasicText(count, Modifier.alignByBaseline().padding(start = 8.bp), style = Type.MenuDetail.copy(color = Colors.TextSecondary))
+            }
+        }
         content()
     }
 }
