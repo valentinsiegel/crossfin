@@ -35,7 +35,7 @@ import org.robolectric.annotation.GraphicsMode
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = TV_1080P)
-open class LibraryScreenshotTest {
+open class LibraryBoardsScreenshotTest {
     @Before
     fun setUp() {
         Settings.System.putString(RuntimeEnvironment.getApplication().contentResolver, Settings.System.TIME_12_24, "24")
@@ -117,4 +117,4 @@ open class LibraryScreenshotTest {
 
 /** The same boards in French, to check that no French text is cut. */
 @Config(qualifiers = "fr-$TV_1080P")
-class LibraryFrenchScreenshotTest : LibraryScreenshotTest()
+class LibraryBoardsFrenchScreenshotTest : LibraryBoardsScreenshotTest()

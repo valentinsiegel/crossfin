@@ -89,8 +89,6 @@ data class SubtitleTrack(
     /** Format served at [url], such as "srt" or "vtt". */
     val urlFormat: String?,
     val serverLabel: String?,
-    /** Subtitles for the deaf and hard of hearing (SDH), as the server marks them. */
-    val isHearingImpaired: Boolean = false,
 )
 
 /**

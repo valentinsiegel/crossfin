@@ -5,9 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -16,41 +14,32 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import dev.naison.crossfin.core.CreditType
 import dev.naison.crossfin.core.Date
 import dev.naison.crossfin.ui.FocusMemory
+import dev.naison.crossfin.ui.ItemCard
+import dev.naison.crossfin.ui.ItemCardRow
 import dev.naison.crossfin.ui.design.BarTitle
 import dev.naison.crossfin.ui.design.Colors
 import dev.naison.crossfin.ui.design.Corners
-import dev.naison.crossfin.ui.design.EpisodeCard
-import dev.naison.crossfin.ui.design.ImageKind
 import dev.naison.crossfin.ui.design.Placeholder
 import dev.naison.crossfin.ui.design.Portrait
-import dev.naison.crossfin.ui.design.PosterCard
 import dev.naison.crossfin.ui.design.PosterCardPlaceholder
 import dev.naison.crossfin.ui.design.FocusRow
 import dev.naison.crossfin.ui.design.FocusRows
 import dev.naison.crossfin.ui.design.ServerError
 import dev.naison.crossfin.ui.design.TimeFormat
-import dev.naison.crossfin.ui.design.TitledRow
+import dev.naison.crossfin.ui.design.TitledRowPlaceholder
 import dev.naison.crossfin.ui.design.TopBar
 import dev.naison.crossfin.ui.design.Type
 import dev.naison.crossfin.ui.design.bp
-import dev.naison.crossfin.ui.focusMemory
 import dev.naison.crossfin.ui.rememberFocusMemory
 import dev.naison.crossfin.ui.resources.Res
 import dev.naison.crossfin.ui.resources.loading
@@ -63,7 +52,6 @@ import dev.naison.crossfin.ui.resources.role_writer
 import dev.naison.crossfin.ui.resources.search_episodes
 import dev.naison.crossfin.ui.resources.search_films
 import dev.naison.crossfin.ui.resources.search_shows
-import dev.naison.crossfin.ui.resources.season_episode
 import org.jetbrains.compose.resources.stringArrayResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -73,7 +61,7 @@ import org.jetbrains.compose.resources.stringResource
  * row comes to the top (board PersonDown).
  */
 @Composable
-fun PersonScreen(state: PersonUiState, actions: PersonActions, focus: FocusMemory = rememberFocusMemory("")) {
+fun PersonScreen(state: PersonUiState, actions: PersonActions, focus: FocusMemory = rememberFocusMemory()) {
     Box(Modifier.fillMaxSize()) {
         val person = state.person
         when {
@@ -88,7 +76,7 @@ fun PersonScreen(state: PersonUiState, actions: PersonActions, focus: FocusMemor
     val person = state.person
     LaunchedEffect(person != null) {
         if (person == null) return@LaunchedEffect
-        val first = person.rows.firstOrNull()?.let { (row, cards) -> cardKey(row, 0, cards.first()) }
+        val first = person.rows.firstOrNull()?.let { (row, cards) -> cardKey(row, 0, cards.first().card) }
         if (!focus.focus() && first != null) focus.focus(first)
     }
 }
@@ -124,7 +112,7 @@ private fun Header(person: PersonDetail) {
 }
 
 @Composable
-private fun CreditRow(kind: CreditRow, cards: List<CreditCard>, moves: Modifier, actions: PersonActions, focus: FocusMemory) {
+private fun CreditRow(kind: CreditRow, credits: List<CreditCard>, moves: Modifier, actions: PersonActions, focus: FocusMemory) {
     val title = stringResource(
         when (kind) {
             CreditRow.Films -> Res.string.search_films
@@ -132,32 +120,16 @@ private fun CreditRow(kind: CreditRow, cards: List<CreditCard>, moves: Modifier,
             CreditRow.Episodes -> Res.string.search_episodes
         },
     )
-    TitledRow(title, cards.withIndex().toList(), { it.index }, count = cards.size) { (i, card) ->
-        val modifier = moves.focusMemory(focus, cardKey(kind, i, card))
-        if (kind == CreditRow.Episodes) {
-            val number = if (card.season != null && card.episode != null) stringResource(Res.string.season_episode, card.season, card.episode) else null
-            EpisodeCard(
-                listOfNotNull(number, card.title).joinToString(" · "),
-                card.showName,
-                card.image,
-                { actions.open(card) },
-                modifier,
-                watched = card.watched,
-            )
-        } else {
-            PosterCard(
-                card.title,
-                card.image,
-                if (kind == CreditRow.Films) ImageKind.Film else ImageKind.Show,
-                { actions.open(card) },
-                modifier,
-                subtitle = secondLine(card),
-                watched = card.watched,
-                remaining = card.remaining,
-                padded = true,
-            )
-        }
-    }
+    ItemCardRow(
+        title,
+        credits.size,
+        credits.map { it.card },
+        { i, card -> cardKey(kind, i, card) },
+        focus,
+        actions::open,
+        cardModifier = moves,
+        subtitle = { secondLine(credits[it]) },
+    )
 }
 
 /** The character played, else what the person did: "Director, Writer" (board CaDirector). */
@@ -166,7 +138,7 @@ private fun secondLine(card: CreditCard): String? {
     if (card.character != null) return card.character
     val director = stringResource(Res.string.role_director)
     val writer = stringResource(Res.string.role_writer)
-    // Only the roles the boards write; the others have no text yet.
+    // Only the roles the boards write a text for.
     return card.roles.mapNotNull {
         when (it) {
             CreditType.Director -> director
@@ -197,13 +169,8 @@ private fun BoxScope.Loading() {
         listOf(930, 960, 900, 520).forEach { Placeholder(it.bp, 16.bp, Modifier.padding(top = 18.bp)) }
     }
     Column(Modifier.offset(x = 96.bp, y = 540.bp), verticalArrangement = Arrangement.spacedBy(36.bp)) {
-        listOf(130, 170).forEach { titleWidth ->
-            Column(verticalArrangement = Arrangement.spacedBy(16.bp)) {
-                Box(Modifier.height(42.bp), contentAlignment = Alignment.CenterStart) { Placeholder(titleWidth.bp, 24.bp) }
-                Row(horizontalArrangement = Arrangement.spacedBy(20.bp)) { repeat(8) { PosterCardPlaceholder(lines = 2) } }
-            }
-        }
+        listOf(130, 170).forEach { titleWidth -> TitledRowPlaceholder(titleWidth) { repeat(8) { PosterCardPlaceholder(lines = 2) } } }
     }
 }
 
-private fun cardKey(row: CreditRow, index: Int, card: CreditCard) = "${row.name}:$index:${card.id}"
+private fun cardKey(row: CreditRow, index: Int, card: ItemCard) = "${row.name}:$index:${card.id}"

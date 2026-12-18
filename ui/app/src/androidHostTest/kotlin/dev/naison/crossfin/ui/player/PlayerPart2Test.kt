@@ -1,10 +1,8 @@
 package dev.naison.crossfin.ui.player
 
+import dev.naison.crossfin.ui.newViewModel
 import android.os.Looper
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.naison.crossfin.core.AudioTrack
 import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.HdrFormat
@@ -20,8 +18,8 @@ import dev.naison.crossfin.core.SourceFacts
 import dev.naison.crossfin.core.TrackChoice
 import dev.naison.crossfin.core.Trickplay
 import dev.naison.crossfin.core.VideoFacts
-import dev.naison.crossfin.ui.ACCOUNT
-import dev.naison.crossfin.ui.FakeAccounts
+import dev.naison.crossfin.ui.signin.ACCOUNT
+import dev.naison.crossfin.ui.signin.FakeAccounts
 import dev.naison.crossfin.ui.FakeImages
 import dev.naison.crossfin.ui.Screen
 import org.junit.Assert.assertEquals
@@ -39,7 +37,7 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.toJavaDuration
 
-/** Player part 2: scrubbing, chapters, segments, "Up next", still watching, options, delay, track choices. */
+/** Player view model: scrubbing, chapters, segments, "Up next", still watching, options, delay, track choices. */
 private val ENGLISH = Units(".", "%1\$s GB", "%1\$s Mbps", "%1\$s kbps", "%1\$s Kbps", "%1\$s fps", "%1\$s Bit")
 private val FRENCH = Units(",", "%1\$s\u00A0Go", "%1\$s\u00A0Mbit/s", "%1\$s\u00A0kbit/s", "%1\$s\u00A0kbit/s", "%1\$s\u00A0i/s", "%1\$s\u00A0bits")
 
@@ -51,10 +49,7 @@ class PlayerPart2Test {
     private val exits = mutableListOf<PlayerExit>()
     private val store = ViewModelStore()
 
-    private fun player() = ViewModelProvider.create(
-        store,
-        viewModelFactory { initializer { PlayerViewModel(playback, accounts, FakeImages, engine, "e6", 10.minutes, OPENING, {}) { exits += it } } },
-    )[PlayerViewModel::class]
+    private fun player() = newViewModel(store) { PlayerViewModel(playback, accounts, FakeImages, engine, "e6", 10.minutes, OPENING, {}) { exits += it } }
 
     private fun run(time: Duration = Duration.ZERO) {
         shadowOf(Looper.getMainLooper()).idle()
@@ -599,7 +594,7 @@ class PlayerPart2Test {
         assertEquals(1, sameAudio(plan("a"), plan("b")))
     }
 
-    // Part 1 review: reports and closing
+    // Reports and closing
 
     @Test
     fun backBeforeTheVideoShowsSendsNoStop() {
@@ -668,10 +663,7 @@ class PlayerPart2Test {
         store.clear()
         exits.clear()
         val answer = playback.plan()
-        val vm = ViewModelProvider.create(
-            store,
-            viewModelFactory { initializer { PlayerViewModel(slow, accounts, FakeImages, engine, "e6", 10.minutes, OPENING, {}) { exits += it } } },
-        )[PlayerViewModel::class]
+        val vm = newViewModel(store) { PlayerViewModel(slow, accounts, FakeImages, engine, "e6", 10.minutes, OPENING, {}) { exits += it } }
         run()
         answer.complete(Outcome.Success(plan("p9")))
         playback.item("e6").complete(Outcome.Success(playerItem("e6")))

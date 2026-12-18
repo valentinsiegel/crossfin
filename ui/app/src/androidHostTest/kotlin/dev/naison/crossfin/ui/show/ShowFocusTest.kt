@@ -1,5 +1,6 @@
 package dev.naison.crossfin.ui.show
 
+import dev.naison.crossfin.ui.newViewModel
 import dev.naison.crossfin.ui.played
 import android.view.KeyEvent
 import android.graphics.Bitmap
@@ -23,13 +24,9 @@ import dev.naison.crossfin.ui.show.ShowBoardsScreenshotTest.Companion.NEW_GIRL
 import dev.naison.crossfin.ui.show.ShowBoardsScreenshotTest.Companion.WHEN_THEY_SEE_US
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
-import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.ViewModelStore
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.naison.crossfin.core.Episode
 import dev.naison.crossfin.core.Outcome
-import dev.naison.crossfin.ui.FakeAccounts
+import dev.naison.crossfin.ui.signin.FakeAccounts
 import dev.naison.crossfin.ui.FakeImages
 import dev.naison.crossfin.ui.Screen
 import kotlinx.coroutines.CompletableDeferred
@@ -191,10 +188,7 @@ class ShowFocusTest {
 
     private fun real(test: Keys.(ShowViewModel, (Boolean) -> Unit) -> Unit) {
         details.episodesAnswer = { id -> waiting.getOrPut(id) { CompletableDeferred() }.await() }
-        val vm = ViewModelProvider.create(
-            ViewModelStore(),
-            viewModelFactory { initializer { ShowViewModel(details, FakeAccounts(), FakeImages, "show", null, null, { opened += it }, {}, {}) } },
-        )[ShowViewModel::class]
+        val vm = newViewModel { ShowViewModel(details, FakeAccounts(), FakeImages, "show", null, null, { opened += it }, {}, {}) }
         var shown by mutableStateOf(true)
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
             scenario.onActivity {

@@ -1,10 +1,7 @@
 package dev.naison.crossfin.ui.film
 
+import dev.naison.crossfin.ui.newViewModel
 import dev.naison.crossfin.ui.played
-import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.ViewModelStore
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.naison.crossfin.core.CreditType
 import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.Film
@@ -12,10 +9,10 @@ import dev.naison.crossfin.core.HdrFormat
 import dev.naison.crossfin.core.MediaFacts
 import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.core.WatchState
-import dev.naison.crossfin.ui.ACCOUNT
-import dev.naison.crossfin.ui.FakeAccounts
+import dev.naison.crossfin.ui.signin.ACCOUNT
+import dev.naison.crossfin.ui.signin.FakeAccounts
 import dev.naison.crossfin.ui.FakeImages
-import dev.naison.crossfin.ui.SERVER
+import dev.naison.crossfin.ui.signin.SERVER
 import dev.naison.crossfin.ui.Screen
 import dev.naison.crossfin.ui.idle
 import dev.naison.crossfin.ui.show.FakeDetailsRepository
@@ -58,10 +55,7 @@ class FilmViewModelTest {
     private val opened = mutableListOf<Screen>()
     private var replaced: List<Screen>? = null
 
-    private val vm = ViewModelProvider.create(
-        ViewModelStore(),
-        viewModelFactory { initializer { FilmViewModel(details, accounts, FakeImages, "film", { opened += it }, { replaced = it }, {}) } },
-    )[FilmViewModel::class]
+    private val vm = newViewModel { FilmViewModel(details, accounts, FakeImages, "film", { opened += it }, { replaced = it }, {}) }
 
     private val state get() = vm.state.value
 

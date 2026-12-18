@@ -83,6 +83,8 @@ internal class ExoPlayerEngine(private val context: Context) : PlayerEngine {
                             listener?.onState(EngineState.Ready)
                         }
                         Player.STATE_ENDED -> listener?.onState(EngineState.Ended)
+                        // After a stop or an error, which are told elsewhere.
+                        Player.STATE_IDLE -> Unit
                     }
                 }
 

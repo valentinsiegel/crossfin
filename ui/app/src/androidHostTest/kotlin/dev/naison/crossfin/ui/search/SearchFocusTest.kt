@@ -1,5 +1,6 @@
 package dev.naison.crossfin.ui.search
 
+import dev.naison.crossfin.ui.ItemCard
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -46,8 +47,12 @@ class SearchFocusTest {
             clicks += "delete"
         }
 
-        override fun open(card: ResultCard) {
-            clicks += card.name
+        override fun open(card: ItemCard) {
+            clicks += card.title
+        }
+
+        override fun back() {
+            clicks += "back"
         }
     }
 
@@ -118,7 +123,7 @@ class SearchFocusTest {
                     Board {
                         val holder = rememberSaveableStateHolder()
                         if (detail) Box(Modifier.focusable().focusRequester(focusAtStart()))
-                        else holder.SaveableStateProvider("search") { SearchScreen(SearchUiState("black", ROWS), actions, { clicks += "back" }) }
+                        else holder.SaveableStateProvider("search") { SearchScreen(SearchUiState("black", ROWS), actions) }
                     }
                 }
             }
@@ -141,7 +146,7 @@ class SearchFocusTest {
 
     private fun search(state: SearchUiState, focus: String = KEY_A, test: Remote.() -> Unit) {
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
-            scenario.onActivity { it.setContent { Board { SearchScreen(state, actions, { clicks += "back" }, rememberFocusMemory(focus)) } } }
+            scenario.onActivity { it.setContent { Board { SearchScreen(state, actions, rememberFocusMemory(focus)) } } }
             idle()
             Remote(scenario).test()
         }

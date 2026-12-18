@@ -60,16 +60,13 @@ import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -100,7 +97,7 @@ import dev.naison.crossfin.ui.design.ItemImage
 import dev.naison.crossfin.ui.design.RingColors
 import dev.naison.crossfin.ui.design.Type
 import dev.naison.crossfin.ui.design.bp
-import dev.naison.crossfin.ui.design.bsp
+import dev.naison.crossfin.ui.design.episodeLine
 import dev.naison.crossfin.ui.design.durationText
 import dev.naison.crossfin.ui.design.enlarge
 import dev.naison.crossfin.ui.design.focusClick
@@ -128,7 +125,6 @@ import dev.naison.crossfin.ui.resources.player_stop
 import dev.naison.crossfin.ui.resources.player_subtitle_delay
 import dev.naison.crossfin.ui.resources.player_up_next
 import dev.naison.crossfin.ui.resources.player_up_next_show
-import dev.naison.crossfin.ui.resources.season_episode
 import dev.naison.crossfin.ui.resources.stats_audio_attributes
 import dev.naison.crossfin.ui.resources.unit_bits
 import dev.naison.crossfin.ui.resources.unit_decimal
@@ -244,7 +240,7 @@ internal fun BoxScope.ScrubRow(trickplay: Trickplay, scrub: Scrub, chapter: Stri
         Box(
             Modifier.offset(x.bp, if (centre) 570.bp else 599.bp)
                 .size(if (centre) 520.bp else 416.bp, if (centre) 292.bp else 234.bp)
-                .then(if (centre) Modifier.dropShadow(Corners.Card, Shadow(radius = 40.bp, color = PICTURE_SHADOW, offset = androidx.compose.ui.unit.DpOffset(0.bp, 12.bp))) else Modifier.alpha(0.55f))
+                .then(if (centre) Modifier.dropShadow(Corners.Card, Shadow(radius = 40.bp, color = Colors.WindowShadow, offset = androidx.compose.ui.unit.DpOffset(0.bp, 12.bp))) else Modifier.alpha(0.55f))
                 .clip(Corners.Card)
                 .background(PICTURE_BOX)
                 .then(if (centre) Modifier.border(3.bp, Color.White, Corners.Card) else Modifier),
@@ -256,12 +252,12 @@ internal fun BoxScope.ScrubRow(trickplay: Trickplay, scrub: Scrub, chapter: Stri
         BasicText(
             chapter,
             Modifier.offset(480.bp, 526.bp).width(960.bp),
-            style = SCRUB_CHAPTER.copy(textAlign = TextAlign.Center),
+            style = Type.ScrubChapter.copy(textAlign = TextAlign.Center),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
     }
-    BasicText(positionText(trickplay.interval * scrub.index), Modifier.offset(760.bp, 872.bp).width(400.bp), style = SCRUB_TIME.copy(textAlign = TextAlign.Center))
+    BasicText(positionText(trickplay.interval * scrub.index), Modifier.offset(760.bp, 872.bp).width(400.bp), style = Type.ScrubTime.copy(textAlign = TextAlign.Center))
 }
 
 /** Board ScrubBNone: without preview pictures, the chapter name and the time just above the bar. */
@@ -271,12 +267,12 @@ internal fun BoxScope.ScrubTexts(time: Duration, chapter: String?) {
         BasicText(
             chapter,
             Modifier.offset(360.bp, 878.bp).width(1200.bp),
-            style = SCRUB_CHAPTER.copy(textAlign = TextAlign.Center),
+            style = Type.ScrubChapter.copy(textAlign = TextAlign.Center),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
     }
-    BasicText(positionText(time), Modifier.offset(660.bp, 910.bp).width(600.bp), style = SCRUB_TIME.copy(textAlign = TextAlign.Center))
+    BasicText(positionText(time), Modifier.offset(660.bp, 910.bp).width(600.bp), style = Type.ScrubTime.copy(textAlign = TextAlign.Center))
 }
 
 /**
@@ -370,9 +366,9 @@ private fun ChapterCard(chapter: ChapterOption, playing: Boolean, onClick: () ->
             ItemImage(chapter.image, ImageKind.Episode, Modifier.fillMaxSize().padding(3.bp), shape = Corners.Picture)
         }
         Column(Modifier.padding(horizontal = 4.bp), verticalArrangement = Arrangement.spacedBy(2.bp)) {
-            BasicText(chapter.name.orEmpty(), style = CHAPTER_NAME, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(chapter.name.orEmpty(), style = Type.ChapterName, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val time = positionText(chapter.start)
-            BasicText(if (playing) stringResource(Res.string.player_chapter_playing, time) else time, style = CHAPTER_TIME, maxLines = 1)
+            BasicText(if (playing) stringResource(Res.string.player_chapter_playing, time) else time, style = Type.ChapterTime, maxLines = 1)
         }
     }
 }
@@ -486,21 +482,21 @@ private fun episodeLine(card: UpNext) = episodeLine(card.episode.seasonNumber, c
 internal fun BoxScope.UpNextCard(card: UpNext, actions: PlayerActions, focus: FocusRequester) {
     Column(
         Modifier.align(Alignment.BottomEnd).padding(end = 96.bp, bottom = 54.bp).width(500.bp)
-            .background(PANEL, CARD_SHAPE).border(1.bp, Colors.WindowBorder, CARD_SHAPE).padding(20.bp),
+            .background(Colors.Menu, CARD_SHAPE).border(1.bp, Colors.WindowBorder, CARD_SHAPE).padding(20.bp),
         verticalArrangement = Arrangement.spacedBy(20.bp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.bp)) {
             ItemImage(card.image, ImageKind.Episode, Modifier.size(192.bp, 108.bp), shape = RoundedCornerShape(12.bp))
             Column(verticalArrangement = Arrangement.spacedBy(2.bp)) {
-                BasicText(stringResource(Res.string.player_up_next), style = CARD_LINE)
-                BasicText(episodeLine(card), style = CARD_TITLE, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                card.episode.runtime?.let { BasicText(durationText(it), style = CARD_LINE) }
+                BasicText(stringResource(Res.string.player_up_next), style = Type.ChapterTime)
+                BasicText(episodeLine(card), style = Type.UpNextTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                card.episode.runtime?.let { BasicText(durationText(it), style = Type.ChapterTime) }
             }
         }
         Row(Modifier.padding(start = 4.bp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.bp)) {
             FillButton(
                 stringResource(Res.string.player_play_now), Icons.Play, card.fill, actions::playNow, Modifier.focusRequester(focus),
-                height = 54, minWidth = 208, padding = 24, textStyle = SMALL_BUTTON, iconSize = 20.bp, gap = 10.bp,
+                height = 54, minWidth = 208, padding = 24, textStyle = Type.SmallButton, iconSize = 20.bp, gap = 10.bp,
             )
             SmallButton(stringResource(Res.string.player_dismiss), actions::dismissUpNext)
         }
@@ -511,7 +507,7 @@ internal fun BoxScope.UpNextCard(card: UpNext, actions: PlayerActions, focus: Fo
 @Composable
 private fun SmallButton(text: String, onClick: () -> Unit) =
     PlayerButton(onClick, Modifier, height = 54, padding = 24, rest = Color.Transparent, outline = Colors.ButtonOutline) {
-        BasicText(text, style = SMALL_BUTTON.copy(color = it), maxLines = 1)
+        BasicText(text, style = Type.SmallButton.copy(color = it), maxLines = 1)
     }
 
 /**
@@ -597,9 +593,9 @@ private fun FullScreenCard(image: String?, above: String, title: String, below: 
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(0xE0000000), 0.4f to Color(0x8C000000), 0.75f to Color.Transparent)))
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color(0xD9000000))))
         Column(Modifier.align(Alignment.BottomStart).padding(start = 96.bp, bottom = 96.bp), verticalArrangement = Arrangement.spacedBy(6.bp)) {
-            BasicText(above, style = FULL_LINE, maxLines = 1)
-            BasicText(title, style = FULL_TITLE, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (below != null) BasicText(below, style = FULL_LINE, maxLines = 1)
+            BasicText(above, style = Type.EndLine, maxLines = 1)
+            BasicText(title, style = Type.EndTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (below != null) BasicText(below, style = Type.EndLine, maxLines = 1)
             Spacer(Modifier.height(26.bp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap)) { buttons() }
         }
@@ -612,23 +608,23 @@ internal fun BoxScope.StatsPanel(playback: PlaybackStats) {
     val stats = statsLines(playback, units())
     Column(
         Modifier.align(Alignment.TopEnd).padding(top = 96.bp, end = 96.bp)
-            .background(PANEL, Corners.Window).border(1.bp, Colors.WindowBorder, Corners.Window)
+            .background(Colors.Menu, Corners.Window).border(1.bp, Colors.WindowBorder, Corners.Window)
             .padding(start = 28.bp, top = 22.bp, end = 28.bp, bottom = 24.bp),
         verticalArrangement = Arrangement.spacedBy(2.bp),
     ) {
         @Composable
-        fun Heading(text: String) = BasicText(text, Modifier.padding(bottom = 6.bp), style = STATS_HEADING)
+        fun Heading(text: String) = BasicText(text, Modifier.padding(bottom = 6.bp), style = Type.StatsHeading)
 
         @Composable
         fun Line(label: String, value: String?) {
             if (value == null) return
             Row(horizontalArrangement = Arrangement.spacedBy(20.bp)) {
-                BasicText(label, Modifier.width(210.bp), style = STATS_LINE.copy(color = Colors.TextSecondary), maxLines = 1)
-                BasicText(value, style = STATS_LINE, maxLines = 1, softWrap = false)
+                BasicText(label, Modifier.width(210.bp), style = Type.StatsLine.copy(color = Colors.TextSecondary), maxLines = 1)
+                BasicText(value, style = Type.StatsLine, maxLines = 1, softWrap = false)
             }
         }
         Heading(stringResource(Res.string.stats_playback))
-        // The board draws direct play only: the other play methods have no text yet.
+        // The board draws direct play only: the other play methods have no text.
         Line(stringResource(Res.string.stats_play_method), if (stats.method == PlayMethod.DirectPlay) stringResource(Res.string.stats_direct_playing) else null)
         Line(stringResource(Res.string.stats_speed), stats.speed)
         Spacer(Modifier.height(14.bp))
@@ -681,8 +677,8 @@ internal fun BoxScope.DelayPanel(delay: Duration, onDelay: (Duration) -> Unit, d
     ) {
         Box(Modifier.fillMaxWidth().height(56.bp)) {
             Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.bp)) {
-                BasicText(stringResource(Res.string.player_subtitle_delay), style = DELAY_LABEL)
-                BasicText(delayLabel, style = DELAY_VALUE)
+                BasicText(stringResource(Res.string.player_subtitle_delay), style = Type.DelayLabel)
+                BasicText(delayLabel, style = Type.DelayValue)
             }
             val enabled = delay != Duration.ZERO
             PlayerButton(
@@ -693,7 +689,7 @@ internal fun BoxScope.DelayPanel(delay: Duration, onDelay: (Duration) -> Unit, d
                 rest = Color.Transparent,
                 outline = RESET_OUTLINE,
                 enabled = enabled,
-                dimmedOutline = RESET_OUTLINE_OFF,
+                dimmedOutline = Colors.MenuDivider,
             ) {
                 BasicText(stringResource(Res.string.player_delay_reset), style = Type.Pill.copy(color = if (enabled) it else RESET_TEXT_OFF))
             }
@@ -739,9 +735,9 @@ internal fun BoxScope.DelayPanel(delay: Duration, onDelay: (Duration) -> Unit, d
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            BasicText(stringResource(Res.string.player_delay_min), Modifier.width(120.bp), style = DELAY_SCALE)
-            BasicText("0", Modifier.width(120.bp), style = DELAY_SCALE.copy(textAlign = TextAlign.Center))
-            BasicText(stringResource(Res.string.player_delay_max), Modifier.width(120.bp), style = DELAY_SCALE.copy(textAlign = TextAlign.End))
+            BasicText(stringResource(Res.string.player_delay_min), Modifier.width(120.bp), style = Type.DelayScale)
+            BasicText("0", Modifier.width(120.bp), style = Type.DelayScale.copy(textAlign = TextAlign.Center))
+            BasicText(stringResource(Res.string.player_delay_max), Modifier.width(120.bp), style = Type.DelayScale.copy(textAlign = TextAlign.End))
         }
     }
     LaunchedEffect(Unit) {
@@ -760,30 +756,9 @@ internal val DELAY_MAX = 3.seconds
 internal val BAR_TRACK = Color(0x47FFFFFF)
 private val BAR_SCRUB = Color(0x99FFFFFF)
 private val PICTURE_BOX = Color(0xFF1A1A1A)
-private val PICTURE_SHADOW = Color(0xB3000000)
 private val FILL_DARK = Color(0xFF2B2B2B)
-private val PANEL = Color(0xF00C0C0C)
 private val DELAY_PANEL = Color(0xDB0C0C0C)
 private val CARD_SHAPE = RoundedCornerShape(22.bp)
 private val RESET_OUTLINE = Color(0x66FFFFFF)
-private val RESET_OUTLINE_OFF = Color(0x29FFFFFF)
 private val RESET_TEXT_OFF = Color(0xFF6E6E6E)
 
-private val SCRUB_CHAPTER: TextStyle
-    @Composable get() = Type.PlayerTime.copy(
-        fontWeight = FontWeight.Medium,
-        shadow = androidx.compose.ui.graphics.Shadow(Color(0xE6000000), Offset(0f, 1f), 4f),
-    )
-private val SCRUB_TIME: TextStyle @Composable get() = Type.PlayerTitle.copy(lineHeight = 18.sp)
-private val CHAPTER_NAME: TextStyle @Composable get() = Type.CardLine.copy(fontWeight = FontWeight.SemiBold)
-private val CHAPTER_TIME: TextStyle @Composable get() = Type.CardLine.copy(fontSize = 18.bsp, color = Colors.TextSecondary)
-private val CARD_LINE: TextStyle @Composable get() = CHAPTER_TIME
-private val CARD_TITLE: TextStyle @Composable get() = Type.PlayerTitle.copy(fontSize = 26.bsp, lineHeight = 16.sp)
-private val SMALL_BUTTON: TextStyle @Composable get() = Type.Button.copy(fontSize = 20.bsp)
-private val FULL_LINE: TextStyle @Composable get() = Type.Button.copy(fontWeight = FontWeight.Normal, color = Colors.TextSecondary, lineHeight = 16.sp)
-private val FULL_TITLE: TextStyle @Composable get() = Type.DetailTitle.copy(lineHeight = 41.sp)
-private val STATS_HEADING: TextStyle @Composable get() = Type.PlayerTitle.copy(fontSize = 22.bsp, lineHeight = 15.sp)
-private val STATS_LINE: TextStyle @Composable get() = Type.CardLine.copy(lineHeight = 15.sp)
-private val DELAY_LABEL: TextStyle @Composable get() = Type.Pill.copy(fontWeight = FontWeight.Medium, color = Colors.TextSecondary)
-private val DELAY_VALUE: TextStyle @Composable get() = Type.PlayerTitle.copy(fontSize = 36.bsp, lineHeight = 18.sp)
-private val DELAY_SCALE: TextStyle @Composable get() = Type.CardLine.copy(color = Colors.TextSecondary)

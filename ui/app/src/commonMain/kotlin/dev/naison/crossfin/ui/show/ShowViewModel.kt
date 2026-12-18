@@ -11,8 +11,8 @@ import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.core.Show
 import dev.naison.crossfin.ui.Screen
 import dev.naison.crossfin.ui.design.EpisodeAction
-import dev.naison.crossfin.ui.design.LOGO_REQUEST_HEIGHT
-import dev.naison.crossfin.ui.design.LOGO_REQUEST_WIDTH
+import dev.naison.crossfin.ui.design.Picture
+import dev.naison.crossfin.ui.design.url
 import dev.naison.crossfin.ui.detail.DetailCalls
 import dev.naison.crossfin.ui.detail.PersonEntry
 import dev.naison.crossfin.ui.detail.WatchToast
@@ -199,7 +199,7 @@ class ShowViewModel(
             if (s is Outcome.Failure) calls.signInEnded(s.error)
             if (s is Outcome.Success) _state.update { it.copy(show = s.value.toFacts(), cast = s.value.cast.map { c -> c.toEntry(images) }) }
             if (episodes is Outcome.Failure) calls.signInEnded(episodes.error)
-            if (episodes !is Outcome.Success || seasonId == null) return@launch
+            if (episodes !is Outcome.Success) return@launch
             val list = episodes.value.map { it.toEntry() }
             // Other seasons may have changed too (next episode, watched marks): they are asked again when opened.
             loaded.clear()
@@ -300,8 +300,8 @@ class ShowViewModel(
 
     private fun Show.toFacts() = ShowFacts(
         name = name,
-        logo = logo?.let { images.url(it, LOGO_REQUEST_WIDTH, LOGO_REQUEST_HEIGHT) },
-        backdrop = backdropImage?.let { images.url(it, 1280, 720) },
+        logo = images.url(logo, Picture.Logo),
+        backdrop = images.url(backdropImage, Picture.Backdrop),
         startYear = startYear,
         endYear = endYear,
         seasonCount = seasons.size,
@@ -316,7 +316,7 @@ class ShowViewModel(
         number = number,
         runtime = runtime,
         overview = overview,
-        image = image?.let { images.url(it, 320, 180) },
+        image = images.url(image, Picture.Still),
         played = watch.played,
         position = watch.position,
         guests = guestStars.map { it.toEntry(images) },

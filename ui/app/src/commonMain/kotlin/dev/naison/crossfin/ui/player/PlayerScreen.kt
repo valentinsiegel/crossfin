@@ -3,7 +3,6 @@ package dev.naison.crossfin.ui.player
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
@@ -22,7 +21,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -55,9 +53,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -66,7 +62,6 @@ import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import coil3.compose.AsyncImage
 import dev.naison.crossfin.ui.design.Colors
-import dev.naison.crossfin.ui.design.Corners
 import dev.naison.crossfin.ui.design.Icon
 import dev.naison.crossfin.ui.design.IconButton
 import dev.naison.crossfin.ui.design.Icons
@@ -75,26 +70,20 @@ import dev.naison.crossfin.ui.design.MenuPanel
 import dev.naison.crossfin.ui.design.MenuRow
 import dev.naison.crossfin.ui.design.MenuWidth
 import dev.naison.crossfin.ui.design.NoScrollToFocus
-import dev.naison.crossfin.ui.design.RingColors
 import dev.naison.crossfin.ui.design.Spinner
+import dev.naison.crossfin.ui.design.EventToast
 import dev.naison.crossfin.ui.design.ToastData
-import dev.naison.crossfin.ui.design.ToastHost
 import dev.naison.crossfin.ui.design.ToastPosition
-import dev.naison.crossfin.ui.design.ToastState
 import dev.naison.crossfin.ui.design.Type
 import dev.naison.crossfin.ui.design.bp
-import dev.naison.crossfin.ui.design.enlarge
-import dev.naison.crossfin.ui.design.focusClick
-import dev.naison.crossfin.ui.design.focusRing
+import dev.naison.crossfin.ui.design.episodeLine
 import dev.naison.crossfin.ui.design.positionText
-import dev.naison.crossfin.ui.design.unavailable
 import dev.naison.crossfin.ui.resources.Res
 import dev.naison.crossfin.ui.resources.back
 import dev.naison.crossfin.ui.resources.play
 import dev.naison.crossfin.ui.resources.player_audio
 import dev.naison.crossfin.ui.resources.player_buffering
 import dev.naison.crossfin.ui.resources.player_count
-import dev.naison.crossfin.ui.resources.player_delay_ms
 import dev.naison.crossfin.ui.resources.player_external
 import dev.naison.crossfin.ui.resources.player_jump_back
 import dev.naison.crossfin.ui.resources.player_jump_forward
@@ -105,7 +94,6 @@ import dev.naison.crossfin.ui.resources.player_previous_episode
 import dev.naison.crossfin.ui.resources.player_subtitle_delay
 import dev.naison.crossfin.ui.resources.player_subtitles
 import dev.naison.crossfin.ui.resources.player_subtitles_off
-import dev.naison.crossfin.ui.resources.season_episode
 import dev.naison.crossfin.ui.resources.toast_cant_change_audio
 import dev.naison.crossfin.ui.resources.toast_cant_load_subtitles
 import dev.naison.crossfin.ui.resources.toast_previous_choice_kept
@@ -150,7 +138,6 @@ fun PlayerScreen(
     val playPause = remember { FocusRequester() }
     val bar = remember { FocusRequester() }
     val overlay = remember { FocusRequester() }
-    val toasts = remember { ToastState() }
     var chaptersOpen by remember { mutableStateOf(false) }
     // An arrow held with nothing on screen opens the controls once; its repeats do nothing (NavKeys).
     var heldKey by remember { mutableStateOf<Key?>(null) }
@@ -159,11 +146,6 @@ fun PlayerScreen(
         PlayerMenu.Subtitles to ToastData(stringResource(Res.string.toast_cant_load_subtitles), stringResource(Res.string.toast_previous_choice_kept)),
         PlayerMenu.Quality to ToastData(stringResource(Res.string.toast_cant_change_quality), stringResource(Res.string.toast_previous_quality_kept)),
     )
-    LaunchedEffect(state.failedTrack) {
-        val failed = state.failedTrack ?: return@LaunchedEffect
-        toastTexts[failed]?.let(toasts::show)
-        actions.toastShown()
-    }
     val card = state.upNext
     val fullScreen = state.stillWatching != null || card?.full == true
     Box(
@@ -225,7 +207,7 @@ fun PlayerScreen(
                 state.stats?.let { StatsPanel(it) }
             }
         }
-        ToastHost(toasts, ToastPosition.Top)
+        EventToast(state.failedTrack, toastTexts::get, actions::toastShown, ToastPosition.Top)
     }
     val hasOverlay = state.skip != null || card != null || state.stillWatching != null
     LaunchedEffect(state.controls) {
@@ -293,13 +275,6 @@ private fun BoxScope.BackButton(actions: PlayerActions) {
 @Composable
 private fun titleLine(title: PlayerTitle): String? =
     if (title.episodeName == null && title.number == null) title.year?.toString() else episodeLine(title.season, title.number, title.episodeName)
-
-/** "S1 E7 · VII.", "S1 E7" before the name is known, or the name alone. */
-@Composable
-internal fun episodeLine(season: Int?, number: Int?, name: String?): String? = when {
-    season != null && number != null -> stringResource(Res.string.season_episode, season, number) + (name?.let { " · $it" } ?: "")
-    else -> name
-}
 
 /**
  * The controls (PlControls). Up from the buttons goes to the progress bar, where Left and Right scrub
@@ -645,7 +620,7 @@ private fun BoxScope.TrackMenu(
 private fun ScrollBar(scroll: ScrollState, lines: Int, modifier: Modifier) {
     Canvas(modifier.width(4.bp).height(LIST_HEIGHT.bp)) {
         val corner = CornerRadius(size.width / 2)
-        drawRoundRect(SCROLL_TRACK, cornerRadius = corner)
+        drawRoundRect(Colors.IconButton, cornerRadius = corner)
         val thumb = size.height * VISIBLE_LINES / lines
         val top = if (scroll.maxValue == 0) 0f else (size.height - thumb) * scroll.value / scroll.maxValue
         drawRoundRect(Colors.TextSecondary, Offset(0f, top), Size(size.width, thumb), corner)
@@ -661,4 +636,3 @@ private val BUFFERING_VEIL = Color(0x59000000)
 private val TOP_SHADE = Color(0xCC000000)
 private val BOTTOM_SHADE = Color(0xEB000000)
 private val BOTTOM_SHADE_MIDDLE = Color(0xB0000000)
-private val SCROLL_TRACK = Color(0x24FFFFFF)

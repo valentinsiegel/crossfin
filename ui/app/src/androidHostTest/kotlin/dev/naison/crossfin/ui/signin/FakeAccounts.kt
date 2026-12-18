@@ -1,4 +1,4 @@
-package dev.naison.crossfin.ui
+package dev.naison.crossfin.ui.signin
 
 import dev.naison.crossfin.core.Account
 import dev.naison.crossfin.core.AccountRepository
@@ -21,6 +21,9 @@ import kotlinx.coroutines.flow.flowOf
 class FakeAccounts : AccountRepository {
     var connectAnswer = CompletableDeferred<ConnectResult>()
     var usersAnswer: Outcome<List<User>> = Outcome.Success(emptyList())
+
+    /** The public users wait for it. */
+    var usersGate = CompletableDeferred(Unit)
     var signInAnswer = CompletableDeferred<Outcome<Account>>()
     var quickConnectEnabled: Outcome<Boolean> = Outcome.Success(true)
     var quickConnectFlows = ArrayDeque<Flow<QuickConnectState>>()
@@ -41,7 +44,10 @@ class FakeAccounts : AccountRepository {
 
     override suspend fun connect(address: String): ConnectResult = waitFor(connectAnswer)
 
-    override suspend fun publicUsers(server: Server): Outcome<List<User>> = usersAnswer
+    override suspend fun publicUsers(server: Server): Outcome<List<User>> {
+        usersGate.await()
+        return usersAnswer
+    }
 
     override suspend fun signIn(server: Server, userName: String, password: String): Outcome<Account> {
         signIns += Triple(server, userName, password)

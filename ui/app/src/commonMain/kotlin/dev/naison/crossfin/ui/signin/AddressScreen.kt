@@ -12,7 +12,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import dev.naison.crossfin.ui.FocusMemory
 import dev.naison.crossfin.ui.design.Button
@@ -25,7 +24,6 @@ import dev.naison.crossfin.ui.design.Icons
 import dev.naison.crossfin.ui.design.TextField
 import dev.naison.crossfin.ui.design.Type
 import dev.naison.crossfin.ui.design.bp
-import dev.naison.crossfin.ui.design.bsp
 import dev.naison.crossfin.ui.focusMemory
 import dev.naison.crossfin.ui.rememberFocusMemory
 import dev.naison.crossfin.ui.resources.Res
@@ -49,7 +47,7 @@ fun AddressScreen(
     onConnect: () -> Unit,
     onCancel: () -> Unit,
     onBack: () -> Unit,
-    focus: FocusMemory = rememberFocusMemory(FIELD),
+    focus: FocusMemory = rememberFocusMemory(),
 ) {
     val cancel = remember { FocusRequester() }
     FormScreen(
@@ -109,8 +107,7 @@ private fun AddressesTried(addresses: List<String>) {
             .padding(start = 22.bp, top = 16.bp, end = 22.bp, bottom = 14.bp),
     ) {
         FormNote(stringResource(Res.string.sign_addresses_tried), Modifier.padding(bottom = 4.bp))
-        val style = Type.FormLine.copy(fontWeight = FontWeight.Medium, lineHeight = 34.bsp)
-        addresses.forEach { BasicText(it, style = style, maxLines = 1) }
+        addresses.forEach { BasicText(it, style = Type.AddressTried, maxLines = 1) }
     }
 }
 

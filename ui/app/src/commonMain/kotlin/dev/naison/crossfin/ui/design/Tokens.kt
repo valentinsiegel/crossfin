@@ -6,11 +6,14 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -65,6 +68,7 @@ object Colors {
     val MenuDivider = Color(0x29FFFFFF)
 
     val Field = Color(0x14FFFFFF)
+    /** Also the avatars, the tiles and the Quick Connect step numbers. */
     val FieldFocused = Color(0xFF1F1F1F)
     val FieldPlaceholder = Color(0xFF8A8A8A)
 
@@ -115,8 +119,11 @@ class TextStyles(private val quicksand: FontFamily, private val noto: FontFamily
     /** Home carousel summary (board Main). */
     val HeroSummary = n(28, FontWeight.Normal, 28 * 1.45f).copy(color = Colors.TextSummary)
 
-    /** Detail screens summary, 3 lines at most (boards Detail, Film). */
-    val DetailSummary = n(24, FontWeight.Normal, 24 * 1.42f).copy(color = Colors.TextSummary)
+    /**
+     * Detail screens summary, 3 lines at most (boards Detail, Film). The boards' 1.42 gives 34.08 px;
+     * Android rounds a line height up, so 34 is the nearest.
+     */
+    val DetailSummary = n(24, FontWeight.Normal, 34f).copy(color = Colors.TextSummary)
 
     /** Show detail title in text, when 72 px does not fit on one line (board SdNoImg). */
     val DetailTitleLong = q(56, FontWeight.Bold, 56 * 1.1f)
@@ -174,6 +181,46 @@ class TextStyles(private val quicksand: FontFamily, private val noto: FontFamily
     val PlayerTime = n(22, FontWeight.SemiBold, 30f)
     val PlayerJump = n(20, FontWeight.SemiBold)
     val PlayerLoadingLine = n(28, FontWeight.Normal).copy(color = Colors.PlayerLine)
+
+    /** Player: chapter name and time above the bar while scrubbing (boards ScrubB, ScrubBNone). */
+    val ScrubChapter = n(22, FontWeight.Medium, 30f).copy(shadow = Shadow(Color(0xE6000000), Offset(0f, 1f), 4f))
+    val ScrubTime = q(30, FontWeight.Bold, 36f)
+
+    /** Player: chapters (board PlayerChapters). */
+    val ChapterName = n(20, FontWeight.SemiBold)
+    val ChapterTime = n(18, FontWeight.Normal).copy(color = Colors.TextSecondary)
+
+    /** Player: "Up next" card and the end screen (boards PlEnd…). */
+    val UpNextTitle = q(26, FontWeight.Bold, 32f)
+    val SmallButton = n(20, FontWeight.SemiBold)
+    val EndLine = n(24, FontWeight.Normal, 32f).copy(color = Colors.TextSecondary)
+    val EndTitle = q(72, FontWeight.Bold, 82f)
+
+    /** Player: statistics (board PlStats). */
+    val StatsHeading = q(22, FontWeight.Bold, 30f)
+    val StatsLine = n(20, FontWeight.Normal, 30f)
+
+    /** Player: subtitle delay (board PlayerDelay). */
+    val DelayLabel = n(22, FontWeight.Medium).copy(color = Colors.TextSecondary)
+    val DelayValue = q(36, FontWeight.Bold, 36f)
+    val DelayScale = n(20, FontWeight.Normal).copy(color = Colors.TextSecondary)
+
+    /** Start screen: "Crossfin" beside the icon (board StartScreen). */
+    val StartName = q(64, FontWeight.Bold, 64f).copy(
+        letterSpacing = (-0.25).sp,
+        lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
+    )
+
+    /** Sign in: letter of an avatar (SignPass…), of a tile, and a tile's name ("Who's watching?"). */
+    val AvatarLetter = q(52, FontWeight.Bold)
+    val TileLetter = q(88, FontWeight.Bold)
+    val TileName = n(26, FontWeight.Medium).copy(textAlign = TextAlign.Center)
+    val TileNameFocused = n(26, FontWeight.SemiBold).copy(textAlign = TextAlign.Center)
+
+    /** Sign in: Quick Connect code and steps (SignQuick…), addresses tried (SignAddrErr). */
+    val QuickConnectCode = q(136, FontWeight.Bold, 88 * 1.1f).copy(letterSpacing = 10.bsp)
+    val QuickConnectStep = n(26, FontWeight.Normal, 36f)
+    val AddressTried = n(22, FontWeight.Medium, 34f)
 
     val Body = n(26, FontWeight.Normal, 38f)
     val WindowText = n(22, FontWeight.Normal, 32f)

@@ -7,18 +7,20 @@ import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.DetailsRepository
 import dev.naison.crossfin.core.FeaturedTitle
 import dev.naison.crossfin.core.HomeRepository
-import dev.naison.crossfin.core.Image
 import dev.naison.crossfin.core.ImageUrls
 import dev.naison.crossfin.core.Item
 import dev.naison.crossfin.core.ItemKind
 import dev.naison.crossfin.core.Library
 import dev.naison.crossfin.core.Outcome
+import dev.naison.crossfin.ui.ItemCard
 import dev.naison.crossfin.ui.Screen
+import dev.naison.crossfin.ui.WatchChanges
+import dev.naison.crossfin.ui.toCard
 import dev.naison.crossfin.ui.signInAgainIfEnded
 import dev.naison.crossfin.ui.design.ImageKind
+import dev.naison.crossfin.ui.design.Picture
+import dev.naison.crossfin.ui.design.url
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -61,30 +63,24 @@ data class ContinueEntry(
     val start: Duration,
 )
 
-/** A poster of a "Recently added" row. [remaining]: episodes left, for a show. [open]: the detail screen. */
-data class PosterEntry(
-    val id: String,
-    val title: String,
-    val image: String?,
-    val kind: ImageKind,
-    val watched: Boolean,
-    val remaining: Int?,
-    val open: Screen?,
-)
+/** A "Recently added" row: posters, a season or an episode being drawn as its show. [items] null: loading. */
+data class LatestRow(val library: Library, val items: List<ItemCard>?)
 
-data class LatestRow(val library: Library, val items: List<PosterEntry>)
-
+/**
+ * What Home shows once its libraries are known. [slides], [continueWatching] and the rows' items are
+ * null while they load; a part that failed is empty, as when the server has nothing for it.
+ */
 data class HomeContent(
     val libraries: List<Library>,
-    val slides: List<Slide>,
-    val continueWatching: List<ContinueEntry>,
+    val slides: List<Slide>?,
+    val continueWatching: List<ContinueEntry>?,
     val rows: List<LatestRow>,
 )
 
 enum class HomeToast { CantPlayEpisode }
 
 /**
- * [content] null: loading (board HoLoad). [unreachable]: board ShErr1. [slide]: the carousel slide
+ * [content] null: the libraries load (board HoLoad). [unreachable]: board ShErr1. [slide]: the carousel slide
  * shown. [askExit]: the "Leave the app?" window (board ExitAsk).
  */
 data class HomeUiState(
@@ -106,7 +102,7 @@ interface HomeActions {
     fun nextSlide() {}
     fun onHeroFocus(focused: Boolean) {}
     fun play(entry: ContinueEntry) {}
-    fun open(entry: PosterEntry) {}
+    fun open(entry: ItemCard) {}
     fun retry() {}
     fun back() {}
     fun leave() {}
@@ -114,16 +110,18 @@ interface HomeActions {
 }
 
 /**
- * Home. Loads everything at once; coming back to Home ([onShown]) reloads it without the loading
- * state, so that "Continue watching" follows what was just played. The carousel moves on every
- * [SLIDE_TIME] while Home is on screen and the focus is not on the hero.
+ * Home. The libraries first: their failure is the full-screen error. Then the carousel, "Continue
+ * watching" and each "Recently added" row, all at once, each shown as it arrives. Coming back to
+ * Home ([onShown]) after a watch state changed in the app ([WatchChanges]) asks those parts again,
+ * without the loading state; else nothing is asked. The carousel moves on every [SLIDE_TIME] while
+ * Home is on screen and the focus is not on the hero.
  */
 class HomeViewModel(
     private val home: HomeRepository,
     private val details: DetailsRepository,
     private val accounts: AccountRepository,
     private val images: ImageUrls,
-    private val open: (Screen) -> Unit,
+    private val navigate: (Screen) -> Unit,
     private val replace: (List<Screen>) -> Unit,
     private val exit: () -> Unit,
 ) : ViewModel(), HomeActions {
@@ -136,6 +134,9 @@ class HomeViewModel(
     private var visible = false
     private var heroFocused = false
 
+    /** [WatchChanges.count] when the parts were last asked. */
+    private var watchChanges = 0
+
     init {
         load()
     }
@@ -143,12 +144,14 @@ class HomeViewModel(
     private fun load() {
         loading?.cancel()
         _state.update { it.copy(content = null, unreachable = false) }
+        watchChanges = WatchChanges.count
         loading = viewModelScope.launch {
-            when (val loaded = fetch()) {
-                is Outcome.Success -> _state.update { it.copy(content = loaded.value, slide = 0) }
-                is Outcome.Failure -> failed(loaded.error, showError = true)
+            val libraries = when (val answer = home.libraries()) {
+                is Outcome.Success -> answer.value
+                is Outcome.Failure -> return@launch failed(answer.error, showError = true)
             }
-            updateTimer()
+            _state.update { it.copy(content = HomeContent(libraries, null, null, libraries.map { LatestRow(it, null) }), slide = 0) }
+            loadParts(libraries, reload = false)
         }
     }
 
@@ -156,18 +159,57 @@ class HomeViewModel(
     fun onShown() {
         visible = true
         updateTimer()
-        if (_state.value.content == null || loading?.isActive == true) return
+        val libraries = _state.value.content?.libraries ?: return
+        if (loading?.isActive == true || watchChanges == WatchChanges.count) return
+        watchChanges = WatchChanges.count
         loading = viewModelScope.launch {
             PlayerStops.sent()
-            when (val loaded = fetch()) {
-                is Outcome.Success -> _state.update {
-                    val slides = loaded.value.slides.size
-                    it.copy(content = loaded.value, slide = if (slides == 0) 0 else it.slide % slides)
+            loadParts(libraries, reload = true)
+        }
+    }
+
+    /**
+     * Asks the carousel, "Continue watching" and the rows at once; each part shows when it arrives. A
+     * part that fails is left out ([reload]: the screen keeps what it shows); a sign in the server
+     * ended opens the password form, once.
+     */
+    private suspend fun loadParts(libraries: List<Library>, reload: Boolean) = coroutineScope {
+        var ended = false
+        fun <T> part(answer: Outcome<T>, show: (T?) -> Unit) {
+            when (answer) {
+                is Outcome.Success -> show(answer.value)
+                is Outcome.Failure -> {
+                    if (!ended && signInAgainIfEnded(answer.error, accounts, replace)) ended = true
+                    if (!reload) show(null)
                 }
-                // The screen keeps what it shows; only a sign in the server ended changes it.
-                is Outcome.Failure -> failed(loaded.error, showError = false)
             }
-            updateTimer()
+        }
+        launch {
+            part(home.featured(libraries)) { featured ->
+                val slides = featured.orEmpty().map { it.toSlide() }
+                _state.update {
+                    val slide = if (reload && slides.isNotEmpty()) it.slide % slides.size else 0
+                    it.copy(content = it.content?.copy(slides = slides), slide = slide)
+                }
+                updateTimer()
+            }
+        }
+        launch {
+            part(home.continueWatching()) { items ->
+                val entries = items.orEmpty().map { it.toContinueEntry() }
+                _state.update { it.copy(content = it.content?.copy(continueWatching = entries)) }
+            }
+        }
+        libraries.forEach { library ->
+            launch {
+                part(home.latest(library.id)) { items ->
+                    val cards = items.orEmpty().map { it.toCard(images, asShow = true) }
+                    _state.update { state ->
+                        val content = state.content ?: return@update state
+                        state.copy(content = content.copy(rows = content.rows.map { if (it.library.id == library.id) it.copy(items = cards) else it }))
+                    }
+                }
+            }
         }
     }
 
@@ -178,35 +220,35 @@ class HomeViewModel(
 
     override fun retry() = load()
 
-    override fun openLibrary(library: Library) = open(Screen.Library(library.id, _state.value.content?.libraries.orEmpty()))
+    override fun openLibrary(library: Library) = navigate(Screen.Library(library.id, _state.value.content?.libraries.orEmpty()))
 
-    override fun openSearch() = open(Screen.Search)
+    override fun openSearch() = navigate(Screen.Search)
 
-    override fun openSettings() = open(Screen.Settings)
+    override fun openSettings() = navigate(Screen.Settings)
 
-    override fun more(slide: Slide) = open(if (slide.kind == ItemKind.Series) Screen.Show(slide.id) else Screen.Film(slide.id))
+    override fun more(slide: Slide) = navigate(if (slide.kind == ItemKind.Series) Screen.Show(slide.id) else Screen.Film(slide.id))
 
     override fun play(entry: ContinueEntry) {
         val film = entry.kind == ImageKind.Film
         val title = PlayerTitle(entry.title, season = entry.season, number = entry.episode, year = entry.year.takeIf { film })
-        open(Screen.Player(entry.id, entry.start, PlayerOpening(title, film, backdrop = entry.image)))
+        navigate(Screen.Player(entry.id, entry.start, PlayerOpening(title, film, backdrop = entry.image)))
     }
 
-    override fun open(entry: PosterEntry) {
-        entry.open?.let(open)
+    override fun open(entry: ItemCard) {
+        entry.open?.let(navigate)
     }
 
     /** A film plays from where it stopped; a show plays its start episode (see [dev.naison.crossfin.core.Show.startEpisode]). */
     override fun play(slide: Slide) {
         if (slide.kind != ItemKind.Series) {
             val opening = PlayerOpening(PlayerTitle(slide.title, year = slide.film?.year), film = slide.kind == ItemKind.Movie, backdrop = slide.image)
-            return open(Screen.Player(slide.id, slide.start, opening))
+            return navigate(Screen.Player(slide.id, slide.start, opening))
         }
         if (playing?.isActive == true) return
         playing = viewModelScope.launch {
             val episode = (details.show(slide.id) as? Outcome.Success)?.value?.startEpisode
             if (episode == null) _state.update { it.copy(toast = HomeToast.CantPlayEpisode) }
-            else open(
+            else navigate(
                 Screen.Player(
                     episode.id,
                     episode.watch.position,
@@ -260,47 +302,13 @@ class HomeViewModel(
         }
     }
 
-    private suspend fun fetch(): Outcome<HomeContent> = coroutineScope {
-        val libraries = when (val result = home.libraries()) {
-            is Outcome.Success -> result.value
-            is Outcome.Failure -> return@coroutineScope result
-        }
-        val continueWatching = async { home.continueWatching() }
-        val featured = async { home.featured(libraries) }
-        val latest = libraries.map { async { home.latest(it.id) } }
-        val c = continueWatching.await()
-        val f = featured.await()
-        val l = latest.awaitAll()
-        listOf(c, f, *l.toTypedArray()).filterIsInstance<Outcome.Failure>().firstOrNull()?.let { return@coroutineScope it }
-        Outcome.Success(
-            homeContent(
-                libraries,
-                (f as Outcome.Success).value,
-                (c as Outcome.Success).value,
-                l.map { (it as Outcome.Success).value },
-            ),
-        )
-    }
-
-    /**
-     * The rows of Home, in order: "Continue watching", then one "Recently added in <library>" row
-     * per library, in the server's order. A row with nothing in it is left out by the screen.
-     */
-    private fun homeContent(libraries: List<Library>, featured: List<FeaturedTitle>, continueWatching: List<Item>, latest: List<List<Item>>) =
-        HomeContent(
-            libraries = libraries,
-            slides = featured.map { it.toSlide() },
-            continueWatching = continueWatching.map { it.toContinueEntry() },
-            rows = libraries.zip(latest) { library, items -> LatestRow(library, items.map { it.toPosterEntry() }) },
-        )
-
     private fun FeaturedTitle.toSlide() = Slide(
         id = item.id,
         title = item.name,
         film = if (item.kind == ItemKind.Series) null else FilmFacts(item.year, item.runtime, genres.firstOrNull()),
         overview = overview,
-        image = url(item.backdropImage, 1280, 720),
-        logo = url(logo, LOGO_WIDTH, LOGO_HEIGHT),
+        image = images.url(item.backdropImage, Picture.Backdrop),
+        logo = images.url(logo, Picture.Logo),
         kind = item.kind,
         start = item.watch.position,
     )
@@ -316,7 +324,7 @@ class HomeViewModel(
             episode = if (episode) episodeNumber else null,
             year = if (episode) null else year,
             // Landscape cards: an episode's own picture is a still; a film's is a poster, so its thumb or backdrop.
-            image = url(if (episode) primaryImage ?: thumbImage else thumbImage ?: backdropImage, 396, 225),
+            image = images.url(if (episode) primaryImage ?: thumbImage else thumbImage ?: backdropImage, Picture.Still),
             kind = if (episode) ImageKind.Episode else ImageKind.Film,
             // Without a runtime the share played is unknown: no bar.
             progress = if (position > Duration.ZERO && length != null && length > Duration.ZERO) (position / length).toFloat() else null,
@@ -324,30 +332,7 @@ class HomeViewModel(
         )
     }
 
-    private fun Item.toPosterEntry(): PosterEntry {
-        val film = kind == ItemKind.Movie
-        return PosterEntry(
-            id = id,
-            title = if (kind == ItemKind.Episode || kind == ItemKind.Season) seriesName ?: name else name,
-            image = url(primaryImage, 208, 312),
-            kind = if (film) ImageKind.Film else ImageKind.Show,
-            watched = watch.played,
-            remaining = if (film) null else watch.unplayedCount?.takeIf { it > 0 },
-            open = when (kind) {
-                ItemKind.Movie -> Screen.Film(id)
-                ItemKind.Series -> Screen.Show(id)
-                ItemKind.Season, ItemKind.Episode -> seriesId?.let { Screen.Show(it) }
-                else -> null
-            },
-        )
-    }
-
-    private fun url(image: Image?, width: Int, height: Int) = image?.let { images.url(it, width, height) }
 }
 
-/** Largest logo picture asked of the server, in pixels: twice the 720 × 160 px box of HandNew5, for 4K TVs. */
-private const val LOGO_WIDTH = 1440
-private const val LOGO_HEIGHT = 320
-
-/** Board HandBehave says 8 seconds; the owner changed it to 10. */
+/** Time each carousel slide shows. */
 val SLIDE_TIME = 10.seconds

@@ -33,10 +33,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.TextUnit
 import dev.naison.crossfin.ui.design.Colors
 import dev.naison.crossfin.ui.design.Corners
 import dev.naison.crossfin.ui.design.FocusRoom
@@ -45,7 +42,6 @@ import dev.naison.crossfin.ui.design.IconButton
 import dev.naison.crossfin.ui.design.Icons
 import dev.naison.crossfin.ui.design.Type
 import dev.naison.crossfin.ui.design.bp
-import dev.naison.crossfin.ui.design.bsp
 import dev.naison.crossfin.ui.design.enlarge
 import dev.naison.crossfin.ui.design.focusClick
 import dev.naison.crossfin.ui.design.focusRing
@@ -78,7 +74,7 @@ fun FormScreen(
             Modifier.offset(x = 640.bp, y = 96.bp).width(640.bp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Box(Modifier.size(112.bp).background(TILE, CircleShape), contentAlignment = Alignment.Center, content = avatar)
+            Box(Modifier.size(112.bp).background(Colors.FieldFocused, CircleShape), contentAlignment = Alignment.Center, content = avatar)
             BasicText(title, Modifier.padding(top = 16.bp), style = Type.FormTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (status != null) Box(Modifier.padding(top = 12.bp)) { status() }
             Column(
@@ -100,7 +96,7 @@ fun FormScreen(
 /** First letter of the user in the avatar of the password form. */
 @Composable
 fun AvatarLetter(name: String) {
-    BasicText(initial(name), style = Type.FormTitle.copy(fontSize = 52.bsp, lineHeight = TextUnit.Unspecified, lineHeightStyle = null))
+    BasicText(initial(name), style = Type.AvatarLetter)
 }
 
 @Composable
@@ -166,7 +162,7 @@ fun Tile(content: TileContent, name: String, onClick: () -> Unit, modifier: Modi
                     when {
                         white -> Colors.Text
                         action -> Color.Transparent
-                        else -> TILE
+                        else -> Colors.FieldFocused
                     },
                     CircleShape,
                 )
@@ -183,19 +179,13 @@ fun Tile(content: TileContent, name: String, onClick: () -> Unit, modifier: Modi
                 is TileContent.Item -> when {
                     content.letter != null -> BasicText(
                         content.letter,
-                        style = Type.HeroTitle.copy(color = color, lineHeight = TextUnit.Unspecified, lineHeightStyle = null),
+                        style = Type.TileLetter.copy(color = color),
                     )
                     content.icon != null -> Icon(content.icon, 76.bp, color)
                 }
             }
         }
-        val nameStyle = Type.Body.copy(
-            fontWeight = if (focused) FontWeight.SemiBold else FontWeight.Medium,
-            lineHeight = TextUnit.Unspecified,
-            lineHeightStyle = null,
-            textAlign = TextAlign.Center,
-        )
-        BasicText(name, Modifier.padding(top = 22.bp), style = nameStyle, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        BasicText(name, Modifier.padding(top = 22.bp), style = if (focused) Type.TileNameFocused else Type.TileName, maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (detail != null) {
             BasicText(detail, Modifier.padding(top = 8.bp), style = Type.CardLine.copy(color = Colors.TextSecondary), maxLines = 1)
         }
@@ -221,6 +211,4 @@ fun WaitFocus(waiting: Boolean, cancel: FocusRequester, restore: suspend () -> U
 /** Upper-case first letter of a name, for the avatars. */
 fun initial(name: String): String = name.trim().take(1).uppercase()
 
-/** Background of the avatars, the tiles and the Quick Connect step numbers. */
-internal val TILE = Color(0xFF1F1F1F)
 private val TILE_OUTLINE = Color(0x66FFFFFF)

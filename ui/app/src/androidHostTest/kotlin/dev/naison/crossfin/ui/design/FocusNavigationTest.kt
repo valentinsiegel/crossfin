@@ -3,7 +3,6 @@ package dev.naison.crossfin.ui.design
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
-import android.os.Looper
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -23,6 +22,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.naison.crossfin.ui.TV_1080P
+import dev.naison.crossfin.ui.idle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -30,10 +30,8 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.time.Duration
 
 /** D-pad navigation through rows, the top bar and buttons, with real key events. */
 @RunWith(RobolectricTestRunner::class)
@@ -213,8 +211,6 @@ class FocusNavigationTest {
             remote.test(remote::press)
         }
     }
-
-    private fun idle() = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
 }
 
 /** Longer than the system long press timeout (500 ms). */

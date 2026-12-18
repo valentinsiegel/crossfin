@@ -35,7 +35,7 @@ import java.time.Duration
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = TV_1080P)
-open class SignInScreenshotTest {
+open class SignInBoardsScreenshotTest {
     @Test
     fun signServer() = capture { Servers(ServersUiState(listOf(HOME), searched = true)) }
 
@@ -172,4 +172,4 @@ open class SignInScreenshotTest {
 
 /** The same boards in French, to check that no French text is cut. */
 @Config(qualifiers = "fr-$TV_1080P")
-class SignInFrenchScreenshotTest : SignInScreenshotTest()
+class SignInBoardsFrenchScreenshotTest : SignInBoardsScreenshotTest()

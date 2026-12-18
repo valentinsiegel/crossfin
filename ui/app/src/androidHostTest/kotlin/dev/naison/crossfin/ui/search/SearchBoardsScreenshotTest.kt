@@ -1,5 +1,7 @@
 package dev.naison.crossfin.ui.search
 
+import dev.naison.crossfin.ui.design.ImageKind
+import dev.naison.crossfin.ui.ItemCard
 import android.os.Looper
 import android.provider.Settings
 import androidx.activity.ComponentActivity
@@ -65,7 +67,7 @@ open class SearchBoardsScreenshotTest {
     val test = TestName()
 
     @Composable
-    private fun Search(state: SearchUiState, focus: String = KEY_A) = SearchScreen(state, object : SearchActions {}, {}, rememberFocusMemory(focus))
+    private fun Search(state: SearchUiState, focus: String = KEY_A) = SearchScreen(state, object : SearchActions {}, rememberFocusMemory(focus))
 
     private fun capture(content: @Composable BoxScope.() -> Unit) {
         registerActivity()
@@ -77,24 +79,25 @@ open class SearchBoardsScreenshotTest {
     }
 
     companion object {
-        private fun posters(vararg titles: Pair<String, Int?>) = titles.map { (title, left) ->
+        private fun posters(kind: ImageKind, vararg titles: Pair<String, Int?>) = titles.map { (title, left) ->
             // A count: episodes left of a show; 0: watched.
-            ResultCard(title, title, PICTURE, watched = left == 0, remaining = left?.takeIf { it > 0 })
+            ItemCard(title, title, PICTURE, kind, watched = left == 0, remaining = left?.takeIf { it > 0 })
         }
 
-        private fun people(vararg names: Pair<String, Boolean>) = names.map { (name, photo) -> ResultCard(name, name, PICTURE.takeIf { photo }) }
+        private fun people(vararg names: Pair<String, Boolean>) = names.map { (name, photo) -> ItemCard(name, name, PICTURE.takeIf { photo }, ImageKind.Person) }
 
         val ROWS = listOf(
             ResultRow(
                 SearchKind.Movies,
                 8,
                 posters(
+                    ImageKind.Film,
                     "Black Bear" to null, "Black Box Diaries" to null, "Black Dog" to null, "Black Swan" to 0,
                     "BlacKkKlansman : J'ai infiltré le Ku Klux Klan" to null, "Judas and the Black Messiah" to null,
                     "The Insider" to null, "La Chute du faucon noir" to null,
                 ),
             ),
-            ResultRow(SearchKind.Shows, 3, posters("Black Mirror" to 1, "Black Sails" to 0, "Orange Is the New Black" to 13)),
+            ResultRow(SearchKind.Shows, 3, posters(ImageKind.Show, "Black Mirror" to 1, "Black Sails" to 0, "Orange Is the New Black" to 13)),
             ResultRow(
                 SearchKind.Episodes,
                 35,
@@ -105,7 +108,7 @@ open class SearchBoardsScreenshotTest {
                     Triple(2, 14, "Black Market") to "Battlestar Galactica (2003)",
                     Triple(4, 3, "Blackbird") to "Peaky Blinders",
                 ).mapIndexed { i, (episode, show) ->
-                    ResultCard("e${i + 1}", episode.third, PICTURE, season = episode.first, episode = episode.second, showName = show)
+                    ItemCard("e${i + 1}", episode.third, PICTURE, ImageKind.Episode, season = episode.first, episode = episode.second, showName = show)
                 },
             ),
             ResultRow(

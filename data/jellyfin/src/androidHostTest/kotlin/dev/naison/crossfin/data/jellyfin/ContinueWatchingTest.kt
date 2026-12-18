@@ -18,7 +18,7 @@ class ContinueWatchingTest {
         item(id, ItemKind.Episode, show, season, number, position, playedOn?.let(::at))
 
     private fun item(id: String, kind: ItemKind, show: String?, season: Int?, number: Int?, position: Duration, lastPlayed: Instant?) = Item(
-        id = id, kind = kind, name = id, sortName = id, year = null, runtime = null, seriesId = show, seriesName = show,
+        id = id, kind = kind, name = id, year = null, runtime = null, seriesId = show, seriesName = show,
         seasonNumber = season, episodeNumber = number,
         watch = WatchState(played = false, position = position, unplayedCount = null, lastPlayed = lastPlayed),
         primaryImage = null, thumbImage = null, backdropImage = null,
@@ -78,7 +78,7 @@ class ContinueWatchingTest {
 
 class LatestWatchTest {
     private fun item(id: String, kind: ItemKind, show: String?) = Item(
-        id = id, kind = kind, name = id, sortName = id, year = null, runtime = null, seriesId = show, seriesName = show,
+        id = id, kind = kind, name = id, year = null, runtime = null, seriesId = show, seriesName = show,
         seasonNumber = null, episodeNumber = null,
         watch = WatchState(played = false, position = Duration.ZERO, unplayedCount = null, lastPlayed = null),
         primaryImage = null, thumbImage = null, backdropImage = null,

@@ -49,7 +49,7 @@ fun PasswordScreen(
     onCancel: () -> Unit,
     onQuickConnect: () -> Unit,
     onBack: () -> Unit,
-    focus: FocusMemory = rememberFocusMemory(if (state.askUserName) USERNAME else PASSWORD),
+    focus: FocusMemory = rememberFocusMemory(),
 ) {
     if (state.unreachable) return ServerError(onSignIn, onBack)
     val cancel = remember { FocusRequester() }

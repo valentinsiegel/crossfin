@@ -164,7 +164,6 @@
     <string name="player_options">Playback options</string>
     <string name="player_subtitles_off">Off</string>
     <string name="player_subtitle_delay">Subtitle delay</string>
-    <string name="player_delay_ms">%1$d ms</string>
     <string name="player_external">External</string>
     <string name="player_count">%1$d of %2$d</string>
     <string name="player_buffering">Buffering</string>

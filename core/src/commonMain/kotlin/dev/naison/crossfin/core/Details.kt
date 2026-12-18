@@ -95,7 +95,6 @@ data class Person(
     val id: String,
     val name: String,
     val birthDate: Date?,
-    val deathDate: Date?,
     val birthPlace: String?,
     val overview: String?,
     val image: Image?,

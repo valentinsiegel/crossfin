@@ -134,7 +134,7 @@ class FakeEngine : PlayerEngine {
 
 fun playerItem(id: String, kind: ItemKind = ItemKind.Episode) = PlayerItem(
     Item(
-        id = id, kind = kind, name = "Name $id", sortName = id, year = 2014, runtime = 55.minutes,
+        id = id, kind = kind, name = "Name $id", year = 2014, runtime = 55.minutes,
         seriesId = if (kind == ItemKind.Episode) "show" else null, seriesName = if (kind == ItemKind.Episode) "Black Sails" else null,
         seasonNumber = 1, episodeNumber = 6, watch = WatchState(false, Duration.ZERO, null, null),
         primaryImage = null, thumbImage = null, backdropImage = null,

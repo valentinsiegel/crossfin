@@ -141,7 +141,6 @@ class MappingTest {
         assertEquals(SubtitleDelivery.External, external.delivery)
         assertEquals("http://server.invalid:8096/Videos/abc/def/Subtitles/3/0/Stream.srt?ApiKey=x", external.url)
         assertEquals("srt", external.urlFormat)
-        assertEquals(false, external.isHearingImpaired)
 
         val burned = subtitle(SubtitleDeliveryMethod.ENCODE, null).toSubtitleTrack(api)
         assertEquals(SubtitleDelivery.BurnedIn, burned.delivery)

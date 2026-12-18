@@ -23,8 +23,6 @@ data class Item(
     val id: String,
     val kind: ItemKind,
     val name: String,
-    /** The name the server sorts by, such as "matrix" for "The Matrix". Equals [name] when the server sent none. */
-    val sortName: String,
     val year: Int?,
     val runtime: Duration?,
     val seriesId: String?,

@@ -108,10 +108,6 @@ const val FILM_TITLE_TOP = 110
 /** Top of the show detail's header, whose first part is the title, in board px. */
 const val SHOW_HEADER_TOP = 155
 
-/** Largest logo picture asked of the server, in pixels: twice the largest box, for 4K TVs. */
-const val LOGO_REQUEST_WIDTH = 1440
-const val LOGO_REQUEST_HEIGHT = 400
-
 @Composable
 private fun TitleText(title: String, style: TextStyle) {
     // No rule caps a long text title; three lines keep the header inside its place.

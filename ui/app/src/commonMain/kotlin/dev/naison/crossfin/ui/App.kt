@@ -12,7 +12,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -204,14 +206,14 @@ private fun Screens(
                             HomeScreen(state, vm)
                         }
                         Screen.Settings -> {
-                            val vm = viewModel { SettingsViewModel(accounts, replace) }
+                            val vm = viewModel { SettingsViewModel(accounts, replace, back) }
                             val state by vm.state.collectAsState()
-                            SettingsScreen(state, vm, back)
+                            SettingsScreen(state, vm)
                         }
                         Screen.Search -> {
-                            val vm = viewModel { with(repositories) { SearchViewModel(search, accounts, images, push, replace) } }
+                            val vm = viewModel { with(repositories) { SearchViewModel(search, accounts, images, push, replace, back) } }
                             val state by vm.state.collectAsState()
-                            SearchScreen(state, vm, back)
+                            SearchScreen(state, vm)
                         }
                         is Screen.Library -> {
                             val vm = viewModel {
@@ -225,19 +227,13 @@ private fun Screens(
                                 with(repositories) { ShowViewModel(details, accounts, images, key.showId, key.episodeId, key.seasonId, push, replace, back) }
                             }
                             val state by vm.state.collectAsState()
-                            LifecycleStartEffect(vm) {
-                                vm.onShown()
-                                onStopOrDispose { }
-                            }
+                            LifecycleEventEffect(Lifecycle.Event.ON_START) { vm.onShown() }
                             ShowScreen(state, vm)
                         }
                         is Screen.Film -> {
                             val vm = viewModel { with(repositories) { FilmViewModel(details, accounts, images, key.filmId, push, replace, back) } }
                             val state by vm.state.collectAsState()
-                            LifecycleStartEffect(vm) {
-                                vm.onShown()
-                                onStopOrDispose { }
-                            }
+                            LifecycleEventEffect(Lifecycle.Event.ON_START) { vm.onShown() }
                             FilmScreen(state, vm)
                         }
                         is Screen.Person -> {
@@ -281,7 +277,7 @@ private fun playerToastTexts(): Map<PlayerToast, ToastData> {
     )
 }
 
-/** No transition between screens: motion is not designed yet. */
+/** No transition between screens. */
 private val CUT = ContentTransform(EnterTransition.None, ExitTransition.None, sizeTransform = null)
 
 private class Repositories(

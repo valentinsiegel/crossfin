@@ -16,6 +16,32 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import coil3.compose.AsyncImage
+import dev.naison.crossfin.core.Image
+import dev.naison.crossfin.core.ImageUrls
+
+/**
+ * Size in pixels asked of the server for each kind of picture: the largest any screen draws at 1080p,
+ * so that every screen shares the same picture in the cache and scales it down.
+ */
+enum class Picture(val width: Int, val height: Int) {
+    /** Film and show posters: rows of Home, Search and the cast detail; the library grid draws them smaller. */
+    Poster(208, 312),
+
+    /** Landscape pictures of episodes and of "Continue watching". */
+    Still(396, 225),
+
+    /** Person photos: the cast detail's portrait; the cast cards draw them smaller. */
+    Person(232, 348),
+
+    /** Full screen in the player while it loads; Home and the detail screens draw it at 1280 × 720. */
+    Backdrop(1920, 1080),
+
+    /** Twice the largest logo box (detail screens), for 4K TVs. */
+    Logo(1440, 400),
+}
+
+/** URL of [image] at the size of [picture]; null without an image. */
+fun ImageUrls.url(image: Image?, picture: Picture): String? = image?.let { url(it, picture.width, picture.height) }
 
 /** What a picture shows, to choose its "no picture" icon (board ShImgKinds). */
 enum class ImageKind(internal val icon: androidx.compose.ui.graphics.vector.ImageVector, internal val iconSize: Int) {

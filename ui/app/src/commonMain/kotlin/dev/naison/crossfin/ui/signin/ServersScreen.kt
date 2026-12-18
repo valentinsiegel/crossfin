@@ -31,7 +31,7 @@ fun ServersScreen(
     onServer: (Server) -> Unit,
     onEnterAddress: () -> Unit,
     onSearchAgain: () -> Unit,
-    focus: FocusMemory = rememberFocusMemory(ENTER_ADDRESS),
+    focus: FocusMemory = rememberFocusMemory(),
 ) {
     val none = state.servers.isEmpty() && state.searched
     val text = when {

@@ -5,6 +5,7 @@ plugins {
     alias(libs.plugins.compose.multiplatform)
     alias(libs.plugins.android.kmpLibrary)
     alias(libs.plugins.roborazzi)
+    id("com.android.lint")
 }
 
 kotlin {

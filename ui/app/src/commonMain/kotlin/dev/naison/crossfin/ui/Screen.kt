@@ -1,6 +1,7 @@
 package dev.naison.crossfin.ui
 
 import dev.naison.crossfin.core.Server
+import dev.naison.crossfin.core.Library as LibraryTab
 import dev.naison.crossfin.ui.player.PlayerOpening
 import kotlin.time.Duration
 
@@ -31,7 +32,7 @@ sealed interface Screen {
     data object Home : Screen
 
     /** A library, opened from its tab. [libraries]: the tabs, known by the screen that opens it. */
-    data class Library(val libraryId: String, val libraries: List<dev.naison.crossfin.core.Library>) : Screen
+    data class Library(val libraryId: String, val libraries: List<LibraryTab>) : Screen
 
     data object Search : Screen
 

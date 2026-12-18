@@ -162,7 +162,7 @@ fun EpisodeCard(
             .width(320.bp),
         verticalArrangement = Arrangement.spacedBy(CARD_TEXT_GAP),
     ) {
-        CardFrame(320, 180, focused, selected) {
+        CardFrame(320, 180, focused, selected = selected) {
             ItemImage(image, ImageKind.Episode, Modifier.fillMaxSize().padding(3.bp), alpha = if (watched) 0.55f else 1f, shape = Corners.Picture)
             if (progress != null) {
                 ProgressBar(
@@ -263,8 +263,8 @@ private fun CardFrame(
     width: Int,
     height: Int,
     focused: Boolean,
-    selected: Boolean = false,
     modifier: Modifier = Modifier,
+    selected: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
     Box(

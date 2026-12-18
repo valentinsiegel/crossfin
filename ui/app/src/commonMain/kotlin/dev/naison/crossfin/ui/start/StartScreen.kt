@@ -33,19 +33,11 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.LineHeightStyle
-import androidx.compose.ui.unit.sp
-import dev.naison.crossfin.ui.design.Colors
 import dev.naison.crossfin.ui.design.RingColors
+import dev.naison.crossfin.ui.design.Type
 import dev.naison.crossfin.ui.design.bp
-import dev.naison.crossfin.ui.design.bsp
 import dev.naison.crossfin.ui.resources.Res
 import dev.naison.crossfin.ui.resources.app_name
-import dev.naison.crossfin.ui.resources.quicksand
-import org.jetbrains.compose.resources.Font
 import org.jetbrains.compose.resources.stringResource
 import kotlin.coroutines.coroutineContext
 
@@ -102,7 +94,7 @@ fun StartLogo(millis: Long, modifier: Modifier = Modifier) {
                 alpha = frame.nameAlpha
                 translationY = frame.nameDrop * 1.bp.toPx()
             },
-            style = nameStyle(),
+            style = Type.StartName,
             maxLines = 1,
         )
     }
@@ -157,17 +149,6 @@ private fun boxGradient(box: Rect): Brush {
     val s = 2f / (1f / (w * w) + 1f / (h * h))
     return Brush.linearGradient(RingColors, start = box.topLeft, end = Offset(box.left + s / w, box.top + s / h))
 }
-
-@Composable
-private fun nameStyle() = TextStyle(
-    color = Colors.Text,
-    fontFamily = FontFamily(Font(Res.font.quicksand, FontWeight.Bold)),
-    fontWeight = FontWeight.Bold,
-    fontSize = 64.bsp,
-    lineHeight = 64.bsp,
-    letterSpacing = (-0.25).sp,
-    lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
-)
 
 /** The icon is drawn in a square of 100 units. */
 private const val VIEW_BOX = 100f

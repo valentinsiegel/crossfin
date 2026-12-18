@@ -1,10 +1,10 @@
 package dev.naison.crossfin.ui.search
 
-import android.os.Looper
-import androidx.lifecycle.ViewModelProvider
+import dev.naison.crossfin.ui.runQueued
+import dev.naison.crossfin.ui.newViewModel
+import dev.naison.crossfin.ui.design.ImageKind
+import dev.naison.crossfin.ui.ItemCard
 import androidx.lifecycle.ViewModelStore
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.Item
 import dev.naison.crossfin.core.ItemKind
@@ -12,10 +12,10 @@ import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.core.Page
 import dev.naison.crossfin.core.SearchKind
 import dev.naison.crossfin.core.SearchRepository
-import dev.naison.crossfin.ui.ACCOUNT
-import dev.naison.crossfin.ui.FakeAccounts
+import dev.naison.crossfin.ui.signin.ACCOUNT
+import dev.naison.crossfin.ui.signin.FakeAccounts
 import dev.naison.crossfin.ui.FakeImages
-import dev.naison.crossfin.ui.SERVER
+import dev.naison.crossfin.ui.signin.SERVER
 import dev.naison.crossfin.ui.Screen
 import dev.naison.crossfin.ui.item
 import kotlinx.coroutines.CompletableDeferred
@@ -26,7 +26,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows.shadowOf
 
 /** [SearchRepository] whose calls wait until the test answers them. */
 class FakeSearch : SearchRepository {
@@ -56,12 +55,7 @@ class SearchViewModelTest {
     private val opened = mutableListOf<Screen>()
     private var replaced: List<Screen>? = null
 
-    private val vm = ViewModelProvider.create(
-        store,
-        viewModelFactory { initializer { SearchViewModel(search, accounts, FakeImages, { opened += it }, { replaced = it }) } },
-    )[SearchViewModel::class]
-
-    private fun idle() = shadowOf(Looper.getMainLooper()).idle()
+    private val vm = newViewModel(store) { SearchViewModel(search, accounts, FakeImages, { opened += it }, { replaced = it }, {}) }
 
     private val state get() = vm.state.value
 
@@ -74,16 +68,16 @@ class SearchViewModelTest {
     fun typingSearchesEveryKindAndDeletingSearchesAgain() {
         vm.type("b")
         vm.type("l")
-        idle()
+        runQueued()
         assertEquals("bl", state.query)
         assertNull("searching", state.rows)
         assertEquals(SearchKind.entries, searched("bl"))
         search.reply("bl", oneFilm)
-        idle()
-        assertEquals(listOf(ResultRow(SearchKind.Movies, 8, listOf(ResultCard("f1", "f1", "url:f1", open = Screen.Film("f1"))))), state.rows)
+        runQueued()
+        assertEquals(listOf(ResultRow(SearchKind.Movies, 8, listOf(ItemCard("f1", "f1", "url:f1", ImageKind.Film, open = Screen.Film("f1"))))), state.rows)
 
         vm.delete()
-        idle()
+        runQueued()
         assertEquals("b", state.query)
         assertNull(state.rows)
         assertEquals(2 * SearchKind.entries.size, searched("b").size)
@@ -92,38 +86,38 @@ class SearchViewModelTest {
     @Test
     fun spacesAtTheEndsAreTypedButNotSearched() {
         vm.type(" ")
-        idle()
+        runQueued()
         assertEquals(" ", state.query)
         assertTrue("nothing searched: the hint stays", search.calls.isEmpty())
         vm.type("a")
         vm.type(" ")
-        idle()
+        runQueued()
         assertEquals(" a ", state.query)
         assertEquals(SearchKind.entries, searched("a"))
         assertEquals("the trailing space starts no search", SearchKind.entries.size, search.calls.size)
         vm.type("b")
-        idle()
+        runQueued()
         assertEquals(SearchKind.entries, searched("a b"))
     }
 
     @Test
     fun aNewKeyPressCancelsTheSearchInFlight() {
         vm.type("b")
-        idle()
+        runQueued()
         vm.type("l")
-        idle()
+        runQueued()
         search.reply("b") { page(item("late")) }
-        idle()
+        runQueued()
         assertNull("the answer for \"b\" is dropped: still searching \"bl\"", state.rows)
         search.reply("bl", oneFilm)
-        idle()
+        runQueued()
         assertEquals(listOf("f1"), state.rows!!.flatMap { row -> row.cards.map { it.id } })
     }
 
     @Test
     fun aKindThatFailsIsLeftOut() {
         vm.type("x")
-        idle()
+        runQueued()
         search.reply("x") {
             when (it) {
                 SearchKind.Movies -> Outcome.Failure(DataError.Unreachable)
@@ -131,7 +125,7 @@ class SearchViewModelTest {
                 else -> page()
             }
         }
-        idle()
+        runQueued()
         assertFalse(state.unreachable)
         val row = state.rows!!.single()
         assertEquals(SearchKind.Shows, row.kind)
@@ -141,13 +135,13 @@ class SearchViewModelTest {
     @Test
     fun everyKindFailingShowsTheErrorThenTryAgainSearchesAgain() {
         vm.type("x")
-        idle()
+        runQueued()
         search.reply("x") { Outcome.Failure(DataError.Unreachable) }
-        idle()
+        runQueued()
         assertTrue(state.unreachable)
 
         vm.retry()
-        idle()
+        runQueued()
         assertFalse(state.unreachable)
         assertNull(state.rows)
         assertEquals(2 * SearchKind.entries.size, searched("x").size)
@@ -156,9 +150,9 @@ class SearchViewModelTest {
     @Test
     fun otherFailuresWithNoResultShowNoResultNotTheError() {
         vm.type("x")
-        idle()
+        runQueued()
         search.reply("x") { Outcome.Failure(DataError.Unexpected) }
-        idle()
+        runQueued()
         assertFalse(state.unreachable)
         assertEquals(emptyList<ResultRow>(), state.rows)
     }
@@ -166,18 +160,18 @@ class SearchViewModelTest {
     @Test
     fun anEndedSignInOpensThePasswordForm() {
         vm.type("x")
-        idle()
+        runQueued()
         search.reply("x") { if (it == SearchKind.People) Outcome.Failure(DataError.Unauthorized) else page() }
-        idle()
+        runQueued()
         assertEquals(listOf(Screen.Servers, Screen.Users(SERVER), Screen.Password(SERVER, "Alex", expired = true)), replaced)
     }
 
     @Test
     fun nothingFound() {
         vm.type("x")
-        idle()
+        runQueued()
         search.reply("x") { page() }
-        idle()
+        runQueued()
         assertEquals(emptyList<ResultRow>(), state.rows)
         assertFalse(state.unreachable)
     }
@@ -185,22 +179,22 @@ class SearchViewModelTest {
     @Test
     fun deletingEverythingGoesBackToTheHint() {
         vm.type("a")
-        idle()
+        runQueued()
         vm.delete()
-        idle()
+        runQueued()
         search.reply("a", oneFilm)
-        idle()
+        runQueued()
         assertEquals("", state.query)
         assertEquals(emptyList<ResultRow>(), state.rows)
         vm.delete()
-        idle()
+        runQueued()
         assertEquals("Delete on an empty text does nothing", SearchKind.entries.size, search.calls.size)
     }
 
     @Test
     fun okOpensFilmsShowsAndPeopleButNotEpisodes() {
         vm.type("x")
-        idle()
+        runQueued()
         search.reply("x") {
             when (it) {
                 SearchKind.Movies -> page(item("f1"))
@@ -209,7 +203,7 @@ class SearchViewModelTest {
                 SearchKind.People -> page(item("p1", ItemKind.Person))
             }
         }
-        idle()
+        runQueued()
         val cards = state.rows!!.map { it.cards.single() }
         cards.forEach(vm::open)
         assertEquals(listOf(Screen.Film("f1"), Screen.Show("s1"), Screen.Person("p1")), opened)

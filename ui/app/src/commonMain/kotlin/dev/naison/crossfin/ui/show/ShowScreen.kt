@@ -37,11 +37,6 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -51,7 +46,7 @@ import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import dev.naison.crossfin.ui.FocusMemory
 import dev.naison.crossfin.ui.design.BarTitle
-import dev.naison.crossfin.ui.design.DetailBackdrop
+import dev.naison.crossfin.ui.design.Backdrop
 import dev.naison.crossfin.ui.design.EpisodeActionsWindow
 import dev.naison.crossfin.ui.design.EpisodeCard
 import dev.naison.crossfin.ui.design.EpisodeCardPlaceholder
@@ -67,9 +62,12 @@ import dev.naison.crossfin.ui.design.ServerError
 import dev.naison.crossfin.ui.design.ShowTitle
 import dev.naison.crossfin.ui.design.TimeFormat
 import dev.naison.crossfin.ui.design.TitledRow
+import dev.naison.crossfin.ui.design.TitledRowPlaceholder
 import dev.naison.crossfin.ui.design.TopBar
 import dev.naison.crossfin.ui.design.Type
 import dev.naison.crossfin.ui.design.bp
+import dev.naison.crossfin.ui.design.edgeFade
+import dev.naison.crossfin.ui.design.episodeLine
 import dev.naison.crossfin.ui.design.positionText
 import dev.naison.crossfin.ui.design.roundedMinutes
 import dev.naison.crossfin.ui.detail.PersonEntry
@@ -83,7 +81,6 @@ import dev.naison.crossfin.ui.resources.detail_seasons
 import dev.naison.crossfin.ui.resources.detail_time_left
 import dev.naison.crossfin.ui.resources.loading
 import dev.naison.crossfin.ui.resources.runtime_minutes
-import dev.naison.crossfin.ui.resources.season_episode
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -94,7 +91,7 @@ import org.jetbrains.compose.resources.stringResource
  * title moves beside Back (boards DetailCast, DetailGuests).
  */
 @Composable
-fun ShowScreen(state: ShowUiState, actions: ShowActions, focus: FocusMemory = rememberFocusMemory("")) {
+fun ShowScreen(state: ShowUiState, actions: ShowActions, focus: FocusMemory = rememberFocusMemory()) {
     NavigationBackHandler(rememberNavigationEventState(NavigationEventInfo.None), isBackEnabled = state.holding != null, onBackCompleted = actions::closeWindow)
     Box(Modifier.fillMaxSize()) {
         val show = state.show
@@ -140,7 +137,7 @@ private fun Loaded(show: ShowFacts, state: ShowUiState, actions: ShowActions, fo
     val firstLower = rows.firstOrNull()?.let { focus.requester("row:${it.key}") }
     Box(Modifier.fillMaxSize()) {
         if (!lower) {
-            DetailBackdrop(show.backdrop)
+            Backdrop(show.backdrop)
             Header(show, state.current)
         }
         if (pills) {
@@ -332,10 +329,7 @@ private fun minutesText(minutes: Int) = stringResource(Res.string.runtime_minute
 
 /** "S4 E10 · Girl Fight"; the name alone without numbers (board SdNoImg). */
 @Composable
-private fun episodeLabel(episode: EpisodeEntry): String {
-    if (episode.season == null || episode.number == null) return episode.name
-    return "${stringResource(Res.string.season_episode, episode.season, episode.number)} · ${episode.name}"
-}
+private fun episodeLabel(episode: EpisodeEntry): String = episodeLine(episode.season, episode.number, episode.name).orEmpty()
 
 /** "10 · Girl Fight"; the name alone without a number. */
 private fun cardTitle(episode: EpisodeEntry) = episode.number?.let { "$it · ${episode.name}" } ?: episode.name
@@ -352,17 +346,7 @@ private fun PillStrip(modifier: Modifier, content: @Composable () -> Unit) {
             .offset(y = (-24).bp)
             .padding(start = 76.bp)
             .fillMaxWidth()
-            .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
-            .drawWithContent {
-                drawContent()
-                val fade = size.width * PILL_FADE
-                if (scroll.value > 0) {
-                    drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), 0f, fade), blendMode = BlendMode.DstIn)
-                }
-                if (scroll.value < scroll.maxValue) {
-                    drawRect(Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), size.width - fade, size.width), blendMode = BlendMode.DstIn)
-                }
-            },
+            .edgeFade(scroll),
     ) {
         Row(
             Modifier.focusRestorer().horizontalScroll(scroll).padding(horizontal = 16.bp, vertical = 24.bp),
@@ -377,7 +361,7 @@ private fun PillStrip(modifier: Modifier, content: @Composable () -> Unit) {
 /** Board SdLoad: grey blocks for the header, the pills, the episodes and the cast. */
 @Composable
 private fun BoxScope.Loading() {
-    DetailBackdrop(null)
+    Backdrop(null)
     val label = stringResource(Res.string.loading)
     Column(Modifier.offset(x = 96.bp, y = SHOW_HEADER_TOP.bp).semantics { contentDescription = label }) {
         Placeholder(440.bp, 56.bp, Modifier.padding(top = 12.bp))
@@ -398,10 +382,7 @@ private fun BoxScope.Loading() {
     Row(Modifier.offset(x = 96.bp, y = 644.bp), horizontalArrangement = Arrangement.spacedBy(20.bp)) {
         repeat(6) { EpisodeCardPlaceholder() }
     }
-    Column(Modifier.offset(x = 96.bp, y = 906.bp), verticalArrangement = Arrangement.spacedBy(12.bp)) {
-        Box(Modifier.height(36.bp), contentAlignment = Alignment.CenterStart) { Placeholder(90.bp, 22.bp) }
-        Row(horizontalArrangement = Arrangement.spacedBy(20.bp)) { repeat(10) { PersonCardPlaceholder() } }
-    }
+    TitledRowPlaceholder(90, Modifier.offset(x = 96.bp, y = 906.bp), small = true) { repeat(10) { PersonCardPlaceholder() } }
 }
 
 private fun seasonKey(id: String) = "season:$id"
@@ -410,5 +391,3 @@ private fun episodeKey(id: String) = "episode:$id"
 
 private const val BACK = "back"
 
-/** Share of the pill strip that fades at a hidden edge: 9 % (board SdSeasonsMany). */
-private const val PILL_FADE = 0.09f

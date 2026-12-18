@@ -164,7 +164,6 @@
     <string name="player_options">Options de lecture</string>
     <string name="player_subtitles_off">Désactivés</string>
     <string name="player_subtitle_delay">Décalage des sous-titres</string>
-    <string name="player_delay_ms">%1$d ms</string>
     <string name="player_external">Externe</string>
     <string name="player_count">%1$d sur %2$d</string>
     <string name="player_buffering">Mise en mémoire tampon</string>

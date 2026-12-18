@@ -1,5 +1,6 @@
 package dev.naison.crossfin.ui.library
 
+import dev.naison.crossfin.ui.ItemCard
 import dev.naison.crossfin.core.LetterStart
 import dev.naison.crossfin.core.Library
 import dev.naison.crossfin.core.LibraryKind
@@ -17,10 +18,10 @@ object LibraryBoards {
     )
 
     private fun film(title: String, watched: Boolean = false) =
-        Poster(title, title, PICTURE, ImageKind.Film, watched, null, Screen.Film(title))
+        ItemCard(title, title, PICTURE, ImageKind.Film, watched, open = Screen.Film(title))
 
     private fun show(title: String, left: Int) =
-        Poster(title, title, PICTURE, ImageKind.Show, watched = left == 0, remaining = left.takeIf { it > 0 }, open = Screen.Show(title))
+        ItemCard(title, title, PICTURE, ImageKind.Show, watched = left == 0, remaining = left.takeIf { it > 0 }, open = Screen.Show(title))
 
     /** Boards LibraryFilms and LiScrolled, in the server's order; "À …" sorts under A, after the digits. */
     private val FILMS = listOf(

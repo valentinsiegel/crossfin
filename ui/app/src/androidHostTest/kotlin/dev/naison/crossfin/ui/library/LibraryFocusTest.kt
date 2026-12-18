@@ -1,5 +1,6 @@
 package dev.naison.crossfin.ui.library
 
+import dev.naison.crossfin.ui.ItemCard
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -15,9 +16,9 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.naison.crossfin.core.Library
 import androidx.compose.ui.focus.focusRequester
-import dev.naison.crossfin.ui.ACCOUNT
+import dev.naison.crossfin.ui.signin.ACCOUNT
 import dev.naison.crossfin.ui.FILMS
-import dev.naison.crossfin.ui.FakeAccounts
+import dev.naison.crossfin.ui.signin.FakeAccounts
 import dev.naison.crossfin.ui.FakeImages
 import dev.naison.crossfin.ui.Remote
 import dev.naison.crossfin.ui.SHOWS
@@ -52,7 +53,7 @@ class LibraryFocusTest {
     private var state by mutableStateOf(LibraryUiState(FILMS_STATE.libraryId, FILMS_STATE.libraries))
 
     private val actions = object : LibraryActions {
-        override fun open(poster: Poster) {
+        override fun open(poster: ItemCard) {
             clicks += poster.title
         }
 
@@ -180,7 +181,7 @@ class LibraryFocusTest {
 
     // With the real view model: 1000 titles, "a000" to "z999", whose pages answer when the test says.
 
-    private val films = (0 until 1000).map { i -> "${'a' + i * 26 / 1000}${i.toString().padStart(3, '0')}".let { item("f$i").copy(name = it, sortName = it) } }
+    private val films = (0 until 1000).map { i -> "${'a' + i * 26 / 1000}${i.toString().padStart(3, '0')}".let { item("f$i").copy(name = it) } }
 
     @Test(timeout = TEST_TIMEOUT)
     fun aHeldDownStopsAtTheLastLoadedRowUntilTheNextPageIsThere() {
@@ -204,7 +205,7 @@ class LibraryFocusTest {
     @Test(timeout = TEST_TIMEOUT)
     fun afterAFarJumpRightWaitsForItsPageAndUpStopsAtThePageBefore() {
         val library = FakeLibrary(films)
-        val atS = films.indexOfFirst { it.sortName.startsWith("s") }
+        val atS = films.indexOfFirst { it.name.startsWith("s") }
         val page = atS / PAGE
         val target = CompletableDeferred<Unit>()
         val before = CompletableDeferred<Unit>()
@@ -233,7 +234,7 @@ class LibraryFocusTest {
         val accounts = FakeAccounts().apply { currentAccount.value = ACCOUNT }
         val vm = LibraryViewModel(library, accounts, FakeImages, FILMS.id, listOf(FILMS, SHOWS), {}, {}, {})
         val recording = object : LibraryActions by vm {
-            override fun open(poster: Poster) {
+            override fun open(poster: ItemCard) {
                 clicks += poster.title
             }
         }

@@ -30,7 +30,7 @@ fun UsersScreen(
     onAnotherAccount: () -> Unit,
     onRetry: () -> Unit,
     onBack: () -> Unit,
-    focus: FocusMemory = rememberFocusMemory(""),
+    focus: FocusMemory = rememberFocusMemory(),
 ) {
     if (state is UsersUiState.Unreachable) return ServerError(onRetry, onBack)
     val users = (state as? UsersUiState.Loaded)?.users

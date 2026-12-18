@@ -22,6 +22,9 @@ import dev.naison.crossfin.core.Trickplay
 import dev.naison.crossfin.core.SubtitleDelivery
 import dev.naison.crossfin.core.SubtitleTrack
 import dev.naison.crossfin.ui.Screen
+import dev.naison.crossfin.ui.WatchChanges
+import dev.naison.crossfin.ui.design.Picture
+import dev.naison.crossfin.ui.design.url
 import dev.naison.crossfin.ui.signInAgainIfEnded
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -63,6 +66,7 @@ object PlayerStops {
     private var last: Job? = null
 
     internal fun send(report: suspend () -> Unit) {
+        WatchChanges.add()
         val previous = last
         last = scope.launch {
             previous?.join()
@@ -261,7 +265,7 @@ interface PlayerActions {
 
 /**
  * The player. The item and the stream are asked at once; playback starts with the stream, the item
- * (titles, chapters) and then the neighbouring episodes come beside it (the owner's Speed rule).
+ * (titles, chapters) and then the neighbouring episodes come beside it.
  *
  * The server hears of the playback as jellyfin-androidtv tells it: start once the video shows,
  * progress every 3 s while playing and every 15 s while paused, at once on pause, play and seek, and
@@ -401,7 +405,7 @@ class PlayerViewModel(
             _state.update {
                 it.copy(
                     title = loaded.item.toTitle(),
-                    backdrop = loaded.item.backdropImage?.let { image -> images.url(image, 1920, 1080) } ?: it.backdrop,
+                    backdrop = images.url(loaded.item.backdropImage, Picture.Backdrop) ?: it.backdrop,
                     episode = loaded.item.kind == ItemKind.Episode,
                     chapters = loaded.chapters.map { chapter ->
                         ChapterOption(chapter.name, chapter.start, chapter.image?.let { image -> images.url(image, CHAPTER_WIDTH, CHAPTER_HEIGHT) })
@@ -571,7 +575,7 @@ class PlayerViewModel(
         cardShown = true
         val auto = playNextByItself
         val show = item?.seriesName ?: _state.value.title?.title.orEmpty()
-        val image = next.image?.let { images.url(it, 1920, 1080) }
+        val image = images.url(next.image, Picture.Backdrop)
         if (auto && first && ++episodesInARow >= PlaybackDefaults.STILL_WATCHING_AFTER) return askStillWatching(next, show, image)
         if (full) hideControls()
         _state.update { it.copy(upNext = UpNext(next, show, image, full, if (auto) 0f else null)) }

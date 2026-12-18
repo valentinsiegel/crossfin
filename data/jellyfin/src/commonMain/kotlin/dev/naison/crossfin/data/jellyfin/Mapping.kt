@@ -99,7 +99,6 @@ internal fun BaseItemDto.toItem() = Item(
     id = id.toString(),
     kind = type.toItemKind(),
     name = name.orEmpty(),
-    sortName = sortName ?: name.orEmpty(),
     year = productionYear,
     runtime = runTimeTicks?.ticksToDuration(),
     seriesId = seriesId?.toString(),

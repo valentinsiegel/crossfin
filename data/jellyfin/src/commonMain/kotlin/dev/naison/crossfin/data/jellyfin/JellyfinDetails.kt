@@ -148,7 +148,6 @@ internal class JellyfinDetails(private val connection: Connection) : DetailsRepo
                 id = id,
                 name = item.name.orEmpty(),
                 birthDate = item.premiereDate.orNullIfMissing()?.toDate(),
-                deathDate = item.endDate.orNullIfMissing()?.toDate(),
                 birthPlace = item.productionLocations?.firstOrNull(),
                 overview = item.overview,
                 image = item.primaryImage(),

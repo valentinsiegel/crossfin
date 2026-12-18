@@ -2,8 +2,6 @@ package dev.naison.crossfin.ui.detail
 
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
 import dev.naison.crossfin.core.AccountRepository
 import dev.naison.crossfin.core.Credit
 import dev.naison.crossfin.core.DataError
@@ -11,9 +9,11 @@ import dev.naison.crossfin.core.DetailsRepository
 import dev.naison.crossfin.core.ImageUrls
 import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.ui.Screen
+import dev.naison.crossfin.ui.WatchChanges
+import dev.naison.crossfin.ui.design.Picture
+import dev.naison.crossfin.ui.design.EventToast
 import dev.naison.crossfin.ui.design.ToastData
-import dev.naison.crossfin.ui.design.ToastHost
-import dev.naison.crossfin.ui.design.ToastState
+import dev.naison.crossfin.ui.design.url
 import dev.naison.crossfin.ui.resources.Res
 import dev.naison.crossfin.ui.resources.toast_cant_mark_unwatched
 import dev.naison.crossfin.ui.resources.toast_cant_mark_watched
@@ -28,7 +28,7 @@ import kotlin.time.Duration
 /** A cast or guest card of the show and film details. */
 data class PersonEntry(val personId: String, val name: String, val role: String?, val image: String?)
 
-fun Credit.toEntry(images: ImageUrls) = PersonEntry(personId, name, character, image?.let { images.url(it, 168, 252) })
+fun Credit.toEntry(images: ImageUrls) = PersonEntry(personId, name, character, images.url(image, Picture.Person))
 
 /** The failure toasts of the watched mark (board ToastErrors). */
 enum class WatchToast { CantMarkWatched, CantMarkUnwatched }
@@ -36,16 +36,10 @@ enum class WatchToast { CantMarkWatched, CantMarkUnwatched }
 /** Shows [toast] at the bottom centre for 3 seconds, then tells [onShown]. */
 @Composable
 fun BoxScope.WatchToastHost(toast: WatchToast?, onShown: () -> Unit) {
-    val toasts = remember { ToastState() }
     val watched = stringResource(Res.string.toast_cant_mark_watched)
     val unwatched = stringResource(Res.string.toast_cant_mark_unwatched)
     val text = stringResource(Res.string.toast_server_no_answer)
-    LaunchedEffect(toast) {
-        if (toast == null) return@LaunchedEffect
-        toasts.show(ToastData(if (toast == WatchToast.CantMarkWatched) watched else unwatched, text))
-        onShown()
-    }
-    ToastHost(toasts)
+    EventToast(toast, { ToastData(if (it == WatchToast.CantMarkWatched) watched else unwatched, text) }, onShown)
 }
 
 /**
@@ -79,6 +73,7 @@ class DetailCalls(
      */
     fun setWatched(itemId: String, watched: Boolean, position: Duration, mark: (watched: Boolean, position: Duration) -> Unit, failed: (WatchToast) -> Unit) {
         mark(watched, Duration.ZERO)
+        WatchChanges.add()
         scope.launch {
             val result = details.setWatched(itemId, watched)
             if (result is Outcome.Failure && !signInEnded(result.error)) {

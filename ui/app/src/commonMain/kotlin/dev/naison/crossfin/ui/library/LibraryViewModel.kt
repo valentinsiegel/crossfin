@@ -5,33 +5,23 @@ import androidx.lifecycle.viewModelScope
 import dev.naison.crossfin.core.AccountRepository
 import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.ImageUrls
-import dev.naison.crossfin.core.Item
-import dev.naison.crossfin.core.ItemKind
 import dev.naison.crossfin.core.LetterStart
 import dev.naison.crossfin.core.Library
 import dev.naison.crossfin.core.LibraryRepository
 import dev.naison.crossfin.core.Outcome
+import dev.naison.crossfin.ui.ItemCard
 import dev.naison.crossfin.ui.Screen
+import dev.naison.crossfin.ui.toCard
 import dev.naison.crossfin.ui.signInAgainIfEnded
-import dev.naison.crossfin.ui.design.ImageKind
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
-
-/** A poster of the grid. [remaining]: episodes left, for a show. */
-data class Poster(
-    val id: String,
-    val title: String,
-    val image: String?,
-    val kind: ImageKind,
-    val watched: Boolean,
-    val remaining: Int?,
-    val open: Screen,
-)
 
 /** The letter rail: `#` then A to Z. */
 val LETTERS = listOf('#') + ('A'..'Z')
@@ -56,7 +46,7 @@ data class Letters(val starts: List<LetterStart>) {
 data class LibraryUiState(
     val libraryId: String,
     val libraries: List<Library>,
-    val posters: List<Poster?>? = null,
+    val posters: List<ItemCard?>? = null,
     val letters: Letters? = null,
     val lettersFailed: Boolean = false,
     val unreachable: Boolean = false,
@@ -68,7 +58,7 @@ interface LibraryActions {
     fun openLibrary(library: Library) {}
     fun openSearch() {}
     fun openSettings() {}
-    fun open(poster: Poster) {}
+    fun open(poster: ItemCard) {}
 
     /** The grid shows the titles from [first] to [last]: their pages, and the ones around, are loaded. A failed page is not asked again. */
     fun show(first: Int, last: Int) {}
@@ -102,8 +92,8 @@ class LibraryViewModel(
     private val _state = MutableStateFlow(LibraryUiState(libraryId, libraries))
     val state: StateFlow<LibraryUiState> = _state.asStateFlow()
 
-    /** Parent of the loads of the open library: cancelled when another library opens. */
-    private var session = Job()
+    /** Scope of the loads of the open library, a child of the view model's: cancelled when another library opens. */
+    private var session = newSession()
     private val loadedPages = mutableSetOf<Int>()
     private val loadingPages = mutableSetOf<Int>()
     private val failedPages = mutableSetOf<Int>()
@@ -123,7 +113,9 @@ class LibraryViewModel(
 
     override fun openSettings() = navigate(Screen.Settings)
 
-    override fun open(poster: Poster) = navigate(poster.open)
+    override fun open(poster: ItemCard) {
+        poster.open?.let(navigate)
+    }
 
     override fun retry() = load()
 
@@ -160,25 +152,25 @@ class LibraryViewModel(
 
     private fun load() {
         session.cancel()
-        session = Job(viewModelScope.coroutineContext.job)
+        session = newSession()
         loadedPages.clear()
         loadingPages.clear()
         failedPages.clear()
         val id = _state.value.libraryId
         _state.update { it.copy(posters = null, letters = null, lettersFailed = false, unreachable = false, nextPageFailed = false) }
-        viewModelScope.launch(session) {
+        session.launch {
             when (val answer = repository.letterStarts(id)) {
                 is Outcome.Success -> _state.update { it.copy(letters = Letters(answer.value)) }
                 // The grid works without the rail: never the full-screen error for it.
                 is Outcome.Failure -> if (!signInAgainIfEnded(answer.error, accounts, replace)) _state.update { it.copy(lettersFailed = true) }
             }
         }
-        viewModelScope.launch(session) {
+        session.launch {
             when (val page = repository.items(id, 0, PAGE)) {
                 is Outcome.Success -> {
                     loadedPages += 0
-                    val posters = arrayOfNulls<Poster>(page.value.totalCount)
-                    page.value.items.forEachIndexed { i, item -> if (i < posters.size) posters[i] = item.toPoster() }
+                    val posters = arrayOfNulls<ItemCard>(page.value.totalCount)
+                    page.value.items.forEachIndexed { i, item -> if (i < posters.size) posters[i] = item.toCard(images) }
                     _state.update { it.copy(posters = posters.asList()) }
                 }
                 is Outcome.Failure -> failed(page.error, showError = true)
@@ -190,7 +182,7 @@ class LibraryViewModel(
         loadingPages += page
         failedPages -= page
         val id = _state.value.libraryId
-        viewModelScope.launch(session) {
+        session.launch {
             val result = repository.items(id, page * PAGE, PAGE)
             loadingPages -= page
             when (result) {
@@ -202,7 +194,7 @@ class LibraryViewModel(
                         val posters = state.posters?.toMutableList() ?: return@update state
                         result.value.items.forEachIndexed { i, item ->
                             val index = result.value.startIndex + i
-                            if (index < posters.size) posters[index] = item.toPoster()
+                            if (index < posters.size) posters[index] = item.toCard(images)
                         }
                         state.copy(posters = posters)
                     }
@@ -215,23 +207,12 @@ class LibraryViewModel(
         }
     }
 
+    private fun newSession() = CoroutineScope(viewModelScope.coroutineContext + Job(viewModelScope.coroutineContext.job))
+
     /** [showError]: the full-screen error; else the toast. A sign in the server ended opens the password form. */
     private fun failed(error: DataError, showError: Boolean) {
         if (signInAgainIfEnded(error, accounts, replace)) return
         _state.update { if (showError) it.copy(unreachable = true) else it.copy(nextPageFailed = true) }
-    }
-
-    private fun Item.toPoster(): Poster {
-        val show = kind == ItemKind.Series
-        return Poster(
-            id = id,
-            title = name,
-            image = primaryImage?.let { images.url(it, 188, 282) },
-            kind = if (show) ImageKind.Show else ImageKind.Film,
-            watched = watch.played,
-            remaining = if (show) watch.unplayedCount?.takeIf { it > 0 } else null,
-            open = if (show) Screen.Show(id) else Screen.Film(id),
-        )
     }
 }
 

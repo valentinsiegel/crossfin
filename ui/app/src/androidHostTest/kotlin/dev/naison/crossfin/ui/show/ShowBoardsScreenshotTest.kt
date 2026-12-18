@@ -1,5 +1,6 @@
 package dev.naison.crossfin.ui.show
 
+import dev.naison.crossfin.ui.played
 import android.os.Looper
 import android.provider.Settings
 import androidx.activity.ComponentActivity

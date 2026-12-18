@@ -24,6 +24,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.shadow.Shadow
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
@@ -78,7 +80,7 @@ fun Spinner(modifier: Modifier = Modifier, label: String = stringResource(Res.st
         val stroke = 7.bp.toPx()
         val inset = stroke / 2
         val arcSize = Size(size.width - stroke, size.height - stroke)
-        drawCircle(SPINNER_TRACK, radius = arcSize.width / 2, style = Stroke(stroke))
+        drawCircle(Colors.MenuDivider, radius = arcSize.width / 2, style = Stroke(stroke))
         drawArc(
             Brush.linearGradient(RingColors, start = Offset.Zero, end = Offset(size.width, size.height)),
             startAngle = 0f,
@@ -132,6 +134,22 @@ fun BoxScope.ToastHost(state: ToastState, position: ToastPosition = ToastPositio
     )
 }
 
+/**
+ * Shows the toast [toast] gives for [event] once, when [event] is set, then calls [onShown], which
+ * clears it in the screen's state.
+ */
+@Composable
+fun <T : Any> BoxScope.EventToast(event: T?, toast: (T) -> ToastData?, onShown: () -> Unit, position: ToastPosition = ToastPosition.Bottom) {
+    val state = remember { ToastState() }
+    val data by rememberUpdatedState(toast)
+    LaunchedEffect(event) {
+        if (event == null) return@LaunchedEffect
+        data(event)?.let(state::show)
+        onShown()
+    }
+    ToastHost(state, position)
+}
+
 /** The toast itself (boards ErrToast, ToastErrors, ToastOk). */
 @Composable
 fun Toast(toast: ToastData, modifier: Modifier = Modifier) {
@@ -158,28 +176,45 @@ fun Toast(toast: ToastData, modifier: Modifier = Modifier) {
 @Composable
 fun ServerError(onRetry: () -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier) {
     val retry = remember { FocusRequester() }
-    Column(
+    Message(
+        Icons.ServerUnreachable,
+        stringResource(Res.string.error_server_title),
+        stringResource(Res.string.error_server_text),
         modifier.fillMaxSize().background(Colors.Background),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
     ) {
-        Icon(Icons.ServerUnreachable, 96.bp, Colors.TextSecondary)
-        BasicText(
-            stringResource(Res.string.error_server_title),
-            Modifier.padding(top = 28.bp),
-            style = Type.ErrorTitle,
-        )
-        BasicText(
-            stringResource(Res.string.error_server_text),
-            Modifier.padding(top = 14.bp),
-            style = Type.Body.copy(color = Colors.TextSecondary, textAlign = TextAlign.Center),
-        )
         Row(Modifier.padding(top = 44.bp), horizontalArrangement = Arrangement.spacedBy(22.bp)) {
             Button(stringResource(Res.string.try_again), onRetry, Modifier.focusRequester(retry))
             Button(stringResource(Res.string.back), onBack)
         }
     }
     LaunchedEffect(Unit) { retry.requestFocus() }
+}
+
+/**
+ * A message in the middle of [modifier]'s box: grey icon, title and grey text, then [content] (boards
+ * ShErr1, LiEmpty, SearchNoneMsg). [boxed]: in a box narrower than the screen (SearchNoneMsg), the
+ * title wraps centred and the text stays on one line; else the text wraps centred.
+ */
+@Composable
+fun Message(
+    icon: ImageVector,
+    title: String,
+    text: String,
+    modifier: Modifier = Modifier,
+    boxed: Boolean = false,
+    content: @Composable () -> Unit = {},
+) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        Icon(icon, 96.bp, Colors.TextSecondary)
+        BasicText(title, Modifier.padding(top = 28.bp), style = if (boxed) Type.ErrorTitle.copy(textAlign = TextAlign.Center) else Type.ErrorTitle)
+        BasicText(
+            text,
+            Modifier.padding(top = 14.bp),
+            style = Type.Body.copy(color = Colors.TextSecondary, textAlign = if (boxed) TextAlign.Unspecified else TextAlign.Center),
+            maxLines = if (boxed) 1 else Int.MAX_VALUE,
+        )
+        content()
+    }
 }
 
 /** Surface of windows, menus and toasts: #121212, 24 px corners, thin border, soft shadow. */
@@ -190,4 +225,3 @@ internal fun Modifier.windowSurface(color: Color = Colors.Window) =
 
 private const val TOAST_MILLIS = 3_000L
 private const val SPINNER_ARC = 0.3f
-private val SPINNER_TRACK = Color(0x29FFFFFF)

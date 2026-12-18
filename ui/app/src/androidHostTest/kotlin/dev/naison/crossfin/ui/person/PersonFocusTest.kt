@@ -1,5 +1,6 @@
 package dev.naison.crossfin.ui.person
 
+import dev.naison.crossfin.ui.ItemCard
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -42,7 +43,7 @@ class PersonFocusTest {
     @Test(timeout = TEST_TIMEOUT)
     fun castDetailOpensOnTheFirstCardAndMovesRowByRow() = screen({
         PersonScreen(PersonUiState(LEGUIZAMO), object : PersonActions {
-            override fun open(card: CreditCard) {
+            override fun open(card: ItemCard) {
                 clicks += card.id
             }
         }, rememberFocusMemory(""))

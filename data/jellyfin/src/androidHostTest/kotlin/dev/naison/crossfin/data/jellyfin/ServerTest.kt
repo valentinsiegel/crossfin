@@ -196,7 +196,7 @@ class ServerTest {
         }
     }
 
-    /** The item just before the index of M sorts before "m", the item at it sorts at or after "m". */
+    /** The letter starts of the rail are those [indexOfLetter] gives. */
     private suspend fun checkLetterIndex(data: JellyfinData, libraryId: String, total: Int) {
         assertEquals(0, data.library.indexOfLetter(libraryId, '#').ok("indexOfLetter #"))
         val atM = data.library.indexOfLetter(libraryId, 'M').ok("indexOfLetter M")
@@ -206,10 +206,6 @@ class ServerTest {
             assertEquals(data.library.indexOfLetter(libraryId, letter).ok("indexOfLetter $letter"), starts.getValue(letter).index)
         }
         println("letters with titles: ${starts.values.count { it.hasTitles }} of ${starts.size}")
-        assumeTrue("no item on both sides of M", atM in 1 until total)
-        val around = data.library.items(libraryId, startIndex = atM - 1, limit = 2).ok("items around M").items
-        assertTrue(around[0].sortName.lowercase() < "m", "item before M")
-        assertTrue(around[1].sortName.lowercase() >= "m", "item at M")
     }
 
     /** Data of the player. Read-only: PlaybackInfo is asked, no stream is opened, nothing is reported or marked. */
@@ -304,7 +300,7 @@ class ServerTest {
             val choice = checkNotNull(plan.serverChoice) { "no server choice" }
             // With no audio asked, PlaybackInfo plays the server's default audio track.
             assertEquals(choice.audioIndex, plan.audioIndex)
-            println("server choice: ${plan.audioTracks.size} audio, ${plan.subtitleTracks.size} subtitles (hearing impaired ${plan.subtitleTracks.count { it.isHearingImpaired }}, forced ${plan.subtitleTracks.count { it.isForced }}, default ${plan.subtitleTracks.count { it.isDefault }}), audio picked ${choice.audioIndex != null}, subtitles picked ${choice.subtitleIndex != null}")
+            println("server choice: ${plan.audioTracks.size} audio, ${plan.subtitleTracks.size} subtitles (forced ${plan.subtitleTracks.count { it.isForced }}, default ${plan.subtitleTracks.count { it.isDefault }}), audio picked ${choice.audioIndex != null}, subtitles picked ${choice.subtitleIndex != null}")
             return
         }
         println("no film with several tracks in the first 40")

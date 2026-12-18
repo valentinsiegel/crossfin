@@ -54,5 +54,5 @@ internal suspend fun <T> runCatchingRequest(block: suspend () -> T): Result<T> =
     Result.failure(e)
 }
 
-/** A secondary request of a screen (owner's speed rule: it never fails the screen): a failure gives [fallback]. */
+/** A secondary request of a screen, which never fails the screen: a failure gives [fallback]. */
 internal suspend fun <T> secondary(fallback: T, block: suspend () -> T): T = runCatchingRequest(block).getOrDefault(fallback)

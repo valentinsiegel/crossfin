@@ -1,9 +1,11 @@
 package dev.naison.crossfin.ui.design
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
@@ -12,6 +14,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -52,6 +55,17 @@ fun RowTitle(title: String, modifier: Modifier = Modifier, count: Int? = null, s
                 ),
             )
         }
+    }
+}
+
+/** Loading placeholder of a [TitledRow]: a grey title [titleWidth] px wide over [cards]. [small]: as on [TitledRow]. */
+@Composable
+fun TitledRowPlaceholder(titleWidth: Int, modifier: Modifier = Modifier, small: Boolean = false, cards: @Composable () -> Unit) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(if (small) 12.bp else 16.bp)) {
+        Box(Modifier.height(if (small) 36.bp else 42.bp), contentAlignment = Alignment.CenterStart) {
+            Placeholder(titleWidth.bp, if (small) 22.bp else 24.bp)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(20.bp)) { cards() }
     }
 }
 

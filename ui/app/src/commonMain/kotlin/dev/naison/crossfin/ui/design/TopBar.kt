@@ -8,8 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -26,6 +25,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.background
 import androidx.compose.ui.unit.offset
 import dev.naison.crossfin.ui.resources.Res
@@ -126,19 +126,8 @@ private fun Tabs(
                 val placeable = measurable.measure(constraints.offset(horizontal = 2 * roomPx, vertical = 2 * roomPx))
                 layout(placeable.width - 2 * roomPx, placeable.height - 2 * roomPx) { placeable.place(-roomPx, -roomPx) }
             }
-            .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
-            .drawWithContent {
-                drawContent()
-                val fade = size.width * TAB_FADE
-                // Only the strip's padding and the pill's end hidden on a side: no tab is hidden there.
-                val edge = 22.bp.toPx()
-                if (scroll.value > edge) {
-                    drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), 0f, fade), blendMode = BlendMode.DstIn)
-                }
-                if (scroll.maxValue - scroll.value > edge) {
-                    drawRect(Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), size.width - fade, size.width), blendMode = BlendMode.DstIn)
-                }
-            },
+            // Only the strip's padding and the pill's end hidden on a side: no tab is hidden there.
+            .edgeFade(scroll, hiddenAtLeast = 22.bp),
     ) {
         Row(Modifier.focusRestorer().horizontalScroll(scroll).padding(horizontal = 16.bp + room, vertical = 24.bp + room)) {
             Row(
@@ -155,6 +144,23 @@ private fun Tabs(
     }
 }
 
+/**
+ * Fades the sides of a strip scrolled by [scroll] where content is hidden, over 9 % of its width
+ * (HandNew6): a side fades once more than [hiddenAtLeast] is hidden there.
+ */
+fun Modifier.edgeFade(scroll: ScrollState, hiddenAtLeast: Dp = 0.bp): Modifier =
+    graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).drawWithContent {
+        drawContent()
+        val fade = size.width * EDGE_FADE
+        val edge = hiddenAtLeast.toPx()
+        if (scroll.value > edge) {
+            drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), 0f, fade), blendMode = BlendMode.DstIn)
+        }
+        if (scroll.maxValue - scroll.value > edge) {
+            drawRect(Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), size.width - fade, size.width), blendMode = BlendMode.DstIn)
+        }
+    }
+
 /** Widths of the grey tab blocks on the loading boards (HoLoad). */
 private val TAB_PLACEHOLDERS = listOf(62, 74, 88, 118)
 
@@ -164,5 +170,5 @@ private val GLOW_ROOM = 44.bp
 /** Where the tab strip starts when the tabs do not fit: 340 px from the screen's edge (HandNew6). */
 private val TAB_STRIP_START = 244.bp
 
-/** Share of the tab strip that fades at a hidden edge: 9 %. */
-private const val TAB_FADE = 0.09f
+/** Share of a strip that fades at a hidden edge: 9 % (boards HoTabsMany, SdSeasonsMany). */
+private const val EDGE_FADE = 0.09f

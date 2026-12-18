@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
@@ -24,9 +23,8 @@ import dev.naison.crossfin.ui.design.SettingRow
 import dev.naison.crossfin.ui.design.SettingsCategory
 import dev.naison.crossfin.ui.design.SettingsSection
 import dev.naison.crossfin.ui.design.TimeFormat
+import dev.naison.crossfin.ui.design.EventToast
 import dev.naison.crossfin.ui.design.ToastData
-import dev.naison.crossfin.ui.design.ToastHost
-import dev.naison.crossfin.ui.design.ToastState
 import dev.naison.crossfin.ui.design.TopBar
 import dev.naison.crossfin.ui.design.Type
 import dev.naison.crossfin.ui.design.bp
@@ -56,18 +54,11 @@ import org.jetbrains.compose.resources.stringResource
  * Settings, or closes the "Sign out?" window. Focus starts on the category.
  */
 @Composable
-fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, onBack: () -> Unit, focus: FocusMemory = rememberFocusMemory(CATEGORY)) {
+fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, focus: FocusMemory = rememberFocusMemory()) {
     NavigationBackHandler(rememberNavigationEventState(NavigationEventInfo.None), isBackEnabled = state.askSignOut, onBackCompleted = actions::cancelSignOut)
-    val toasts = remember { ToastState() }
-    val toastTitle = stringResource(Res.string.toast_cant_sign_out)
-    val toastText = stringResource(Res.string.toast_server_no_answer)
-    LaunchedEffect(state.signOutFailed) {
-        if (!state.signOutFailed) return@LaunchedEffect
-        toasts.show(ToastData(toastTitle, toastText))
-        actions.toastShown()
-    }
+    val toast = ToastData(stringResource(Res.string.toast_cant_sign_out), stringResource(Res.string.toast_server_no_answer))
     Box(Modifier.fillMaxSize()) {
-        TopBar(TimeFormat.System, onBack = onBack)
+        TopBar(TimeFormat.System, onBack = actions::back)
         BasicText(stringResource(Res.string.settings), Modifier.offset(x = 96.bp, y = 134.bp), style = Type.SettingsTitle)
         Column(Modifier.offset(x = 96.bp, y = 238.bp).width(400.bp)) {
             SettingsCategory(stringResource(Res.string.settings_account), Icons.User, selected = true, onClick = {}, Modifier.focusMemory(focus, CATEGORY))
@@ -110,7 +101,7 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, onBack: () 
                 )
             }
         }
-        ToastHost(toasts)
+        EventToast(state.signOutFailed.takeIf { it }, { toast }, actions::toastShown)
         if (state.askSignOut) {
             ConfirmWindow(
                 stringResource(Res.string.settings_sign_out_title),
@@ -124,7 +115,7 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, onBack: () 
     }
     LaunchedEffect(state.askSignOut) {
         // At first, and when the window closes: the element focused last.
-        if (!state.askSignOut) focus.focus()
+        if (!state.askSignOut && !focus.focus()) focus.focus(CATEGORY)
     }
 }
 

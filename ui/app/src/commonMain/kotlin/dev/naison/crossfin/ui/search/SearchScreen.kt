@@ -49,23 +49,19 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import dev.naison.crossfin.core.SearchKind
 import dev.naison.crossfin.ui.FocusMemory
+import dev.naison.crossfin.ui.ItemCardRow
 import dev.naison.crossfin.ui.design.Colors
-import dev.naison.crossfin.ui.design.EpisodeCard
 import dev.naison.crossfin.ui.design.EpisodeCardPlaceholder
 import dev.naison.crossfin.ui.design.Icon
 import dev.naison.crossfin.ui.design.Icons
-import dev.naison.crossfin.ui.design.ImageKind
 import dev.naison.crossfin.ui.design.Key
-import dev.naison.crossfin.ui.design.PersonCard
-import dev.naison.crossfin.ui.design.Placeholder
-import dev.naison.crossfin.ui.design.PosterCard
+import dev.naison.crossfin.ui.design.Message
 import dev.naison.crossfin.ui.design.PosterCardPlaceholder
 import dev.naison.crossfin.ui.design.ServerError
 import dev.naison.crossfin.ui.design.TimeFormat
-import dev.naison.crossfin.ui.design.TitledRow
+import dev.naison.crossfin.ui.design.TitledRowPlaceholder
 import dev.naison.crossfin.ui.design.TopBar
 import dev.naison.crossfin.ui.design.NoScrollToFocus
 import dev.naison.crossfin.ui.design.Type
@@ -84,7 +80,6 @@ import dev.naison.crossfin.ui.resources.search_people
 import dev.naison.crossfin.ui.resources.search_searching
 import dev.naison.crossfin.ui.resources.search_shows
 import dev.naison.crossfin.ui.resources.search_space
-import dev.naison.crossfin.ui.resources.season_episode
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -94,13 +89,13 @@ import org.jetbrains.compose.resources.stringResource
  * back with Back, on what was opened (board NavBack).
  */
 @Composable
-fun SearchScreen(state: SearchUiState, actions: SearchActions, onBack: () -> Unit, focus: FocusMemory = rememberFocusMemory(KEY_A)) {
+fun SearchScreen(state: SearchUiState, actions: SearchActions, focus: FocusMemory = rememberFocusMemory()) {
     if (state.unreachable) {
-        ServerError(actions::retry, onBack)
+        ServerError(actions::retry, actions::back)
     } else {
         var keysFocused by remember { mutableStateOf(false) }
         Box(Modifier.fillMaxSize()) {
-            TopBar(TimeFormat.System, onBack = onBack)
+            TopBar(TimeFormat.System, onBack = actions::back)
             QueryLine(state.query, cursor = keysFocused, Modifier.offset(96.bp, 134.bp))
             Keys(actions, focus, Modifier.offset(96.bp, 230.bp).onFocusChanged { keysFocused = it.hasFocus })
             val rows = state.rows
@@ -136,7 +131,7 @@ private fun QueryLine(query: String, cursor: Boolean, modifier: Modifier) {
             BasicText(
                 stringResource(Res.string.search),
                 Modifier.padding(start = 8.bp),
-                style = Type.FormTitle.copy(fontWeight = FontWeight.SemiBold, color = HINT),
+                style = Type.FormTitle.copy(fontWeight = FontWeight.SemiBold, color = Colors.NoImageIcon),
                 maxLines = 1,
             )
         } else {
@@ -205,7 +200,7 @@ private fun Hint() {
         verticalArrangement = Arrangement.spacedBy(24.bp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(Icons.Search, 72.bp, HINT)
+        Icon(Icons.Search, 72.bp, Colors.NoImageIcon)
         BasicText(stringResource(Res.string.search_hint), style = Type.HeroSummary.copy(color = Colors.TextSecondary), maxLines = 1)
     }
 }
@@ -213,24 +208,13 @@ private fun Hint() {
 /** Board SearchNoneMsg. */
 @Composable
 private fun NoResults(query: String) {
-    Column(
+    Message(
+        Icons.NoResults,
+        stringResource(Res.string.search_none_title, query),
+        stringResource(Res.string.search_none_text),
         Modifier.offset(676.bp, 134.bp).size(1148.bp, 592.bp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Icon(Icons.NoResults, 96.bp, Colors.TextSecondary)
-        BasicText(
-            stringResource(Res.string.search_none_title, query),
-            Modifier.padding(top = 28.bp),
-            style = Type.ErrorTitle.copy(textAlign = TextAlign.Center),
-        )
-        BasicText(
-            stringResource(Res.string.search_none_text),
-            Modifier.padding(top = 14.bp),
-            style = Type.Body.copy(color = Colors.TextSecondary),
-            maxLines = 1,
-        )
-    }
+        boxed = true,
+    )
 }
 
 /** Board SeLoad: two rows of grey posters, then a row of grey episodes. */
@@ -241,17 +225,9 @@ private fun Loading() {
         Modifier.offset(680.bp, 134.bp).semantics { contentDescription = label },
         verticalArrangement = Arrangement.spacedBy(36.bp),
     ) {
-        LoadingRow(130) { repeat(6) { PosterCardPlaceholder(padded = true) } }
-        LoadingRow(170) { repeat(6) { PosterCardPlaceholder(padded = true) } }
-        LoadingRow(160) { repeat(4) { EpisodeCardPlaceholder() } }
-    }
-}
-
-@Composable
-private fun LoadingRow(titleWidth: Int, cards: @Composable () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(16.bp)) {
-        Box(Modifier.height(42.bp), contentAlignment = Alignment.CenterStart) { Placeholder(titleWidth.bp, 24.bp) }
-        Row(horizontalArrangement = Arrangement.spacedBy(20.bp)) { cards() }
+        TitledRowPlaceholder(130) { repeat(6) { PosterCardPlaceholder(padded = true) } }
+        TitledRowPlaceholder(170) { repeat(6) { PosterCardPlaceholder(padded = true) } }
+        TitledRowPlaceholder(160) { repeat(4) { EpisodeCardPlaceholder() } }
     }
 }
 
@@ -299,23 +275,7 @@ private fun ResultsRow(row: ResultRow, actions: SearchActions, focus: FocusMemor
             SearchKind.People -> Res.string.search_people
         },
     )
-    TitledRow(title, row.cards, { it.id }, modifier, count = row.count) { card ->
-        val cardModifier = Modifier.focusMemory(focus, "${row.kind}:${card.id}")
-        val open = { actions.open(card) }
-        when (row.kind) {
-            SearchKind.Movies -> PosterCard(card.name, card.image, ImageKind.Film, open, cardModifier, watched = card.watched, padded = true)
-            SearchKind.Shows -> PosterCard(card.name, card.image, ImageKind.Show, open, cardModifier, watched = card.watched, remaining = card.remaining, padded = true)
-            SearchKind.Episodes -> EpisodeCard(episodeTitle(card), card.showName, card.image, open, cardModifier, watched = card.watched)
-            SearchKind.People -> PersonCard(card.name, null, card.image, open, cardModifier)
-        }
-    }
-}
-
-/** "S1 E3 · Black Spots in the Garage". */
-@Composable
-private fun episodeTitle(card: ResultCard): String {
-    val number = if (card.season != null && card.episode != null) stringResource(Res.string.season_episode, card.season, card.episode) else null
-    return listOfNotNull(number, card.name).joinToString(" · ")
+    ItemCardRow(title, row.count, row.cards, { _, card -> "${row.kind}:${card.id}" }, focus, actions::open, modifier)
 }
 
 internal const val KEY_A = "key:A"
@@ -329,7 +289,6 @@ private val RESULTS_TOP = 134.bp
 /** Left edge of what the results draw: between the keys (592 px) and the first card's glow. */
 private val RESULTS_CLIP = 600.bp
 private val LINE = Color(0x4DFFFFFF)
-private val HINT = Color(0xFF7A7A7A)
 
 /** Share of the query line that fades at its start when the text is longer (board SeLong): 14 %. */
 private const val QUERY_FADE = 0.14f

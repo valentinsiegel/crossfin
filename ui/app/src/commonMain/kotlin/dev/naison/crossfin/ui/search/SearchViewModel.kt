@@ -4,13 +4,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.naison.crossfin.core.AccountRepository
 import dev.naison.crossfin.core.DataError
-import dev.naison.crossfin.core.Image
 import dev.naison.crossfin.core.ImageUrls
-import dev.naison.crossfin.core.Item
 import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.core.SearchKind
 import dev.naison.crossfin.core.SearchRepository
+import dev.naison.crossfin.ui.ItemCard
 import dev.naison.crossfin.ui.Screen
+import dev.naison.crossfin.ui.toCard
 import dev.naison.crossfin.ui.signInAgainIfEnded
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -21,24 +21,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/**
- * A result card. [season] and [episode]: "S1 E3 · <name>" on an episode, under which [showName] is
- * written. [open]: the screen OK opens; null when OK does nothing.
- */
-data class ResultCard(
-    val id: String,
-    val name: String,
-    val image: String?,
-    val season: Int? = null,
-    val episode: Int? = null,
-    val showName: String? = null,
-    val watched: Boolean = false,
-    val remaining: Int? = null,
-    val open: Screen? = null,
-)
-
 /** A row of results: [count] is the total the server gives, [cards] the first ones. */
-data class ResultRow(val kind: SearchKind, val count: Int, val cards: List<ResultCard>)
+data class ResultRow(val kind: SearchKind, val count: Int, val cards: List<ItemCard>)
 
 /**
  * [query]: the text typed; blank, the hint shows (board SearchEmptyHint). [rows]: null while
@@ -54,8 +38,9 @@ data class SearchUiState(
 interface SearchActions {
     fun type(text: String) {}
     fun delete() {}
-    fun open(card: ResultCard) {}
+    fun open(card: ItemCard) {}
     fun retry() {}
+    fun back() {}
 }
 
 /**
@@ -70,6 +55,7 @@ class SearchViewModel(
     private val images: ImageUrls,
     private val navigate: (Screen) -> Unit,
     private val replace: (List<Screen>) -> Unit,
+    private val leave: () -> Unit,
 ) : ViewModel(), SearchActions {
     private val _state = MutableStateFlow(SearchUiState())
     val state: StateFlow<SearchUiState> = _state.asStateFlow()
@@ -82,7 +68,9 @@ class SearchViewModel(
 
     override fun retry() = start(_state.value.query.trim())
 
-    override fun open(card: ResultCard) {
+    override fun back() = leave()
+
+    override fun open(card: ItemCard) {
         card.open?.let(navigate)
     }
 
@@ -104,7 +92,7 @@ class SearchViewModel(
             val failures = answers.mapNotNull { (it.second as? Outcome.Failure)?.error }
             val rows = answers.mapNotNull { (kind, answer) ->
                 val page = (answer as? Outcome.Success)?.value ?: return@mapNotNull null
-                if (page.items.isEmpty()) null else ResultRow(kind, page.totalCount, page.items.map { it.toCard(kind) })
+                if (page.items.isEmpty()) null else ResultRow(kind, page.totalCount, page.items.map { it.toCard(images) })
             }
             when {
                 DataError.Unauthorized in failures && signInAgainIfEnded(DataError.Unauthorized, accounts, replace) -> Unit
@@ -114,32 +102,6 @@ class SearchViewModel(
             }
         }
     }
-
-    private fun Item.toCard(kind: SearchKind) = when (kind) {
-        SearchKind.Movies -> ResultCard(id, name, url(primaryImage, 208, 312), watched = watch.played, open = Screen.Film(id))
-        SearchKind.Shows -> ResultCard(
-            id,
-            name,
-            url(primaryImage, 208, 312),
-            watched = watch.played,
-            remaining = watch.unplayedCount?.takeIf { it > 0 },
-            open = Screen.Show(id),
-        )
-        // No rule says what OK on an episode does.
-        SearchKind.Episodes -> ResultCard(
-            id,
-            name,
-            url(primaryImage ?: thumbImage, 320, 180),
-            season = seasonNumber,
-            episode = episodeNumber,
-            showName = seriesName,
-            watched = watch.played,
-        )
-        // Cast detail can be opened from Search (board NavBack).
-        SearchKind.People -> ResultCard(id, name, url(primaryImage, 168, 252), open = Screen.Person(id))
-    }
-
-    private fun url(image: Image?, width: Int, height: Int) = image?.let { images.url(it, width, height) }
 }
 
 /**

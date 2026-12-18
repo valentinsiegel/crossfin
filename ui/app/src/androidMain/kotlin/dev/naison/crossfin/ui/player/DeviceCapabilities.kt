@@ -1,3 +1,5 @@
+@file:OptIn(UnstableApi::class)
+
 package dev.naison.crossfin.ui.player
 
 import android.content.Context
@@ -129,8 +131,12 @@ private fun deviceCapabilities(context: Context): PlayerCapabilities {
     val audio = AUDIO.filterValues { has(it) || passthrough(it) }.keys + PCM
 
     // HDR: what the decoders take (HevcCodecCapabilities) and the screen shows ("HDR formats": Auto).
-    val screen = context.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
-        ?.hdrCapabilities?.supportedHdrTypes?.toSet().orEmpty()
+    val display = context.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
+    val screen = when {
+        display == null -> emptySet()
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE -> display.mode.supportedHdrTypes.toSet()
+        else -> @Suppress("DEPRECATION") display.hdrCapabilities?.supportedHdrTypes?.toSet().orEmpty()
+    }
     val level4 = CodecProfileLevel.HEVCMainTierLevel4
     val q = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
     val hevcMain10 = has(MimeTypes.VIDEO_H265, CodecProfileLevel.HEVCProfileMain10, level4)
@@ -238,7 +244,6 @@ private fun MediaCodecInfo.capabilitiesOrNull(mime: String): MediaCodecInfo.Code
     }
 
 /** Passthrough to the sound system, as jellyfin-androidtv's isPassthroughAudioAvailable ("Auto" of the four passthrough settings). */
-@OptIn(UnstableApi::class)
 private fun passthroughCheck(context: Context): (String) -> Boolean {
     val attributes = AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build()
     val capabilities = AudioCapabilities.getCapabilities(context, attributes, null, listOf(AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.CHANNEL_OUT_5POINT1))

@@ -1,18 +1,30 @@
-package dev.naison.crossfin.ui
+package dev.naison.crossfin.ui.home
 
+import dev.naison.crossfin.ui.FakeImages
+import dev.naison.crossfin.ui.FILMS
+import dev.naison.crossfin.ui.SHOWS
+import dev.naison.crossfin.ui.Screen
+import dev.naison.crossfin.ui.newViewModel
+import dev.naison.crossfin.ui.runQueued
+import dev.naison.crossfin.ui.played
+import dev.naison.crossfin.ui.WatchChanges
+import dev.naison.crossfin.ui.signin.FakeAccounts
+import dev.naison.crossfin.ui.signin.ACCOUNT
+import dev.naison.crossfin.ui.signin.SERVER
+import dev.naison.crossfin.ui.show.FakeDetailsRepository
+import dev.naison.crossfin.ui.item
 import android.os.Looper
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.ItemKind
 import dev.naison.crossfin.core.Outcome
+import dev.naison.crossfin.ui.home.ContinueEntry
 import dev.naison.crossfin.ui.home.HomeToast
 import dev.naison.crossfin.ui.home.HomeViewModel
 import dev.naison.crossfin.ui.home.SLIDE_TIME
-import dev.naison.crossfin.ui.settings.SettingsViewModel
+import dev.naison.crossfin.ui.home.Slide
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -24,23 +36,20 @@ import org.robolectric.Shadows.shadowOf
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.toJavaDuration
 
-/** Home and Settings view models with fake repositories, on the main looper as in the app. */
+/** Home view model with fake repositories, on the main looper as in the app. */
 @RunWith(RobolectricTestRunner::class)
 class HomeViewModelTest {
     private val home = FakeHome()
-    private val details = FakeDetails()
+    private val details = FakeDetailsRepository()
     private val accounts = FakeAccounts().apply { currentAccount.value = ACCOUNT }
     private val store = ViewModelStore()
     private val opened = mutableListOf<Screen>()
     private var navigated: List<Screen>? = null
     private var exited = false
 
-    private inline fun <reified VM : ViewModel> create(noinline make: () -> VM): VM =
-        ViewModelProvider.create(store, viewModelFactory { initializer { make() } })[VM::class]
+    private inline fun <reified VM : ViewModel> create(noinline make: () -> VM): VM = newViewModel(store, make)
 
     private fun homeViewModel() = create { HomeViewModel(home, details, accounts, FakeImages, { opened += it }, { navigated = it }, { exited = true }) }
-
-    private fun idle() = shadowOf(Looper.getMainLooper()).idle()
 
     private fun wait(time: kotlin.time.Duration) = shadowOf(Looper.getMainLooper()).idleFor(time.toJavaDuration())
 
@@ -55,19 +64,19 @@ class HomeViewModelTest {
         )
         home.latestAnswer = { if (it == FILMS.id) Outcome.Success(listOf(item("f4"))) else Outcome.Success(emptyList()) }
         home.librariesAnswer.complete(Outcome.Success(listOf(FILMS, SHOWS)))
-        return homeViewModel().also { idle() }
+        return homeViewModel().also { runQueued() }
     }
 
     @Test
     fun homeLoadsThenShowsEverything() {
         val vm = homeViewModel()
-        idle()
+        runQueued()
         assertNull("loading", vm.state.value.content)
         home.featuredAnswer = Outcome.Success(listOf(featured(item("f1")), featured(item("s1", ItemKind.Series))))
         home.librariesAnswer.complete(Outcome.Success(listOf(FILMS, SHOWS)))
-        idle()
+        runQueued()
         val content = vm.state.value.content!!
-        assertEquals(listOf("f1", "s1"), content.slides.map { it.id })
+        assertEquals(listOf("f1", "s1"), content.slides!!.map { it.id })
         assertEquals("film: meta line; show: none", listOf(true, false), content.slides.map { it.film != null })
         assertEquals(listOf(FILMS, SHOWS), content.rows.map { it.library })
     }
@@ -75,7 +84,7 @@ class HomeViewModelTest {
     @Test
     fun continueWatchingInProgressAndNextEpisode() {
         val content = loaded().state.value.content!!
-        val (film, episode) = content.continueWatching
+        val (film, episode) = content.continueWatching!!
         assertEquals(0.25f, film.progress)
         assertEquals("f3", film.title)
         assertNull("next episode: no bar", episode.progress)
@@ -87,23 +96,23 @@ class HomeViewModelTest {
     fun emptyContinueWatching() {
         home.librariesAnswer.complete(Outcome.Success(listOf(FILMS)))
         val vm = homeViewModel()
-        idle()
-        assertTrue(vm.state.value.content!!.continueWatching.isEmpty())
+        runQueued()
+        assertTrue(vm.state.value.content!!.continueWatching!!.isEmpty())
     }
 
     @Test
     fun loadFailureShowsTheErrorAndTryAgainReloads() {
         home.librariesAnswer.complete(Outcome.Failure(DataError.Unreachable))
         val vm = homeViewModel()
-        idle()
+        runQueued()
         assertTrue(vm.state.value.unreachable)
-        home.librariesAnswer = kotlinx.coroutines.CompletableDeferred()
+        home.librariesAnswer = CompletableDeferred()
         vm.retry()
-        idle()
+        runQueued()
         assertFalse(vm.state.value.unreachable)
         assertNull(vm.state.value.content)
         home.librariesAnswer.complete(Outcome.Success(listOf(FILMS)))
-        idle()
+        runQueued()
         assertTrue(vm.state.value.content != null)
     }
 
@@ -111,7 +120,7 @@ class HomeViewModelTest {
     fun signInEndedByTheServerOpensThePasswordForm() {
         home.librariesAnswer.complete(Outcome.Failure(DataError.Unauthorized))
         homeViewModel()
-        idle()
+        runQueued()
         assertEquals(listOf(Screen.Servers, Screen.Users(SERVER), Screen.Password(SERVER, "Alex", expired = true)), navigated)
     }
 
@@ -121,7 +130,7 @@ class HomeViewModelTest {
         wait(SLIDE_TIME * 2)
         assertEquals("not on screen yet", 0, vm.state.value.slide)
         vm.onShown()
-        idle()
+        runQueued()
         wait(SLIDE_TIME - 1.minutes / 60)
         assertEquals(0, vm.state.value.slide)
         wait(1.minutes / 60)
@@ -137,7 +146,7 @@ class HomeViewModelTest {
     fun carouselPausesWhileTheFocusIsOnTheHero() {
         val vm = loaded()
         vm.onShown()
-        idle()
+        runQueued()
         vm.onHeroFocus(true)
         wait(SLIDE_TIME * 3)
         assertEquals(0, vm.state.value.slide)
@@ -150,7 +159,7 @@ class HomeViewModelTest {
     fun leaveWindowPausesTheCarousel() {
         val vm = loaded()
         vm.onShown()
-        idle()
+        runQueued()
         vm.back()
         wait(SLIDE_TIME * 3)
         assertEquals(0, vm.state.value.slide)
@@ -162,17 +171,19 @@ class HomeViewModelTest {
     @Test
     fun tryAgainCancelsAReloadInProgress() {
         val vm = loaded()
-        val reload = kotlinx.coroutines.CompletableDeferred<Outcome<List<dev.naison.crossfin.core.Library>>>()
-        home.librariesAnswer = reload
         vm.onShown()
-        idle()
-        home.librariesAnswer = kotlinx.coroutines.CompletableDeferred()
+        WatchChanges.add()
+        home.continueGate = CompletableDeferred()
+        vm.onHidden()
+        vm.onShown()
+        runQueued()
+        home.librariesAnswer = CompletableDeferred()
         vm.retry()
-        reload.complete(Outcome.Success(listOf(FILMS, SHOWS)))
-        idle()
+        home.continueGate.complete(Unit)
+        runQueued()
         assertNull("the reload does not end the loading", vm.state.value.content)
         home.librariesAnswer.complete(Outcome.Success(listOf(FILMS)))
-        idle()
+        runQueued()
         assertEquals(listOf(FILMS), vm.state.value.content!!.libraries)
     }
 
@@ -181,8 +192,8 @@ class HomeViewModelTest {
         home.featuredAnswer = Outcome.Success(listOf(featured(item("f1"), logo = true), featured(item("f2"))))
         home.librariesAnswer.complete(Outcome.Success(listOf(FILMS)))
         val vm = homeViewModel()
-        idle()
-        assertEquals(listOf("url:f1", null), vm.state.value.content!!.slides.map { it.logo })
+        runQueued()
+        assertEquals(listOf("url:f1", null), vm.state.value.content!!.slides!!.map { it.logo })
     }
 
     @Test
@@ -209,27 +220,27 @@ class HomeViewModelTest {
     @Test
     fun continueCardPlaysWhereItStopped() {
         val vm = loaded()
-        vm.play(vm.state.value.content!!.continueWatching.first())
+        vm.play(vm.state.value.content!!.continueWatching!!.first())
         assertEquals(listOf(("f3" to 25.minutes)), opened.played())
     }
 
     @Test
     fun playOnAShowSlidePlaysItsStartEpisode() {
         val vm = loaded()
-        details.showAnswer = Outcome.Success(show("s1", episode("e7", 3.minutes)))
-        vm.play(vm.state.value.content!!.slides[1])
-        idle()
+        details.showAnswer = CompletableDeferred(Outcome.Success(show("s1", episode("e7", 3.minutes))))
+        vm.play(vm.state.value.content!!.slides!![1])
+        runQueued()
         assertEquals(listOf(("e7" to 3.minutes)), opened.played())
-        vm.more(vm.state.value.content!!.slides[1])
+        vm.more(vm.state.value.content!!.slides!![1])
         assertEquals(Screen.Show("s1"), opened.last())
     }
 
     @Test
     fun playOnAShowSlideFailsWithAToast() {
         val vm = loaded()
-        details.showAnswer = Outcome.Failure(DataError.Unreachable)
-        vm.play(vm.state.value.content!!.slides[1])
-        idle()
+        details.showAnswer = CompletableDeferred(Outcome.Failure(DataError.Unreachable))
+        vm.play(vm.state.value.content!!.slides!![1])
+        runQueued()
         assertEquals(HomeToast.CantPlayEpisode, vm.state.value.toast)
         assertTrue(opened.isEmpty())
         vm.toastShown()
@@ -237,51 +248,101 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun comingBackReloadsWithoutTheLoadingState() {
+    fun comingBackWithoutAWatchChangeAsksNothing() {
         val vm = loaded()
         vm.onShown()
-        idle()
-        assertEquals(2, home.loads)
-        home.continueAnswer = Outcome.Success(emptyList())
-        home.librariesAnswer = kotlinx.coroutines.CompletableDeferred()
+        runQueued()
+        val calls = home.calls.size
         vm.onHidden()
         vm.onShown()
-        idle()
-        assertTrue("keeps showing the content", vm.state.value.content!!.continueWatching.isNotEmpty())
+        runQueued()
+        assertEquals("Library, Search, Settings or a detail screen: no request", calls, home.calls.size)
+    }
+
+    @Test
+    fun comingBackAfterAWatchChangeAsksThePartsAgainWithoutTheLoadingState() {
+        val vm = loaded()
+        vm.onShown()
+        runQueued()
+        home.calls.clear()
+        home.continueAnswer = Outcome.Success(emptyList())
+        home.continueGate = CompletableDeferred()
+        WatchChanges.add() // played, or marked watched on a detail screen
+        vm.onHidden()
+        vm.onShown()
+        runQueued()
+        assertEquals("not the libraries", listOf("featured", "continue", "latest films", "latest shows"), home.calls)
+        assertTrue("keeps showing the content", vm.state.value.content!!.continueWatching!!.isNotEmpty())
+        home.continueGate.complete(Unit)
+        runQueued()
+        assertTrue(vm.state.value.content!!.continueWatching!!.isEmpty())
+    }
+
+    @Test
+    fun aFailingPartAtReloadKeepsWhatIsShown() {
+        val vm = loaded()
+        vm.onShown()
+        runQueued()
+        home.continueAnswer = Outcome.Failure(DataError.Unreachable)
+        WatchChanges.add()
+        vm.onHidden()
+        vm.onShown()
+        runQueued()
+        assertEquals(2, vm.state.value.content!!.continueWatching!!.size)
+        assertFalse(vm.state.value.unreachable)
+    }
+
+    @Test
+    fun eachPartShowsAsItArrives() {
+        home.continueGate = CompletableDeferred()
+        home.featuredGate = CompletableDeferred()
+        home.latestGate = CompletableDeferred()
+        home.featuredAnswer = Outcome.Success(listOf(featured(item("f1"))))
+        home.continueAnswer = Outcome.Success(listOf(item("f3", position = 25.minutes)))
+        home.latestAnswer = { Outcome.Success(listOf(item("f4"))) }
+        home.librariesAnswer.complete(Outcome.Success(listOf(FILMS, SHOWS)))
+        val vm = homeViewModel()
+        runQueued()
+        val tabs = vm.state.value.content!!
+        assertEquals("the tabs at once", listOf(FILMS, SHOWS), tabs.libraries)
+        assertNull(tabs.slides)
+        assertNull(tabs.continueWatching)
+        assertEquals(listOf(null, null), tabs.rows.map { it.items })
+        home.continueGate.complete(Unit)
+        runQueued()
+        assertEquals(listOf("f3"), vm.state.value.content!!.continueWatching!!.map { it.id })
+        assertNull(vm.state.value.content!!.slides)
+        home.latestGate.complete(Unit)
+        runQueued()
+        assertEquals(listOf(listOf("f4"), listOf("f4")), vm.state.value.content!!.rows.map { row -> row.items!!.map { it.id } })
+        home.featuredGate.complete(Unit)
+        runQueued()
+        assertEquals(listOf("f1"), vm.state.value.content!!.slides!!.map { it.id })
+    }
+
+    @Test
+    fun aFailingPartIsLeftOutAndTheOthersShow() {
+        home.featuredAnswer = Outcome.Failure(DataError.Unreachable)
+        home.continueAnswer = Outcome.Failure(DataError.Unreachable)
+        home.latestAnswer = { if (it == FILMS.id) Outcome.Failure(DataError.Unreachable) else Outcome.Success(listOf(item("s1", ItemKind.Series))) }
+        home.librariesAnswer.complete(Outcome.Success(listOf(FILMS, SHOWS)))
+        val vm = homeViewModel()
+        runQueued()
+        val content = vm.state.value.content!!
+        assertFalse(vm.state.value.unreachable)
+        assertEquals("no carousel", emptyList<Slide>(), content.slides)
+        assertEquals(emptyList<ContinueEntry>(), content.continueWatching)
+        assertEquals(listOf(emptyList(), listOf("s1")), content.rows.map { row -> row.items!!.map { it.id } })
+    }
+
+    @Test
+    fun aPartWhoseSignInEndedOpensThePasswordFormOnce() {
+        var replaced = 0
+        home.featuredAnswer = Outcome.Failure(DataError.Unauthorized)
+        home.continueAnswer = Outcome.Failure(DataError.Unauthorized)
         home.librariesAnswer.complete(Outcome.Success(listOf(FILMS)))
-        idle()
-        assertTrue(vm.state.value.content!!.continueWatching.isEmpty())
-    }
-
-    @Test
-    fun signOutOpensWhoIsWatchingOnTheSameServer() {
-        val vm = create { SettingsViewModel(accounts) { navigated = it } }
-        assertEquals("Alex", vm.state.value.userName)
-        vm.signOut()
-        assertTrue(vm.state.value.askSignOut)
-        vm.confirmSignOut()
-        idle()
-        assertEquals(1, accounts.signOuts)
-        assertEquals(listOf(Screen.Servers, Screen.Users(SERVER)), navigated)
-    }
-
-    @Test
-    fun signOutFailureShowsAToast() {
-        accounts.signOutAnswer = Outcome.Failure(DataError.Unreachable)
-        val vm = create { SettingsViewModel(accounts) { navigated = it } }
-        vm.signOut()
-        vm.confirmSignOut()
-        idle()
-        assertFalse(vm.state.value.askSignOut)
-        assertTrue(vm.state.value.signOutFailed)
-        assertNull(navigated)
-    }
-
-    @Test
-    fun switchUserKeepsTheAccount() {
-        val vm = create { SettingsViewModel(accounts) { navigated = it } }
-        vm.switchUser()
-        assertEquals(0, accounts.signOuts)
-        assertEquals(listOf(Screen.Servers, Screen.Users(SERVER)), navigated)
+        create { HomeViewModel(home, details, accounts, FakeImages, { opened += it }, { replaced++ }, {}) }
+        runQueued()
+        assertEquals(1, replaced)
     }
 }

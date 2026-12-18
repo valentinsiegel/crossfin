@@ -36,7 +36,7 @@ interface HomeRepository {
 data class FeaturedTitle(val item: Item, val overview: String?, val genres: List<String>, val logo: Image?)
 
 interface LibraryRepository {
-    /** Films and shows of a library, sorted by [Item.sortName], which the server fills here. */
+    /** Films and shows of a library, in the server's order by sort name ("matrix" for "The Matrix"). */
     suspend fun items(libraryId: String, startIndex: Int, limit: Int): Outcome<Page<Item>>
 
     /** Position in [items] of the first item whose name starts with [letter] (A to Z). '#' gives 0. */

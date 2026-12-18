@@ -1,6 +1,6 @@
 package dev.naison.crossfin.ui.home
 
-import android.os.Looper
+import dev.naison.crossfin.ui.ItemCard
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -11,7 +11,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import dev.naison.crossfin.ui.Remote
+import dev.naison.crossfin.ui.TEST_TIMEOUT
 import dev.naison.crossfin.ui.TV_1080P
+import dev.naison.crossfin.ui.idle
 import dev.naison.crossfin.ui.design.Board
 import dev.naison.crossfin.ui.design.registerActivity
 import dev.naison.crossfin.ui.home.HomeBoardsScreenshotTest.Companion.CONTENT
@@ -22,10 +25,8 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.time.Duration
 
 /** Home's focus rules (boards HandBehave, NavWin), with real key events. OK tells what has the focus. */
 @RunWith(RobolectricTestRunner::class)
@@ -49,7 +50,7 @@ class HomeFocusTest {
             clicks += entry.id
         }
 
-        override fun open(entry: PosterEntry) {
+        override fun open(entry: ItemCard) {
             clicks += entry.id
         }
 
@@ -66,11 +67,11 @@ class HomeFocusTest {
         }
 
         override fun nextSlide() {
-            state = state.copy(slide = (state.slide + 1) % CONTENT.slides.size)
+            state = state.copy(slide = (state.slide + 1) % CONTENT.slides!!.size)
         }
 
         override fun previousSlide() {
-            state = state.copy(slide = (state.slide + CONTENT.slides.size - 1) % CONTENT.slides.size)
+            state = state.copy(slide = (state.slide + CONTENT.slides!!.size - 1) % CONTENT.slides.size)
         }
 
         override fun back() {
@@ -88,13 +89,13 @@ class HomeFocusTest {
         InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
     }
 
-    @Test(timeout = TIMEOUT)
+    @Test(timeout = TEST_TIMEOUT)
     fun opensOnTheFirstContinueCard() = home {
         press(KeyEvent.KEYCODE_DPAD_CENTER)
         assertEquals(listOf("Blade Runner 2099"), clicks)
     }
 
-    @Test(timeout = TIMEOUT)
+    @Test(timeout = TEST_TIMEOUT)
     fun downFromTheHeroButtonsReachesTheDotsThenLeftAndRightChangeTheSlide() = home {
         press(KeyEvent.KEYCODE_DPAD_UP) // first card -> dots
         press(KeyEvent.KEYCODE_DPAD_UP) // dots -> Play
@@ -112,7 +113,7 @@ class HomeFocusTest {
         assertEquals("Down from the dots: the first row", listOf("more", "Blade Runner 2099"), clicks)
     }
 
-    @Test(timeout = TIMEOUT)
+    @Test(timeout = TEST_TIMEOUT)
     fun upFromARowGoesBackToTheCardFocusedInTheRowAbove() = home {
         repeat(3) { press(KeyEvent.KEYCODE_DPAD_RIGHT) } // fourth "Continue watching" card
         press(KeyEvent.KEYCODE_DPAD_DOWN) // "Recently added in Films", below it
@@ -124,7 +125,7 @@ class HomeFocusTest {
         assertEquals(listOf("Nathan for You"), clicks)
     }
 
-    @Test(timeout = TIMEOUT)
+    @Test(timeout = TEST_TIMEOUT)
     fun backAsksToLeaveWithTheFocusOnLeave() = home {
         press(KeyEvent.KEYCODE_BACK)
         assertTrue(actions.state.askExit)
@@ -138,7 +139,7 @@ class HomeFocusTest {
     }
 
     /** No board shows it: Down from the top bar goes to Play, or without a carousel to the first row. */
-    @Test(timeout = TIMEOUT)
+    @Test(timeout = TEST_TIMEOUT)
     fun downFromTheTopBar() = home("tab:films") {
         press(KeyEvent.KEYCODE_DPAD_DOWN)
         press(KeyEvent.KEYCODE_DPAD_CENTER)
@@ -151,7 +152,7 @@ class HomeFocusTest {
         assertEquals(listOf("play", "Blade Runner 2099"), clicks)
     }
 
-    @Test(timeout = TIMEOUT)
+    @Test(timeout = TEST_TIMEOUT)
     fun nothingLeftOfPlayNorRightOfMore() = home {
         press(KeyEvent.KEYCODE_DPAD_UP) // dots
         press(KeyEvent.KEYCODE_DPAD_UP) // Play
@@ -170,7 +171,7 @@ class HomeFocusTest {
     }
 
     /** Board NavBack: back on Home, the focus is on the card that was opened. */
-    @Test(timeout = TIMEOUT)
+    @Test(timeout = TEST_TIMEOUT)
     fun comingBackFocusesTheOpenedCard() {
         var shown by mutableStateOf(true)
         home(content = {
@@ -192,13 +193,68 @@ class HomeFocusTest {
     }
 
     /** The focused card is gone after a reload: the focus goes to the first card. */
-    @Test(timeout = TIMEOUT)
+    @Test(timeout = TEST_TIMEOUT)
     fun focusedCardGoneAfterAReload() = home {
         press(KeyEvent.KEYCODE_DPAD_RIGHT) // "Dexter: Resurrection"
-        actions.state = actions.state.copy(content = CONTENT.copy(continueWatching = CONTENT.continueWatching.filter { it.id != "Dexter: Resurrection" }))
+        actions.state = actions.state.copy(content = CONTENT.copy(continueWatching = CONTENT.continueWatching!!.filter { it.id != "Dexter: Resurrection" }))
         idle()
         press(KeyEvent.KEYCODE_DPAD_CENTER)
         assertEquals(listOf("Blade Runner 2099"), clicks)
+    }
+
+    /** The libraries only: every other part loads. */
+    private val partsLoading = CONTENT.copy(slides = null, continueWatching = null, rows = CONTENT.rows.map { it.copy(items = null) })
+
+    /** The first card of "Continue watching" takes the focus, whatever arrives after it. */
+    @Test(timeout = TEST_TIMEOUT)
+    fun theFirstContinueCardTakesTheFocusWhateverArrivesAfter() {
+        actions.state = HomeUiState(partsLoading)
+        home {
+            actions.state = HomeUiState(partsLoading.copy(continueWatching = CONTENT.continueWatching))
+            draw()
+            actions.state = HomeUiState(partsLoading.copy(continueWatching = CONTENT.continueWatching, rows = CONTENT.rows))
+            draw()
+            actions.state = HomeUiState(CONTENT)
+            draw()
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            assertEquals(listOf("Blade Runner 2099"), clicks)
+        }
+    }
+
+    /** The parts arriving later do not move the focus from the card that has it. */
+    @Test(timeout = TEST_TIMEOUT)
+    fun partsArrivingLaterDoNotMoveTheFocus() {
+        actions.state = HomeUiState(partsLoading)
+        home("continue:Dexter: Resurrection") {
+            actions.state = HomeUiState(partsLoading.copy(continueWatching = CONTENT.continueWatching))
+            draw()
+            actions.state = HomeUiState(partsLoading.copy(continueWatching = CONTENT.continueWatching, rows = CONTENT.rows))
+            draw()
+            actions.state = HomeUiState(CONTENT)
+            draw()
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            assertEquals(listOf("Dexter: Resurrection"), clicks)
+        }
+    }
+
+    /** Without "Continue watching", the focus waits for the rows above the first card, then does not move. */
+    @Test(timeout = TEST_TIMEOUT)
+    fun withoutContinueWatchingTheFirstPosterOnceTheRowsAboveArrived() {
+        val films = CONTENT.rows.first()
+        val noContinue = partsLoading.copy(continueWatching = emptyList())
+        actions.state = HomeUiState(noContinue.copy(rows = listOf(films.copy(items = null)) + CONTENT.rows.drop(1)))
+        home { firstPosterOnceRowsAboveArrived(films, noContinue) }
+    }
+
+    private fun Remote.firstPosterOnceRowsAboveArrived(films: LatestRow, noContinue: HomeContent) {
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        assertEquals("nothing focused while the first row loads", emptyList<String>(), clicks)
+        actions.state = HomeUiState(noContinue.copy(rows = CONTENT.rows))
+        draw()
+        actions.state = HomeUiState(CONTENT.copy(continueWatching = emptyList()))
+        draw()
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        assertEquals(listOf(films.items!!.first().id), clicks)
     }
 
     private fun home(focus: String = "", test: Remote.() -> Unit) =
@@ -211,21 +267,5 @@ class HomeFocusTest {
             Remote(scenario).test()
         }
     }
-
-    private class Remote(private val scenario: ActivityScenario<ComponentActivity>) {
-        fun press(code: Int) {
-            send(KeyEvent(KeyEvent.ACTION_DOWN, code))
-            send(KeyEvent(KeyEvent.ACTION_UP, code))
-        }
-
-        private fun send(event: KeyEvent) {
-            scenario.onActivity { it.window.decorView.dispatchKeyEvent(event) }
-            idle()
-        }
-    }
 }
 
-private fun idle() = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
-
-/** A focus loop fails the test instead of holding the Gradle daemon. */
-const val TIMEOUT = 60_000L

@@ -1,5 +1,6 @@
 package dev.naison.crossfin.ui.home
 
+import dev.naison.crossfin.ui.ItemCard
 import android.os.Looper
 import android.provider.Settings
 import androidx.activity.ComponentActivity
@@ -18,6 +19,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import dev.naison.crossfin.core.ItemKind
 import dev.naison.crossfin.core.Library
 import dev.naison.crossfin.core.LibraryKind
+import dev.naison.crossfin.ui.TEST_TIMEOUT
 import dev.naison.crossfin.ui.TV_1080P
 import dev.naison.crossfin.ui.design.Board
 import dev.naison.crossfin.ui.design.ImageKind
@@ -51,92 +53,101 @@ open class HomeBoardsScreenshotTest {
         Settings.System.putString(RuntimeEnvironment.getApplication().contentResolver, Settings.System.TIME_12_24, "24")
     }
 
-    @Test(timeout = TIMEOUT)
+    @Test(timeout = TEST_TIMEOUT)
     fun main() = capture { Home(HomeUiState(CONTENT)) }
 
-    @Test(timeout = TIMEOUT)
+    @Test(timeout = TEST_TIMEOUT)
     fun homeRows() = capture { Home(HomeUiState(CONTENT), "row:films:Resident Evil") }
 
-    @Test(timeout = TIMEOUT)
+    @Test(timeout = TEST_TIMEOUT)
     fun hoHero() = capture { Home(HomeUiState(CONTENT), "play") }
 
-    @Test(timeout = TIMEOUT)
+    @Test(timeout = TEST_TIMEOUT)
     fun hoNoCont() = capture { Home(HomeUiState(CONTENT.copy(continueWatching = emptyList()))) }
 
-    @Test(timeout = TIMEOUT)
+    @Test(timeout = TEST_TIMEOUT)
     fun hoTab() = capture { Home(HomeUiState(CONTENT), "tab:films") }
 
-    @Test(timeout = TIMEOUT)
+    @Test(timeout = TEST_TIMEOUT)
     fun shFocusSearch() = capture { Home(HomeUiState(CONTENT), "search") }
 
-    @Test(timeout = TIMEOUT)
+    @Test(timeout = TEST_TIMEOUT)
     fun hoDots1() = capture { Home(HomeUiState(CONTENT, slide = 1), "dots") }
 
     /** No carousel slide: the rows start under the top bar. */
-    @Test(timeout = TIMEOUT)
+    @Test(timeout = TEST_TIMEOUT)
     fun hoNoCar() = capture { Home(HomeUiState(CONTENT.copy(slides = emptyList()))) }
 
-    @Test(timeout = TIMEOUT)
+    @Test(timeout = TEST_TIMEOUT)
     fun hoLoad() = capture { Home(HomeUiState()) }
 
-    @Test(timeout = TIMEOUT)
+    /**
+     * Board HoNoCarLoad's rows: the libraries are known, the carousel has no slide, "Continue
+     * watching" and the rows still load.
+     */
+    @Test(timeout = TEST_TIMEOUT)
+    fun hoNoCarLoad() = capture {
+        Home(HomeUiState(CONTENT.copy(slides = emptyList(), continueWatching = null, rows = CONTENT.rows.map { it.copy(items = null) })))
+    }
+
+    @Test(timeout = TEST_TIMEOUT)
     fun exitAsk() = capture { Home(HomeUiState(CONTENT, askExit = true)) }
 
-    @Test(timeout = TIMEOUT)
+    @Test(timeout = TEST_TIMEOUT)
     fun hoTabsMany() = capture { Home(HomeUiState(CONTENT.copy(libraries = MANY)), "tab:l0") }
 
-    @Test(timeout = TIMEOUT)
+    @Test(timeout = TEST_TIMEOUT)
     fun hoTabsManyEnd() = capture { Home(HomeUiState(CONTENT.copy(libraries = MANY)), "tab:l11") }
 
     /** "Same as the TV" with the TV on 12-hour. */
-    @Test(timeout = TIMEOUT)
+    @Test(timeout = TEST_TIMEOUT)
     fun hoClock12() {
         Settings.System.putString(RuntimeEnvironment.getApplication().contentResolver, Settings.System.TIME_12_24, "12")
         capture { Home(HomeUiState(CONTENT)) }
     }
 
-    @Test(timeout = TIMEOUT)
+    @Test(timeout = TEST_TIMEOUT)
     fun hoLogoWide() = capture { Home(oneSlide(slide(HUNGER_GAMES, 157, "Science Fiction", HUNGER_GAMES_TEXT, "logo:1440x180", 2023))) }
 
-    @Test(timeout = TIMEOUT)
+    @Test(timeout = TEST_TIMEOUT)
     fun hoLogoTall() = capture {
         val summary = "Un cinéaste queer est embauché pour diriger un nouvel épisode d'une franchise Slasher de longue date."
         Home(oneSlide(slide("Teenage Sex and Death at Camp Miasma", 112, "Comedy", summary, "logo:500x300")))
     }
 
-    @Test(timeout = TIMEOUT)
+    @Test(timeout = TEST_TIMEOUT)
     fun hoNoLogo() = capture {
         Home(oneSlide(slide("Sans soleil", 104, "Documentary", "Des lettres d'un caméraman-voyageur, Sandor Krasna, lues par une femme.", null, 1983)))
     }
 
-    @Test(timeout = TIMEOUT)
+    @Test(timeout = TEST_TIMEOUT)
     fun hoNoLogoLong() = capture {
         val summary = "En mars 1871, le peuple parisien refuse la capitulation et se révolte : la Commune de Paris est née."
         Home(oneSlide(slide("La Commune (Paris, 1871)", 208, "War", summary, null, 2003)))
     }
 
-    @Test(timeout = TIMEOUT)
+    @Test(timeout = TEST_TIMEOUT)
     fun hoNoLogoLongest() = capture { Home(oneSlide(slide(HUNGER_GAMES, 157, "Science Fiction", HUNGER_GAMES_TEXT, null, 2023))) }
 
     /** A light picture behind the top bar. */
-    @Test(timeout = TIMEOUT)
+    @Test(timeout = TEST_TIMEOUT)
     fun hoLight() = capture {
         val summary = "Jerry Lundegaard, vendeur de voitures d'occasion endetté, fait enlever sa femme pour toucher la rançon."
         Home(oneSlide(slide("Fargo", 98, "Crime", summary, "logo:600x160", 1996, LIGHT)))
     }
 
-    @Test(timeout = TIMEOUT)
+    @Test(timeout = TEST_TIMEOUT)
     fun hoTabsManyClock12() {
         Settings.System.putString(RuntimeEnvironment.getApplication().contentResolver, Settings.System.TIME_12_24, "12")
         capture(minute = 12 * 60 + 47) { Home(HomeUiState(CONTENT.copy(libraries = MANY)), "tab:l0") }
     }
 
     /** The board's focused row ("Sign in automatically") is not built: focus on "Switch user". */
-    @Test(timeout = TIMEOUT)
-    fun setAccount() = capture { SettingsScreen(SettingsUiState("Alex", "Home"), object : SettingsActions {}, {}, rememberFocusMemory("switch-user")) }
+    @Test(timeout = TEST_TIMEOUT)
+    fun setAccount() = capture { SettingsScreen(SettingsUiState("Alex", "Home"), object : SettingsActions {}, rememberFocusMemory("switch-user")) }
 
-    @Test(timeout = TIMEOUT)
-    fun setSignOutAsk() = capture { SettingsScreen(SettingsUiState("Alex", "Home", askSignOut = true), object : SettingsActions {}, {}) }
+    @Test(timeout = TEST_TIMEOUT)
+    fun setSignOutAsk() = capture { SettingsScreen(SettingsUiState("Alex", "Home", askSignOut = true), object : SettingsActions {}) }
 
     @get:Rule
     val test = TestName()
@@ -221,7 +232,7 @@ open class HomeBoardsScreenshotTest {
 
         fun posters(kind: ImageKind, vararg items: Pair<String, Int?>) = items.map { (title, left) ->
             // A count: episodes left of a show; 0 on a film: watched.
-            PosterEntry(title, title, PICTURE, kind, watched = left == 0, remaining = left?.takeIf { it > 0 }, open = null)
+            ItemCard(title, title, PICTURE, kind, watched = left == 0, remaining = left?.takeIf { it > 0 })
         }
 
         val ROWS = listOf(

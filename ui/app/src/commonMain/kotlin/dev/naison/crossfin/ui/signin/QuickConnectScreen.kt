@@ -34,7 +34,6 @@ import dev.naison.crossfin.ui.design.Icon
 import dev.naison.crossfin.ui.design.Icons
 import dev.naison.crossfin.ui.design.Type
 import dev.naison.crossfin.ui.design.bp
-import dev.naison.crossfin.ui.design.bsp
 import dev.naison.crossfin.ui.resources.Res
 import dev.naison.crossfin.ui.resources.cancel
 import dev.naison.crossfin.ui.resources.sign_quick_accepted
@@ -83,7 +82,7 @@ fun QuickConnectScreen(state: QuickConnectState?, onNewCode: () -> Unit, onBack:
                     shown,
                     // CSS line-height 150 px, smaller than the font's own height: centred, overflowing.
                     Modifier.padding(top = 40.bp).height(150.bp).wrapContentHeight(unbounded = true).semantics { contentDescription = label },
-                    style = codeStyle().copy(color = if (ended) CODE_STALE else Colors.Text),
+                    style = Type.QuickConnectCode.copy(color = if (ended) CODE_STALE else Colors.Text),
                 )
             }
             Box(Modifier.padding(top = 8.bp)) { Line(state) }
@@ -111,10 +110,10 @@ fun QuickConnectScreen(state: QuickConnectState?, onNewCode: () -> Unit, onBack:
 @Composable
 private fun Step(number: Int, text: String) {
     Row(horizontalArrangement = Arrangement.spacedBy(18.bp)) {
-        Box(Modifier.size(36.bp).background(TILE, CircleShape), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(36.bp).background(Colors.FieldFocused, CircleShape), contentAlignment = Alignment.Center) {
             BasicText(number.toString(), style = Type.Letter)
         }
-        BasicText(text, style = Type.Body.copy(lineHeight = 36.bsp))
+        BasicText(text, style = Type.QuickConnectStep)
     }
 }
 
@@ -137,8 +136,5 @@ private fun Line(state: QuickConnectState?) {
         is QuickConnectState.SignedIn, null -> {}
     }
 }
-
-@Composable
-private fun codeStyle() = Type.HeroTitle.copy(fontSize = 136.bsp, letterSpacing = 10.bsp)
 
 private val CODE_STALE = Color(0xFF6E6E6E)

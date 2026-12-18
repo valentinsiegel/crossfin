@@ -26,7 +26,7 @@ import dev.naison.crossfin.ui.FocusMemory
 import dev.naison.crossfin.ui.design.Button
 import dev.naison.crossfin.ui.design.ButtonSize
 import dev.naison.crossfin.ui.design.Colors
-import dev.naison.crossfin.ui.design.DetailBackdrop
+import dev.naison.crossfin.ui.design.Backdrop
 import dev.naison.crossfin.ui.design.FILM_TITLE_TOP
 import dev.naison.crossfin.ui.design.FilmTitle
 import dev.naison.crossfin.ui.design.Icons
@@ -66,7 +66,7 @@ import kotlin.time.Duration
  * Mark as watched; watched, Play and Mark as unwatched. The focus starts on the first button.
  */
 @Composable
-fun FilmScreen(state: FilmUiState, actions: FilmActions, focus: FocusMemory = rememberFocusMemory(FIRST)) {
+fun FilmScreen(state: FilmUiState, actions: FilmActions, focus: FocusMemory = rememberFocusMemory()) {
     Box(Modifier.fillMaxSize()) {
         val film = state.film
         when {
@@ -92,7 +92,7 @@ fun FilmScreen(state: FilmUiState, actions: FilmActions, focus: FocusMemory = re
 
 @Composable
 private fun BoxScope.Loaded(film: FilmDetail, actions: FilmActions, focus: FocusMemory) {
-    DetailBackdrop(film.backdrop)
+    Backdrop(film.backdrop)
     Box(Modifier.offset(x = 96.bp, y = FILM_TITLE_TOP.bp)) { FilmTitle(film.name, film.logo) }
     Facts(film, Modifier.offset(x = 96.bp, y = 436.bp))
     if (film.overview != null) {
@@ -175,7 +175,7 @@ private fun Facts(film: FilmDetail, modifier: Modifier) {
 /** Board FiLoad: grey blocks in the places of the film detail. */
 @Composable
 private fun BoxScope.Loading() {
-    DetailBackdrop(null)
+    Backdrop(null)
     val label = stringResource(Res.string.loading)
     Column(Modifier.offset(x = 96.bp, y = FILM_TITLE_TOP.bp).semantics { contentDescription = label }) {
         Placeholder(420.bp, 56.bp, Modifier.padding(top = 135.bp))

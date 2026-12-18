@@ -1,17 +1,14 @@
 package dev.naison.crossfin.ui.show
 
+import dev.naison.crossfin.ui.newViewModel
 import dev.naison.crossfin.ui.played
-import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.ViewModelStore
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.Episode
 import dev.naison.crossfin.core.Outcome
-import dev.naison.crossfin.ui.ACCOUNT
-import dev.naison.crossfin.ui.FakeAccounts
+import dev.naison.crossfin.ui.signin.ACCOUNT
+import dev.naison.crossfin.ui.signin.FakeAccounts
 import dev.naison.crossfin.ui.FakeImages
-import dev.naison.crossfin.ui.SERVER
+import dev.naison.crossfin.ui.signin.SERVER
 import dev.naison.crossfin.ui.Screen
 import dev.naison.crossfin.ui.design.EpisodeAction
 import dev.naison.crossfin.ui.detail.WatchToast
@@ -42,14 +39,7 @@ class ShowViewModelTest {
     private val opened = mutableListOf<Screen>()
     private var replaced: List<Screen>? = null
 
-    private fun vm(episodeId: String? = null, seasonId: String? = null) = ViewModelProvider.create(
-        ViewModelStore(),
-        viewModelFactory {
-            initializer {
-                ShowViewModel(details, accounts, FakeImages, "show", episodeId, seasonId, { opened += it }, { replaced = it }, { opened += Screen.Home })
-            }
-        },
-    )[ShowViewModel::class]
+    private fun vm(episodeId: String? = null, seasonId: String? = null) = newViewModel { ShowViewModel(details, accounts, FakeImages, "show", episodeId, seasonId, { opened += it }, { replaced = it }, { opened += Screen.Home }) }
 
     private fun loaded(start: Episode?, seasons: Int = 2): ShowViewModel {
         val vm = vm()

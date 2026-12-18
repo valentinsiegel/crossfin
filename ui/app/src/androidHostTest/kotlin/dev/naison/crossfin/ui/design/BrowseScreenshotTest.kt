@@ -34,14 +34,18 @@ class BrowseScreenshotTest {
         val shows = (1..8).map { "Show $it" }
         Row(Modifier.offset(x = 180.bp, y = 134.bp), horizontalArrangement = Arrangement.spacedBy(20.bp)) {
             shows.forEach {
-            PosterCard(
-                it, PICTURE, ImageKind.Show, {},
-                if (it == shows.first()) Modifier.focusedAtStart() else Modifier,
-                size = PosterSize.Grid,
-                watched = it == "Show 1",
-                remaining = if (it == "Show 2") 12 else null,
-                newBadge = if (it == "Show 3") NewBadge.Season else null,
-            )
+                PosterCard(
+                    it, PICTURE, ImageKind.Show, {},
+                    if (it == shows.first()) Modifier.focusedAtStart() else Modifier,
+                    size = PosterSize.Grid,
+                    watched = it == "Show 1",
+                    remaining = if (it == "Show 2") 12 else null,
+                    newBadge = when (it) {
+                        "Show 3" -> NewBadge.Season
+                        "Show 4" -> NewBadge.Series
+                        else -> null
+                    },
+                )
             }
         }
     }

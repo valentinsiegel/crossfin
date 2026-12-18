@@ -1,5 +1,7 @@
 package dev.naison.crossfin.ui.person
 
+import dev.naison.crossfin.ui.design.ImageKind
+import dev.naison.crossfin.ui.ItemCard
 import android.os.Looper
 import android.provider.Settings
 import androidx.activity.ComponentActivity
@@ -69,10 +71,10 @@ open class PersonBoardsScreenshotTest {
 
     companion object {
         private fun films(vararg films: Triple<String, String?, Boolean>, roles: List<CreditType> = emptyList()) =
-            films.mapIndexed { i, (title, character, watched) -> CreditCard("f$i", title, PICTURE, character, roles, watched) }
+            films.mapIndexed { i, (title, character, watched) -> CreditCard(ItemCard("f$i", title, PICTURE, ImageKind.Film, watched), character, roles) }
 
         private fun episodes(vararg episodes: Triple<Int, Int, String>, show: String) =
-            episodes.mapIndexed { i, (season, number, title) -> CreditCard("e$i", title, PICTURE, null, emptyList(), false, season = season, episode = number, showName = show) }
+            episodes.mapIndexed { i, (season, number, title) -> CreditCard(ItemCard("e$i", title, PICTURE, ImageKind.Episode, season = season, episode = number, showName = show), null, emptyList()) }
 
         val LEGUIZAMO = PersonDetail(
             name = "John Leguizamo",
@@ -87,11 +89,11 @@ open class PersonBoardsScreenshotTest {
                     Triple("L'Odyssée", "Eumaeus", false), Triple("Le Menu", "Movie Star", true), Triple("John Wick : Chapitre 2", "Aurelio", false),
                     Triple("John Wick", "Aurelio", false), Triple("#Chef", "Martin", false),
                 ),
-                CreditRow.Shows to listOf(CreditCard("s0", "When They See Us", PICTURE, "Raymond Santana Sr.", emptyList(), true)),
+                CreditRow.Shows to listOf(CreditCard(ItemCard("s0", "When They See Us", PICTURE, ImageKind.Show, true), "Raymond Santana Sr.", emptyList())),
                 CreditRow.Episodes to episodes(
                     Triple(1, 1, "Part One"), Triple(1, 2, "Part Two"), Triple(1, 3, "Part Three"), Triple(1, 4, "Part Four"),
                     show = "When They See Us",
-                ) + episodes(Triple(5, 3, "Planned Obsolescence"), show = "BoJack Horseman").map { it.copy(id = "e4") },
+                ) + episodes(Triple(5, 3, "Planned Obsolescence"), show = "BoJack Horseman").map { it.copy(card = it.card.copy(id = "e4")) },
             ),
         )
 
@@ -113,7 +115,7 @@ open class PersonBoardsScreenshotTest {
                     "Memento" to false, "Insomnia" to false,
                 ).mapIndexed { i, (title, watched) ->
                     val writer = title in setOf("The Dark Knight Rises", "The Dark Knight : Le Chevalier noir", "Le Prestige")
-                    CreditCard("f$i", title, PICTURE, null, if (writer) listOf(CreditType.Director, CreditType.Writer) else listOf(CreditType.Director), watched)
+                    CreditCard(ItemCard("f$i", title, PICTURE, ImageKind.Film, watched), null, if (writer) listOf(CreditType.Director, CreditType.Writer) else listOf(CreditType.Director))
                 },
             ),
         )

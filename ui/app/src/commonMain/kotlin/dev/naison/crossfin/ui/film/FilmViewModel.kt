@@ -10,8 +10,8 @@ import dev.naison.crossfin.core.ImageUrls
 import dev.naison.crossfin.core.MediaFacts
 import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.ui.Screen
-import dev.naison.crossfin.ui.design.LOGO_REQUEST_HEIGHT
-import dev.naison.crossfin.ui.design.LOGO_REQUEST_WIDTH
+import dev.naison.crossfin.ui.design.Picture
+import dev.naison.crossfin.ui.design.url
 import dev.naison.crossfin.ui.detail.DetailCalls
 import dev.naison.crossfin.ui.detail.PersonEntry
 import dev.naison.crossfin.ui.detail.WatchToast
@@ -138,8 +138,8 @@ class FilmViewModel(
     private fun Film.toDetail() = FilmDetail(
         id = id,
         name = name,
-        logo = logo?.let { images.url(it, LOGO_REQUEST_WIDTH, LOGO_REQUEST_HEIGHT) },
-        backdrop = backdropImage?.let { images.url(it, 1280, 720) },
+        logo = images.url(logo, Picture.Logo),
+        backdrop = images.url(backdropImage, Picture.Backdrop),
         year = year,
         rating = officialRating,
         runtime = runtime,
@@ -153,7 +153,7 @@ class FilmViewModel(
 }
 
 /**
- * The badges after the film's facts (board Film), a rule of the owner: resolution ("4K", "1080p",
+ * The badges after the film's facts (board Film): resolution ("4K", "1080p",
  * "720p", "SD") from the picture size; HDR format, none for a standard picture; sound, the format
  * and channel layout of the default audio track ("DTS-HD MA 5.1").
  */

@@ -1,11 +1,10 @@
-package dev.naison.crossfin.ui
+package dev.naison.crossfin.ui.signin
 
-import android.os.Looper
+import dev.naison.crossfin.ui.Screen
+import dev.naison.crossfin.ui.newViewModel
+import dev.naison.crossfin.ui.runQueued
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.naison.crossfin.core.ConnectResult
 import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.Outcome
@@ -38,18 +37,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows.shadowOf
 
 /** View models with a fake repository. They run on the main looper, as in the app. */
 @RunWith(RobolectricTestRunner::class)
-class ViewModelTest {
+class SignInViewModelTest {
     private val accounts = FakeAccounts()
     private val store = ViewModelStore()
 
-    private inline fun <reified VM : ViewModel> create(noinline make: () -> VM): VM =
-        ViewModelProvider.create(store, viewModelFactory { initializer { make() } })[VM::class]
-
-    private fun idle() = shadowOf(Looper.getMainLooper()).idle()
+    private inline fun <reified VM : ViewModel> create(noinline make: () -> VM): VM = newViewModel(store, make)
 
     /** As a network answer does: the waiting call resumes later on the main thread, after what is already queued there. */
     private fun onNetworkThread(block: () -> Unit) = Thread(block).run {
@@ -81,7 +76,7 @@ class ViewModelTest {
         vm.connect()
         assertTrue(vm.state.value.connecting)
         accounts.connectAnswer.complete(ConnectResult.NotFound(listOf("https://192.168.1.20", "http://192.168.1.20:8096")))
-        idle()
+        runQueued()
         assertFalse(vm.state.value.connecting)
         assertEquals(AddressMessage.NotFound("192.168.1.20", listOf("https://192.168.1.20", "http://192.168.1.20:8096")), vm.state.value.message)
         vm.check()
@@ -95,7 +90,7 @@ class ViewModelTest {
         vm.onAddressChange("192.168.1.20")
         vm.connect()
         accounts.connectAnswer.complete(ConnectResult.Found(SERVER))
-        idle()
+        runQueued()
         assertEquals(SERVER, found)
     }
 
@@ -105,13 +100,13 @@ class ViewModelTest {
         val vm = create { AddressViewModel(accounts) { found = true } }
         vm.onAddressChange("192.168.1.20")
         vm.connect()
-        idle()
+        runQueued()
         vm.cancel()
-        idle()
+        runQueued()
         assertEquals(1, accounts.cancelled)
         assertFalse(vm.state.value.connecting)
         accounts.connectAnswer.complete(ConnectResult.Found(SERVER))
-        idle()
+        runQueued()
         assertFalse(found)
     }
 
@@ -121,13 +116,13 @@ class ViewModelTest {
         vm.onPasswordChange("nope")
         vm.signIn()
         accounts.signInAnswer.complete(Outcome.Failure(DataError.Unauthorized))
-        idle()
+        runQueued()
         assertEquals(SignInError.WrongPassword, vm.state.value.error)
         assertEquals("", vm.state.value.password)
 
         accounts.signInAnswer = CompletableDeferred(Outcome.Failure(DataError.Forbidden))
         vm.signIn()
-        idle()
+        runQueued()
         assertEquals(SignInError.Blocked, vm.state.value.error)
         assertFalse(vm.state.value.unreachable)
     }
@@ -142,7 +137,7 @@ class ViewModelTest {
         vm.onUserNameChange("sam")
         vm.signIn()
         accounts.signInAnswer.complete(Outcome.Success(ACCOUNT))
-        idle()
+        runQueued()
         assertEquals("", accounts.signIns.single().third)
         assertTrue(signedIn)
     }
@@ -152,14 +147,14 @@ class ViewModelTest {
         var signedIn = false
         val vm = create { PasswordViewModel(accounts, SERVER, "Alex", expired = false) { signedIn = true } }
         vm.signIn()
-        idle()
+        runQueued()
         assertTrue(vm.state.value.signingIn)
         vm.cancel()
-        idle()
+        runQueued()
         assertEquals(1, accounts.cancelled)
         assertFalse(vm.state.value.signingIn)
         accounts.signInAnswer.complete(Outcome.Success(ACCOUNT))
-        idle()
+        runQueued()
         assertFalse(signedIn)
     }
 
@@ -168,7 +163,7 @@ class ViewModelTest {
         val vm = create { PasswordViewModel(accounts, SERVER, "Alex", expired = false) {} }
         vm.signIn()
         vm.signIn()
-        idle()
+        runQueued()
         assertEquals(1, accounts.signIns.size)
     }
 
@@ -177,10 +172,10 @@ class ViewModelTest {
         var signedIn = false
         val vm = create { PasswordViewModel(accounts, SERVER, "Alex", expired = false) { signedIn = true } }
         vm.signIn()
-        idle()
+        runQueued()
         onNetworkThread { accounts.signInAnswer.complete(Outcome.Success(ACCOUNT)) }
         vm.cancel()
-        idle()
+        runQueued()
         assertFalse(signedIn)
         assertFalse(vm.state.value.signingIn)
     }
@@ -192,10 +187,10 @@ class ViewModelTest {
         vm.onAddressChange("192.168.1.20")
         vm.connect()
         vm.connect()
-        idle()
+        runQueued()
         onNetworkThread { accounts.connectAnswer.complete(ConnectResult.Found(SERVER)) }
         vm.cancel()
-        idle()
+        runQueued()
         assertFalse(found)
         assertFalse(vm.state.value.connecting)
     }
@@ -205,7 +200,7 @@ class ViewModelTest {
         val vm = create { PasswordViewModel(accounts, SERVER, "Alex", expired = false) {} }
         vm.signIn()
         accounts.signInAnswer.complete(Outcome.Failure(DataError.Unreachable))
-        idle()
+        runQueued()
         assertTrue(vm.state.value.unreachable)
     }
 
@@ -213,7 +208,7 @@ class ViewModelTest {
     fun quickConnectTurnedOff() {
         accounts.quickConnectEnabled = Outcome.Success(false)
         val vm = create { PasswordViewModel(accounts, SERVER, "Alex", expired = true) {} }
-        idle()
+        runQueued()
         assertFalse(vm.state.value.quickConnect)
         assertTrue(vm.state.value.expired)
     }
@@ -221,17 +216,17 @@ class ViewModelTest {
     @Test
     fun usersEmptyOrUnreachable() {
         val vm = users()
-        idle()
+        runQueued()
         assertEquals(UsersUiState.Loaded(emptyList()), vm.state.value)
 
         accounts.usersAnswer = Outcome.Failure(DataError.Unreachable)
         vm.load()
-        idle()
+        runQueued()
         assertEquals(UsersUiState.Unreachable, vm.state.value)
 
         accounts.usersAnswer = Outcome.Success(listOf(User("1", "Alex")))
         vm.load()
-        idle()
+        runQueued()
         assertEquals(UsersUiState.Loaded(listOf(UserTile(User("1", "Alex")))), vm.state.value)
     }
 
@@ -243,16 +238,39 @@ class ViewModelTest {
         accounts.saved = listOf(alexSaved, sam, otherServer)
         accounts.usersAnswer = Outcome.Success(listOf(User("1", "Alex"), User("4", "Dana")))
         val vm = users()
-        idle()
-        val expected = listOf(UserTile(User("1", "Alex"), alexSaved), UserTile(User("4", "Dana")), UserTile(sam.user, sam))
+        runQueued()
+        val expected = listOf(UserTile(User("1", "Alex"), alexSaved), UserTile(sam.user, sam), UserTile(User("4", "Dana")))
         assertEquals(UsersUiState.Loaded(expected), vm.state.value)
+    }
+
+    @Test
+    fun usersShowsTheSavedAccountsAtOnceThenAddsTheServersOnes() {
+        val sam = Account(SERVER, User("2", "Sam"))
+        accounts.saved = listOf(sam)
+        accounts.usersGate = CompletableDeferred()
+        accounts.usersAnswer = Outcome.Success(listOf(User("1", "Alex"), User("2", "Sam")))
+        val vm = users()
+        runQueued()
+        assertEquals(UsersUiState.Loaded(listOf(UserTile(sam.user, sam))), vm.state.value)
+        accounts.usersGate.complete(Unit)
+        runQueued()
+        assertEquals(UsersUiState.Loaded(listOf(UserTile(sam.user, sam), UserTile(User("1", "Alex")))), vm.state.value)
+    }
+
+    @Test
+    fun usersKeepsTheSavedAccountsWhenTheServersListFails() {
+        accounts.saved = listOf(ACCOUNT)
+        accounts.usersAnswer = Outcome.Failure(DataError.Unreachable)
+        val vm = users()
+        runQueued()
+        assertEquals(UsersUiState.Loaded(listOf(UserTile(ACCOUNT.user, ACCOUNT))), vm.state.value)
     }
 
     @Test
     fun usersShowsSavedAccountsWhenTheServerShowsNone() {
         accounts.saved = listOf(ACCOUNT)
         val vm = users()
-        idle()
+        runQueued()
         assertEquals(UsersUiState.Loaded(listOf(UserTile(ACCOUNT.user, ACCOUNT))), vm.state.value)
     }
 
@@ -261,7 +279,7 @@ class ViewModelTest {
         var signedIn = false
         val vm = users(onSignedIn = { signedIn = true })
         vm.open(ACCOUNT)
-        idle()
+        runQueued()
         assertEquals(listOf(ACCOUNT), accounts.opened)
         assertTrue(signedIn)
     }
@@ -272,7 +290,7 @@ class ViewModelTest {
         accounts.openAnswer = Outcome.Failure(DataError.Unauthorized)
         val vm = users(onExpired = { expired = it })
         vm.open(ACCOUNT)
-        idle()
+        runQueued()
         assertEquals(ACCOUNT.user, expired)
     }
 
@@ -286,10 +304,10 @@ class ViewModelTest {
             awaitCancellation()
         }
         val vm = create { ServersViewModel(accounts) }
-        idle()
+        runQueued()
         assertTrue(vm.state.value.searched)
         vm.search()
-        idle()
+        runQueued()
         assertFalse("searching again", vm.state.value.searched)
         assertEquals(listOf(home), vm.state.value.servers)
     }
@@ -312,13 +330,13 @@ class ViewModelTest {
         accounts.quickConnectFlows += flowOf(QuickConnectState.Waiting("222222"))
         val vm = create { QuickConnectViewModel(accounts, SERVER) {} }
         vm.resume()
-        idle()
+        runQueued()
         assertEquals(QuickConnectState.Expired("111111"), vm.state.value)
         vm.resume()
-        idle()
+        runQueued()
         assertEquals("an ended code stays until asked", QuickConnectState.Expired("111111"), vm.state.value)
         vm.start()
-        idle()
+        runQueued()
         assertEquals(QuickConnectState.Waiting("222222"), vm.state.value)
     }
 
@@ -329,10 +347,10 @@ class ViewModelTest {
         accounts.quickConnectFlows += flowOf(QuickConnectState.Waiting("1"), QuickConnectState.Accepted("1"), QuickConnectState.SignedIn(ACCOUNT))
         val vm = create { QuickConnectViewModel(accounts, SERVER) { signedIn = true } }
         vm.resume()
-        idle()
+        runQueued()
         assertEquals(QuickConnectState.Failed(null, DataError.Unreachable), vm.state.value)
         vm.start()
-        idle()
+        runQueued()
         assertTrue(signedIn)
     }
 
@@ -348,10 +366,10 @@ class ViewModelTest {
             }
         }
         create { QuickConnectViewModel(accounts, SERVER) {} }.resume()
-        idle()
+        runQueued()
         assertFalse(stopped)
         store.clear()
-        idle()
+        runQueued()
         assertTrue(stopped)
     }
 
@@ -371,12 +389,12 @@ class ViewModelTest {
         val vm = create { QuickConnectViewModel(accounts, SERVER) {} }
         assertEquals("nothing asked before the screen shows", 2, accounts.quickConnectFlows.size)
         vm.resume()
-        idle()
+        runQueued()
         vm.pause()
-        idle()
+        runQueued()
         assertTrue(stopped)
         vm.resume()
-        idle()
+        runQueued()
         assertEquals(QuickConnectState.Waiting("2"), vm.state.value)
     }
 
@@ -402,12 +420,12 @@ class ViewModelTest {
         accounts.openAnswer = Outcome.Failure(DataError.Unreachable)
         var screens: List<Screen>? = null
         val vm = create { StartViewModel(accounts, { screens = it }) }
-        idle()
+        runQueued()
         assertTrue(vm.unreachable.value)
         assertNull(screens)
         accounts.openAnswer = Outcome.Success(Unit)
         vm.restore()
-        idle()
+        runQueued()
         assertFalse(vm.unreachable.value)
         assertEquals(listOf(Screen.Home), screens)
     }
@@ -418,7 +436,7 @@ class ViewModelTest {
     private fun assertStart(expected: List<Screen>) {
         var screens: List<Screen>? = null
         create { StartViewModel(accounts, { screens = it }) }
-        idle()
+        runQueued()
         assertEquals(expected, screens)
     }
 }

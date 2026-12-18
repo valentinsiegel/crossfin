@@ -32,17 +32,22 @@ import coil3.compose.AsyncImage
 import dev.naison.crossfin.ui.resources.Res
 import dev.naison.crossfin.ui.resources.runtime_hours_minutes
 import dev.naison.crossfin.ui.resources.runtime_minutes
+import dev.naison.crossfin.ui.resources.season_episode
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
-/** Picture of a show or film detail: 1280 × 720 px at the top right, faded to black at its left and bottom. */
+/**
+ * Backdrop of the Home carousel and the detail screens: 1280 × 720 px at the top right, faded to
+ * black at its left and over its last [bottomFade] px (Home 260, detail screens 300). [model] is
+ * what Coil loads; grey while it loads or without one.
+ */
 @Composable
-fun BoxScope.DetailBackdrop(url: String?) {
+fun BoxScope.Backdrop(model: Any?, bottomFade: Int = 300) {
     Box(Modifier.align(Alignment.TopEnd).wrapContentHeight(Alignment.Top, unbounded = true).size(1280.bp, 720.bp).background(BACKDROP)) {
-        if (url != null) AsyncImage(url, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        if (model != null) AsyncImage(model, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color.Black, 0.25f to Color(0xD9000000), 0.65f to Color.Transparent)))
-        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(300.bp).background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black))))
+        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(bottomFade.bp).background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black))))
     }
 }
 
@@ -112,6 +117,13 @@ fun durationText(duration: Duration): String {
     val minutes = duration.roundedMinutes()
     return if (minutes >= 60) stringResource(Res.string.runtime_hours_minutes, minutes / 60, minutes % 60)
     else stringResource(Res.string.runtime_minutes, minutes)
+}
+
+/** "S1 E7 · VII.", "S1 E7" before the name is known, or the name alone. */
+@Composable
+fun episodeLine(season: Int?, number: Int?, name: String?): String? = when {
+    season != null && number != null -> stringResource(Res.string.season_episode, season, number) + (name?.let { " · $it" } ?: "")
+    else -> name
 }
 
 /** A position in a video: "9:14", "1:00:33". */

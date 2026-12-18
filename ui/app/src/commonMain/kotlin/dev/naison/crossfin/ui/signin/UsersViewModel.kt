@@ -29,8 +29,9 @@ sealed interface UsersUiState {
 }
 
 /**
- * Boards SignUsers, SignUsersNone: the accounts the server shows and those saved on this TV for this
- * server, one tile per user. A saved account opens at once ("Always ask for the password" is Off by
+ * Boards SignUsers, SignUsersNone: the accounts saved on this TV for this server, shown at once, then
+ * after them the accounts the server shows, one tile per user. Without the server's list, the saved
+ * accounts stay; with none saved, the full-screen error. A saved account opens at once ("Always ask for the password" is Off by
  * default); [onExpired] opens its password form when the server ended its sign in (board SignExpired).
  */
 class UsersViewModel(
@@ -50,14 +51,14 @@ class UsersViewModel(
     fun load() {
         _state.value = UsersUiState.Loading
         viewModelScope.launch {
-            val saved = accounts.savedAccounts.first().filter { it.server.id == server.id }
-            _state.value = when (val public = accounts.publicUsers(server)) {
+            val saved = accounts.savedAccounts.first().filter { it.server.id == server.id }.map { UserTile(it.user, it) }
+            if (saved.isNotEmpty()) _state.value = UsersUiState.Loaded(saved)
+            when (val public = accounts.publicUsers(server)) {
                 is Outcome.Success -> {
-                    val tiles = public.value.map { user -> UserTile(user, saved.firstOrNull { it.user.id == user.id }) }
-                    val savedOnly = saved.filter { account -> public.value.none { it.id == account.user.id } }
-                    UsersUiState.Loaded(tiles + savedOnly.map { UserTile(it.user, it) })
+                    val others = public.value.filter { user -> saved.none { it.user.id == user.id } }
+                    _state.value = UsersUiState.Loaded(saved + others.map { UserTile(it) })
                 }
-                is Outcome.Failure -> UsersUiState.Unreachable
+                is Outcome.Failure -> if (saved.isEmpty()) _state.value = UsersUiState.Unreachable
             }
         }
     }

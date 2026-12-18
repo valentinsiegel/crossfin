@@ -40,8 +40,12 @@ class FocusMemory internal constructor(private val saved: MutableState<String>) 
     }
 }
 
+/**
+ * A screen's [FocusMemory]. Nothing is remembered at first (key ""): each screen then puts the focus
+ * on its opening element. [initial]: an element to start from, for tests.
+ */
 @Composable
-fun rememberFocusMemory(initial: String): FocusMemory {
+fun rememberFocusMemory(initial: String = ""): FocusMemory {
     val saved = rememberSaveable { mutableStateOf(initial) }
     return remember(saved) { FocusMemory(saved) }
 }

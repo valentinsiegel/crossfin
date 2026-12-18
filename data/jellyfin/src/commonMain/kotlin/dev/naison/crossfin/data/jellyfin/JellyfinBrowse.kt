@@ -175,7 +175,6 @@ internal class JellyfinLibrary(private val connection: Connection) : LibraryRepo
                 sortOrder = listOf(SortOrder.ASCENDING),
                 startIndex = startIndex,
                 limit = limit,
-                fields = listOf(ItemFields.SORT_NAME),
                 enableUserData = true,
                 enableTotalRecordCount = true,
             ).content.toPage()

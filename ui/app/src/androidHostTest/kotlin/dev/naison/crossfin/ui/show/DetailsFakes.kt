@@ -1,5 +1,6 @@
 package dev.naison.crossfin.ui.show
 
+import dev.naison.crossfin.ui.played
 import dev.naison.crossfin.core.Credit
 import dev.naison.crossfin.core.CreditType
 import dev.naison.crossfin.core.DataError

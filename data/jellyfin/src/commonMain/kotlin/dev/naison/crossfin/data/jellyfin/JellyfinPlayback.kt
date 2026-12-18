@@ -290,6 +290,5 @@ internal fun MediaStream.toSubtitleTrack(api: ApiClient): SubtitleTrack {
         // DeliveryUrl ends with "Stream.<format>".
         urlFormat = path?.substringBefore('?')?.substringAfterLast('.', "")?.ifEmpty { null },
         serverLabel = displayTitle,
-        isHearingImpaired = isHearingImpaired,
     )
 }

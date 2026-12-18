@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -45,24 +44,21 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import dev.naison.crossfin.ui.FocusMemory
-import dev.naison.crossfin.ui.design.Colors
+import dev.naison.crossfin.ui.ItemCard
 import dev.naison.crossfin.ui.design.FocusRoom
-import dev.naison.crossfin.ui.design.Icon
 import dev.naison.crossfin.ui.design.Icons
 import dev.naison.crossfin.ui.design.Letter
+import dev.naison.crossfin.ui.design.Message
 import dev.naison.crossfin.ui.design.NoScrollToFocus
 import dev.naison.crossfin.ui.design.PosterCard
 import dev.naison.crossfin.ui.design.PosterCardPlaceholder
 import dev.naison.crossfin.ui.design.PosterSize
 import dev.naison.crossfin.ui.design.ServerError
 import dev.naison.crossfin.ui.design.TimeFormat
+import dev.naison.crossfin.ui.design.EventToast
 import dev.naison.crossfin.ui.design.ToastData
-import dev.naison.crossfin.ui.design.ToastHost
-import dev.naison.crossfin.ui.design.ToastState
 import dev.naison.crossfin.ui.design.TopBar
-import dev.naison.crossfin.ui.design.Type
 import dev.naison.crossfin.ui.design.bp
 import dev.naison.crossfin.ui.design.isRepeat
 import dev.naison.crossfin.ui.focusMemory
@@ -82,15 +78,8 @@ import org.jetbrains.compose.resources.stringResource
  * ShFocusBack, LiNextErr). The screen opens with the focus on its tab, as after OK on a tab.
  */
 @Composable
-fun LibraryScreen(state: LibraryUiState, actions: LibraryActions, focus: FocusMemory = rememberFocusMemory(tabKey(state.libraryId))) {
-    val toasts = remember { ToastState() }
-    val toastTitle = stringResource(Res.string.library_cant_load_more)
-    val toastText = stringResource(Res.string.toast_server_no_answer)
-    LaunchedEffect(state.nextPageFailed) {
-        if (!state.nextPageFailed) return@LaunchedEffect
-        toasts.show(ToastData(toastTitle, toastText))
-        actions.toastShown()
-    }
+fun LibraryScreen(state: LibraryUiState, actions: LibraryActions, focus: FocusMemory = rememberFocusMemory()) {
+    val toast = ToastData(stringResource(Res.string.library_cant_load_more), stringResource(Res.string.toast_server_no_answer))
     val name = state.libraries.firstOrNull { it.id == state.libraryId }?.name.orEmpty()
     val tab = focus.requester(tabKey(state.libraryId))
     // The poster that had the focus last, or after a jump the letter's first title: Right from the
@@ -125,7 +114,7 @@ fun LibraryScreen(state: LibraryUiState, actions: LibraryActions, focus: FocusMe
                 settingsModifier = down.focusMemory(focus, SETTINGS),
             )
         }
-        ToastHost(toasts)
+        EventToast(state.nextPageFailed.takeIf { it }, { toast }, actions::toastShown)
     }
     // On opening, and coming back with Back: the element that had the focus, else the tab.
     LaunchedEffect(state.unreachable) {
@@ -146,7 +135,7 @@ fun LibraryScreen(state: LibraryUiState, actions: LibraryActions, focus: FocusMe
 @Composable
 private fun Grid(
     state: LibraryUiState,
-    posters: List<Poster?>,
+    posters: List<ItemCard?>,
     actions: LibraryActions,
     focus: FocusMemory,
     tab: FocusRequester,
@@ -346,19 +335,12 @@ private fun Loading(name: String) {
 /** Board LiEmpty: no rail, no grid; the focus stays on the tab. */
 @Composable
 private fun Empty(name: String) {
-    Column(
+    Message(
+        Icons.EmptyLibrary,
+        stringResource(Res.string.library_empty_title, name),
+        stringResource(Res.string.library_empty_text),
         Modifier.fillMaxSize().padding(top = 134.bp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Icon(Icons.EmptyLibrary, 96.bp, Colors.TextSecondary)
-        BasicText(stringResource(Res.string.library_empty_title, name), Modifier.padding(top = 28.bp), style = Type.ErrorTitle)
-        BasicText(
-            stringResource(Res.string.library_empty_text),
-            Modifier.padding(top = 14.bp),
-            style = Type.Body.copy(color = Colors.TextSecondary, textAlign = TextAlign.Center),
-        )
-    }
+    )
 }
 
 private fun tabKey(libraryId: String) = "tab:$libraryId"

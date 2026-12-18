@@ -1,6 +1,5 @@
 package dev.naison.crossfin.ui.settings
 
-import android.os.Looper
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -9,10 +8,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import dev.naison.crossfin.ui.TEST_TIMEOUT
 import dev.naison.crossfin.ui.TV_1080P
+import dev.naison.crossfin.ui.idle
 import dev.naison.crossfin.ui.design.Board
 import dev.naison.crossfin.ui.design.registerActivity
-import dev.naison.crossfin.ui.home.TIMEOUT
 import dev.naison.crossfin.ui.rememberFocusMemory
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -21,10 +21,8 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.time.Duration
 
 /** Settings › Account with real key events (board NavWin: Back closes a window). */
 @RunWith(RobolectricTestRunner::class)
@@ -51,10 +49,10 @@ class SettingsFocusTest {
         InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
     }
 
-    @Test(timeout = TIMEOUT)
+    @Test(timeout = TEST_TIMEOUT)
     fun backClosesTheSignOutWindowAndTheFocusComesBackToSignOut() {
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
-            scenario.onActivity { it.setContent { Board { SettingsScreen(actions.state, actions, {}, rememberFocusMemory("sign-out")) } } }
+            scenario.onActivity { it.setContent { Board { SettingsScreen(actions.state, actions, rememberFocusMemory("sign-out")) } } }
             idle()
             fun press(code: Int) {
                 scenario.onActivity { it.window.decorView.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code)) }
@@ -71,5 +69,3 @@ class SettingsFocusTest {
         }
     }
 }
-
-private fun idle() = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))

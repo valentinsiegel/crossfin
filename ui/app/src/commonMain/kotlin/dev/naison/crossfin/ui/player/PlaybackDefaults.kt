@@ -5,8 +5,8 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * The playback settings, at the value drawn on their Settings board: Settings are not built yet, and
- * "the value drawn on the Settings boards is the default" (HandSettings).
+ * The playback settings, at the value drawn on their Settings board: "the value drawn on the Settings
+ * boards is the default" (HandSettings).
  */
 internal object PlaybackDefaults {
     /** "Jump length" (SetJump): 10 seconds. */

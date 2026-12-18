@@ -6,7 +6,7 @@ import kotlin.time.Instant
 private val Item.episodeOrder get() = (seasonNumber ?: 0) * 100_000 + (episodeNumber ?: 0)
 
 /**
- * The owner's "Continue watching" rule: films and episodes in progress plus the next episode of each show, one
+ * The "Continue watching" rule: films and episodes in progress plus the next episode of each show, one
  * entry per show (its most recent activity wins), most recently played first.
  *
  * [resume]: items in progress, each with its own last played date. [nextUp]: the server's next episodes, normal
