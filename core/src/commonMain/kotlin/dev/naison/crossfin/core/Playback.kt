@@ -20,6 +20,29 @@ data class PlayerCapabilities(
     val externalSubtitleFormats: Set<String>,
     /** Formats the player reads inside the video file during direct play, such as "pgssub". */
     val embeddedSubtitleFormats: Set<String>,
+    /**
+     * What the decoders report per video codec, keyed like [videoCodecs] ("h264", "hevc", "av1"). A codec left
+     * out is limited by [maxWidth] and [maxHeight] only, as before.
+     */
+    val videoDecoders: Map<String, VideoDecoder> = emptyMap(),
+    /**
+     * Dolby Vision profile 7 (dual layer, range types DOVI_WITH_EL and DOVI_WITH_ELHDR10_PLUS): only read when
+     * [hdrFormats] has [HdrFormat.DolbyVision]. Profiles 5 and 8 need [HdrFormat.DolbyVision] only.
+     */
+    val dolbyVisionProfile7: Boolean = true,
+)
+
+/**
+ * One video codec's decoders, in the server's units. Profile names are the server's (any case): "high", "main",
+ * "baseline", "constrained baseline", "high 10" for H.264; "main", "main 10" for HEVC; "main" for AV1.
+ */
+data class VideoDecoder(
+    /** Profiles it plays; others are transcoded. Empty: no profile limit. */
+    val profiles: Set<String>,
+    /** Highest level per profile: H.264 level × 10 (41 is 4.1), HEVC level × 30 (153 is 5.1). */
+    val maxLevels: Map<String, Int>,
+    val maxWidth: Int,
+    val maxHeight: Int,
 )
 
 data class AudioTrack(
@@ -66,11 +89,14 @@ data class SubtitleTrack(
     /** Format served at [url], such as "srt" or "vtt". */
     val urlFormat: String?,
     val serverLabel: String?,
+    /** Subtitles for the deaf and hard of hearing (SDH), as the server marks them. */
+    val isHearingImpaired: Boolean = false,
 )
 
 /**
- * What to play. Direct play ([isTranscoded] false): [url] is the file itself and the player seeks to the start
- * position. Transcoded: the server starts the stream at that position. To change the audio track, or to show a
+ * What to play. Direct play ([isTranscoded] false): [url] is the file itself. Transcoded: [url] is an HLS playlist
+ * of the whole item from 0 (server 12.4 adds StartTimeTicks only to non-HLS URLs, StreamInfo.ToUrl). In both cases
+ * the player seeks to the start position itself. To change the audio track, or to show a
  * [SubtitleDelivery.BurnedIn] subtitle, on a transcoded plan: send [PlaybackRepository.reportStop] for this plan,
  * then call [PlaybackRepository.prepare] again.
  */
@@ -89,7 +115,16 @@ data class PlaybackPlan(
     val subtitleIndex: Int?,
     /** The file on the server, whatever the server sends to the player. */
     val source: SourceFacts,
+    /** The tracks the server itself would start this item with for this user; null when it could not be read. */
+    val serverChoice: TrackChoice? = null,
 )
+
+/**
+ * The server's pick (MediaSourceManager.SetDefaultAudioAndSubtitleStreamIndices, 12.4): the track last chosen for
+ * this item when the user's "remember audio/subtitle selections" is on, else by the user's audio language, "play
+ * default audio track", subtitle language and subtitle mode set on the server. Null [subtitleIndex] is no subtitles.
+ */
+data class TrackChoice(val audioIndex: Int?, val subtitleIndex: Int?)
 
 /** The file on the server, for the statistics panel ("Original media") and the Quality menu. */
 data class SourceFacts(
@@ -198,8 +233,8 @@ interface PlaybackRepository {
     suspend fun neighbours(item: Item): Outcome<Neighbours>
 
     /**
-     * [subtitleIndex] null means no subtitles. Null [audioIndex] lets the server choose. On direct play the
-     * player seeks to [start] itself; see [PlaybackPlan]. A lower [PlayerCapabilities.maxBitrate] than
+     * [subtitleIndex] null means no subtitles. Null [audioIndex] lets the server choose. The player seeks to
+     * [start] itself, on direct play and on transcodes; see [PlaybackPlan]. A lower [PlayerCapabilities.maxBitrate] than
      * [SourceFacts.bitrate] gives a transcode whose video bitrate is that limit minus the audio bitrate.
      */
     suspend fun prepare(

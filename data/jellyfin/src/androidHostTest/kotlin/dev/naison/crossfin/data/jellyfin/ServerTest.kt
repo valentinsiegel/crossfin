@@ -282,6 +282,7 @@ class ServerTest {
         val source = full.source
         println("source: container ${source.container}, size ${source.size != null}, bitrate ${source.bitrate}, video ${source.video?.codec} ${source.video?.profile} level ${source.video?.level} ${source.video?.bitrate} ${source.video?.frameRate} fps, ${source.video?.bitDepth} bit ${source.video?.pixelFormat} hdr ${source.video?.hdr} ${source.video?.colorSpace}/${source.video?.colorPrimaries}/${source.video?.colorTransfer}")
         println("audio: ${full.audioTracks.map { "${it.codec} ${it.channels} ch ${it.bitrate} ${it.sampleRate} Hz" }}")
+        checkServerChoice(data, films.map { it.id.toString() })
         val sourceBitrate = checkNotNull(source.bitrate)
         val limit = 1_500_000
         assumeTrue("source bitrate under the limit", sourceBitrate > limit)
@@ -291,6 +292,20 @@ class ServerTest {
         println("limited to $limit: transcoded ${limited.isTranscoded}, video bitrate $videoBitrate, audio bitrate ${query["audiobitrate"]}")
         assertTrue(limited.isTranscoded)
         assertTrue(videoBitrate != null && videoBitrate <= limit)
+    }
+
+    /** On a film with several audio or subtitle tracks, the plan carries the server's own pick for this user. */
+    private suspend fun checkServerChoice(data: JellyfinData, filmIds: List<String>) {
+        for (id in filmIds.take(40)) {
+            val plan = data.playback.prepare(id, Duration.ZERO, null, null, shieldLikeCapabilities).ok("prepare")
+            if (plan.audioTracks.size < 2 && plan.subtitleTracks.size < 2) continue
+            val choice = checkNotNull(plan.serverChoice) { "no server choice" }
+            // With no audio asked, PlaybackInfo plays the server's default audio track.
+            assertEquals(choice.audioIndex, plan.audioIndex)
+            println("server choice: ${plan.audioTracks.size} audio, ${plan.subtitleTracks.size} subtitles (hearing impaired ${plan.subtitleTracks.count { it.isHearingImpaired }}, forced ${plan.subtitleTracks.count { it.isForced }}, default ${plan.subtitleTracks.count { it.isDefault }}), audio picked ${choice.audioIndex != null}, subtitles picked ${choice.subtitleIndex != null}")
+            return
+        }
+        println("no film with several tracks in the first 40")
     }
 
     private suspend fun checkNeighbours(data: JellyfinData) {

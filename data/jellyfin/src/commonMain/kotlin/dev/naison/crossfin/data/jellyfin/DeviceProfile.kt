@@ -16,14 +16,15 @@ import org.jellyfin.sdk.model.deviceprofile.buildDeviceProfile
 private val hlsVideoCodecs = listOf("hevc", "h264")
 private val hlsAudioCodecs = listOf("aac", "ac3", "eac3", "mp3")
 
-private fun VideoRangeType.isPlayable(hdr: Set<HdrFormat>): Boolean {
+private fun VideoRangeType.isPlayable(hdr: Set<HdrFormat>, dolbyVisionProfile7: Boolean): Boolean {
     val dolbyVision = HdrFormat.DolbyVision in hdr
     return when (this) {
         VideoRangeType.UNKNOWN, VideoRangeType.SDR, VideoRangeType.DOVI_WITH_SDR -> true
         VideoRangeType.HDR10 -> HdrFormat.Hdr10 in hdr
         VideoRangeType.HDR10_PLUS -> HdrFormat.Hdr10Plus in hdr
         VideoRangeType.HLG -> HdrFormat.Hlg in hdr
-        VideoRangeType.DOVI, VideoRangeType.DOVI_WITH_EL, VideoRangeType.DOVI_WITH_ELHDR10_PLUS -> dolbyVision
+        VideoRangeType.DOVI -> dolbyVision
+        VideoRangeType.DOVI_WITH_EL, VideoRangeType.DOVI_WITH_ELHDR10_PLUS -> dolbyVision && dolbyVisionProfile7
         VideoRangeType.DOVI_WITH_HDR10 -> dolbyVision || HdrFormat.Hdr10 in hdr
         VideoRangeType.DOVI_WITH_HLG -> dolbyVision || HdrFormat.Hlg in hdr
         VideoRangeType.DOVI_WITH_HDR10_PLUS -> dolbyVision || HdrFormat.Hdr10Plus in hdr
@@ -65,9 +66,33 @@ internal fun PlayerCapabilities.toDeviceProfile(): DeviceProfile = buildDevicePr
         conditions { ProfileConditionValue.AUDIO_CHANNELS lowerThanOrEquals maxAudioChannels }
     }
 
+    // Per codec, as jellyfin-androidtv's deviceProfile.kt: allowed profiles, the highest level of each profile
+    // (applied only to streams of that profile), and the largest picture.
+    for ((codec, decoder) in videoDecoders) {
+        if (decoder.profiles.isNotEmpty()) codecProfile {
+            type = CodecType.VIDEO
+            this.codec = codec
+            conditions { ProfileConditionValue.VIDEO_PROFILE inCollection decoder.profiles.toList() }
+        }
+        for ((profile, level) in decoder.maxLevels) codecProfile {
+            type = CodecType.VIDEO
+            this.codec = codec
+            conditions { ProfileConditionValue.VIDEO_LEVEL lowerThanOrEquals level }
+            applyConditions { ProfileConditionValue.VIDEO_PROFILE equals profile }
+        }
+        codecProfile {
+            type = CodecType.VIDEO
+            this.codec = codec
+            conditions {
+                ProfileConditionValue.WIDTH lowerThanOrEquals decoder.maxWidth
+                ProfileConditionValue.HEIGHT lowerThanOrEquals decoder.maxHeight
+            }
+        }
+    }
+
     // Same construction as jellyfin-androidtv: the profile only applies to the unsupported range types, and the
     // server reads the notEquals value to build a transcode that maps them to a supported range.
-    val unsupported = VideoRangeType.entries.filterNot { it.isPlayable(hdrFormats) }
+    val unsupported = VideoRangeType.entries.filterNot { it.isPlayable(hdrFormats, dolbyVisionProfile7) }
     if (unsupported.isNotEmpty()) {
         for (hdrCodec in listOf("hevc", "av1")) codecProfile {
             type = CodecType.VIDEO

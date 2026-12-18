@@ -8,6 +8,8 @@ import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.MediaSegment
 import dev.naison.crossfin.core.SegmentKind
 import dev.naison.crossfin.core.TrickplayPicture
+import dev.naison.crossfin.core.TrackChoice
+import dev.naison.crossfin.core.VideoDecoder
 import dev.naison.crossfin.core.picture
 import org.jellyfin.sdk.model.DateTime
 import org.jellyfin.sdk.model.api.ChapterInfo
@@ -138,6 +140,7 @@ class MappingTest {
         assertEquals(SubtitleDelivery.External, external.delivery)
         assertEquals("http://server.invalid:8096/Videos/abc/def/Subtitles/3/0/Stream.srt?ApiKey=x", external.url)
         assertEquals("srt", external.urlFormat)
+        assertEquals(false, external.isHearingImpaired)
 
         val burned = subtitle(SubtitleDeliveryMethod.ENCODE, null).toSubtitleTrack(api)
         assertEquals(SubtitleDelivery.BurnedIn, burned.delivery)
@@ -169,6 +172,76 @@ class MappingTest {
         val range = profile.codecProfiles.orEmpty().first { it.codec == "hevc" }.applyConditions.single().value.orEmpty()
         assertEquals(false, "HDR10" in range.split('|'))
         assertEquals(true, "DOVI" in range.split('|'))
+    }
+
+    private val capabilities = PlayerCapabilities(
+        containers = setOf("mkv"),
+        videoCodecs = setOf("h264", "hevc"),
+        audioCodecs = setOf("aac"),
+        hdrFormats = setOf(HdrFormat.Hdr10, HdrFormat.DolbyVision),
+        maxWidth = 3840,
+        maxHeight = 2160,
+        maxAudioChannels = 6,
+        maxBitrate = 120_000_000,
+        externalSubtitleFormats = setOf("srt"),
+        embeddedSubtitleFormats = emptySet(),
+    )
+
+    @Test
+    fun decodersLimitProfilesLevelsAndSizePerCodec() {
+        val profile = capabilities.copy(
+            videoDecoders = mapOf(
+                "hevc" to VideoDecoder(setOf("main", "main 10"), mapOf("main" to 153, "main 10" to 150), 3840, 2160),
+            ),
+        ).toDeviceProfile()
+        val hevc = profile.codecProfiles.orEmpty().filter { it.codec == "hevc" }
+        val conditions = hevc.map { codec ->
+            codec.conditions.map { "${it.property} ${it.condition} ${it.value}" } to
+                codec.applyConditions.map { "${it.property} ${it.condition} ${it.value}" }
+        }
+        assertTrue(listOf("VideoProfile EqualsAny main|main 10") to emptyList<String>() in conditions, "$conditions")
+        assertTrue(listOf("VideoLevel LessThanEqual 153") to listOf("VideoProfile Equals main") in conditions, "$conditions")
+        assertTrue(listOf("VideoLevel LessThanEqual 150") to listOf("VideoProfile Equals main 10") in conditions, "$conditions")
+        assertTrue(listOf("Width LessThanEqual 3840", "Height LessThanEqual 2160") to emptyList<String>() in conditions, "$conditions")
+        // No decoder given: no per-codec profile, as before.
+        assertEquals(emptyList(), capabilities.toDeviceProfile().codecProfiles.orEmpty().filter { it.codec == "h264" })
+    }
+
+    @Test
+    fun dolbyVisionProfile7() {
+        fun unsupported(capabilities: PlayerCapabilities) = capabilities.toDeviceProfile().codecProfiles.orEmpty()
+            .first { it.codec == "hevc" }.applyConditions.single().value.orEmpty().split('|')
+        assertTrue("DOVIWithEL" !in unsupported(capabilities.copy(hdrFormats = setOf(HdrFormat.DolbyVision, HdrFormat.Hdr10Plus))))
+        val without7 = unsupported(capabilities.copy(hdrFormats = setOf(HdrFormat.DolbyVision, HdrFormat.Hdr10Plus), dolbyVisionProfile7 = false))
+        assertTrue("DOVIWithEL" in without7 && "DOVIWithELHDR10Plus" in without7, "$without7")
+        assertTrue("DOVI" !in without7)
+    }
+
+    @Test
+    fun serverTrackChoice() {
+        val source = MediaSourceInfo(
+            protocol = MediaProtocol.FILE,
+            type = MediaSourceType.DEFAULT,
+            isRemote = false,
+            readAtNativeFramerate = false,
+            ignoreDts = false,
+            ignoreIndex = false,
+            genPtsInput = false,
+            supportsTranscoding = true,
+            supportsDirectStream = true,
+            supportsDirectPlay = true,
+            isInfiniteStream = false,
+            requiresOpening = false,
+            requiresClosing = false,
+            requiresLooping = false,
+            supportsProbing = true,
+            transcodingSubProtocol = MediaStreamProtocol.HTTP,
+            hasSegments = false,
+            defaultAudioStreamIndex = 1,
+            defaultSubtitleStreamIndex = -1,
+        )
+        assertEquals(TrackChoice(1, null), source.toTrackChoice())
+        assertEquals(TrackChoice(1, 3), source.copy(defaultSubtitleStreamIndex = 3).toTrackChoice())
     }
 
     @Test

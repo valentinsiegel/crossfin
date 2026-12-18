@@ -13,6 +13,7 @@ import dev.naison.crossfin.core.PlaybackRepository
 import dev.naison.crossfin.core.PlayerCapabilities
 import dev.naison.crossfin.core.SubtitleDelivery
 import dev.naison.crossfin.core.SubtitleTrack
+import dev.naison.crossfin.core.TrackChoice
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import org.jellyfin.sdk.api.client.ApiClient
@@ -23,6 +24,8 @@ import org.jellyfin.sdk.api.client.extensions.mediaSegmentApi
 import org.jellyfin.sdk.api.client.extensions.sessionApi
 import org.jellyfin.sdk.api.client.extensions.showApi
 import org.jellyfin.sdk.api.client.extensions.videoApi
+import org.jellyfin.sdk.model.api.ItemFields
+import org.jellyfin.sdk.model.api.MediaSourceInfo
 import org.jellyfin.sdk.model.api.MediaStream
 import org.jellyfin.sdk.model.api.MediaStreamType
 import org.jellyfin.sdk.model.api.PlayMethod
@@ -98,60 +101,76 @@ internal class JellyfinPlayback(private val connection: Connection) : PlaybackRe
         capabilities: PlayerCapabilities,
     ): Outcome<PlaybackPlan> {
         val result = connection.withUser {
-            val info = api.mediaInfoApi.getPostedPlaybackInfo(
-                itemId = itemId.toUUID(),
-                data = PlaybackInfoDto(
-                    userId = userId,
-                    maxStreamingBitrate = capabilities.maxBitrate,
-                    startTimeTicks = start.toTicks(),
-                    audioStreamIndex = audioIndex,
-                    subtitleStreamIndex = subtitleIndex ?: NO_SUBTITLES,
-                    maxAudioChannels = capabilities.maxAudioChannels,
-                    deviceProfile = capabilities.toDeviceProfile(),
-                    enableDirectPlay = true,
-                    enableDirectStream = true,
-                    enableTranscoding = true,
-                    alwaysBurnInSubtitleWhenTranscoding = false,
-                ),
-            ).content
-            when (info.errorCode) {
-                null -> Unit
-                PlaybackErrorCode.NOT_ALLOWED -> return@withUser Outcome.Failure(DataError.Forbidden)
-                else -> return@withUser Outcome.Failure(DataError.Unexpected)
-            }
-            val source = info.mediaSources.firstOrNull()
-                ?: return@withUser Outcome.Failure(DataError.Unexpected)
-            val transcodingUrl = source.transcodingUrl
-            val url = when {
-                source.supportsDirectPlay -> api.videoApi.getVideoStreamUrl(
+            coroutineScope {
+                // The server's own pick for this user is on the item's media sources; PlaybackInfo replaces it with
+                // the indexes asked (MediaInfoHelper.SetDeviceSpecificSubtitleInfo, 12.4).
+                val sources = async {
+                    secondary(null) {
+                        api.libraryApi.getItems(
+                            userId = userId,
+                            ids = listOf(itemId.toUUID()),
+                            fields = listOf(ItemFields.MEDIA_SOURCES),
+                            enableImages = false,
+                            enableUserData = false,
+                        ).content.items.firstOrNull()?.mediaSources
+                    }
+                }
+                val info = api.mediaInfoApi.getPostedPlaybackInfo(
                     itemId = itemId.toUUID(),
-                    container = source.container,
-                    static = true,
-                    mediaSourceId = source.id,
-                    playSessionId = info.playSessionId,
-                    tag = source.eTag,
-                ) + "&${ApiClient.QUERY_ACCESS_TOKEN}=${account.token}"
-                // Remux or transcode; the server puts the token in this URL.
-                transcodingUrl != null -> api.createUrl(transcodingUrl, ignorePathParameters = true)
-                else -> return@withUser Outcome.Failure(DataError.Unexpected)
+                    data = PlaybackInfoDto(
+                        userId = userId,
+                        maxStreamingBitrate = capabilities.maxBitrate,
+                        startTimeTicks = start.toTicks(),
+                        audioStreamIndex = audioIndex,
+                        subtitleStreamIndex = subtitleIndex ?: NO_SUBTITLES,
+                        maxAudioChannels = capabilities.maxAudioChannels,
+                        deviceProfile = capabilities.toDeviceProfile(),
+                        enableDirectPlay = true,
+                        enableDirectStream = true,
+                        enableTranscoding = true,
+                        alwaysBurnInSubtitleWhenTranscoding = false,
+                    ),
+                ).content
+                when (info.errorCode) {
+                    null -> Unit
+                    PlaybackErrorCode.NOT_ALLOWED -> return@coroutineScope Outcome.Failure(DataError.Forbidden)
+                    else -> return@coroutineScope Outcome.Failure(DataError.Unexpected)
+                }
+                val source = info.mediaSources.firstOrNull()
+                    ?: return@coroutineScope Outcome.Failure(DataError.Unexpected)
+                val transcodingUrl = source.transcodingUrl
+                val url = when {
+                    source.supportsDirectPlay -> api.videoApi.getVideoStreamUrl(
+                        itemId = itemId.toUUID(),
+                        container = source.container,
+                        static = true,
+                        mediaSourceId = source.id,
+                        playSessionId = info.playSessionId,
+                        tag = source.eTag,
+                    ) + "&${ApiClient.QUERY_ACCESS_TOKEN}=${account.token}"
+                    // Remux or transcode; the server puts the token in this URL.
+                    transcodingUrl != null -> api.createUrl(transcodingUrl, ignorePathParameters = true)
+                    else -> return@coroutineScope Outcome.Failure(DataError.Unexpected)
+                }
+                val streams = source.mediaStreams.orEmpty()
+                Outcome.Success(
+                    PlaybackPlan(
+                        itemId = itemId,
+                        mediaSourceId = source.id ?: unusable("no media source id"),
+                        playSessionId = info.playSessionId ?: unusable("no play session id"),
+                        url = url,
+                        isTranscoded = !source.supportsDirectPlay,
+                        container = if (source.supportsDirectPlay) source.container else source.transcodingContainer,
+                        duration = source.runTimeTicks?.ticksToDuration(),
+                        audioTracks = streams.filter { it.type == MediaStreamType.AUDIO }.map { it.toAudioTrack() },
+                        subtitleTracks = streams.filter { it.type == MediaStreamType.SUBTITLE }.map { it.toSubtitleTrack(api) },
+                        audioIndex = audioIndex ?: source.defaultAudioStreamIndex,
+                        subtitleIndex = subtitleIndex,
+                        source = source.toSourceFacts(),
+                        serverChoice = sources.await()?.firstOrNull { it.id == source.id }?.toTrackChoice(),
+                    ),
+                )
             }
-            val streams = source.mediaStreams.orEmpty()
-            Outcome.Success(
-                PlaybackPlan(
-                    itemId = itemId,
-                    mediaSourceId = source.id ?: unusable("no media source id"),
-                    playSessionId = info.playSessionId ?: unusable("no play session id"),
-                    url = url,
-                    isTranscoded = !source.supportsDirectPlay,
-                    container = if (source.supportsDirectPlay) source.container else source.transcodingContainer,
-                    duration = source.runTimeTicks?.ticksToDuration(),
-                    audioTracks = streams.filter { it.type == MediaStreamType.AUDIO }.map { it.toAudioTrack() },
-                    subtitleTracks = streams.filter { it.type == MediaStreamType.SUBTITLE }.map { it.toSubtitleTrack(api) },
-                    audioIndex = audioIndex ?: source.defaultAudioStreamIndex,
-                    subtitleIndex = subtitleIndex,
-                    source = source.toSourceFacts(),
-                ),
-            )
         }
         return when (result) {
             is Outcome.Success -> result.value
@@ -229,6 +248,10 @@ internal fun MediaStream.toAudioTrack() = AudioTrack(
     sampleRate = sampleRate,
 )
 
+/** Jellyfin's -1 is "no subtitles". */
+internal fun MediaSourceInfo.toTrackChoice() =
+    TrackChoice(defaultAudioStreamIndex, defaultSubtitleStreamIndex?.takeIf { it != NO_SUBTITLES })
+
 internal fun MediaStream.toSubtitleTrack(api: ApiClient): SubtitleTrack {
     val delivery = when (deliveryMethod) {
         SubtitleDeliveryMethod.EXTERNAL -> SubtitleDelivery.External
@@ -249,5 +272,6 @@ internal fun MediaStream.toSubtitleTrack(api: ApiClient): SubtitleTrack {
         // DeliveryUrl ends with "Stream.<format>".
         urlFormat = path?.substringBefore('?')?.substringAfterLast('.', "")?.ifEmpty { null },
         serverLabel = displayTitle,
+        isHearingImpaired = isHearingImpaired,
     )
 }
