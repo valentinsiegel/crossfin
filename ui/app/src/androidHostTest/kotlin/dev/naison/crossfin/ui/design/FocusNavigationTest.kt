@@ -89,7 +89,7 @@ class FocusNavigationTest {
         assertEquals(listOf(TABS.last()), clicks)
         // Scrolled: the focused last tab (white fill) sits at the strip's right edge, where the
         // unscrolled strip shows an unfocused tab.
-        assertEquals(Color.WHITE, pixel(1540, 83))
+        assertEquals(Color.WHITE, pixel(1520, 83))
     }
 
     @Test

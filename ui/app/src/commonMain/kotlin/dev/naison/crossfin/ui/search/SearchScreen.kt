@@ -71,7 +71,9 @@ import dev.naison.crossfin.ui.rememberFocusMemory
 import dev.naison.crossfin.ui.resources.Res
 import dev.naison.crossfin.ui.resources.search
 import dev.naison.crossfin.ui.resources.search_delete
+import dev.naison.crossfin.ui.resources.error_server_returned
 import dev.naison.crossfin.ui.resources.search_episodes
+import dev.naison.crossfin.ui.resources.search_error_title
 import dev.naison.crossfin.ui.resources.search_films
 import dev.naison.crossfin.ui.resources.search_hint
 import dev.naison.crossfin.ui.resources.search_none_text
@@ -84,7 +86,7 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * Search (boards SearchEmptyHint, SearchKeys, SearchDown, SearchNoneMsg, ShImg1, SeResult, SeLoad):
+ * Search (boards SearchEmptyHint, SearchKeys, SearchDown, SearchNoneMsg, ShImg1, SeResult, SeLoad, SeErr):
  * the app's own key grid at the left, the results at the right. Opens with the focus on A; coming
  * back with Back, on what was opened (board NavBack).
  */
@@ -102,6 +104,7 @@ fun SearchScreen(state: SearchUiState, actions: SearchActions, focus: FocusMemor
             when {
                 state.query.isBlank() -> Hint()
                 rows == null -> Loading()
+                state.failed -> Failed()
                 rows.isEmpty() -> NoResults(state.query.trim())
                 else -> Results(rows, actions, focus)
             }
@@ -212,6 +215,18 @@ private fun NoResults(query: String) {
         Icons.NoResults,
         stringResource(Res.string.search_none_title, query),
         stringResource(Res.string.search_none_text),
+        Modifier.offset(676.bp, 134.bp).size(1148.bp, 592.bp),
+        boxed = true,
+    )
+}
+
+/** Board SeErr. */
+@Composable
+private fun Failed() {
+    Message(
+        Icons.Failure,
+        stringResource(Res.string.search_error_title),
+        stringResource(Res.string.error_server_returned),
         Modifier.offset(676.bp, 134.bp).size(1148.bp, 592.bp),
         boxed = true,
     )

@@ -53,6 +53,9 @@ object Icons {
     val ChevronRight = stroke(2f, "M9 5l7 7-7 7")
 
     val ToastFailure = stroke(1.8f, circle(12f, 12f, 10f), "M12 8v4", "M12 16h.01")
+
+    /** A request failed, in place of results (board SeErr). */
+    val Failure = stroke(1.6f, circle(12f, 12f, 10f), "M12 8v4", "M12 16h.01")
     val ToastConfirmation = stroke(1.8f, circle(12f, 12f, 10f), "M7.5 12.5l3 3 6-6.5")
 
     /** Icon of a form error line. */

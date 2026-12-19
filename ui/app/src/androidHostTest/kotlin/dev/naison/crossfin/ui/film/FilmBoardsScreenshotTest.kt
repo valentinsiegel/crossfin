@@ -63,6 +63,10 @@ open class FilmBoardsScreenshotTest {
     @Test
     fun fiLoad() = capture { Film(FilmUiState(), "first") }
 
+    /** Opened from a card that knows all but the badges, the director and the cast. */
+    @Test
+    fun fiLoadKnown() = capture { Film(FilmUiState(ODYSSEY.copy(badges = emptyList(), directors = emptyList(), cast = emptyList(), complete = false)), "first") }
+
     /** Board Film with its logo: cropped, centred top to bottom in its box of 326 px from 110 px, at the left (HandNew7). */
     @Test
     fun filmWithLogo() = captureWithPictures({ Film(FilmUiState(ODYSSEY.copy(logo = LOGO)), "first") }) { scenario ->

@@ -1,5 +1,6 @@
 package dev.naison.crossfin.ui
 
+import dev.naison.crossfin.core.Item
 import dev.naison.crossfin.core.Server
 import dev.naison.crossfin.core.Library as LibraryTab
 import dev.naison.crossfin.ui.player.PlayerOpening
@@ -40,15 +41,16 @@ sealed interface Screen {
 
     /**
      * Show detail, on the episode [episodeId] of season [seasonId] when given (after playback, board
-     * HandPlayer), else on the show's start episode (board NavBack).
+     * HandPlayer; an episode card, HandNew14), else on the show's start episode (board NavBack).
+     * [known]: the show as the card that opens it knows it, shown while it loads (HandNew13).
      */
-    data class Show(val showId: String, val episodeId: String? = null, val seasonId: String? = null) : Screen
+    data class Show(val showId: String, val episodeId: String? = null, val seasonId: String? = null, val known: Item? = null) : Screen
 
-    /** Film detail. */
-    data class Film(val filmId: String) : Screen
+    /** Film detail. [known] and [overview]: what the card or slide that opens it knows, shown while it loads (HandNew13). */
+    data class Film(val filmId: String, val known: Item? = null, val overview: String? = null) : Screen
 
-    /** Cast detail. */
-    data class Person(val personId: String) : Screen
+    /** Cast detail. [name] and [image] (picture URL): what the card that opens it knows, shown while it loads (HandNew13). */
+    data class Person(val personId: String, val name: String? = null, val image: String? = null) : Screen
 
     /** Plays a film or an episode from [start]. [opening]: what the opener knows, shown while it loads. */
     data class Player(val itemId: String, val start: Duration, val opening: PlayerOpening) : Screen

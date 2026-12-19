@@ -26,11 +26,13 @@ data class ResultRow(val kind: SearchKind, val count: Int, val cards: List<ItemC
 
 /**
  * [query]: the text typed; blank, the hint shows (board SearchEmptyHint). [rows]: null while
- * searching (board SeLoad), empty when nothing was found (board SearchNoneMsg). [unreachable]: board ShErr1.
+ * searching (board SeLoad), empty when nothing was found (board SearchNoneMsg). [failed]: every
+ * kind failed, not for the network (board SeErr). [unreachable]: board ShErr1.
  */
 data class SearchUiState(
     val query: String = "",
     val rows: List<ResultRow>? = emptyList(),
+    val failed: Boolean = false,
     val unreachable: Boolean = false,
 )
 
@@ -47,7 +49,8 @@ interface SearchActions {
  * Search. Each change of the text starts a new search and cancels the one running: one call per
  * kind, in parallel. Spaces at the ends are not searched, as in the official Android TV app. A kind
  * that fails is left out; when nothing can be shown because the server cannot be reached, the
- * full-screen error.
+ * full-screen error; when every kind failed for another reason, a message, and the next key typed
+ * searches again (HandNew14).
  */
 class SearchViewModel(
     private val search: SearchRepository,
@@ -76,17 +79,18 @@ class SearchViewModel(
 
     private fun setQuery(query: String) {
         val searched = _state.value.query.trim()
+        val failed = _state.value.failed
         _state.update { it.copy(query = query) }
-        if (query.trim() != searched) start(query.trim())
+        if (failed || query.trim() != searched) start(query.trim())
     }
 
     private fun start(text: String) {
         searching?.cancel()
         if (text.isEmpty()) {
-            _state.update { it.copy(rows = emptyList(), unreachable = false) }
+            _state.update { it.copy(rows = emptyList(), failed = false, unreachable = false) }
             return
         }
-        _state.update { it.copy(rows = null, unreachable = false) }
+        _state.update { it.copy(rows = null, failed = false, unreachable = false) }
         searching = viewModelScope.launch {
             val answers = SearchKind.entries.map { kind -> async { kind to search.search(text, kind, RESULTS_PER_KIND) } }.awaitAll()
             val failures = answers.mapNotNull { (it.second as? Outcome.Failure)?.error }
@@ -98,6 +102,7 @@ class SearchViewModel(
                 DataError.Unauthorized in failures && signInAgainIfEnded(DataError.Unauthorized, accounts, replace) -> Unit
                 // Only a server that cannot be reached gets the full-screen error; other failures show no result.
                 rows.isEmpty() && DataError.Unreachable in failures -> _state.update { it.copy(unreachable = true) }
+                failures.size == answers.size -> _state.update { it.copy(rows = emptyList(), failed = true) }
                 else -> _state.update { it.copy(rows = rows) }
             }
         }

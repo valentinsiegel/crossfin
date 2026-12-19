@@ -226,20 +226,20 @@ private fun Screens(
                         }
                         is Screen.Show -> {
                             val vm = viewModel {
-                                with(repositories) { ShowViewModel(details, accounts, images, key.showId, key.episodeId, key.seasonId, push, replace, back) }
+                                with(repositories) { ShowViewModel(details, accounts, images, key.showId, key.episodeId, key.seasonId, key.known, push, replace, back) }
                             }
                             val state by vm.state.collectAsState()
                             LifecycleEventEffect(Lifecycle.Event.ON_START) { vm.onShown() }
                             ShowScreen(state, vm)
                         }
                         is Screen.Film -> {
-                            val vm = viewModel { with(repositories) { FilmViewModel(details, accounts, images, key.filmId, push, replace, back) } }
+                            val vm = viewModel { with(repositories) { FilmViewModel(details, accounts, images, key.filmId, key.known, key.overview, push, replace, back) } }
                             val state by vm.state.collectAsState()
                             LifecycleEventEffect(Lifecycle.Event.ON_START) { vm.onShown() }
                             FilmScreen(state, vm)
                         }
                         is Screen.Person -> {
-                            val vm = viewModel { with(repositories) { PersonViewModel(details, accounts, images, key.personId, push, replace, back) } }
+                            val vm = viewModel { with(repositories) { PersonViewModel(details, accounts, images, key.personId, key.name, key.image, push, replace, back) } }
                             val state by vm.state.collectAsState()
                             PersonScreen(state, vm)
                         }

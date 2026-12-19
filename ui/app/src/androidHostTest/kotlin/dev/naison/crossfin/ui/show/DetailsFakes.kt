@@ -29,6 +29,7 @@ class FakeDetailsRepository : DetailsRepository {
     var filmAnswer = CompletableDeferred<Outcome<Film>>()
     var personAnswer = CompletableDeferred<Outcome<Person>>()
     var watchedAnswer = CompletableDeferred<Outcome<Unit>>()
+    var seasonsAnswer: suspend (String) -> Outcome<List<Season>> = { Outcome.Failure(DataError.NotFound) }
 
     override suspend fun show(id: String): Outcome<Show> {
         calls += "show $id"
@@ -38,6 +39,11 @@ class FakeDetailsRepository : DetailsRepository {
     override suspend fun episodes(showId: String, seasonId: String): Outcome<List<Episode>> {
         calls += "episodes $seasonId"
         return episodesAnswer(seasonId)
+    }
+
+    override suspend fun seasons(showId: String): Outcome<List<Season>> {
+        calls += "seasons $showId"
+        return seasonsAnswer(showId)
     }
 
     override suspend fun film(id: String): Outcome<Film> {

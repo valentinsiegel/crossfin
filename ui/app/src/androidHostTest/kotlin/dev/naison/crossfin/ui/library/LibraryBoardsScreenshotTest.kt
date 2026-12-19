@@ -71,8 +71,7 @@ open class LibraryBoardsScreenshotTest {
     fun liLetter() = capture(FILMS_STATE) {
         press(KeyEvent.KEYCODE_DPAD_DOWN)
         press(KeyEvent.KEYCODE_DPAD_LEFT)
-        press(KeyEvent.KEYCODE_DPAD_DOWN)
-        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        press(KeyEvent.KEYCODE_DPAD_DOWN) // A: the focus alone moves the grid (HandNew13)
     }
 
     @Test(timeout = TEST_TIMEOUT)

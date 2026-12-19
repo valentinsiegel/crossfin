@@ -8,7 +8,6 @@ import dev.naison.crossfin.core.ImageType
 import dev.naison.crossfin.core.ImageUrls
 import dev.naison.crossfin.core.Item
 import dev.naison.crossfin.core.ItemKind
-import dev.naison.crossfin.core.WatchState
 import dev.naison.crossfin.core.Library
 import dev.naison.crossfin.core.LetterStart
 import dev.naison.crossfin.core.LibraryKind
@@ -131,7 +130,7 @@ internal class JellyfinHome(private val connection: Connection) : HomeRepository
     }
 
     override suspend fun latest(libraryId: String): Outcome<List<Item>> = connection.withUser {
-        val latest = api.libraryApi.getLatestMedia(userId = userId, parentId = libraryId.toUUID(), enableUserData = true)
+        val latest = api.libraryApi.getLatestMedia(userId = userId, parentId = libraryId.toUUID(), fields = listOf(ItemFields.DATE_CREATED), enableUserData = true)
             .content.map { dto ->
                 // The row shows posters; an episode's own primary image is a still.
                 val item = dto.toItem()
@@ -146,19 +145,24 @@ internal class JellyfinHome(private val connection: Connection) : HomeRepository
             api.libraryApi.getItems(
                 userId = userId,
                 ids = showIds.map { it.toUUID() },
+                fields = listOf(ItemFields.DATE_CREATED),
                 enableUserData = true,
                 enableImages = false,
                 enableTotalRecordCount = false,
-            ).content.items.associate { it.id.toString() to it.userData.toWatchState() }
+            ).content.items.associate { it.id.toString() to it.toItem() }
         }
         withShowWatch(latest, shows)
     }
 }
 
-/** Episode and Season entries drawn as their show take the show's watch state ([shows] by show id). */
-internal fun withShowWatch(latest: List<Item>, shows: Map<String, WatchState>): List<Item> = latest.map { item ->
+/**
+ * Episode and Season entries drawn as their show take the show's watch state and date added ([shows] by show
+ * id); without their show, they keep their own watch state and have no date added.
+ */
+internal fun withShowWatch(latest: List<Item>, shows: Map<String, Item>): List<Item> = latest.map { item ->
+    if (item.kind != ItemKind.Episode && item.kind != ItemKind.Season) return@map item
     val show = shows[item.seriesId]
-    if ((item.kind == ItemKind.Episode || item.kind == ItemKind.Season) && show != null) item.copy(watch = show) else item
+    if (show != null) item.copy(watch = show.watch, dateAdded = show.dateAdded) else item.copy(dateAdded = null)
 }
 
 private val libraryItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES)
@@ -175,6 +179,7 @@ internal class JellyfinLibrary(private val connection: Connection) : LibraryRepo
                 sortOrder = listOf(SortOrder.ASCENDING),
                 startIndex = startIndex,
                 limit = limit,
+                fields = listOf(ItemFields.DATE_CREATED),
                 enableUserData = true,
                 enableTotalRecordCount = true,
             ).content.toPage()

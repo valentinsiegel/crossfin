@@ -12,6 +12,7 @@ import dev.naison.crossfin.core.Item
 import dev.naison.crossfin.core.ItemKind
 import dev.naison.crossfin.core.Library
 import dev.naison.crossfin.core.Outcome
+import dev.naison.crossfin.core.countWithoutSpecials
 import dev.naison.crossfin.ui.ItemCard
 import dev.naison.crossfin.ui.Screen
 import dev.naison.crossfin.ui.WatchChanges
@@ -34,21 +35,32 @@ import dev.naison.crossfin.ui.player.PlayerTitle
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
-/** A carousel slide. [film]: the meta line, drawn only for a film. [start]: where a film stopped. */
+/**
+ * A carousel slide. [film] or [show]: the meta line. [start]: where a film stopped. [open]: the
+ * screen More opens, with what the slide knows.
+ */
 data class Slide(
     val id: String,
     val title: String,
     val film: FilmFacts?,
+    val show: ShowSlideFacts?,
     val overview: String?,
     val image: String?,
     /** The title as a picture (HandNew5); null: the title is text. */
     val logo: String?,
     val kind: ItemKind,
     val start: Duration,
+    val open: Screen,
 )
 
 /** "2026 · 2 h 52 min · Adventure": the parts the server gave. */
 data class FilmFacts(val year: Int?, val runtime: Duration?, val genre: String?)
+
+/**
+ * "2011–2018 · 7 seasons · Comedy", "2019– · 2 seasons · Drama" for a show still [running] (board
+ * HoShowSlide). [seasons]: null while they load or when they failed; specials are not counted.
+ */
+data class ShowSlideFacts(val startYear: Int?, val endYear: Int?, val running: Boolean, val seasons: Int?, val genre: String?)
 
 /** A "Continue watching" card: an episode ("S1 E2") or a film (its year). [progress]: null for a next episode. */
 data class ContinueEntry(
@@ -186,12 +198,18 @@ class HomeViewModel(
         }
         launch {
             part(home.featured(libraries)) { featured ->
-                val slides = featured.orEmpty().map { it.toSlide() }
                 _state.update {
+                    // A reload keeps the season counts it had until they are asked again.
+                    val before = it.content?.slides.orEmpty().associate { s -> s.id to s.show?.seasons }
+                    val slides = featured.orEmpty().map { title ->
+                        val slide = title.toSlide()
+                        slide.copy(show = slide.show?.copy(seasons = before[slide.id]))
+                    }
                     val slide = if (reload && slides.isNotEmpty()) it.slide % slides.size else 0
                     it.copy(content = it.content?.copy(slides = slides), slide = slide)
                 }
                 updateTimer()
+                featured.orEmpty().filter { it.item.kind == ItemKind.Series }.forEach { title -> launch { countSeasons(title.item.id) } }
             }
         }
         launch {
@@ -213,6 +231,18 @@ class HomeViewModel(
         }
     }
 
+    /** The number of seasons of a show slide: asked after the carousel shows; without it, the line has no count. */
+    private suspend fun countSeasons(showId: String) {
+        val seasons = (details.seasons(showId) as? Outcome.Success)?.value ?: return
+        _state.update { state ->
+            val content = state.content ?: return@update state
+            val slides = content.slides?.map { slide ->
+                if (slide.id == showId) slide.copy(show = slide.show?.copy(seasons = seasons.countWithoutSpecials())) else slide
+            }
+            state.copy(content = content.copy(slides = slides))
+        }
+    }
+
     fun onHidden() {
         visible = false
         updateTimer()
@@ -226,7 +256,7 @@ class HomeViewModel(
 
     override fun openSettings() = navigate(Screen.Settings)
 
-    override fun more(slide: Slide) = navigate(if (slide.kind == ItemKind.Series) Screen.Show(slide.id) else Screen.Film(slide.id))
+    override fun more(slide: Slide) = navigate(slide.open)
 
     override fun play(entry: ContinueEntry) {
         val film = entry.kind == ImageKind.Film
@@ -306,11 +336,13 @@ class HomeViewModel(
         id = item.id,
         title = item.name,
         film = if (item.kind == ItemKind.Series) null else FilmFacts(item.year, item.runtime, genres.firstOrNull()),
+        show = if (item.kind == ItemKind.Series) ShowSlideFacts(item.year, item.endYear, running, null, genres.firstOrNull()) else null,
         overview = overview,
         image = images.url(item.backdropImage, Picture.Backdrop),
         logo = images.url(logo, Picture.Logo),
         kind = item.kind,
         start = item.watch.position,
+        open = if (item.kind == ItemKind.Series) Screen.Show(item.id, known = item) else Screen.Film(item.id, known = item, overview = overview),
     )
 
     private fun Item.toContinueEntry(): ContinueEntry {

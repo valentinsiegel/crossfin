@@ -7,6 +7,7 @@ import dev.naison.crossfin.core.DetailsRepository
 import dev.naison.crossfin.core.Film
 import dev.naison.crossfin.core.HdrFormat
 import dev.naison.crossfin.core.ImageUrls
+import dev.naison.crossfin.core.Item
 import dev.naison.crossfin.core.MediaFacts
 import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.ui.Screen
@@ -42,11 +43,13 @@ data class FilmDetail(
     val badges: List<String>,
     val directors: List<String>,
     val cast: List<PersonEntry>,
+    /** False: what the card that opened the screen knows, while the film loads (board FiLoadKnown). */
+    val complete: Boolean = true,
 ) {
     val inProgress: Boolean get() = !played && position > Duration.ZERO
 }
 
-/** [film] null: loading (board FiLoad). [unreachable]: board ShErr1. */
+/** [film] null: loading with nothing known (board FiLoad); see [FilmDetail.complete]. [unreachable]: board ShErr1. */
 data class FilmUiState(val film: FilmDetail? = null, val unreachable: Boolean = false, val toast: WatchToast? = null)
 
 /** What the user can do on a film detail. Default bodies do nothing, for screenshots. */
@@ -62,7 +65,8 @@ interface FilmActions {
 }
 
 /**
- * Film detail: one call. "Mark as watched" changes the buttons at once and goes back with a toast
+ * Film detail: one call. While it runs, what the opener knows ([known], [overview]) shows, buttons
+ * included (HandNew13). "Mark as watched" changes the buttons at once and goes back with a toast
  * if the server refuses (HandBehave). Back from the player ([onShown]), the film is asked again,
  * without the loading state, for what playback changed.
  */
@@ -71,6 +75,8 @@ class FilmViewModel(
     accounts: AccountRepository,
     private val images: ImageUrls,
     private val filmId: String,
+    known: Item?,
+    overview: String?,
     private val navigate: (Screen) -> Unit,
     replace: (List<Screen>) -> Unit,
     private val leave: () -> Unit,
@@ -80,6 +86,24 @@ class FilmViewModel(
 
     private val calls = DetailCalls(viewModelScope, details, accounts, navigate, replace)
     private var loading: Job? = null
+    private val preview = known?.let {
+        FilmDetail(
+            id = filmId,
+            name = it.name,
+            logo = images.url(it.logo, Picture.Logo),
+            backdrop = images.url(it.backdropImage, Picture.Backdrop),
+            year = it.year,
+            rating = it.officialRating,
+            runtime = it.runtime,
+            played = it.watch.played,
+            position = it.watch.position,
+            overview = overview,
+            badges = emptyList(),
+            directors = emptyList(),
+            cast = emptyList(),
+            complete = false,
+        )
+    }
 
     init {
         load()
@@ -87,7 +111,7 @@ class FilmViewModel(
 
     private fun load() {
         loading?.cancel()
-        _state.value = FilmUiState()
+        _state.value = FilmUiState(preview)
         loading = viewModelScope.launch {
             when (val result = details.film(filmId)) {
                 is Outcome.Success -> _state.update { it.copy(film = result.value.toDetail()) }
@@ -98,7 +122,7 @@ class FilmViewModel(
 
     /** The screen is on screen again. Back from the player, the film is asked again. */
     fun onShown() {
-        if (!calls.backFromPlayer() || _state.value.film == null || loading?.isActive == true) return
+        if (!calls.backFromPlayer() || _state.value.film?.complete != true || loading?.isActive == true) return
         loading = viewModelScope.launch {
             PlayerStops.sent()
             when (val result = details.film(filmId)) {
@@ -127,7 +151,7 @@ class FilmViewModel(
         )
     }
 
-    override fun openPerson(person: PersonEntry) = navigate(Screen.Person(person.personId))
+    override fun openPerson(person: PersonEntry) = navigate(Screen.Person(person.personId, person.name, person.image))
 
     override fun retry() = load()
 

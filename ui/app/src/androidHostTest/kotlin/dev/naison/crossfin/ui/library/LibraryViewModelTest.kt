@@ -1,5 +1,8 @@
 package dev.naison.crossfin.ui.library
 
+import dev.naison.crossfin.ui.design.NewBadge
+import kotlin.time.Duration.Companion.days
+import dev.naison.crossfin.ui.target
 import dev.naison.crossfin.ui.played
 import dev.naison.crossfin.ui.runQueued
 import dev.naison.crossfin.ui.newViewModel
@@ -262,7 +265,22 @@ class LibraryViewModelTest {
         assertEquals("all watched: the check mark, no count", null to true, seen.remaining to seen.watched)
         vm.open(film)
         vm.open(show)
-        assertEquals(listOf(Screen.Film("f0"), Screen.Show("f1")), opened)
+        assertEquals(listOf("f0", "f1"), opened.map { it.target() })
+    }
+
+    @Test
+    fun newSeriesLabelForAShowAddedInTheLast30DaysWithNothingPlayed() {
+        val now = kotlin.time.Clock.System.now()
+        val watch = WatchState(false, kotlin.time.Duration.ZERO, 4, null)
+        library.items = listOf(
+            film(0, "a new show", kind = ItemKind.Series).copy(watch = watch, dateAdded = now - 29.days),
+            film(1, "b old show", kind = ItemKind.Series).copy(watch = watch, dateAdded = now - 31.days),
+            film(2, "c new show, started", kind = ItemKind.Series).copy(watch = watch.copy(anyPlayed = true), dateAdded = now - 1.days),
+            film(3, "d new film").copy(dateAdded = now - 1.days),
+        )
+        val vm = create()
+        runQueued()
+        assertEquals(listOf(NewBadge.Series, null, null, null), vm.posters.map { it!!.newBadge })
     }
 
     @Test

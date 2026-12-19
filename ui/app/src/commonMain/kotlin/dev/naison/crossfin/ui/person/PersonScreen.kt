@@ -56,7 +56,7 @@ import org.jetbrains.compose.resources.stringArrayResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * Cast detail (boards Person, PersonDown, CaDirector, CaLoad, CaNoImg). The focus starts on the
+ * Cast detail (boards Person, PersonDown, CaDirector, CaLoad, CaLoadKnown, CaNoImg). The focus starts on the
  * first card. With the focus on a lower row, the header goes, the name moves beside Back and that
  * row comes to the top (board PersonDown).
  */
@@ -67,7 +67,7 @@ fun PersonScreen(state: PersonUiState, actions: PersonActions, focus: FocusMemor
         when {
             state.unreachable -> ServerError(actions::retry, actions::back)
             person == null -> {
-                Loading()
+                Loading(state.name, state.image)
                 TopBar(TimeFormat.System, onBack = actions::back)
             }
             else -> Loaded(person, actions, focus)
@@ -157,14 +157,23 @@ private fun dateText(date: Date): String {
     return stringResource(Res.string.person_date, day, months.getOrElse(date.month - 1) { "" }, date.year)
 }
 
-/** Board CaLoad: grey blocks for the photo, the texts and two rows of posters. */
+/**
+ * Board CaLoad: grey blocks for the photo, the texts and two rows of posters. A [name] and an
+ * [image] the opener knows show at their places (board CaLoadKnown).
+ */
 @Composable
-private fun BoxScope.Loading() {
-    Box(Modifier.offset(x = 96.bp, y = 134.bp).size(232.bp, 348.bp).background(Colors.Placeholder, Corners.Card))
+private fun BoxScope.Loading(name: String?, image: String?) {
+    if (image != null) Portrait(image, Modifier.offset(x = 96.bp, y = 134.bp))
+    else Box(Modifier.offset(x = 96.bp, y = 134.bp).size(232.bp, 348.bp).background(Colors.Placeholder, Corners.Card))
     val label = stringResource(Res.string.loading)
-    Column(Modifier.offset(x = 368.bp, y = 134.bp).semantics { contentDescription = label }) {
-        Placeholder(520.bp, 56.bp, Modifier.padding(top = 12.bp))
-        Placeholder(420.bp, 16.bp, Modifier.padding(top = 30.bp))
+    Column(Modifier.offset(x = 368.bp, y = 134.bp).width(980.bp).semantics { contentDescription = label }) {
+        if (name != null) {
+            BasicText(name, style = Type.DetailTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Placeholder(420.bp, 16.bp, Modifier.padding(top = 21.bp))
+        } else {
+            Placeholder(520.bp, 56.bp, Modifier.padding(top = 12.bp))
+            Placeholder(420.bp, 16.bp, Modifier.padding(top = 30.bp))
+        }
         Placeholder(960.bp, 16.bp, Modifier.padding(top = 36.bp))
         listOf(930, 960, 900, 520).forEach { Placeholder(it.bp, 16.bp, Modifier.padding(top = 18.bp)) }
     }

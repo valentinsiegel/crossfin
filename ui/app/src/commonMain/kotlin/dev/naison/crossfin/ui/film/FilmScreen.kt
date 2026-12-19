@@ -61,8 +61,8 @@ import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Duration
 
 /**
- * Film detail (boards Film, FiMain1, FiNew, FiLoad, FiLogoBox). Every part has a fixed place
- * (HandNew7). Buttons: in progress, Resume, Start over and Mark as watched; not started, Play and
+ * Film detail (boards Film, FiMain1, FiNew, FiLoad, FiLoadKnown, FiLogoBox). Every part has a fixed
+ * place (HandNew7); while the film loads, the parts the opener did not know keep their placeholders. Buttons: in progress, Resume, Start over and Mark as watched; not started, Play and
  * Mark as watched; watched, Play and Mark as unwatched. The focus starts on the first button.
  */
 @Composable
@@ -95,7 +95,11 @@ private fun BoxScope.Loaded(film: FilmDetail, actions: FilmActions, focus: Focus
     Backdrop(film.backdrop)
     Box(Modifier.offset(x = 96.bp, y = FILM_TITLE_TOP.bp)) { FilmTitle(film.name, film.logo) }
     Facts(film, Modifier.offset(x = 96.bp, y = 436.bp))
-    if (film.overview != null) {
+    if (film.overview == null && !film.complete) {
+        Column(Modifier.offset(x = 96.bp, y = 505.bp), verticalArrangement = Arrangement.spacedBy(18.bp)) {
+            listOf(720, 700, 480).forEach { Placeholder(it.bp, 16.bp) }
+        }
+    } else if (film.overview != null) {
         BasicText(
             film.overview,
             Modifier.offset(x = 96.bp, y = 496.bp).width(760.bp),
@@ -104,7 +108,9 @@ private fun BoxScope.Loaded(film: FilmDetail, actions: FilmActions, focus: Focus
             overflow = TextOverflow.Ellipsis,
         )
     }
-    if (film.directors.isNotEmpty()) {
+    if (!film.complete) {
+        Placeholder(300.bp, 16.bp, Modifier.offset(x = 96.bp, y = 627.bp))
+    } else if (film.directors.isNotEmpty()) {
         val label = stringResource(Res.string.detail_directed_by)
         BasicText(
             buildAnnotatedString {
@@ -117,8 +123,8 @@ private fun BoxScope.Loaded(film: FilmDetail, actions: FilmActions, focus: Focus
             overflow = TextOverflow.Ellipsis,
         )
     }
-    // The first button keeps 5 px of room for its ring on the boards: 101 px from the left, 687 px from the top.
-    Row(Modifier.offset(x = 101.bp, y = 687.bp), horizontalArrangement = Arrangement.spacedBy(12.bp)) {
+    // The first button keeps 5 px of room for its ring on the boards: the next one starts 17 px after it.
+    Row(Modifier.offset(x = 96.bp, y = 682.bp), horizontalArrangement = Arrangement.spacedBy(12.bp)) {
         val first = Modifier.padding(end = 5.bp).focusMemory(focus, FIRST)
         if (film.inProgress) {
             Button(stringResource(Res.string.resume_at, positionText(film.position)), actions::resume, first, Icons.Play, ButtonSize.Detail)
@@ -136,7 +142,9 @@ private fun BoxScope.Loaded(film: FilmDetail, actions: FilmActions, focus: Focus
             )
         }
     }
-    if (film.cast.isNotEmpty()) {
+    if (!film.complete) {
+        CastPlaceholder()
+    } else if (film.cast.isNotEmpty()) {
         val title = stringResource(Res.string.detail_cast)
         // A person can appear twice (two roles): the position makes the key.
         TitledRow(title, film.cast.withIndex().toList(), { it.index }, Modifier.offset(y = 896.bp)) { (i, person) ->
@@ -169,6 +177,7 @@ private fun Facts(film: FilmDetail, modifier: Modifier) {
             }
         }
         film.badges.forEach { QualityBadge(it) }
+        if (!film.complete) Placeholder(230.bp, 16.bp)
     }
 }
 
@@ -184,11 +193,16 @@ private fun BoxScope.Loading() {
         Placeholder(700.bp, 16.bp, Modifier.padding(top = 18.bp))
         Placeholder(480.bp, 16.bp, Modifier.padding(top = 18.bp))
         Placeholder(300.bp, 16.bp, Modifier.padding(top = 38.bp))
-        Row(Modifier.padding(start = 5.bp, top = 44.bp), horizontalArrangement = Arrangement.spacedBy(17.bp)) {
+        Row(Modifier.padding(top = 39.bp), horizontalArrangement = Arrangement.spacedBy(17.bp)) {
             Placeholder(150.bp, 68.bp)
             Placeholder(250.bp, 68.bp)
         }
     }
+    CastPlaceholder()
+}
+
+@Composable
+private fun CastPlaceholder() {
     Column(Modifier.offset(x = 96.bp, y = 896.bp), verticalArrangement = Arrangement.spacedBy(16.bp)) {
         Box(Modifier.height(42.bp), contentAlignment = Alignment.CenterStart) { Placeholder(90.bp, 24.bp) }
         Row(horizontalArrangement = Arrangement.spacedBy(20.bp)) { repeat(10) { PersonCardPlaceholder() } }

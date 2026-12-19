@@ -16,7 +16,8 @@ interface HomeRepository {
      * or Series depending on what was added. Episode and Season entries are drawn as their show: they carry
      * their show's poster as [Item.primaryImage] (a season keeps its own poster when it has one) and their
      * show's [Item.watch] (episodes left in [WatchState.unplayedCount], all watched in [WatchState.played]).
-     * The shows' watch states are a second request, which needs the first; if it fails, entries keep their own.
+     * and their show's [Item.dateAdded]. The shows' watch states are a second request, which needs the first; if
+     * it fails, entries keep their own watch state and have no date added.
      */
     suspend fun latest(libraryId: String): Outcome<List<Item>>
 
@@ -31,12 +32,12 @@ interface HomeRepository {
 
 /**
  * A carousel slide: the card fields plus what the hero adds. The picture is [Item.backdropImage]; [logo] is the
- * title's logo (transparent), null when it has none.
+ * title's logo (transparent), null when it has none. [running]: a show the server marks as continuing.
  */
-data class FeaturedTitle(val item: Item, val overview: String?, val genres: List<String>, val logo: Image?)
+data class FeaturedTitle(val item: Item, val overview: String?, val genres: List<String>, val logo: Image?, val running: Boolean = false)
 
 interface LibraryRepository {
-    /** Films and shows of a library, in the server's order by sort name ("matrix" for "The Matrix"). */
+    /** Films and shows of a library, in the server's order by sort name ("matrix" for "The Matrix"), with [Item.dateAdded]. */
     suspend fun items(libraryId: String, startIndex: Int, limit: Int): Outcome<Page<Item>>
 
     /** Position in [items] of the first item whose name starts with [letter] (A to Z). '#' gives 0. */

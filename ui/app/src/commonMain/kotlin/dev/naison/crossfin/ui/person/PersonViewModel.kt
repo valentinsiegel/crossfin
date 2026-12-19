@@ -37,8 +37,16 @@ data class PersonDetail(
     val rows: List<Pair<CreditRow, List<CreditCard>>>,
 )
 
-/** [person] null: loading (board CaLoad). [unreachable]: board ShErr1. */
-data class PersonUiState(val person: PersonDetail? = null, val unreachable: Boolean = false)
+/**
+ * [person] null: loading (board CaLoad), with the name and photo the opener knows, [name] and
+ * [image], at their places (board CaLoadKnown). [unreachable]: board ShErr1.
+ */
+data class PersonUiState(
+    val person: PersonDetail? = null,
+    val name: String? = null,
+    val image: String? = null,
+    val unreachable: Boolean = false,
+)
 
 /** What the user can do on a cast detail. Default bodies do nothing, for screenshots. */
 interface PersonActions {
@@ -49,13 +57,15 @@ interface PersonActions {
 
 /**
  * Cast detail: one call. The cards of each row keep the order the server gives. OK on an episode
- * does nothing: no rule says where it goes (as in Search).
+ * opens its show on that episode (HandNew14).
  */
 class PersonViewModel(
     private val details: DetailsRepository,
     private val accounts: AccountRepository,
     private val images: ImageUrls,
     private val personId: String,
+    private val name: String?,
+    private val image: String?,
     private val navigate: (Screen) -> Unit,
     private val replace: (List<Screen>) -> Unit,
     private val leave: () -> Unit,
@@ -68,7 +78,7 @@ class PersonViewModel(
     }
 
     private fun load() {
-        _state.value = PersonUiState()
+        _state.value = PersonUiState(name = name, image = image)
         viewModelScope.launch {
             when (val result = details.person(personId)) {
                 is Outcome.Success -> _state.update { it.copy(person = result.value.toDetail()) }

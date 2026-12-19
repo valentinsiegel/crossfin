@@ -45,3 +45,11 @@ fun item(
     thumbImage = null,
     backdropImage = Image(id, ImageType.Backdrop, "t"),
 )
+
+/** What a screen opens, for checks that leave out what the opener knows: "film", "show", "show:episode", "person". */
+fun Screen.target(): String = when (this) {
+    is Screen.Film -> filmId
+    is Screen.Show -> listOfNotNull(showId, episodeId).joinToString(":")
+    is Screen.Person -> personId
+    else -> toString()
+}

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
@@ -78,8 +79,9 @@ fun TopBar(
                 if (onSearch != null) IconButton(Icons.Search, stringResource(Res.string.search), onSearch, searchModifier, Colors.TopBarButton)
                 if (onSettings != null) IconButton(Icons.Settings, stringResource(Res.string.settings), onSettings, settingsModifier, Colors.TopBarButton)
                 if (onSearch != null || onSettings != null) Box(Modifier.width(8.bp))
-                // The clock adds 6 px on each side: 20 px in all.
-                Box(Modifier.height(56.bp).background(Colors.TopBarBacking, Corners.Full).padding(horizontal = 14.bp), contentAlignment = Alignment.Center) {
+                // A fixed width, so that the bar does not move when the digits change (HandNew14).
+                val width = if (uses24Hour(timeFormat)) CLOCK_24H else CLOCK_12H
+                Box(Modifier.size(width, 56.bp).background(Colors.TopBarBacking, Corners.Full), contentAlignment = Alignment.Center) {
                     Clock(timeFormat)
                 }
             }
@@ -160,6 +162,10 @@ fun Modifier.edgeFade(scroll: ScrollState, hiddenAtLeast: Dp = 0.bp): Modifier =
             drawRect(Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), size.width - fade, size.width), blendMode = BlendMode.DstIn)
         }
     }
+
+/** Width of the clock's pill: 110 px in 24-hour format, 150 px in 12-hour (HandNew14, HandNew5). */
+private val CLOCK_24H = 110.bp
+private val CLOCK_12H = 150.bp
 
 /** Widths of the grey tab blocks on the loading boards (HoLoad). */
 private val TAB_PLACEHOLDERS = listOf(62, 74, 88, 118)

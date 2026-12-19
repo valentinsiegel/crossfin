@@ -258,4 +258,8 @@
     <string name="unit_kilobits_stats">%1$s Kbps</string>
     <string name="unit_frames">%1$s fps</string>
     <string name="unit_bits">%1$s Bit</string>
+    <string name="error_server_returned">The server returned an error. Try again.</string>
+    <string name="detail_season_error_title">Can’t load this season</string>
+    <string name="search_error_title">Can’t search</string>
+    <string name="sign_servers_looking">Looking for servers on your network…</string>
 </resources>

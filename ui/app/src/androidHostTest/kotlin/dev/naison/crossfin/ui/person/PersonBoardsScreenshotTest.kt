@@ -51,6 +51,10 @@ open class PersonBoardsScreenshotTest {
     @Test
     fun caLoad() = capture { Person(PersonUiState(), "") }
 
+    /** Opened from a card that knows the name and the photo. */
+    @Test
+    fun caLoadKnown() = capture { Person(PersonUiState(name = "John Leguizamo", image = PICTURE), "") }
+
     @Test
     fun caNoImg() = capture { Person(PersonUiState(BLACK), "Episodes:0:e0") }
 

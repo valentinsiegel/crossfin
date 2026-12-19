@@ -46,6 +46,9 @@ import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import dev.naison.crossfin.ui.FocusMemory
 import dev.naison.crossfin.ui.design.BarTitle
+import dev.naison.crossfin.ui.design.Button
+import dev.naison.crossfin.ui.design.ButtonSize
+import dev.naison.crossfin.ui.design.Colors
 import dev.naison.crossfin.ui.design.Backdrop
 import dev.naison.crossfin.ui.design.EpisodeActionsWindow
 import dev.naison.crossfin.ui.design.EpisodeCard
@@ -76,6 +79,9 @@ import dev.naison.crossfin.ui.focusMemory
 import dev.naison.crossfin.ui.rememberFocusMemory
 import dev.naison.crossfin.ui.resources.Res
 import dev.naison.crossfin.ui.resources.detail_cast
+import dev.naison.crossfin.ui.resources.detail_season_error_title
+import dev.naison.crossfin.ui.resources.error_server_returned
+import dev.naison.crossfin.ui.resources.try_again
 import dev.naison.crossfin.ui.resources.detail_guests
 import dev.naison.crossfin.ui.resources.detail_seasons
 import dev.naison.crossfin.ui.resources.detail_time_left
@@ -86,9 +92,9 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * Show detail (boards Detail, SdEpisode, SdSeason, SdPillFocus, SdPillOpen, SdSeasonsMany,
- * SdHoldProg, SdHoldNew, SdHoldSeen, SdOneSeason, SdNoImg, SdLoad, DetailCast, DetailGuests). The
- * header shows the focused episode. With the focus on Cast or the guests, the header goes and the
- * title moves beside Back (boards DetailCast, DetailGuests).
+ * SdHoldProg, SdHoldNew, SdHoldSeen, SdOneSeason, SdNoImg, SdLoad, SdLoadKnown, SdEpisodesErr,
+ * DetailCast, DetailGuests). The header shows the focused episode. With the focus on Cast or the
+ * guests, the header goes and the title moves beside Back (boards DetailCast, DetailGuests).
  */
 @Composable
 fun ShowScreen(state: ShowUiState, actions: ShowActions, focus: FocusMemory = rememberFocusMemory()) {
@@ -98,7 +104,7 @@ fun ShowScreen(state: ShowUiState, actions: ShowActions, focus: FocusMemory = re
         when {
             state.unreachable -> ServerError(actions::retry, actions::back)
             show == null -> {
-                Loading()
+                Loading(state.known)
                 TopBar(TimeFormat.System, onBack = actions::back)
             }
             else -> Loaded(show, state, actions, focus)
@@ -134,11 +140,13 @@ private fun Loaded(show: ShowFacts, state: ShowUiState, actions: ShowActions, fo
     val episodesRow = remember { FocusRequester() }
     val list = rememberLazyListState()
     val rows = lowerRows(state, !lower, actions, focus)
+    // "Try again" pressed: the button goes, so the focus goes to the cards once they are there.
+    val retried = remember { booleanArrayOf(false) }
     val firstLower = rows.firstOrNull()?.let { focus.requester("row:${it.key}") }
     Box(Modifier.fillMaxSize()) {
         if (!lower) {
             Backdrop(show.backdrop)
-            Header(show, state.current)
+            Header(show, state.current, state.seasonFailed)
         }
         if (pills) {
             // Focus properties go on each element: a group's own do not apply to its children.
@@ -156,7 +164,15 @@ private fun Loaded(show: ShowFacts, state: ShowUiState, actions: ShowActions, fo
                 if (firstLower != null) down = firstLower
             }
         }
-        Episodes(state.episodes, state.holding?.id, list, actions, focus, Modifier.offset(y = cardsTop.bp).focusRequester(episodesRow), moves)
+        if (state.seasonFailed) {
+            SeasonError(
+                { retried[0] = true; actions.retrySeason() },
+                Modifier.offset(y = cardsTop.bp).focusRequester(episodesRow),
+                moves.focusMemory(focus, RETRY),
+            )
+        } else {
+            Episodes(state.episodes, state.holding?.id, list, actions, focus, Modifier.offset(y = cardsTop.bp).focusRequester(episodesRow), moves)
+        }
         if (rows.isNotEmpty()) {
             FocusRows(rows, cardsTop + if (lower) 284 else 262, lowerRow ?: 0, episodesRow) { lowerRow = it }
         }
@@ -174,8 +190,16 @@ private fun Loaded(show: ShowFacts, state: ShowUiState, actions: ShowActions, fo
             (pills && state.seasons.getOrNull(state.season)?.let { focus.focus(seasonKey(it.id)) } == true)
         if (!ok) focus.focus(BACK)
     }
-    LaunchedEffect(state.season, state.rowStart, episodes != null) {
+    LaunchedEffect(state.season, state.rowStart, episodes != null, state.seasonFailed) {
         if (episodes == null) return@LaunchedEffect
+        // A season that did not load: the focus goes to "Try again" (HandNew14).
+        if (state.seasonFailed) return@LaunchedEffect run { focus.focus(RETRY) }
+        if (retried[0]) {
+            retried[0] = false
+            shownStart.value = "${state.season}:${state.rowStart}"
+            list.scrollToItem(state.rowStart)
+            return@LaunchedEffect openingFocus()
+        }
         val start = "${state.season}:${state.rowStart}"
         if (shownStart.value != start) {
             val first = shownStart.value.isEmpty()
@@ -274,6 +298,19 @@ private fun Episodes(
     }
 }
 
+/**
+ * In place of the episodes of a season that did not load (board SdEpisodesErr): a message and
+ * "Try again", in the 180 px of the cards.
+ */
+@Composable
+private fun SeasonError(onRetry: () -> Unit, modifier: Modifier, buttonModifier: Modifier) {
+    Column(modifier.padding(start = 96.bp).height(180.bp), verticalArrangement = Arrangement.Center) {
+        BasicText(stringResource(Res.string.detail_season_error_title), style = Type.CardTitleLarge, maxLines = 1)
+        BasicText(stringResource(Res.string.error_server_returned), Modifier.padding(top = 4.bp), style = Type.CardLine.copy(color = Colors.TextSecondary), maxLines = 1)
+        Button(stringResource(Res.string.try_again), onRetry, buttonModifier.padding(top = 22.bp), size = ButtonSize.Inline)
+    }
+}
+
 /** The focused card stays between the 96 px margins: a card brought into view stops there. */
 private class KeepMargins(private val margin: Float) : BringIntoViewSpec {
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float = when {
@@ -285,13 +322,20 @@ private class KeepMargins(private val margin: Float) : BringIntoViewSpec {
 
 /**
  * The header: title, show facts, then the episode: "S4 E10 · Girl Fight", its length (and what is
- * left when in progress), its summary on 3 lines at most. No button (HandNew4).
+ * left when in progress), its summary on 3 lines at most. No button (HandNew4). When the season
+ * did not load ([seasonFailed]), the show's summary in place of the episode (board SdEpisodesErr).
  */
 @Composable
-private fun Header(show: ShowFacts, episode: EpisodeEntry?) {
+private fun Header(show: ShowFacts, episode: EpisodeEntry?, seasonFailed: Boolean) {
     Column(Modifier.offset(x = 96.bp, y = SHOW_HEADER_TOP.bp).width(760.bp)) {
         ShowTitle(show.name, show.logo)
         BasicText(showFacts(show), Modifier.padding(top = 10.bp), style = Type.DetailMeta, maxLines = 1)
+        if (seasonFailed) {
+            if (show.overview != null) {
+                BasicText(show.overview, Modifier.padding(top = 26.bp), style = Type.DetailSummary, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            }
+            return@Column
+        }
         if (episode == null) return@Column
         BasicText(episodeLabel(episode), Modifier.padding(top = 26.bp), style = Type.DetailEpisode, maxLines = 1, overflow = TextOverflow.Ellipsis)
         val length = episodeLength(episode)
@@ -358,17 +402,29 @@ private fun PillStrip(modifier: Modifier, content: @Composable () -> Unit) {
     }
 }
 
-/** Board SdLoad: grey blocks for the header, the pills, the episodes and the cast. */
+/**
+ * Board SdLoad: grey blocks for the header, the pills, the episodes and the cast. What the opener
+ * knows ([known]: backdrop, title, facts) shows at its place instead (board SdLoadKnown).
+ */
 @Composable
-private fun BoxScope.Loading() {
-    Backdrop(null)
+private fun BoxScope.Loading(known: ShowFacts?) {
+    Backdrop(known?.backdrop)
     val label = stringResource(Res.string.loading)
     Column(Modifier.offset(x = 96.bp, y = SHOW_HEADER_TOP.bp).semantics { contentDescription = label }) {
-        Placeholder(440.bp, 56.bp, Modifier.padding(top = 12.bp))
-        Placeholder(380.bp, 16.bp, Modifier.padding(top = 28.bp))
-        Placeholder(300.bp, 24.bp, Modifier.padding(top = 36.bp))
-        Placeholder(90.bp, 16.bp, Modifier.padding(top = 16.bp))
-        Placeholder(720.bp, 16.bp, Modifier.padding(top = 24.bp))
+        val facts = known?.let { showFacts(it) }.orEmpty()
+        when {
+            known == null -> Placeholder(440.bp, 56.bp, Modifier.padding(top = 44.bp))
+            else -> ShowTitle(known.name, known.logo)
+        }
+        if (facts.isEmpty()) {
+            Placeholder(380.bp, 16.bp, Modifier.padding(top = if (known == null) 39.bp else 17.bp))
+            Placeholder(300.bp, 24.bp, Modifier.padding(top = 41.bp))
+        } else {
+            BasicText(facts, Modifier.padding(top = 10.bp), style = Type.DetailMeta, maxLines = 1)
+            Placeholder(300.bp, 24.bp, Modifier.padding(top = 34.bp))
+        }
+        Placeholder(90.bp, 16.bp, Modifier.padding(top = 20.bp))
+        Placeholder(720.bp, 16.bp, Modifier.padding(top = 28.bp))
         Placeholder(540.bp, 16.bp, Modifier.padding(top = 18.bp))
         Placeholder(620.bp, 16.bp, Modifier.padding(top = 18.bp))
     }
@@ -390,4 +446,5 @@ private fun seasonKey(id: String) = "season:$id"
 private fun episodeKey(id: String) = "episode:$id"
 
 private const val BACK = "back"
+private const val RETRY = "retrySeason"
 

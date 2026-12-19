@@ -28,29 +28,39 @@ import androidx.compose.ui.text.style.TextOverflow
 
 /**
  * Sizes of the pill buttons, as drawn. [padding] is the board's side padding plus its 2 px border
- * when not focused; the width does not change when the focus arrives.
+ * when not focused; the width does not change when the focus arrives. [text]: font size; [ring]:
+ * width of the focus ring, all in board px.
  */
-enum class ButtonSize(internal val height: Int, internal val padding: Int, internal val large: Boolean, internal val scale: Float) {
+enum class ButtonSize(
+    internal val height: Int,
+    internal val padding: Int,
+    internal val text: Int,
+    internal val scale: Float,
+    internal val ring: Int = 5,
+) {
     /** Home carousel: Play, More. */
-    Hero(68, 38, true, 1.06f),
+    Hero(68, 38, 26, 1.06f),
 
     /** Full-screen error, most screens. */
-    Regular(68, 30, false, 1.06f),
+    Regular(68, 30, 24, 1.06f),
 
     /** Film detail: Resume or Play. The boards draw no enlargement there. */
-    Detail(68, 32, false, 1f),
+    Detail(68, 32, 24, 1f),
 
     /** Film detail: Start over, Mark as watched. */
-    DetailSecondary(68, 24, false, 1f),
+    DetailSecondary(68, 24, 24, 1f),
 
     /** Buttons of a window ("Leave the app?"). */
-    Window(64, 34, false, 1.06f),
+    Window(64, 34, 24, 1.06f),
 
     /** Sign in forms: 640 px wide. */
-    Form(68, 0, false, 1.03f),
+    Form(68, 0, 24, 1.03f),
 
     /** Quick Connect screen. */
-    Wide(68, 42, false, 1.06f),
+    Wide(68, 42, 24, 1.06f),
+
+    /** "Try again" in place of a season's episodes (board SdEpisodesErr): not enlarged. */
+    Inline(56, 28, 22, 1f, ring = 4),
 }
 
 /**
@@ -77,7 +87,7 @@ fun Button(
             .semantics { role = Role.Button }
             .then(if (size == ButtonSize.Form) Modifier.width(640.bp) else Modifier)
             .height(size.height.bp)
-            .focusRing(focused, Corners.Full, ring = 5.bp)
+            .focusRing(focused, Corners.Full, ring = size.ring.bp)
             .background(
                 when {
                     focused -> Colors.Text
@@ -97,8 +107,7 @@ fun Button(
                 Icon(icon, iconSize.bp, content)
                 Box(Modifier.width((36 - iconSize).bp))
             }
-            val style = if (size.large) Type.ButtonLarge else Type.Button
-            BasicText(text, style = style.copy(color = content), maxLines = 1)
+            BasicText(text, style = Type.Button.copy(color = content, fontSize = size.text.bsp), maxLines = 1)
         }
     }
 }

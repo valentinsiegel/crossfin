@@ -16,6 +16,8 @@ data class WatchState(
     /** Episodes not watched yet, for a show or a season. */
     val unplayedCount: Int?,
     val lastPlayed: Instant?,
+    /** For a show or a season: at least one of its episodes is marked played. */
+    val anyPlayed: Boolean = false,
 )
 
 /** What a card shows. Episode fields are null for other kinds. */
@@ -36,6 +38,15 @@ data class Item(
     val thumbImage: Image?,
     /** The item's own backdrop, else its show's. */
     val backdropImage: Image?,
+    /** The item's own logo (a film's or a show's title as a transparent picture). */
+    val logo: Image? = null,
+    val officialRating: String? = null,
+    /** A show's last year; null while it runs or when the server does not know it. */
+    val endYear: Int? = null,
+    /** An episode's season. */
+    val seasonId: String? = null,
+    /** When the item was added to the server; asked only where a screen needs it. See [HomeRepository.latest]. */
+    val dateAdded: Instant? = null,
 )
 
 data class Page<out T>(val items: List<T>, val startIndex: Int, val totalCount: Int)

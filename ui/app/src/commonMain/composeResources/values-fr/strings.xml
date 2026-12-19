@@ -258,4 +258,8 @@
     <string name="unit_kilobits_stats">%1$s kbit/s</string>
     <string name="unit_frames">%1$s i/s</string>
     <string name="unit_bits">%1$s bits</string>
+    <string name="error_server_returned">Le serveur a renvoyé une erreur. Réessayez.</string>
+    <string name="detail_season_error_title">Impossible de charger cette saison</string>
+    <string name="search_error_title">Impossible de rechercher</string>
+    <string name="sign_servers_looking">Recherche de serveurs sur votre réseau…</string>
 </resources>

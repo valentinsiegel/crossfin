@@ -145,7 +145,6 @@ class TextStyles(private val quicksand: FontFamily, private val noto: FontFamily
     val Clock = q(26, FontWeight.SemiBold)
 
     val RowCount = n(24, FontWeight.Medium)
-    val ButtonLarge = n(26, FontWeight.SemiBold)
     val Button = n(24, FontWeight.SemiBold)
     val Tab = n(24, FontWeight.Medium)
     val TabCurrent = n(24, FontWeight.SemiBold)

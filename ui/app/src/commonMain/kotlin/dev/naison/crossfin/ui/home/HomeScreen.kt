@@ -89,6 +89,7 @@ import dev.naison.crossfin.ui.design.focusRing
 import dev.naison.crossfin.ui.focusMemory
 import dev.naison.crossfin.ui.rememberFocusMemory
 import dev.naison.crossfin.ui.resources.Res
+import dev.naison.crossfin.ui.resources.detail_seasons
 import dev.naison.crossfin.ui.resources.home_continue_watching
 import dev.naison.crossfin.ui.resources.home_more
 import dev.naison.crossfin.ui.resources.home_recently_added
@@ -96,6 +97,7 @@ import dev.naison.crossfin.ui.resources.play
 import dev.naison.crossfin.ui.resources.season_episode
 import dev.naison.crossfin.ui.resources.toast_cant_play_episode
 import dev.naison.crossfin.ui.resources.toast_playback_not_started
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -280,6 +282,7 @@ private fun homeRows(content: HomeContent): List<HomeRow> {
                     Modifier.focusMemory(focus, posterKey(row, entry)),
                     watched = entry.watched,
                     remaining = entry.remaining,
+                    newBadge = entry.newBadge,
                 )
             }
         }
@@ -309,7 +312,7 @@ private fun Hero(slide: Slide, count: Int, index: Int, actions: HomeActions, foc
         Column(Modifier.padding(start = 96.bp, top = 161.bp).width(780.bp)) {
             Box(Modifier.height(176.bp), contentAlignment = Alignment.BottomStart) { HeroTitle(slide) }
             Box(Modifier.padding(top = 16.bp).height(36.bp)) {
-                val facts = slide.film?.let { filmFacts(it) }.orEmpty()
+                val facts = slide.film?.let { filmFacts(it) } ?: slide.show?.let { showFacts(it) }.orEmpty()
                 BasicText(facts, style = Type.HeroMeta, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
             }
             // Two lines take 81.2 px: the box is 81 px, as on the board.
@@ -408,6 +411,20 @@ private fun PreloadSlides(slides: List<Slide>) {
 private fun filmFacts(facts: FilmFacts): String {
     val runtime = facts.runtime?.let { durationText(it) }
     return listOfNotNull(facts.year?.toString(), runtime, facts.genre).joinToString(" · ")
+}
+
+/** "2011–2018 · 7 seasons · Comedy"; a show still running, "2019–" (HandNew13). */
+@Composable
+private fun showFacts(facts: ShowSlideFacts): String {
+    val start = facts.startYear
+    val years = when {
+        start == null -> null
+        facts.running -> "$start–"
+        facts.endYear == null || facts.endYear == start -> start.toString()
+        else -> "$start–${facts.endYear}"
+    }
+    val seasons = facts.seasons?.takeIf { it > 0 }?.let { pluralStringResource(Res.plurals.detail_seasons, it, it) }
+    return listOfNotNull(years, seasons, facts.genre).joinToString(" · ")
 }
 
 /**

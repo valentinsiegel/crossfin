@@ -1,6 +1,8 @@
 package dev.naison.crossfin.ui.show
 
 import dev.naison.crossfin.ui.newViewModel
+import dev.naison.crossfin.core.ItemKind
+import dev.naison.crossfin.core.Season
 import dev.naison.crossfin.ui.played
 import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.Episode
@@ -39,7 +41,51 @@ class ShowViewModelTest {
     private val opened = mutableListOf<Screen>()
     private var replaced: List<Screen>? = null
 
-    private fun vm(episodeId: String? = null, seasonId: String? = null) = newViewModel { ShowViewModel(details, accounts, FakeImages, "show", episodeId, seasonId, { opened += it }, { replaced = it }, { opened += Screen.Home }) }
+    private fun vm(episodeId: String? = null, seasonId: String? = null) = newViewModel { ShowViewModel(details, accounts, FakeImages, "show", episodeId, seasonId, null, { opened += it }, { replaced = it }, { opened += Screen.Home }) }
+
+    @Test
+    fun specialsAreNotCountedInTheSeasons() {
+        val vm = vm()
+        val show = testShow(ep(1, 1))
+        details.showAnswer.complete(Outcome.Success(show.copy(seasons = listOf(Season("s0", "Specials", 0, watch())) + show.seasons)))
+        idle()
+        assertEquals(2, vm.state.value.show?.seasonCount)
+        assertEquals("Specials", vm.state.value.seasons.first().name)
+    }
+
+    @Test
+    fun aShowWithSpecialsOnlyHasNoCount() {
+        val vm = vm()
+        details.showAnswer.complete(Outcome.Success(testShow(null).copy(seasons = listOf(Season("s0", "Specials", 0, watch())))))
+        idle()
+        assertEquals(0, vm.state.value.show?.seasonCount)
+    }
+
+    @Test
+    fun whatTheCardKnowsShowsWhileTheShowLoads() {
+        val card = dev.naison.crossfin.ui.item("show", ItemKind.Series, name = "New Girl").copy(year = 2011, endYear = 2018, officialRating = "TV-14")
+        val vm = newViewModel { ShowViewModel(details, accounts, FakeImages, "show", null, null, card, { opened += it }, { replaced = it }, {}) }
+        idle()
+        // Board SdLoadKnown.
+        assertNull(vm.state.value.show)
+        assertEquals(ShowFacts("New Girl", null, "url:show", 2011, 2018, 0, null, "TV-14"), vm.state.value.known)
+        details.showAnswer.complete(Outcome.Success(testShow(ep(2, 3))))
+        idle()
+        assertEquals("New Girl", vm.state.value.show?.name)
+    }
+
+    @Test
+    fun anEpisodeCardOpensTheShowOnItsSeasonAndCard() {
+        // OK on an episode in Search or on a cast page (HandNew14): its season selected, focus and header on it.
+        val vm = vm(episodeId = "s1e3", seasonId = "s1")
+        details.showAnswer.complete(Outcome.Success(testShow(ep(2, 3))))
+        idle()
+        assertEquals(0, vm.state.value.season)
+        assertEquals("s1e3", vm.state.value.rowFocus)
+        assertEquals("s1e3", vm.state.value.current?.id)
+        vm.play(vm.state.value.current!!)
+        assertEquals(listOf("s1e3" to kotlin.time.Duration.ZERO), opened.played())
+    }
 
     private fun loaded(start: Episode?, seasons: Int = 2): ShowViewModel {
         val vm = vm()
@@ -152,7 +198,7 @@ class ShowViewModelTest {
     }
 
     @Test
-    fun aSeasonThatFailsKeepsTheScreenAndTheSeasonBefore() {
+    fun aSeasonThatFailsStaysSelectedWithTryAgain() {
         val vm = loaded(ep(2, 3))
         val failing = wait("s1")
         vm.openSeason(0)
@@ -161,9 +207,26 @@ class ShowViewModelTest {
         assertNull(vm.state.value.episodes)
         failing.complete(Outcome.Failure(DataError.Unreachable))
         idle()
+        // Board SdEpisodesErr: the screen stays, the season stays selected, no card.
         assertFalse(vm.state.value.unreachable)
-        assertEquals(1, vm.state.value.season)
+        assertTrue(vm.state.value.seasonFailed)
+        assertEquals(0, vm.state.value.season)
+        assertEquals(emptyList<String>(), vm.ids)
+        // The other seasons stay reachable, from the cache.
+        vm.openSeason(1)
+        assertFalse(vm.state.value.seasonFailed)
         assertEquals("s2e1", vm.ids?.first())
+        // "Try again" asks the season again.
+        val again = wait("s1")
+        vm.openSeason(0)
+        again.complete(Outcome.Failure(DataError.Unexpected))
+        idle()
+        assertTrue(vm.state.value.seasonFailed)
+        vm.retrySeason()
+        idle()
+        assertFalse(vm.state.value.seasonFailed)
+        assertEquals("s1e1", vm.ids?.first())
+        assertEquals(3, details.calls.count { it == "episodes s1" })
     }
 
     @Test
@@ -283,7 +346,7 @@ class ShowViewModelTest {
         vm.onShown()
         idle()
         assertEquals(listOf("show show", "episodes s2"), details.calls)
-        assertEquals(listOf(Screen.Person("a1")), opened)
+        assertEquals(listOf(Screen.Person("a1", "Name a1", "url:a1")), opened)
     }
 
     @Test
@@ -326,6 +389,6 @@ class ShowViewModelTest {
     fun personOpensTheCastDetail() {
         val vm = loaded(ep(2, 3))
         vm.openPerson(vm.state.value.cast.first())
-        assertEquals(listOf(Screen.Person("a1")), opened)
+        assertEquals(listOf(Screen.Person("a1", "Name a1", "url:a1")), opened)
     }
 }

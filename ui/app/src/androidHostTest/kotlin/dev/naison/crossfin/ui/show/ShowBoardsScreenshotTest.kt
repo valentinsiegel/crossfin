@@ -84,6 +84,20 @@ open class ShowBoardsScreenshotTest {
     @Test
     fun sdLoad() = capture { Show(ShowUiState(), "") }
 
+    /** Opened from a card that knows the title, the backdrop and the metadata. */
+    @Test
+    fun sdLoadKnown() = capture { Show(ShowUiState(known = NEW_GIRL.show), "") }
+
+    /** The episodes of Season 4 did not load. */
+    @Test
+    fun sdEpisodesErr() = capture {
+        val show = NEW_GIRL.show!!.copy(
+            overview = "Jessica Day is an offbeat and adorable girl in her late 20s who, after a bad breakup, moves in with three single guys. " +
+                "Goofy, positive, vulnerable and honest to a fault, Jess has faith in people, even when she shouldn't.",
+        )
+        Show(NEW_GIRL.copy(show = show, episodes = emptyList(), seasonFailed = true), "retrySeason")
+    }
+
     /** Board Detail with its logo: cropped, bottom left of its 100 px box from 155 px (HandNew7). */
     @Test
     fun detailWithLogo() = captureWithPictures({ Show(NEW_GIRL.copy(show = NEW_GIRL.show!!.copy(logo = LOGO)), "episode:s4e10") }) { scenario ->

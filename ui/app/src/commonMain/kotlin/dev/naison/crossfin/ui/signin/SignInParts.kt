@@ -3,6 +3,7 @@ package dev.naison.crossfin.ui.signin
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -106,16 +107,20 @@ fun AvatarIcon(icon: ImageVector) {
 
 /**
  * Layout of the tile screens (boards SignServer, SignUsers): title and [text] centred at 270 px from
- * the top, then a row of round tiles that scrolls when it does not fit.
+ * the top, then a row of round tiles that scrolls when it does not fit. [waiting]: the text has the
+ * wait icon before it (board SignServerSearch).
  */
 @Composable
-fun TileScreen(title: String, text: String?, onBack: (() -> Unit)?, tiles: LazyListScope.() -> Unit) {
+fun TileScreen(title: String, text: String?, onBack: (() -> Unit)?, waiting: Boolean = false, tiles: LazyListScope.() -> Unit) {
     Box(Modifier.fillMaxSize()) {
         if (onBack != null) SignInBack(onBack)
         Column(Modifier.fillMaxWidth().padding(top = 270.bp), horizontalAlignment = Alignment.CenterHorizontally) {
             BasicText(title, style = Type.ErrorTitle)
             if (text != null) {
-                BasicText(text, Modifier.padding(top = 12.bp), style = Type.Body.copy(color = Colors.TextSecondary))
+                Row(Modifier.padding(top = 12.bp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.bp)) {
+                    if (waiting) Icon(Icons.FormWaiting, 26.bp, Colors.TextSecondary)
+                    BasicText(text, style = Type.Body.copy(color = Colors.TextSecondary))
+                }
             }
             // The room around the tiles keeps the enlarged ring and its glow inside the list.
             LazyRow(

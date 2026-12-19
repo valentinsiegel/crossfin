@@ -1,5 +1,8 @@
 package dev.naison.crossfin.ui.home
 
+import dev.naison.crossfin.ui.Screen
+import dev.naison.crossfin.ui.design.NewBadge
+
 import dev.naison.crossfin.ui.ItemCard
 import android.os.Looper
 import android.provider.Settings
@@ -136,6 +139,21 @@ open class HomeBoardsScreenshotTest {
         Home(oneSlide(slide("Fargo", 98, "Crime", summary, "logo:600x160", 1996, LIGHT)))
     }
 
+    /** 11:11, the narrowest time: the clock's pill keeps its width. */
+    @Test(timeout = TEST_TIMEOUT)
+    fun hoClock1111() = capture(minute = 11 * 60 + 11) {
+        val summary = "Jerry Lundegaard, vendeur de voitures d'occasion endetté, fait enlever sa femme pour toucher la rançon."
+        Home(oneSlide(slide("Fargo", 98, "Crime", summary, "logo:600x160", 1996)))
+    }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun hoShowSlide() = capture {
+        val facts = ShowSlideFacts(2011, 2018, running = false, seasons = 7, genre = "Comedy")
+        val summary = "Après une rupture difficile, Jess emménage en colocation avec trois célibataires."
+        val newGirl = slide("New Girl", 0, "", summary).copy(film = null, show = facts, kind = ItemKind.Series)
+        Home(oneSlide(newGirl))
+    }
+
     @Test(timeout = TEST_TIMEOUT)
     fun hoTabsManyClock12() {
         Settings.System.putString(RuntimeEnvironment.getApplication().contentResolver, Settings.System.TIME_12_24, "12")
@@ -202,7 +220,7 @@ open class HomeBoardsScreenshotTest {
         ).mapIndexed { i, name -> Library("l$i", name, LibraryKind.Movies) }
 
         fun slide(title: String, minutes: Int, genre: String, summary: String, logo: String? = LOGO, year: Int = 2026, image: String = PICTURE) =
-            Slide(title, title, FilmFacts(year, minutes.minutes, genre), summary, image, logo, ItemKind.Movie, kotlin.time.Duration.ZERO)
+            Slide(title, title, FilmFacts(year, minutes.minutes, genre), null, summary, image, logo, ItemKind.Movie, kotlin.time.Duration.ZERO, Screen.Film(title))
 
         private const val HUNGER_GAMES = "Hunger Games - La ballade du serpent et de l'oiseau chanteur"
         private const val HUNGER_GAMES_TEXT = "Le jeune Coriolanus Snow devient le mentor de Lucy Gray Baird, tribut du District 12, aux 10e Hunger Games."
@@ -231,9 +249,13 @@ open class HomeBoardsScreenshotTest {
         )
 
         fun posters(kind: ImageKind, vararg items: Pair<String, Int?>) = items.map { (title, left) ->
-            // A count: episodes left of a show; 0 on a film: watched.
-            ItemCard(title, title, PICTURE, kind, watched = left == 0, remaining = left?.takeIf { it > 0 })
+            // A count: episodes left of a show; 0 on a film: watched. "New season" is not built.
+            val new = NewBadge.Series.takeIf { title in NEW_SERIES }
+            ItemCard(title, title, PICTURE, kind, watched = left == 0, remaining = left?.takeIf { it > 0 }, newBadge = new)
         }
+
+        /** The shows the board HomeRows labels "New series". */
+        private val NEW_SERIES = setOf("Blade Runner 2099", "The Ghost in the Shell")
 
         val ROWS = listOf(
             LatestRow(

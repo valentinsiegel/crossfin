@@ -63,6 +63,9 @@ open class SearchBoardsScreenshotTest {
     @Test(timeout = TEST_TIMEOUT)
     fun seLoad() = capture { Search(SearchUiState("black", null), "key:K") }
 
+    @Test
+    fun seErr() = capture { Search(SearchUiState("blackx", emptyList(), failed = true), "key:X") }
+
     @get:Rule
     val test = TestName()
 

@@ -6,6 +6,7 @@ import dev.naison.crossfin.core.Film
 import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.core.Person
 import dev.naison.crossfin.core.PersonCredit
+import dev.naison.crossfin.core.Season
 import dev.naison.crossfin.core.Show
 import dev.naison.crossfin.core.map
 import kotlinx.coroutines.async
@@ -93,6 +94,10 @@ internal class JellyfinDetails(private val connection: Connection) : DetailsRepo
             fields = episodeFields,
             enableUserData = true,
         ).content.items.map { it.toEpisode() }
+    }
+
+    override suspend fun seasons(showId: String): Outcome<List<Season>> = connection.withUser {
+        api.showApi.getSeasons(showId.toUUID(), userId, enableUserData = true).content.items.map { it.toSeason() }
     }
 
     override suspend fun film(id: String): Outcome<Film> = connection.withUser {

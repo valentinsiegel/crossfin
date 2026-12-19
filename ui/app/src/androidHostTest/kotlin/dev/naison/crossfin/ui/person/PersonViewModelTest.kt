@@ -1,5 +1,6 @@
 package dev.naison.crossfin.ui.person
 
+import dev.naison.crossfin.ui.target
 import dev.naison.crossfin.ui.newViewModel
 import dev.naison.crossfin.core.CreditType
 import dev.naison.crossfin.core.DataError
@@ -48,7 +49,7 @@ class PersonViewModelTest {
     private val opened = mutableListOf<Screen>()
     private var replaced: List<Screen>? = null
 
-    private val vm = newViewModel { PersonViewModel(details, accounts, FakeImages, "p", { opened += it }, { replaced = it }, {}) }
+    private val vm = newViewModel { PersonViewModel(details, accounts, FakeImages, "p", null, null, { opened += it }, { replaced = it }, {}) }
 
     private val state get() = vm.state.value
 
@@ -68,14 +69,26 @@ class PersonViewModelTest {
     }
 
     @Test
-    fun okOpensFilmsAndShowsButNotEpisodes() {
+    fun okOpensFilmsShowsAndEpisodesOnTheirShow() {
         details.personAnswer.complete(Outcome.Success(testPerson(shows = listOf(PersonCredit(item("s1", ItemKind.Series), null, listOf(CreditType.Actor))))))
         idle()
         val rows = state.person!!.rows.toMap()
         vm.open(rows.getValue(CreditRow.Films).first().card)
         vm.open(rows.getValue(CreditRow.Shows).first().card)
         vm.open(rows.getValue(CreditRow.Episodes).first().card)
-        assertEquals(listOf(Screen.Film("f2"), Screen.Show("s1")), opened)
+        assertEquals(listOf("f2", "s1", "show:e1"), opened.map { it.target() })
+    }
+
+    @Test
+    fun theNameAndPhotoTheCardKnowsShowWhileThePersonLoads() {
+        val vm = newViewModel { PersonViewModel(details, accounts, FakeImages, "p", "John Leguizamo", "url:p", { opened += it }, { replaced = it }, {}) }
+        idle()
+        // Board CaLoadKnown.
+        assertNull(vm.state.value.person)
+        assertEquals("John Leguizamo" to "url:p", vm.state.value.name to vm.state.value.image)
+        details.personAnswer.complete(Outcome.Success(testPerson()))
+        idle()
+        assertEquals("John Leguizamo", vm.state.value.person?.name)
     }
 
     @Test

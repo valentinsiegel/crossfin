@@ -16,6 +16,9 @@ data class Credit(
 
 data class Season(val id: String, val name: String, val number: Int?, val watch: WatchState)
 
+/** The count of "N seasons": specials (season 0) are not counted (HandNew14). */
+fun List<Season>.countWithoutSpecials(): Int = count { it.number != 0 }
+
 data class Episode(
     val id: String,
     val name: String,
@@ -111,6 +114,9 @@ interface DetailsRepository {
     suspend fun show(id: String): Outcome<Show>
 
     suspend fun episodes(showId: String, seasonId: String): Outcome<List<Episode>>
+
+    /** The seasons of a show alone, without the show item. */
+    suspend fun seasons(showId: String): Outcome<List<Season>>
 
     suspend fun film(id: String): Outcome<Film>
 

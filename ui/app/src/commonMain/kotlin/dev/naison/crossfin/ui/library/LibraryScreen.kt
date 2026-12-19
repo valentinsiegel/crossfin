@@ -71,6 +71,8 @@ import dev.naison.crossfin.ui.resources.library_jump_to
 import dev.naison.crossfin.ui.resources.library_loading
 import dev.naison.crossfin.ui.resources.toast_server_no_answer
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.mutableStateOf
+import kotlinx.coroutines.Job
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -125,8 +127,9 @@ fun LibraryScreen(state: LibraryUiState, actions: LibraryActions, focus: FocusMe
 /**
  * The letter rail and the grid. Left from the first column goes to the letter of the focused
  * poster; Right from the rail to that poster, or after a jump to the letter's first title; Up from
- * the first row to the library's tab. OK on a letter moves the grid to its first title; the focus
- * stays on the letter.
+ * the first row to the library's tab. The focus moving to another letter of the rail, or OK on a
+ * letter, moves the grid: the line holding the letter's first title comes first under the top bar
+ * (HandNew13, board LiLetter); the focus stays on the letter.
  *
  * Up and Down are handled here, by whole rows: the focus moves only to a loaded poster. Toward a
  * row still loading it stays where it is, and the first press (not the repeats of a held key) asks
@@ -149,6 +152,7 @@ private fun Grid(
     // Read in a derived state, so that a focus move recomposes only the marked letters.
     val marked by remember(letters) { derivedStateOf { letters?.letterAt(focused.intValue) } }
     val scope = rememberCoroutineScope()
+    var jump by remember { mutableStateOf<Job?>(null) }
     val rail = remember { LETTERS.associateWith { FocusRequester() } }
     // Puts [row] first under the top bar. At the end of the library the grid cannot go that far:
     // the first row shown, even in part, is then the one to compose as posters.
@@ -183,7 +187,8 @@ private fun Grid(
         marked = { marked },
         rail = rail,
         onLetter = { letter ->
-            scope.launch {
+            jump?.cancel()
+            jump = scope.launch {
                 val index = actions.indexOfLetter(letter) ?: return@launch
                 poster = index
                 showRow(index / COLUMNS)
@@ -271,6 +276,7 @@ private fun Grid(
                             size = PosterSize.Grid,
                             watched = p.watched,
                             remaining = p.remaining,
+                            newBadge = p.newBadge,
                         )
                     }
                 }
@@ -311,7 +317,15 @@ private fun Rail(
                 selected = letter == marked(),
                 enabled = usable && letters?.isEmpty(letter) != true,
                 onClick = { onLetter(letter) },
-                modifier = if (usable) Modifier.focusRequester(rail.getValue(letter)).focusProperties { this.right = right() } else Modifier,
+                modifier = if (usable) {
+                    Modifier.focusRequester(rail.getValue(letter))
+                        .focusProperties { this.right = right() }
+                        // Entering the rail from the grid lands on the marked letter: the grid stays. Without
+                        // the rail's starts (they failed), only OK asks the server.
+                        .onFocusChanged { if (it.isFocused && letters != null && letter != marked()) onLetter(letter) }
+                } else {
+                    Modifier
+                },
             )
         }
     }

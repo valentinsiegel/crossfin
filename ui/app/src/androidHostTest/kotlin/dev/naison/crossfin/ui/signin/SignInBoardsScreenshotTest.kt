@@ -43,6 +43,9 @@ open class SignInBoardsScreenshotTest {
     fun signServerNone() = capture { Servers(ServersUiState(searched = true)) }
 
     @Test
+    fun signServerSearch() = capture { Servers(ServersUiState()) }
+
+    @Test
     fun signAddr() = capture { Address(AddressUiState()) }
 
     /** The keyboard is the TV's: only the field and the enabled Connect button are the app's. */

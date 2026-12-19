@@ -53,13 +53,15 @@ internal fun minuteOfDay(): Int {
 
 /** [minuteOfDay] as the clocks write it with [format]: "21:47" or "9:47 PM". */
 @Composable
-internal fun timeText(minuteOfDay: Int, format: TimeFormat): String {
-    val h24 = when (format) {
-        TimeFormat.System -> systemUses24Hour()
-        TimeFormat.Hours24 -> true
-        TimeFormat.Hours12 -> false
-    }
-    return clockText(minuteOfDay, h24, stringResource(Res.string.clock_am), stringResource(Res.string.clock_pm))
+internal fun timeText(minuteOfDay: Int, format: TimeFormat): String =
+    clockText(minuteOfDay, uses24Hour(format), stringResource(Res.string.clock_am), stringResource(Res.string.clock_pm))
+
+/** Whether [format] writes the time in 24-hour format here. */
+@Composable
+internal fun uses24Hour(format: TimeFormat): Boolean = when (format) {
+    TimeFormat.System -> systemUses24Hour()
+    TimeFormat.Hours24 -> true
+    TimeFormat.Hours12 -> false
 }
 
 /** [am] and [pm] are the string formats with the time as argument ("%1$s PM"). */

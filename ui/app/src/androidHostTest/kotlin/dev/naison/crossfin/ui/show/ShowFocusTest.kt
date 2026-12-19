@@ -188,7 +188,7 @@ class ShowFocusTest {
 
     private fun real(test: Keys.(ShowViewModel, (Boolean) -> Unit) -> Unit) {
         details.episodesAnswer = { id -> waiting.getOrPut(id) { CompletableDeferred() }.await() }
-        val vm = newViewModel { ShowViewModel(details, FakeAccounts(), FakeImages, "show", null, null, { opened += it }, {}, {}) }
+        val vm = newViewModel { ShowViewModel(details, FakeAccounts(), FakeImages, "show", null, null, null, { opened += it }, {}, {}) }
         var shown by mutableStateOf(true)
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
             scenario.onActivity {
@@ -236,6 +236,30 @@ class ShowFocusTest {
         press(KeyEvent.KEYCODE_DPAD_DOWN)
         press(KeyEvent.KEYCODE_DPAD_CENTER)
         assertEquals(listOf(("s1e2" to kotlin.time.Duration.ZERO)), opened.played())
+    }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun aSeasonThatFailsPutsTheFocusOnTryAgainAndTheOtherSeasonsStayReachable() = real { vm, _ ->
+        details.showAnswer.complete(Outcome.Success(testShow(ep(2, 3))))
+        answer("s2", ep(2, 1), ep(2, 2), ep(2, 3))
+        press(KeyEvent.KEYCODE_DPAD_UP)
+        press(KeyEvent.KEYCODE_DPAD_LEFT)
+        press(KeyEvent.KEYCODE_DPAD_CENTER) // Season 1
+        waiting.getValue("s1").complete(Outcome.Failure(dev.naison.crossfin.core.DataError.Unexpected))
+        draw()
+        // Board SdEpisodesErr: the focus on "Try again", whose OK asks the season again.
+        waiting.remove("s1")
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        assertEquals(2, details.calls.count { it == "episodes s1" })
+        answer("s1", ep(1, 1, played = true), ep(1, 2))
+        draw()
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        assertEquals(listOf(("s1e2" to kotlin.time.Duration.ZERO)), opened.played())
+        // Up from the cards goes back to the pills: Season 2 is still there.
+        press(KeyEvent.KEYCODE_DPAD_UP)
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        assertEquals(1, vm.state.value.season)
     }
 
     @Test(timeout = TEST_TIMEOUT)

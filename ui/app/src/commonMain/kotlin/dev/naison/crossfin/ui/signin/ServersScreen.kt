@@ -18,12 +18,14 @@ import dev.naison.crossfin.ui.resources.sign_connect_title
 import dev.naison.crossfin.ui.resources.sign_enter_address
 import dev.naison.crossfin.ui.resources.sign_search_again
 import dev.naison.crossfin.ui.resources.sign_servers_found
+import dev.naison.crossfin.ui.resources.sign_servers_looking
 import dev.naison.crossfin.ui.resources.sign_servers_none
 import org.jetbrains.compose.resources.stringResource
 
 /**
  * First sign in screen (boards SignServer, SignServerNone). No Back button: Back leaves the app.
- * While the first search runs and nothing is found yet, only "Enter an address" shows.
+ * While a search runs, only "Looking for servers on your network…" shows, with no choice (board
+ * SignServerSearch, HandNew12).
  */
 @Composable
 fun ServersScreen(
@@ -35,11 +37,13 @@ fun ServersScreen(
 ) {
     val none = state.servers.isEmpty() && state.searched
     val text = when {
+        !state.searched -> stringResource(Res.string.sign_servers_looking)
         state.servers.isNotEmpty() -> stringResource(Res.string.sign_servers_found)
         none -> stringResource(Res.string.sign_servers_none)
         else -> null
     }
-    TileScreen(stringResource(Res.string.sign_connect_title), text, onBack = null) {
+    TileScreen(stringResource(Res.string.sign_connect_title), text, onBack = null, waiting = !state.searched) {
+        if (!state.searched) return@TileScreen
         items(state.servers, key = { it.id }) { server ->
             Tile(
                 TileContent.Item(icon = Icons.ServerTile),
@@ -69,7 +73,8 @@ fun ServersScreen(
         }
     }
     var serverFocused by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(state.servers, none) {
+    LaunchedEffect(state.servers, none, state.searched) {
+        if (!state.searched) return@LaunchedEffect
         val target = focusTarget(focus.key, state.servers.map { it.id }, none, serverFocused)
         if (target == state.servers.firstOrNull()?.id) serverFocused = true
         focus.focus(target)

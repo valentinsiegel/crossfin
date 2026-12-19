@@ -232,7 +232,26 @@ class HomeViewModelTest {
         runQueued()
         assertEquals(listOf(("e7" to 3.minutes)), opened.played())
         vm.more(vm.state.value.content!!.slides!![1])
-        assertEquals(Screen.Show("s1"), opened.last())
+        assertEquals("s1", (opened.last() as Screen.Show).showId)
+    }
+
+    @Test
+    fun aShowSlideHasYearsSeasonsWithoutSpecialsAndGenre() {
+        details.seasonsAnswer = {
+            Outcome.Success(listOf(0, 1, 2).map { dev.naison.crossfin.core.Season("x$it", if (it == 0) "Specials" else "Season $it", it, dev.naison.crossfin.ui.show.watch()) })
+        }
+        val running = dev.naison.crossfin.core.FeaturedTitle(item("s1", ItemKind.Series).copy(year = 2019), null, listOf("Drama"), null, running = true)
+        val ended = dev.naison.crossfin.core.FeaturedTitle(item("s2", ItemKind.Series).copy(year = 2011, endYear = 2018), null, listOf("Comedy"), null)
+        home.featuredAnswer = Outcome.Success(listOf(running, ended))
+        home.librariesAnswer.complete(Outcome.Success(listOf(SHOWS)))
+        val vm = homeViewModel().also { runQueued() }
+        // Board HoShowSlide; the counts come after the carousel, one request per show slide.
+        val slides = vm.state.value.content!!.slides!!
+        assertEquals(listOf(dev.naison.crossfin.ui.home.ShowSlideFacts(2019, null, true, 2, "Drama"), dev.naison.crossfin.ui.home.ShowSlideFacts(2011, 2018, false, 2, "Comedy")), slides.map { it.show })
+        assertEquals(listOf("seasons s1", "seasons s2"), details.calls)
+        vm.more(slides[1])
+        assertEquals("s2", (opened.single() as Screen.Show).showId)
+        assertEquals("s2", (opened.single() as Screen.Show).known?.id)
     }
 
     @Test

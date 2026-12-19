@@ -1,5 +1,6 @@
 package dev.naison.crossfin.ui.search
 
+import dev.naison.crossfin.ui.target
 import dev.naison.crossfin.ui.runQueued
 import dev.naison.crossfin.ui.newViewModel
 import dev.naison.crossfin.ui.design.ImageKind
@@ -74,7 +75,7 @@ class SearchViewModelTest {
         assertEquals(SearchKind.entries, searched("bl"))
         search.reply("bl", oneFilm)
         runQueued()
-        assertEquals(listOf(ResultRow(SearchKind.Movies, 8, listOf(ItemCard("f1", "f1", "url:f1", ImageKind.Film, open = Screen.Film("f1"))))), state.rows)
+        assertEquals(listOf(ResultRow(SearchKind.Movies, 8, listOf(ItemCard("f1", "f1", "url:f1", ImageKind.Film, open = Screen.Film("f1", known = item("f1")))))), state.rows)
 
         vm.delete()
         runQueued()
@@ -148,12 +149,33 @@ class SearchViewModelTest {
     }
 
     @Test
-    fun otherFailuresWithNoResultShowNoResultNotTheError() {
+    fun everyKindFailingForAnotherReasonShowsCantSearchThenTheNextKeySearchesAgain() {
         vm.type("x")
         runQueued()
         search.reply("x") { Outcome.Failure(DataError.Unexpected) }
         runQueued()
+        // Board SeErr, not the full-screen error.
         assertFalse(state.unreachable)
+        assertTrue(state.failed)
+        assertEquals(emptyList<ResultRow>(), state.rows)
+        // A space leaves the text searched the same: it still searches again (HandNew14).
+        vm.type(" ")
+        runQueued()
+        assertFalse(state.failed)
+        assertNull(state.rows)
+        assertEquals(SearchKind.entries + SearchKind.entries, searched("x"))
+        search.reply("x", oneFilm)
+        runQueued()
+        assertEquals(1, state.rows?.size)
+    }
+
+    @Test
+    fun someKindsFailingWithNoResultShowNoResult() {
+        vm.type("x")
+        runQueued()
+        search.reply("x") { if (it == SearchKind.People) page() else Outcome.Failure(DataError.Unexpected) }
+        runQueued()
+        assertFalse(state.failed)
         assertEquals(emptyList<ResultRow>(), state.rows)
     }
 
@@ -192,7 +214,7 @@ class SearchViewModelTest {
     }
 
     @Test
-    fun okOpensFilmsShowsAndPeopleButNotEpisodes() {
+    fun okOpensFilmsShowsPeopleAndEpisodesOnTheirShow() {
         vm.type("x")
         runQueued()
         search.reply("x") {
@@ -206,7 +228,10 @@ class SearchViewModelTest {
         runQueued()
         val cards = state.rows!!.map { it.cards.single() }
         cards.forEach(vm::open)
-        assertEquals(listOf(Screen.Film("f1"), Screen.Show("s1"), Screen.Person("p1")), opened)
+        // Each screen gets what the card knows (HandNew13); an episode opens its show on it (HandNew14).
+        assertEquals(listOf("f1", "s1", "s1:e1", "p1"), opened.map { it.target() })
+        assertEquals("f1", (opened[0] as Screen.Film).known?.id)
+        assertEquals(Screen.Person("p1", "p1", "url:p1"), opened[3])
         val episode = cards[2]
         assertEquals(Triple(1, 3, "Show s1"), Triple(episode.season, episode.episode, episode.showName))
     }

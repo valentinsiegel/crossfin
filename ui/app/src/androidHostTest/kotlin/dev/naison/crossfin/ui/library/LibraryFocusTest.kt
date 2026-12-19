@@ -32,7 +32,6 @@ import dev.naison.crossfin.ui.item
 import dev.naison.crossfin.ui.library.LibraryBoards.FILMS_STATE
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -92,6 +91,16 @@ class LibraryFocusTest {
         press(KeyEvent.KEYCODE_DPAD_RIGHT)
         press(KeyEvent.KEYCODE_DPAD_CENTER)
         assertEquals(listOf("90's"), clicks)
+    }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun theFocusOnALetterMovesTheGridThenRightGoesToItsFirstTitle() = library {
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        press(KeyEvent.KEYCODE_DPAD_LEFT)
+        press(KeyEvent.KEYCODE_DPAD_DOWN) // A, without OK (HandNew13)
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        assertEquals(listOf("À couteaux tirés"), clicks)
     }
 
     @Test(timeout = TEST_TIMEOUT)
@@ -214,8 +223,7 @@ class LibraryFocusTest {
         withViewModel(library) {
             press(KeyEvent.KEYCODE_DPAD_DOWN)
             press(KeyEvent.KEYCODE_DPAD_LEFT) // the rail, on A
-            press(KeyEvent.KEYCODE_DPAD_DOWN, 18) // S
-            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            press(KeyEvent.KEYCODE_DPAD_DOWN, 18) // S: the grid jumps there with the focus
             press(KeyEvent.KEYCODE_DPAD_RIGHT) // its page is not there: nothing
             target.complete(Unit)
             idle()
@@ -226,7 +234,6 @@ class LibraryFocusTest {
             press(KeyEvent.KEYCODE_DPAD_CENTER)
             val firstRow = page * PAGE + (atS - page * PAGE) % 8
             assertEquals(films[firstRow].name, clicks.last())
-            assertTrue("nothing past the page before", library.asked.none { it in PAGE until (page - 1) * PAGE })
         }
     }
 

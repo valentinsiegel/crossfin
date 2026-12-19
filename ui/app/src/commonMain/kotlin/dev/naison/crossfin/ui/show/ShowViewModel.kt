@@ -7,6 +7,8 @@ import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.DetailsRepository
 import dev.naison.crossfin.core.Episode
 import dev.naison.crossfin.core.ImageUrls
+import dev.naison.crossfin.core.Item
+import dev.naison.crossfin.core.countWithoutSpecials
 import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.core.Show
 import dev.naison.crossfin.ui.Screen
@@ -29,7 +31,10 @@ import dev.naison.crossfin.ui.player.PlayerStops
 import dev.naison.crossfin.ui.player.PlayerTitle
 import kotlin.time.Duration
 
-/** "2011–2018 · 7 seasons · Comedy · TV-14": the parts the server gave. */
+/**
+ * "2011–2018 · 7 seasons · Comedy · TV-14": the parts the server gave; [seasonCount] 0 leaves the count
+ * out. [overview]: the show's summary, shown when a season does not load (board SdEpisodesErr).
+ */
 data class ShowFacts(
     val name: String,
     val logo: String?,
@@ -39,6 +44,7 @@ data class ShowFacts(
     val seasonCount: Int,
     val genre: String?,
     val rating: String?,
+    val overview: String? = null,
 )
 
 data class SeasonPill(val id: String, val name: String)
@@ -63,16 +69,19 @@ data class EpisodeEntry(
 }
 
 /**
- * [show] null: loading (board SdLoad). [season]: index in [seasons] of the open season, whose
- * [episodes] are null while they load. [current]: the episode in the header, the focused one or the
+ * [show] null: loading (board SdLoad), with what the opener knows in [known] (board SdLoadKnown).
+ * [season]: index in [seasons] of the open season, whose [episodes] are null while they load;
+ * [seasonFailed]: they did not load (board SdEpisodesErr). [current]: the episode in the header, the focused one or the
  * last focused one (HandNew4). [rowFocus]: the card Down from the pills goes to. [rowStart]: the
  * card the row starts at when a season is shown. [holding]: the episode whose window is open.
  */
 data class ShowUiState(
     val show: ShowFacts? = null,
+    val known: ShowFacts? = null,
     val seasons: List<SeasonPill> = emptyList(),
     val season: Int = 0,
     val episodes: List<EpisodeEntry>? = null,
+    val seasonFailed: Boolean = false,
     val current: EpisodeEntry? = null,
     val rowFocus: String? = null,
     val rowStart: Int = 0,
@@ -86,6 +95,7 @@ data class ShowUiState(
 interface ShowActions {
     fun focusEpisode(episode: EpisodeEntry) {}
     fun openSeason(index: Int) {}
+    fun retrySeason() {}
     fun play(episode: EpisodeEntry) {}
     fun hold(episode: EpisodeEntry) {}
     fun closeWindow() {}
@@ -98,9 +108,9 @@ interface ShowActions {
 
 /**
  * Show detail. One call for the show, then one for the season of the episode to open on: both at
- * once when the screen is given that episode's season ([openSeasonId]). A season already loaded is
- * not asked again. A season that fails keeps the screen: the season open before stays selected (no
- * toast fits on board ToastErrors). Back from the player ([onShown]), the show and the open season
+ * once when the screen is given that episode's season ([openSeasonId]). While they run, what the
+ * opener knows ([known]) shows. A season already loaded is not asked again. A season that fails
+ * stays selected with a message and "Try again" in place of its episodes (HandNew14). Back from the player ([onShown]), the show and the open season
  * are asked again, for what playback changed.
  */
 class ShowViewModel(
@@ -110,6 +120,7 @@ class ShowViewModel(
     private val showId: String,
     private val openEpisodeId: String?,
     private val openSeasonId: String?,
+    known: Item?,
     private val navigate: (Screen) -> Unit,
     replace: (List<Screen>) -> Unit,
     private val leave: () -> Unit,
@@ -122,6 +133,18 @@ class ShowViewModel(
     private var seasonIds = emptyList<String>()
     private var loading: Job? = null
     private var seasonLoading: Job? = null
+    private val preview = known?.let {
+        ShowFacts(
+            name = it.name,
+            logo = images.url(it.logo, Picture.Logo),
+            backdrop = images.url(it.backdropImage, Picture.Backdrop),
+            startYear = it.year,
+            endYear = it.endYear,
+            seasonCount = 0,
+            genre = null,
+            rating = it.officialRating,
+        )
+    }
 
     init {
         load()
@@ -142,7 +165,7 @@ class ShowViewModel(
         loading?.cancel()
         seasonLoading?.cancel()
         loaded.clear()
-        _state.value = ShowUiState()
+        _state.value = ShowUiState(known = preview)
         loading = viewModelScope.launch {
             val early = openSeasonId?.let { async { details.episodes(showId, it) } }
             val show = when (val result = details.show(showId)) {
@@ -166,10 +189,11 @@ class ShowViewModel(
             val result = if (early != null && seasonId == openSeasonId) early.await() else details.episodes(showId, seasonId)
             val list = when (result) {
                 is Outcome.Success -> result.value.map { it.toEntry() }.also { loaded[seasonId] = it }
-                // The screen stays, with no episode; the pills can still open the other seasons.
-                is Outcome.Failure -> if (calls.signInEnded(result.error)) return@launch else emptyList()
+                is Outcome.Failure -> if (calls.signInEnded(result.error)) return@launch else null
             }
             if (selectedSeasonId() != seasonId) return@launch
+            // The screen stays; the pills can still open the other seasons.
+            if (list == null) return@launch _state.update { it.copy(episodes = emptyList(), seasonFailed = true) }
             _state.update { s ->
                 val focus = list.indexOfFirst { it.id == s.rowFocus }
                 s.copy(
@@ -214,12 +238,23 @@ class ShowViewModel(
     /** OK on a pill: the season opens, its row starting at its first unwatched episode (board SdPillOpen). */
     override fun openSeason(index: Int) {
         val seasonId = seasonIds.getOrNull(index) ?: return
-        val previous = _state.value.season
-        if (index == previous) return
+        if (index == _state.value.season) return
         seasonLoading?.cancel()
         val cached = loaded[seasonId]
-        _state.update { it.copy(season = index, episodes = cached) }
+        _state.update { it.copy(season = index, episodes = cached, seasonFailed = false) }
         if (cached != null) return showSeason(cached)
+        loadSeason(seasonId)
+    }
+
+    /** "Try again" in place of the episodes of a season that did not load. */
+    override fun retrySeason() {
+        val seasonId = selectedSeasonId() ?: return
+        seasonLoading?.cancel()
+        _state.update { it.copy(episodes = null, seasonFailed = false) }
+        loadSeason(seasonId)
+    }
+
+    private fun loadSeason(seasonId: String) {
         seasonLoading = viewModelScope.launch {
             val result = details.episodes(showId, seasonId)
             if (result is Outcome.Success) loaded[seasonId] = result.value.map { it.toEntry() }
@@ -230,9 +265,7 @@ class ShowViewModel(
                     _state.update { it.copy(episodes = list) }
                     showSeason(list)
                 }
-                is Outcome.Failure -> if (!calls.signInEnded(result.error)) {
-                    _state.update { it.copy(season = previous, episodes = seasonIds.getOrNull(previous)?.let(loaded::get) ?: emptyList()) }
-                }
+                is Outcome.Failure -> if (!calls.signInEnded(result.error)) _state.update { it.copy(episodes = emptyList(), seasonFailed = true) }
             }
         }
     }
@@ -276,7 +309,7 @@ class ShowViewModel(
         _state.update { s -> s.copy(episodes = s.episodes?.map(update), current = s.current?.let(update)) }
     }
 
-    override fun openPerson(person: PersonEntry) = navigate(Screen.Person(person.personId))
+    override fun openPerson(person: PersonEntry) = navigate(Screen.Person(person.personId, person.name, person.image))
 
     override fun retry() = load()
 
@@ -304,9 +337,10 @@ class ShowViewModel(
         backdrop = images.url(backdropImage, Picture.Backdrop),
         startYear = startYear,
         endYear = endYear,
-        seasonCount = seasons.size,
+        seasonCount = seasons.countWithoutSpecials(),
         genre = genres.firstOrNull(),
         rating = officialRating,
+        overview = overview,
     )
 
     private fun Episode.toEntry() = EpisodeEntry(

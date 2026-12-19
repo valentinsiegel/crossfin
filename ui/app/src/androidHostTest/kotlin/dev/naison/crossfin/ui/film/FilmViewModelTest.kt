@@ -55,7 +55,7 @@ class FilmViewModelTest {
     private val opened = mutableListOf<Screen>()
     private var replaced: List<Screen>? = null
 
-    private val vm = newViewModel { FilmViewModel(details, accounts, FakeImages, "film", { opened += it }, { replaced = it }, {}) }
+    private val vm = newViewModel { FilmViewModel(details, accounts, FakeImages, "film", null, null, { opened += it }, { replaced = it }, {}) }
 
     private val state get() = vm.state.value
 
@@ -73,6 +73,25 @@ class FilmViewModelTest {
         assertEquals(listOf("4K", "HDR10", "DTS-HD MA 5.1"), state.film?.badges)
         assertEquals(listOf("Name d1"), state.film?.directors)
         assertEquals(listOf("film film"), details.calls)
+    }
+
+    @Test
+    fun whatTheCardKnowsShowsWhileTheFilmLoadsAndItsButtonsWork() {
+        val card = dev.naison.crossfin.ui.item("film", name = "L'Odyssée", position = 60.minutes).copy(officialRating = "12")
+        val vm = newViewModel { FilmViewModel(details, accounts, FakeImages, "film", card, "Summary", { opened += it }, { replaced = it }, {}) }
+        idle()
+        // Board FiLoadKnown: everything but the badges, the director and the cast.
+        val known = vm.state.value.film!!
+        assertFalse(known.complete)
+        assertEquals(listOf("L'Odyssée", "12", "Summary", "url:film"), listOf(known.name, known.rating, known.overview, known.backdrop))
+        assertTrue(known.inProgress)
+        // Resume works before the film is there: nothing waits on the request.
+        vm.resume()
+        assertEquals(listOf("film" to 60.minutes), opened.played())
+        details.filmAnswer.complete(Outcome.Success(testFilm(WatchState(false, 60.minutes, null, null))))
+        idle()
+        assertTrue(vm.state.value.film!!.complete)
+        assertEquals(listOf("Name d1"), vm.state.value.film?.directors)
     }
 
     @Test
@@ -143,7 +162,7 @@ class FilmViewModelTest {
     fun personOpensTheCastDetail() {
         load(WatchState(false, Duration.ZERO, null, null))
         vm.openPerson(state.film!!.cast[1])
-        assertEquals(listOf(Screen.Person("a2")), opened)
+        assertEquals(listOf(Screen.Person("a2", "Name a2", "url:a2")), opened)
     }
 
     @Test
