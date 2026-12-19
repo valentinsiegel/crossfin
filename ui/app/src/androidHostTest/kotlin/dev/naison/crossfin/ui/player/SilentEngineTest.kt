@@ -3,6 +3,7 @@ package dev.naison.crossfin.ui.player
 import androidx.media3.common.C
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -31,5 +32,16 @@ class SilentEngineTest {
     @Test
     fun aNormalEngineNeverDisablesAudio() {
         assertEquals(listOf(false, false, false), audioDisabled(silent = false))
+    }
+
+    @Test
+    fun theFfmpegSoundDecoderComesAfterTheTvOnesAndIsSilencedWithThem() {
+        val engine = ExoPlayerEngine(ApplicationProvider.getApplicationContext(), silent = true)
+        val renderers = (0 until engine.player.rendererCount).map { engine.player.getRenderer(it) }
+        engine.release()
+        val names = renderers.map { it.name }
+        assertTrue(names.indexOf("FfmpegAudioRenderer") > names.indexOf("MediaCodecAudioRenderer"))
+        // A silent engine disables the audio track type, which covers this renderer too.
+        assertEquals(C.TRACK_TYPE_AUDIO, renderers.first { it.name == "FfmpegAudioRenderer" }.trackType)
     }
 }

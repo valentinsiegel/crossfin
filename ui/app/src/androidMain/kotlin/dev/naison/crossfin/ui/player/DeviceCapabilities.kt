@@ -17,6 +17,7 @@ import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.decoder.ffmpeg.FfmpegLibrary
 import androidx.media3.exoplayer.audio.AudioCapabilities
 import dev.naison.crossfin.core.HdrFormat
 import dev.naison.crossfin.core.PlayerCapabilities
@@ -29,8 +30,10 @@ import kotlinx.coroutines.async
 /*
  * What this TV plays, built as jellyfin-androidtv builds its device profile (util/profile/
  * deviceProfile.kt, MediaCodecQuery.kt, HevcCodecCapabilities.kt, audioPassthrough.kt), with the
- * defaults of PlaybackDefaults. Unlike jellyfin-androidtv, which plays more with FFmpeg, a codec is
- * listed only when the TV has a decoder for it (or takes it as passthrough, for sound).
+ * defaults of PlaybackDefaults. A video codec is listed only when the TV has a decoder for it. A sound
+ * codec is listed when the TV decodes it, takes it as passthrough, or the app's FFmpeg library decodes it
+ * (MediaCodecCapabilitiesTest.hasAudioDecoder, with "Software decoding" on); unlike jellyfin-androidtv,
+ * which lists some sound codecs without asking, every one is asked.
  */
 
 /**
@@ -128,7 +131,8 @@ private fun deviceCapabilities(context: Context): PlayerCapabilities {
 
     val video = VIDEO.filterValues(::has).keys
     val passthrough = passthroughCheck(context)
-    val audio = AUDIO.filterValues { has(it) || passthrough(it) }.keys + PCM
+    // FfmpegLibrary answers false when its native library does not load.
+    val audio = AUDIO.filterValues { has(it) || passthrough(it) || (PlaybackDefaults.SOFTWARE_DECODING && FfmpegLibrary.supportsFormat(it)) }.keys + PCM
 
     // HDR: what the decoders take (HevcCodecCapabilities) and the screen shows ("HDR formats": Auto).
     val display = context.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
