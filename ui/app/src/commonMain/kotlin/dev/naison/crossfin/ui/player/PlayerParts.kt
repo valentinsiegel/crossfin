@@ -78,8 +78,8 @@ import coil3.compose.LocalPlatformContext
 import coil3.compose.rememberAsyncImagePainter
 import coil3.request.ImageRequest
 import dev.naison.crossfin.core.MediaSegment
-import dev.naison.crossfin.core.PlayMethod
 import dev.naison.crossfin.core.SegmentKind
+import dev.naison.crossfin.core.TranscodeReason
 import dev.naison.crossfin.core.Trickplay
 import dev.naison.crossfin.core.TrickplayPicture
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -140,6 +140,42 @@ import dev.naison.crossfin.ui.resources.stats_original_media
 import dev.naison.crossfin.ui.resources.stats_play_method
 import dev.naison.crossfin.ui.resources.stats_playback
 import dev.naison.crossfin.ui.resources.stats_speed
+import dev.naison.crossfin.ui.resources.stats_direct_streaming
+import dev.naison.crossfin.ui.resources.stats_direct_streaming_info
+import dev.naison.crossfin.ui.resources.stats_remuxing
+import dev.naison.crossfin.ui.resources.stats_transcoding
+import dev.naison.crossfin.ui.resources.stats_remuxing_info
+import dev.naison.crossfin.ui.resources.stats_transcoding_info
+import dev.naison.crossfin.ui.resources.stats_target_codecs
+import dev.naison.crossfin.ui.resources.stats_reasons
+import dev.naison.crossfin.ui.resources.reason_container_not_supported
+import dev.naison.crossfin.ui.resources.reason_video_codec_not_supported
+import dev.naison.crossfin.ui.resources.reason_audio_codec_not_supported
+import dev.naison.crossfin.ui.resources.reason_subtitle_codec_not_supported
+import dev.naison.crossfin.ui.resources.reason_audio_is_external
+import dev.naison.crossfin.ui.resources.reason_secondary_audio_not_supported
+import dev.naison.crossfin.ui.resources.reason_video_profile_not_supported
+import dev.naison.crossfin.ui.resources.reason_video_level_not_supported
+import dev.naison.crossfin.ui.resources.reason_video_resolution_not_supported
+import dev.naison.crossfin.ui.resources.reason_video_bit_depth_not_supported
+import dev.naison.crossfin.ui.resources.reason_video_framerate_not_supported
+import dev.naison.crossfin.ui.resources.reason_ref_frames_not_supported
+import dev.naison.crossfin.ui.resources.reason_anamorphic_video_not_supported
+import dev.naison.crossfin.ui.resources.reason_interlaced_video_not_supported
+import dev.naison.crossfin.ui.resources.reason_audio_channels_not_supported
+import dev.naison.crossfin.ui.resources.reason_audio_profile_not_supported
+import dev.naison.crossfin.ui.resources.reason_audio_sample_rate_not_supported
+import dev.naison.crossfin.ui.resources.reason_audio_bit_depth_not_supported
+import dev.naison.crossfin.ui.resources.reason_container_bitrate_exceeds_limit
+import dev.naison.crossfin.ui.resources.reason_video_bitrate_not_supported
+import dev.naison.crossfin.ui.resources.reason_audio_bitrate_not_supported
+import dev.naison.crossfin.ui.resources.reason_unknown_video_stream_info
+import dev.naison.crossfin.ui.resources.reason_unknown_audio_stream_info
+import dev.naison.crossfin.ui.resources.reason_direct_play_error
+import dev.naison.crossfin.ui.resources.reason_video_range_type_not_supported
+import dev.naison.crossfin.ui.resources.reason_video_codec_tag_not_supported
+import dev.naison.crossfin.ui.resources.reason_stream_count_exceeds_limit
+import dev.naison.crossfin.ui.resources.reason_video_rotation_not_supported
 import dev.naison.crossfin.ui.resources.stats_video_attributes
 import dev.naison.crossfin.ui.resources.stats_video_bit_depth
 import dev.naison.crossfin.ui.resources.stats_video_codec
@@ -626,9 +662,28 @@ internal fun BoxScope.StatsPanel(playback: PlaybackStats) {
             }
         }
         Heading(stringResource(Res.string.stats_playback))
-        // The board draws direct play only: the other play methods have no text.
-        Line(stringResource(Res.string.stats_play_method), if (stats.method == PlayMethod.DirectPlay) stringResource(Res.string.stats_direct_playing) else null)
+        val method = when (stats.method) {
+            ShownMethod.DirectPlay -> Res.string.stats_direct_playing
+            ShownMethod.Remux -> Res.string.stats_remuxing
+            ShownMethod.DirectStream -> Res.string.stats_direct_streaming
+            ShownMethod.Transcode -> Res.string.stats_transcoding
+        }
+        Line(stringResource(Res.string.stats_play_method), stringResource(method))
         Line(stringResource(Res.string.stats_speed), stats.speed)
+        // jellyfin-web's playback info: what the server sends and why, once something is known of it.
+        if (stats.method != ShownMethod.DirectPlay && (stats.targetCodecs != null || stats.reasons.isNotEmpty())) {
+            Spacer(Modifier.height(14.bp))
+            val heading = when (stats.method) {
+                ShownMethod.Remux -> Res.string.stats_remuxing_info
+                ShownMethod.DirectStream -> Res.string.stats_direct_streaming_info
+                else -> Res.string.stats_transcoding_info
+            }
+            Heading(stringResource(heading))
+            Line(stringResource(Res.string.stats_target_codecs), stats.targetCodecs)
+            stats.reasons.forEachIndexed { i, reason ->
+                Line(if (i == 0) stringResource(Res.string.stats_reasons) else "", stringResource(reason.text()))
+            }
+        }
         Spacer(Modifier.height(14.bp))
         Heading(stringResource(Res.string.stats_original_media))
         Line(stringResource(Res.string.stats_container), stats.container)
@@ -639,6 +694,38 @@ internal fun BoxScope.StatsPanel(playback: PlaybackStats) {
         Line(stringResource(Res.string.stats_audio_codec), stats.audioCodec)
         Line(stringResource(Res.string.stats_audio_attributes), stats.audioAttributes)
     }
+}
+
+/** jellyfin-web's sentence for [this] (its strings keyed by the reason's name). */
+private fun TranscodeReason.text() = when (this) {
+    TranscodeReason.ContainerNotSupported -> Res.string.reason_container_not_supported
+    TranscodeReason.VideoCodecNotSupported -> Res.string.reason_video_codec_not_supported
+    TranscodeReason.AudioCodecNotSupported -> Res.string.reason_audio_codec_not_supported
+    TranscodeReason.SubtitleCodecNotSupported -> Res.string.reason_subtitle_codec_not_supported
+    TranscodeReason.AudioIsExternal -> Res.string.reason_audio_is_external
+    TranscodeReason.SecondaryAudioNotSupported -> Res.string.reason_secondary_audio_not_supported
+    TranscodeReason.VideoProfileNotSupported -> Res.string.reason_video_profile_not_supported
+    TranscodeReason.VideoLevelNotSupported -> Res.string.reason_video_level_not_supported
+    TranscodeReason.VideoResolutionNotSupported -> Res.string.reason_video_resolution_not_supported
+    TranscodeReason.VideoBitDepthNotSupported -> Res.string.reason_video_bit_depth_not_supported
+    TranscodeReason.VideoFramerateNotSupported -> Res.string.reason_video_framerate_not_supported
+    TranscodeReason.RefFramesNotSupported -> Res.string.reason_ref_frames_not_supported
+    TranscodeReason.AnamorphicVideoNotSupported -> Res.string.reason_anamorphic_video_not_supported
+    TranscodeReason.InterlacedVideoNotSupported -> Res.string.reason_interlaced_video_not_supported
+    TranscodeReason.AudioChannelsNotSupported -> Res.string.reason_audio_channels_not_supported
+    TranscodeReason.AudioProfileNotSupported -> Res.string.reason_audio_profile_not_supported
+    TranscodeReason.AudioSampleRateNotSupported -> Res.string.reason_audio_sample_rate_not_supported
+    TranscodeReason.AudioBitDepthNotSupported -> Res.string.reason_audio_bit_depth_not_supported
+    TranscodeReason.ContainerBitrateExceedsLimit -> Res.string.reason_container_bitrate_exceeds_limit
+    TranscodeReason.VideoBitrateNotSupported -> Res.string.reason_video_bitrate_not_supported
+    TranscodeReason.AudioBitrateNotSupported -> Res.string.reason_audio_bitrate_not_supported
+    TranscodeReason.UnknownVideoStreamInfo -> Res.string.reason_unknown_video_stream_info
+    TranscodeReason.UnknownAudioStreamInfo -> Res.string.reason_unknown_audio_stream_info
+    TranscodeReason.DirectPlayError -> Res.string.reason_direct_play_error
+    TranscodeReason.VideoRangeTypeNotSupported -> Res.string.reason_video_range_type_not_supported
+    TranscodeReason.VideoCodecTagNotSupported -> Res.string.reason_video_codec_tag_not_supported
+    TranscodeReason.StreamCountExceedsLimit -> Res.string.reason_stream_count_exceeds_limit
+    TranscodeReason.VideoRotationNotSupported -> Res.string.reason_video_rotation_not_supported
 }
 
 /** Numbers and units as the TV's language writes them. */

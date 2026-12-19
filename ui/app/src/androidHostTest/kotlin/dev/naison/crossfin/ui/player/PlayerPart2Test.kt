@@ -16,6 +16,8 @@ import dev.naison.crossfin.core.PlayerItem
 import dev.naison.crossfin.core.SegmentKind
 import dev.naison.crossfin.core.SourceFacts
 import dev.naison.crossfin.core.TrackChoice
+import dev.naison.crossfin.core.TranscodeReason
+import dev.naison.crossfin.core.TranscodeReport
 import dev.naison.crossfin.core.Trickplay
 import dev.naison.crossfin.core.VideoFacts
 import dev.naison.crossfin.ui.signin.ACCOUNT
@@ -453,6 +455,151 @@ class PlayerPart2Test {
         assertNull(vm.state.value.stats)
     }
 
+    private fun lines(vm: PlayerViewModel) = statsLines(requireNotNull(vm.state.value.stats), ENGLISH)
+
+    @Test
+    fun directPlayStatisticsDoNotAskTheServer() {
+        val vm = playing()
+        vm.switchStats()
+        run(30.seconds)
+        assertTrue(playback.reportReads.isEmpty())
+        assertEquals(ShownMethod.DirectPlay, lines(vm).method)
+    }
+
+    @Test
+    fun theServerIsAskedOnlyWhileTheStatisticsShowAndPlaybackGoesOn() {
+        val vm = playing(plan = plan("p1", transcoded = true).copy(method = PlayMethod.DirectStream))
+        run(30.seconds)
+        assertTrue("not without the panel", playback.reportReads.isEmpty())
+        vm.switchStats()
+        run()
+        assertEquals("at once", listOf("p1"), playback.reportReads)
+        run(PlayerViewModel.REPORT_READ)
+        assertEquals(listOf("p1", "p1"), playback.reportReads)
+        vm.switchStats()
+        run(30.seconds)
+        assertEquals("the panel is off", 2, playback.reportReads.size)
+        vm.switchStats()
+        run()
+        assertEquals(3, playback.reportReads.size)
+        engine.listener?.onError()
+        run(30.seconds)
+        assertEquals("playback ended", 3, playback.reportReads.size)
+    }
+
+    @Test
+    fun thePlanShowsUntilTheServerReportsThenTheReportReplacesIt() {
+        val vm = playing(plan = plan("p1", transcoded = true).copy(reasons = listOf(TranscodeReason.AudioCodecNotSupported)))
+        vm.switchStats()
+        run()
+        assertEquals(ShownMethod.Transcode, lines(vm).method)
+        assertNull(lines(vm).targetCodecs)
+        assertEquals(listOf(TranscodeReason.AudioCodecNotSupported), lines(vm).reasons)
+        val reasons = listOf(TranscodeReason.ContainerNotSupported, TranscodeReason.VideoRangeTypeNotSupported)
+        playback.transcodeAnswer = Outcome.Success(TranscodeReport("h264", "aac", videoDirect = false, audioDirect = false, reasons))
+        run(PlayerViewModel.REPORT_READ)
+        assertEquals(ShownMethod.Transcode, lines(vm).method)
+        assertEquals("H264, AAC", lines(vm).targetCodecs)
+        assertEquals(reasons, lines(vm).reasons)
+    }
+
+    @Test
+    fun theMethodShownIsWhatTheServerReportsAsJellyfinWebNamesIt() {
+        val vm = playing(plan = plan("p1", transcoded = true).copy(method = PlayMethod.DirectStream))
+        vm.switchStats()
+        run()
+        assertEquals("the plan's remux, before the report", ShownMethod.Remux, lines(vm).method)
+        fun reported(videoDirect: Boolean, audioDirect: Boolean, video: String? = "hevc"): StatsLines {
+            playback.transcodeAnswer = Outcome.Success(TranscodeReport(video, "aac", videoDirect, audioDirect, listOf(TranscodeReason.AudioCodecNotSupported)))
+            run(PlayerViewModel.REPORT_READ)
+            return lines(vm)
+        }
+        assertEquals(ShownMethod.Remux, reported(videoDirect = true, audioDirect = true).method)
+        assertEquals("HEVC (direct), AAC (direct)", lines(vm).targetCodecs)
+        assertEquals(ShownMethod.DirectStream, reported(videoDirect = true, audioDirect = false).method)
+        assertEquals("HEVC (direct), AAC", lines(vm).targetCodecs)
+        assertEquals(ShownMethod.Transcode, reported(videoDirect = false, audioDirect = true).method)
+        assertEquals(ShownMethod.Transcode, reported(videoDirect = false, audioDirect = false).method)
+        assertEquals("no video stream", ShownMethod.Remux, reported(videoDirect = false, audioDirect = true, video = null).method)
+        assertEquals("an empty codec is left out", ShownMethod.DirectStream, reported(videoDirect = true, audioDirect = false, video = "").method)
+        assertEquals("AAC", lines(vm).targetCodecs)
+    }
+
+    @Test
+    fun aTranscodePlanShowsTranscodingUntilTheReport() {
+        val vm = playing(plan = plan("p1", transcoded = true))
+        vm.switchStats()
+        run()
+        assertEquals(ShownMethod.Transcode, lines(vm).method)
+    }
+
+    @Test
+    fun aNewPlanWithThePanelOpenDropsTheOldReportAndReadsTheNewSessionOnceStarted() {
+        playback.transcodeAnswer = Outcome.Success(TranscodeReport("hevc", "aac", videoDirect = true, audioDirect = false, listOf(TranscodeReason.AudioCodecNotSupported)))
+        val vm = playing(plan = plan("p1", transcoded = true))
+        vm.switchStats()
+        run()
+        assertNotNull(vm.state.value.stats?.report)
+        val next = playback.plan()
+        vm.chooseQuality(4_000_000)
+        run()
+        next.complete(Outcome.Success(plan("p2", transcoded = true)))
+        run()
+        val reads = playback.reportReads.size
+        run(PlayerViewModel.REPORT_READ * 2)
+        assertNull("the old report is dropped", vm.state.value.stats?.report)
+        assertEquals("no read of either session before the new one starts", reads, playback.reportReads.size)
+        engine.ready()
+        run()
+        assertEquals("p2", playback.reportReads.last())
+        assertNotNull(vm.state.value.stats?.report)
+        run(PlayerViewModel.REPORT_READ)
+        assertEquals(listOf("p2", "p2"), playback.reportReads.drop(reads))
+    }
+
+    @Test
+    fun thePanelOpenedBeforeTheStartReportReadsOnceTheServerAcceptedIt() {
+        val answer = playback.plan()
+        val vm = player()
+        run()
+        answer.complete(Outcome.Success(plan("p1", transcoded = true)))
+        playback.item("e6").complete(Outcome.Success(playerItem("e6")))
+        run()
+        vm.switchStats()
+        run(PlayerViewModel.REPORT_READ)
+        assertTrue("not before the start report", playback.reportReads.isEmpty())
+        engine.ready()
+        run()
+        assertEquals(listOf("p1"), playback.reportReads)
+    }
+
+    @Test
+    fun aRefusedStartReportReadsNothing() {
+        playback.reportAnswer = Outcome.Failure(DataError.Unexpected)
+        val vm = playing(plan = plan("p1", transcoded = true))
+        vm.switchStats()
+        run(PlayerViewModel.REPORT_READ)
+        assertTrue(playback.reportReads.isEmpty())
+    }
+
+    @Test
+    fun aFailedOrEmptyReportLeavesThePanelAsItWas() {
+        val report = TranscodeReport("hevc", "aac", videoDirect = true, audioDirect = false, listOf(TranscodeReason.AudioCodecNotSupported))
+        playback.transcodeAnswer = Outcome.Success(report)
+        val vm = playing(plan = plan("p1", transcoded = true))
+        vm.switchStats()
+        run()
+        val shown = vm.state.value.stats
+        assertEquals(report, shown?.report)
+        playback.transcodeAnswer = Outcome.Failure(DataError.Unexpected)
+        run(PlayerViewModel.REPORT_READ)
+        assertEquals(shown, vm.state.value.stats)
+        playback.transcodeAnswer = Outcome.Success(null)
+        run(PlayerViewModel.REPORT_READ)
+        assertEquals(shown, vm.state.value.stats)
+        assertTrue(exits.isEmpty())
+    }
+
     @Test
     fun aQualityStopsThePlanAndPreparesAgainAtThePositionWithItsLimit() {
         val vm = playing(plan = plan("p1").copy(source = SourceFacts("mkv", null, 7_700_000, null)))
@@ -488,7 +635,7 @@ class PlayerPart2Test {
             audioTracks = listOf(AudioTrack(1, "eng", null, "eac3", null, "5.1", true, null, 6, 640_000, 48_000)),
         )
         val stats = statsLines(PlaybackStats(plan, 1f), ENGLISH)
-        assertEquals(PlayMethod.DirectPlay, stats.method)
+        assertEquals(ShownMethod.DirectPlay, stats.method)
         assertEquals("1×", stats.speed)
         assertEquals("mkv, 2.97 GB, 7.7 Mbps", stats.container)
         assertEquals("HEVC", stats.videoCodec)

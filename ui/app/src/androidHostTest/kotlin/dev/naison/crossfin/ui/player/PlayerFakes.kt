@@ -13,6 +13,7 @@ import dev.naison.crossfin.core.PlayerItem
 import dev.naison.crossfin.core.SourceFacts
 import dev.naison.crossfin.core.SubtitleDelivery
 import dev.naison.crossfin.core.SubtitleTrack
+import dev.naison.crossfin.core.TranscodeReport
 import dev.naison.crossfin.core.WatchState
 import kotlinx.coroutines.CompletableDeferred
 import kotlin.time.Duration
@@ -31,6 +32,10 @@ class FakePlayback : PlaybackRepository {
     val plans = ArrayDeque<CompletableDeferred<Outcome<PlaybackPlan>>>()
     var neighboursAnswer: Outcome<Neighbours> = Outcome.Success(Neighbours(null, null))
     var reportAnswer: Outcome<Unit> = Outcome.Success(Unit)
+
+    /** The play session of each [transcodeReport] call, and its answer. */
+    val reportReads = mutableListOf<String>()
+    var transcodeAnswer: Outcome<TranscodeReport?> = Outcome.Success(null)
 
     fun item(id: String) = items.getOrPut(id) { CompletableDeferred() }
 
@@ -51,6 +56,11 @@ class FakePlayback : PlaybackRepository {
         calls += "prepare $itemId $start a=$audioIndex s=$subtitleIndex"
         bitrates += capabilities.maxBitrate
         return (plans.removeFirstOrNull() ?: CompletableDeferred()).await()
+    }
+
+    override suspend fun transcodeReport(plan: PlaybackPlan): Outcome<TranscodeReport?> {
+        reportReads += plan.playSessionId
+        return transcodeAnswer
     }
 
     override suspend fun reportStart(plan: PlaybackPlan, position: Duration, paused: Boolean) = report("start ${plan.playSessionId} $position${if (paused) " paused" else ""}")

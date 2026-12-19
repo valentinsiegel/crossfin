@@ -11,6 +11,9 @@ import dev.naison.crossfin.ui.design.PICTURE
 import dev.naison.crossfin.ui.design.registerActivity
 import dev.naison.crossfin.core.AudioTrack
 import dev.naison.crossfin.core.MediaSegment
+import dev.naison.crossfin.core.PlayMethod
+import dev.naison.crossfin.core.TranscodeReason
+import dev.naison.crossfin.core.TranscodeReport
 import dev.naison.crossfin.core.SourceFacts
 import dev.naison.crossfin.core.VideoFacts
 import dev.naison.crossfin.core.SegmentKind
@@ -139,15 +142,46 @@ open class PlayerBoardsScreenshotTest {
     fun plQuality() = capture(PLAYING.copy(menu = PlayerMenu.Quality, sourceBitrate = 7_700_000))
 
     @Test
-    fun plStats() = capture(
+    fun plStats() = capture(PLAYING.copy(controls = false, stats = PlaybackStats(STATS_PLAN, 1f)))
+
+    /** Not drawn: PlStats with jellyfin-web's "Remuxing info". */
+    @Test
+    fun plStatsRemux() = capture(
         PLAYING.copy(
             controls = false,
             stats = PlaybackStats(
-                plan("p1").copy(
-                    source = SourceFacts("mkv", 2_970_000_000, 7_700_000, VideoFacts("hevc", "Main", 120.0, 7_100_000, 23.976f, 8, "yuv420p", null, "bt709", "bt709", "bt709")),
-                    audioTracks = listOf(AudioTrack(1, "eng", null, "eac3", null, "5.1", true, null, 6, 640_000, 48_000)),
-                ),
+                STATS_PLAN.copy(isTranscoded = true, method = PlayMethod.DirectStream),
                 1f,
+                TranscodeReport("hevc", "eac3", videoDirect = true, audioDirect = true, listOf(TranscodeReason.ContainerNotSupported)),
+            ),
+        ),
+    )
+
+    /** Not drawn: PlStats with jellyfin-web's "Direct streaming info". */
+    @Test
+    fun plStatsDirectStream() = capture(
+        PLAYING.copy(
+            controls = false,
+            stats = PlaybackStats(
+                STATS_PLAN.copy(isTranscoded = true, method = PlayMethod.Transcode),
+                1f,
+                TranscodeReport("hevc", "aac", videoDirect = true, audioDirect = false, listOf(TranscodeReason.AudioCodecNotSupported)),
+            ),
+        ),
+    )
+
+    /** Not drawn: PlStats with jellyfin-web's "Transcoding info"; the longest French reason. */
+    @Test
+    fun plStatsTranscode() = capture(
+        PLAYING.copy(
+            controls = false,
+            stats = PlaybackStats(
+                STATS_PLAN.copy(isTranscoded = true, method = PlayMethod.Transcode),
+                1f,
+                TranscodeReport(
+                    "h264", "aac", videoDirect = false, audioDirect = false,
+                    listOf(TranscodeReason.VideoRangeTypeNotSupported, TranscodeReason.AudioSampleRateNotSupported),
+                ),
             ),
         ),
     )
@@ -213,6 +247,12 @@ open class PlayerBoardsScreenshotTest {
 
     companion object {
         val PLAYING_POSITION = 17.minutes + 20.seconds
+
+        /** The file of PlStats. */
+        val STATS_PLAN = plan("p1").copy(
+            source = SourceFacts("mkv", 2_970_000_000, 7_700_000, VideoFacts("hevc", "Main", 120.0, 7_100_000, 23.976f, 8, "yuv420p", null, "bt709", "bt709", "bt709")),
+            audioTracks = listOf(AudioTrack(1, "eng", null, "eac3", null, "5.1", true, null, 6, 640_000, 48_000)),
+        )
         val FILM_POSITION = 16.minutes + 47.seconds
         const val RIGHT = android.view.KeyEvent.KEYCODE_DPAD_RIGHT
         const val UP = android.view.KeyEvent.KEYCODE_DPAD_UP

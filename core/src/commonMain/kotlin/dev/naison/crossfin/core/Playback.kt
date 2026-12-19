@@ -116,9 +116,17 @@ data class PlaybackPlan(
     /** The tracks the server itself would start this item with for this user; null when it could not be read. */
     val serverChoice: TrackChoice? = null,
     val method: PlayMethod = if (isTranscoded) PlayMethod.Transcode else PlayMethod.DirectPlay,
+    /**
+     * Why the server would not direct play, as PlaybackInfo predicted it: the TranscodeReasons of its URL. Empty on
+     * direct play and when the URL has none. [PlaybackRepository.transcodeReport] tells what the server actually does.
+     */
+    val reasons: List<TranscodeReason> = emptyList(),
 )
 
-/** How the server sends the item, as the playback reports and the statistics panel name it. */
+/**
+ * How the server sends the item, as PlaybackInfo predicts it. The playback reports name any plan that is not
+ * direct play a transcode, as jellyfin-web does for what plays the transcoding URL.
+ */
 enum class PlayMethod {
     /** The file itself. */
     DirectPlay,
@@ -129,6 +137,50 @@ enum class PlayMethod {
     /** The server re-encodes video or audio (or both). */
     Transcode,
 }
+
+/** Why the server remuxes or transcodes, with the server's names (TranscodeReason, server 12.4). */
+enum class TranscodeReason {
+    ContainerNotSupported,
+    VideoCodecNotSupported,
+    AudioCodecNotSupported,
+    SubtitleCodecNotSupported,
+    AudioIsExternal,
+    SecondaryAudioNotSupported,
+    VideoProfileNotSupported,
+    VideoLevelNotSupported,
+    VideoResolutionNotSupported,
+    VideoBitDepthNotSupported,
+    VideoFramerateNotSupported,
+    RefFramesNotSupported,
+    AnamorphicVideoNotSupported,
+    InterlacedVideoNotSupported,
+    AudioChannelsNotSupported,
+    AudioProfileNotSupported,
+    AudioSampleRateNotSupported,
+    AudioBitDepthNotSupported,
+    ContainerBitrateExceedsLimit,
+    VideoBitrateNotSupported,
+    AudioBitrateNotSupported,
+    UnknownVideoStreamInfo,
+    UnknownAudioStreamInfo,
+    DirectPlayError,
+    VideoRangeTypeNotSupported,
+    VideoCodecTagNotSupported,
+    StreamCountExceedsLimit,
+    VideoRotationNotSupported,
+}
+
+/**
+ * What the server does for a play session, as it reports it (its TranscodingInfo). Codecs are those it sends, in
+ * lower case; [videoDirect] and [audioDirect]: copied, not re-encoded.
+ */
+data class TranscodeReport(
+    val videoCodec: String?,
+    val audioCodec: String?,
+    val videoDirect: Boolean,
+    val audioDirect: Boolean,
+    val reasons: List<TranscodeReason>,
+)
 
 /**
  * The server's pick (MediaSourceManager.SetDefaultAudioAndSubtitleStreamIndices, 12.4): the track last chosen for
@@ -255,6 +307,12 @@ interface PlaybackRepository {
         subtitleIndex: Int?,
         capabilities: PlayerCapabilities,
     ): Outcome<PlaybackPlan>
+
+    /**
+     * What the server is doing for [plan], from its sessions of this device. Null when it has no report for it:
+     * direct play, or the remux or transcode has not started yet.
+     */
+    suspend fun transcodeReport(plan: PlaybackPlan): Outcome<TranscodeReport?>
 
     suspend fun reportStart(plan: PlaybackPlan, position: Duration, paused: Boolean): Outcome<Unit>
 

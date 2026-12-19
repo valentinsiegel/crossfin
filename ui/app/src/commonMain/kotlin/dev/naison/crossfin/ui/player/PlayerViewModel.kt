@@ -18,6 +18,8 @@ import dev.naison.crossfin.core.PlaybackRepository
 import dev.naison.crossfin.core.PlayerCapabilities
 import dev.naison.crossfin.core.SegmentKind
 import dev.naison.crossfin.core.TrackChoice
+import dev.naison.crossfin.core.TranscodeReason
+import dev.naison.crossfin.core.TranscodeReport
 import dev.naison.crossfin.core.Trickplay
 import dev.naison.crossfin.core.SubtitleDelivery
 import dev.naison.crossfin.core.SubtitleTrack
@@ -119,13 +121,31 @@ data class UpNext(val episode: Episode, val show: String, val image: String?, va
 /** "Are you still watching?" (PlStill) before [episode] of [show]; the player closes after [left]. */
 data class StillWatching(val episode: Episode, val show: String, val image: String?, val left: Duration)
 
-/** What the statistics panel shows (PlStats): the plan's facts and the speed the engine plays at. */
-data class PlaybackStats(val plan: PlaybackPlan, val speed: Float)
+/**
+ * What the statistics panel shows (PlStats): the plan's facts, the speed the engine plays at and, on a remux or
+ * transcode, the server's [report] of what it does, null until it is read.
+ */
+data class PlaybackStats(val plan: PlaybackPlan, val speed: Float, val report: TranscodeReport? = null)
+
+/** The play method as jellyfin-web's playback info names it (playmethodhelper.js, getDisplayPlayMethod). */
+enum class ShownMethod {
+    DirectPlay,
+
+    /** Video and sound copied. */
+    Remux,
+
+    /** Video copied, sound re-encoded. */
+    DirectStream,
+    Transcode,
+}
 
 /** Lines of the statistics panel, written for the TV's language. A null value leaves its line out. */
 data class StatsLines(
-    val method: PlayMethod,
+    val method: ShownMethod,
     val speed: String,
+    /** "HEVC (direct), AAC", as jellyfin-web's playback info. */
+    val targetCodecs: String?,
+    val reasons: List<TranscodeReason>,
     val container: String?,
     val videoCodec: String?,
     val videoAttributes: String?,
@@ -346,6 +366,14 @@ class PlayerViewModel(
     private var stillTimer: Job? = null
     private var holdTimer: Job? = null
     private var scrubCommit: Job? = null
+
+    /** The server's report of the current plan, read while the statistics panel shows a remux or transcode. */
+    private var report: TranscodeReport? = null
+    private var reportReader: Job? = null
+    private var readSession: String? = null
+
+    /** The play session whose start report the server accepted: only then does it report on it. */
+    private var startedSession: String? = null
     private val reports = Mutex()
 
     init {
@@ -362,6 +390,8 @@ class PlayerViewModel(
         itemId = id
         item = null
         plan = null
+        report = null
+        readReport()
         subtitleBefore = null
         started = false
         play = true
@@ -442,6 +472,7 @@ class PlayerViewModel(
     }
 
     private fun setPlan(plan: PlaybackPlan) {
+        if (plan.playSessionId != this.plan?.playSessionId) report = null
         this.plan = plan
         _state.update {
             it.copy(
@@ -456,6 +487,7 @@ class PlayerViewModel(
                 delayAvailable = plan.subtitleTracks.any { track -> track.index == plan.subtitleIndex && track.delivery == SubtitleDelivery.External },
             )
         }
+        readReport()
     }
 
     private fun failedToStart(error: DataError) {
@@ -482,7 +514,12 @@ class PlayerViewModel(
                 if (reportedSession != plan.playSessionId) {
                     reportedSession = plan.playSessionId
                     val position = engine.position
-                    viewModelScope.launch { report { playback.reportStart(plan, position, paused = !play) } }
+                    viewModelScope.launch {
+                        if (report { playback.reportStart(plan, position, paused = !play) } is Outcome.Success) {
+                            startedSession = plan.playSessionId
+                            readReport()
+                        }
+                    }
                     restartReports(now = false)
                 }
             }
@@ -830,6 +867,7 @@ class PlayerViewModel(
     override fun switchStats() {
         hideControls()
         _state.update { it.copy(stats = if (it.stats == null) plan?.let(::stats) else null) }
+        readReport()
     }
 
     override fun setSubtitleDelay(delay: Duration) {
@@ -837,7 +875,31 @@ class PlayerViewModel(
         _state.update { it.copy(subtitleDelay = delay) }
     }
 
-    private fun stats(plan: PlaybackPlan) = PlaybackStats(plan, engine.speed)
+    private fun stats(plan: PlaybackPlan) = PlaybackStats(plan, engine.speed, report)
+
+    /**
+     * While the statistics panel shows a plan that is not direct play, the server's report of it: once the server
+     * accepted the plan's start report (before, it has no session to report on), or at once when the panel opens
+     * after that, then every [REPORT_READ] as jellyfin-web's playback info. The plan is the server's prediction,
+     * the report what it does. A failed or empty read leaves the panel as it was.
+     */
+    private fun readReport() {
+        val plan = plan?.takeIf { _state.value.stats != null && it.isTranscoded && it.playSessionId == startedSession && !closing }
+        if (plan != null && plan.playSessionId == readSession && reportReader?.isActive == true) return
+        reportReader?.cancel()
+        readSession = plan?.playSessionId
+        if (plan == null) return
+        reportReader = viewModelScope.launch {
+            while (true) {
+                val read = (playback.transcodeReport(plan) as? Outcome.Success)?.value
+                if (read != null) {
+                    report = read
+                    _state.update { it.copy(stats = it.stats?.copy(report = read)) }
+                }
+                delay(REPORT_READ)
+            }
+        }
+    }
 
     private fun changed(plan: PlaybackPlan) {
         setPlan(plan)
@@ -901,9 +963,10 @@ class PlayerViewModel(
         reportedSession = null
     }
 
-    private suspend fun report(call: suspend () -> Outcome<Unit>) {
+    private suspend fun report(call: suspend () -> Outcome<Unit>): Outcome<Unit> {
         val result = reports.withLock { call() }
         if (result is Outcome.Failure && !closing) signInAgainIfEnded(result.error, accounts, replace)
+        return result
     }
 
     /** The next episode is not played: the player closes and the show detail opens on it (HandPlayer). */
@@ -916,7 +979,7 @@ class PlayerViewModel(
     private fun leave(toast: PlayerToast?, show: Screen.Show? = null, following: Boolean = false, failed: Boolean = false) {
         if (closing) return
         closing = true
-        listOfNotNull(loading, trackChange, controlsTimer, reporter, backPause, watcher, skipTimer, upNextTimer, stillTimer, holdTimer, scrubCommit)
+        listOfNotNull(loading, trackChange, controlsTimer, reporter, backPause, watcher, skipTimer, upNextTimer, stillTimer, holdTimer, scrubCommit, reportReader)
             .forEach { it.cancel() }
         // Only the session the server heard of is stopped, once.
         val plan = plan?.takeIf { it.playSessionId == reportedSession }
@@ -946,6 +1009,9 @@ class PlayerViewModel(
         /** jellyfin-androidtv's PlaybackController: PROGRESS_REPORTING_INTERVAL and PROGRESS_REPORTING_PAUSE_INTERVAL. */
         val PLAYING_REPORT = 3.seconds
         val PAUSED_REPORT = 15.seconds
+
+        /** jellyfin-web's playerstats reads the session again after 10 s. */
+        val REPORT_READ = 10.seconds
 
         /**
          * HandScrub: one picture per press (10 s, the step without pictures), 30 s after 2 s held, 60 s after
@@ -1034,14 +1100,27 @@ internal fun sameSubtitle(before: PlaybackPlan, now: PlaybackPlan): Int? {
 /** The statistics panel's lines (PlStats), as the board writes them: "mkv, 2.97 GB, 7.7 Mbps". */
 internal fun statsLines(stats: PlaybackStats, units: Units): StatsLines {
     val plan = stats.plan
+    val report = stats.report
     val source = plan.source
     val video = source.video
     val audio = plan.audioTracks.firstOrNull { it.index == plan.audioIndex }
     fun line(vararg parts: String?) = parts.filterNotNull().joinToString(", ").ifEmpty { null }
     fun bitrate(value: Int) = units.bitrate(value, units.statsKilobits)
+    // playerstats.js leaves out an empty codec (`if (videoCodec)`).
+    fun target(codec: String?, direct: Boolean) = codec?.takeIf { it.isNotEmpty() }?.uppercase()?.let { if (direct) "$it (direct)" else it }
     return StatsLines(
-        method = plan.method,
+        // Until the server reports, the plan: a remux is SupportsDirectStream, but a plan that re-encodes the sound
+        // alone is a transcode for PlaybackInfo, so it shows as Transcode until the report.
+        method = when {
+            plan.method == PlayMethod.DirectPlay -> ShownMethod.DirectPlay
+            report == null -> if (plan.method == PlayMethod.DirectStream) ShownMethod.Remux else ShownMethod.Transcode
+            (report.videoDirect || report.videoCodec.isNullOrEmpty()) && report.audioDirect -> ShownMethod.Remux
+            report.videoDirect -> ShownMethod.DirectStream
+            else -> ShownMethod.Transcode
+        },
         speed = units.speed(stats.speed),
+        targetCodecs = report?.let { line(target(it.videoCodec, it.videoDirect), target(it.audioCodec, it.audioDirect)) },
+        reasons = report?.reasons ?: plan.reasons,
         container = line(source.container, source.size?.let { units.format(units.gigabytes, units.number(it / 1e9, 2)) }, source.bitrate?.let(::bitrate)),
         videoCodec = video?.codec?.uppercase(),
         videoAttributes = video?.let {

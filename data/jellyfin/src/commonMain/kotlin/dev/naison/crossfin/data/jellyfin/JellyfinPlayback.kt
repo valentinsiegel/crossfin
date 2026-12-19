@@ -15,6 +15,8 @@ import dev.naison.crossfin.core.PlayerCapabilities
 import dev.naison.crossfin.core.SubtitleDelivery
 import dev.naison.crossfin.core.SubtitleTrack
 import dev.naison.crossfin.core.TrackChoice
+import dev.naison.crossfin.core.TranscodeReason
+import dev.naison.crossfin.core.TranscodeReport
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import org.jellyfin.sdk.api.client.ApiClient
@@ -170,6 +172,7 @@ internal class JellyfinPlayback(private val connection: Connection) : PlaybackRe
                         source = source.toSourceFacts(),
                         serverChoice = sources.await()?.firstOrNull { it.id == source.id }?.toTrackChoice(),
                         method = source.playMethod(),
+                        reasons = transcodingUrl?.takeUnless { source.supportsDirectPlay }?.let(::urlReasons).orEmpty(),
                     ),
                 )
             }
@@ -177,6 +180,21 @@ internal class JellyfinPlayback(private val connection: Connection) : PlaybackRe
         return when (result) {
             is Outcome.Success -> result.value
             is Outcome.Failure -> result
+        }
+    }
+
+    override suspend fun transcodeReport(plan: PlaybackPlan): Outcome<TranscodeReport?> = connection.withUser {
+        // A user who is not an administrator reads its own sessions only (SessionManager.GetSessions, 12.4).
+        val session = api.sessionApi.getSessions(deviceId = api.deviceInfo.id).content
+            .firstOrNull { it.playState?.mediaSourceId == plan.mediaSourceId && it.transcodingInfo != null }
+        session?.transcodingInfo?.let { info ->
+            TranscodeReport(
+                videoCodec = info.videoCodec,
+                audioCodec = info.audioCodec,
+                videoDirect = info.isVideoDirect,
+                audioDirect = info.isAudioDirect,
+                reasons = info.transcodeReasons.mapNotNull { reasonOf(it.serialName) },
+            )
         }
     }
 
@@ -235,11 +253,13 @@ internal class JellyfinPlayback(private val connection: Connection) : PlaybackRe
         Unit
     }
 
-    private val PlaybackPlan.playMethod get() = when (method) {
-        PlayMethod.DirectPlay -> SdkPlayMethod.DIRECT_PLAY
-        PlayMethod.DirectStream -> SdkPlayMethod.DIRECT_STREAM
-        PlayMethod.Transcode -> SdkPlayMethod.TRANSCODE
-    }
+    /**
+     * As jellyfin-web's playbackmanager.js: whatever plays the transcoding URL is reported as Transcode (its
+     * DirectStream is the static file URL, which this app never plays). Any other method makes the server drop
+     * the session's TranscodingInfo (SessionManager.OnPlaybackStart and OnPlaybackProgress, 12.4), which
+     * [transcodeReport] reads.
+     */
+    private val PlaybackPlan.playMethod get() = if (isTranscoded) SdkPlayMethod.TRANSCODE else SdkPlayMethod.DIRECT_PLAY
 }
 
 internal fun MediaStream.toAudioTrack() = AudioTrack(
@@ -265,6 +285,13 @@ internal fun MediaSourceInfo.playMethod(): PlayMethod = when {
     supportsDirectStream -> PlayMethod.DirectStream
     else -> PlayMethod.Transcode
 }
+
+/** The server's reason names, as TranscodeReason has them. */
+internal fun reasonOf(name: String): TranscodeReason? = TranscodeReason.entries.firstOrNull { it.name == name }
+
+/** The TranscodeReasons parameter of a transcoding URL: names joined with commas (StreamInfo.ToUrl, 12.4). */
+internal fun urlReasons(url: String): List<TranscodeReason> =
+    url.substringAfter("TranscodeReasons=", "").substringBefore('&').split(',').mapNotNull { reasonOf(it.trim()) }
 
 /** Jellyfin's -1 is "no subtitles". */
 internal fun MediaSourceInfo.toTrackChoice() =

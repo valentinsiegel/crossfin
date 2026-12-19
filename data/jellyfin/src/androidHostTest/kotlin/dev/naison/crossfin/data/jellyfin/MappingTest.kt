@@ -10,6 +10,7 @@ import dev.naison.crossfin.core.SegmentKind
 import dev.naison.crossfin.core.TrickplayPicture
 import dev.naison.crossfin.core.TrackChoice
 import dev.naison.crossfin.core.PlayMethod
+import dev.naison.crossfin.core.TranscodeReason
 import dev.naison.crossfin.core.VideoDecoder
 import dev.naison.crossfin.core.picture
 import org.jellyfin.sdk.model.DateTime
@@ -245,6 +246,15 @@ class MappingTest {
         assertEquals(PlayMethod.DirectPlay, source.playMethod())
         assertEquals(PlayMethod.DirectStream, source.copy(supportsDirectPlay = false).playMethod())
         assertEquals(PlayMethod.Transcode, source.copy(supportsDirectPlay = false, supportsDirectStream = false).playMethod())
+    }
+
+    @Test
+    fun transcodeReasonsOfTheUrl() {
+        val url = "/videos/1/master.m3u8?DeviceId=d&VideoCodec=hevc,h264&TranscodeReasons=ContainerNotSupported,AudioCodecNotSupported,SomethingNew&api_key=t"
+        assertEquals(listOf(TranscodeReason.ContainerNotSupported, TranscodeReason.AudioCodecNotSupported), urlReasons(url))
+        assertEquals(emptyList(), urlReasons("/videos/1/master.m3u8?DeviceId=d"))
+        // Every reason of the SDK has its core twin.
+        org.jellyfin.sdk.model.api.TranscodeReason.entries.forEach { assertEquals(it.serialName, reasonOf(it.serialName)?.name) }
     }
 
     @Test
