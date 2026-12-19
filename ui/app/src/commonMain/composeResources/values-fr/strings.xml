@@ -201,6 +201,8 @@
     <string name="player_delay_reset">Réinitialiser</string>
     <string name="player_delay_min">−10 s</string>
     <string name="player_delay_max">+10 s</string>
+    <string name="player_delay_picture">Indisponible pour les sous-titres en image</string>
+    <string name="player_subtitles_loading">Chargement des sous-titres…</string>
     <string name="stats_playback">Lecture</string>
     <string name="stats_play_method">Méthode de lecture</string>
     <string name="stats_direct_playing">Lecture directe</string>
@@ -221,6 +223,7 @@
     <string name="stats_transcoding_info">Informations de transcodage</string>
     <string name="stats_target_codecs">Codecs cibles</string>
     <string name="stats_reasons">Raisons</string>
+    <string name="stats_progress_speed">Progression / vitesse</string>
     <string name="reason_container_not_supported">Le conteneur n’est pas pris en charge</string>
     <string name="reason_video_codec_not_supported">Le codec vidéo n’est pas pris en charge</string>
     <string name="reason_audio_codec_not_supported">Le codec audio n’est pas pris en charge</string>
@@ -258,6 +261,7 @@
     <string name="unit_kilobits_stats">%1$s kbit/s</string>
     <string name="unit_frames">%1$s i/s</string>
     <string name="unit_bits">%1$s bits</string>
+    <string name="unit_percent">%1$s %</string>
     <string name="error_server_returned">Le serveur a renvoyé une erreur. Réessayez.</string>
     <string name="detail_season_error_title">Impossible de charger cette saison</string>
     <string name="search_error_title">Impossible de rechercher</string>

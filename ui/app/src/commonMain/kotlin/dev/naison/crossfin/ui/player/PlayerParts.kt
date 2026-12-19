@@ -62,6 +62,17 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -124,6 +135,8 @@ import dev.naison.crossfin.ui.resources.player_still_stops
 import dev.naison.crossfin.ui.resources.player_still_watching
 import dev.naison.crossfin.ui.resources.player_stop
 import dev.naison.crossfin.ui.resources.player_subtitle_delay
+import dev.naison.crossfin.ui.resources.player_subtitles_loading
+import dev.naison.crossfin.ui.resources.stats_progress_speed
 import dev.naison.crossfin.ui.resources.player_up_next
 import dev.naison.crossfin.ui.resources.player_up_next_show
 import dev.naison.crossfin.ui.resources.stats_audio_attributes
@@ -134,6 +147,7 @@ import dev.naison.crossfin.ui.resources.unit_gigabytes
 import dev.naison.crossfin.ui.resources.unit_kilobits
 import dev.naison.crossfin.ui.resources.unit_kilobits_stats
 import dev.naison.crossfin.ui.resources.unit_megabits
+import dev.naison.crossfin.ui.resources.unit_percent
 import dev.naison.crossfin.ui.resources.stats_audio_codec
 import dev.naison.crossfin.ui.resources.stats_container
 import dev.naison.crossfin.ui.resources.stats_direct_playing
@@ -425,7 +439,7 @@ internal fun skipText(kind: SegmentKind) = stringResource(
 )
 
 /**
- * Board PlayerSkip: bottom right, as wide as its label with 28 px on each side, 286 px at least (the handover's value; its board draws 270).
+ * Board PlayerSkip: bottom right, as wide as its content, 60 px on each side, no smallest width (HandNew6, PlSkipLong).
  * It fills in white as its time goes.
  */
 @Composable
@@ -437,8 +451,8 @@ internal fun BoxScope.SkipButtonView(skip: SkipButton, onClick: () -> Unit, focu
         onClick,
         Modifier.align(Alignment.BottomEnd).padding(end = 96.bp, bottom = 54.bp).focusRequester(focus),
         height = 64,
-        minWidth = 286,
-        padding = 28,
+        minWidth = 0,
+        padding = 60,
         textStyle = Type.Button,
         iconSize = 26.bp,
         gap = 12.bp,
@@ -659,7 +673,8 @@ internal fun BoxScope.StatsPanel(playback: PlaybackStats) {
             if (value == null) return
             Row(horizontalArrangement = Arrangement.spacedBy(20.bp)) {
                 BasicText(label, Modifier.width(210.bp), style = Type.StatsLine.copy(color = Colors.TextSecondary), maxLines = 1)
-                BasicText(value, style = Type.StatsLine, maxLines = 1, softWrap = false)
+                // Several lines only for the reasons, one per line.
+                BasicText(value, style = Type.StatsLine, softWrap = false)
             }
         }
         Heading(stringResource(Res.string.stats_playback))
@@ -681,9 +696,8 @@ internal fun BoxScope.StatsPanel(playback: PlaybackStats) {
             }
             Heading(stringResource(heading))
             Line(stringResource(Res.string.stats_target_codecs), stats.targetCodecs)
-            stats.reasons.forEachIndexed { i, reason ->
-                Line(if (i == 0) stringResource(Res.string.stats_reasons) else "", stringResource(reason.text()))
-            }
+            Line(stringResource(Res.string.stats_progress_speed), stats.progress)
+            Line(stringResource(Res.string.stats_reasons), stats.reasons.map { stringResource(it.text()) }.joinToString("\n").ifEmpty { null })
         }
         Spacer(Modifier.height(14.bp))
         Heading(stringResource(Res.string.stats_original_media))
@@ -739,6 +753,7 @@ internal fun units() = Units(
     statsKilobits = stringResource(Res.string.unit_kilobits_stats),
     frames = stringResource(Res.string.unit_frames),
     bits = stringResource(Res.string.unit_bits),
+    percent = stringResource(Res.string.unit_percent),
 )
 
 /** "0 ms", "+750 ms", "−500 ms" (boards PlDelay0, PlayerDelay, PlDelayNeg). */
@@ -753,10 +768,11 @@ internal fun delayText(delay: Duration): String {
 
 /**
  * Boards PlayerDelay, PlDelay0, PlDelayNeg: Left and Right on the slider move the delay at once
- * ([PlayerActions.moveSubtitleDelay]); Reset goes back to 0, dimmed at 0 (NavWin).
+ * ([PlayerActions.moveSubtitleDelay]); Reset goes back to 0, dimmed at 0 (NavWin). [loading]: "Loading subtitles…"
+ * at the left while the separate file of a track in the video file is on its way (PlDelayLoad).
  */
 @Composable
-internal fun BoxScope.DelayPanel(delay: Duration, actions: PlayerActions, delayLabel: String) {
+internal fun BoxScope.DelayPanel(delay: Duration, loading: Boolean, actions: PlayerActions, delayLabel: String) {
     val slider = remember { FocusRequester() }
     var sliderFocused by remember { mutableStateOf(false) }
     Column(
@@ -766,6 +782,16 @@ internal fun BoxScope.DelayPanel(delay: Duration, actions: PlayerActions, delayL
         verticalArrangement = Arrangement.spacedBy(22.bp),
     ) {
         Box(Modifier.fillMaxWidth().height(56.bp)) {
+            if (loading) {
+                Row(
+                    Modifier.align(Alignment.CenterStart).semantics { liveRegion = LiveRegionMode.Polite },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.bp),
+                ) {
+                    LoadingArc()
+                    BasicText(stringResource(Res.string.player_subtitles_loading), style = Type.DelayScale)
+                }
+            }
             Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.bp)) {
                 BasicText(stringResource(Res.string.player_subtitle_delay), style = Type.DelayLabel)
                 BasicText(delayLabel, style = Type.DelayValue)
@@ -836,6 +862,31 @@ internal fun BoxScope.DelayPanel(delay: Duration, actions: PlayerActions, delayL
     LaunchedEffect(Unit) {
         withFrameNanos { }
         slider.requestFocus()
+    }
+}
+
+/** The small spinner of PlDelayLoad: a grey three-quarter circle, 22 px, one turn in 1.1 s as the other spinners. */
+@Composable
+private fun LoadingArc() {
+    // Still in screenshots, as the design system's Spinner.
+    val angle = if (LocalInspectionMode.current) {
+        0f
+    } else {
+        rememberInfiniteTransition().animateFloat(0f, 360f, infiniteRepeatable(tween(1100, easing = LinearEasing))).value
+    }
+    Canvas(Modifier.size(22.bp).rotate(angle)) {
+        // The board's 24-unit icon: radius 9, stroke 2.4.
+        val stroke = size.width * 2.4f / 24
+        val radius = size.width * 9f / 24
+        drawArc(
+            Colors.TextSecondary,
+            startAngle = 0f,
+            sweepAngle = 270f,
+            useCenter = false,
+            topLeft = Offset(center.x - radius, center.y - radius),
+            size = Size(radius * 2, radius * 2),
+            style = Stroke(stroke, cap = StrokeCap.Round),
+        )
     }
 }
 

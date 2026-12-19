@@ -105,6 +105,7 @@ import dev.naison.crossfin.ui.design.Clock
 import dev.naison.crossfin.ui.design.TimeFormat
 import dev.naison.crossfin.ui.design.isRepeat
 import dev.naison.crossfin.ui.resources.player_delay
+import dev.naison.crossfin.ui.resources.player_delay_picture
 import dev.naison.crossfin.ui.resources.player_direct_play
 import dev.naison.crossfin.ui.resources.player_stats_off
 import dev.naison.crossfin.ui.resources.player_stats_on
@@ -222,7 +223,7 @@ fun PlayerScreen(
                 // Under the menus: a tall menu (Speed, Subtitles) reaches the top right.
                 state.stats?.let { StatsPanel(it) }
                 when {
-                    delayPanel -> DelayPanel(state.subtitleDelay, actions, stringResource(Res.string.player_delay, delayText(state.subtitleDelay)))
+                    delayPanel -> DelayPanel(state.subtitleDelay, state.subtitleLoading, actions, stringResource(Res.string.player_delay, delayText(state.subtitleDelay)))
                     state.controls -> Controls(state, actions, position, playPause, bar, chaptersOpen, menuBefore) { chaptersOpen = it }
                     // While the controls show, the Skip button and the card wait under them: no board draws both.
                     state.skip != null -> SkipButtonView(state.skip, actions::skip, overlay)
@@ -519,20 +520,20 @@ private fun PillButton(text: String, icon: ImageVector, open: Boolean, modifier:
     BasicText(text, style = Type.Pill.copy(color = content), maxLines = 1)
 }
 
-/** Boards MenuAudio, PlAudioMany: wide when tracks have titles, so that long names show. */
+/** Boards MenuAudio, PlAudioMany, PlAudioLongFormat: as wide as its longest line, its right edge on its button. */
 @Composable
 private fun BoxScope.AudioMenu(state: PlayerUiState, actions: PlayerActions) {
     val external = stringResource(Res.string.player_external)
     val rows = state.audio.map { option ->
         MenuLine(option.name, option.detail(external), option.index == state.audioIndex, enabled = true) { actions.chooseAudio(option.index) }
     }
-    val width = if (state.audio.any { it.language != null }) MenuWidth.Wide else MenuWidth.Normal
-    TrackMenu(stringResource(Res.string.player_audio), rows, width, Modifier.padding(end = 367.bp))
+    TrackMenu(stringResource(Res.string.player_audio), rows, MenuWidth.Fit, Modifier.padding(end = 356.bp))
 }
 
 /**
- * Boards Menu1, PlSubsOff, PlSubsLong. "Subtitle delay" opens its panel (PlayerDelay); it is dimmed when the
- * subtitles shown are not a separate text file, the only ones the player can move.
+ * Boards Menu1, PlSubsOff, PlSubsLong, PlSubsNoDelay; as wide as its longest line (HandNew14). "Subtitle delay" opens
+ * its panel (PlayerDelay); dimmed without subtitles or with subtitles the server draws, and with its reason for a
+ * picture track.
  */
 @Composable
 private fun BoxScope.SubtitlesMenu(state: PlayerUiState, actions: PlayerActions) {
@@ -541,15 +542,40 @@ private fun BoxScope.SubtitlesMenu(state: PlayerUiState, actions: PlayerActions)
         state.subtitles.map { option ->
             MenuLine(option.name, option.detail(external), option.index == state.subtitleIndex, true) { actions.chooseSubtitle(option.index) }
         }
-    TrackMenu(stringResource(Res.string.player_subtitles), rows, MenuWidth.Normal, Modifier.padding(end = 164.bp)) {
+    TrackMenu(stringResource(Res.string.player_subtitles), rows, MenuWidth.Fit, Modifier.padding(end = 164.bp)) {
         MenuDivider()
-        MenuRow(
-            stringResource(Res.string.player_subtitle_delay),
-            { actions.openMenu(PlayerMenu.SubtitleDelay) },
-            detail = stringResource(Res.string.player_delay, delayText(state.subtitleDelay)),
-            arrow = true,
-            enabled = state.delayAvailable,
-        )
+        if (state.delayLine == DelayLine.Picture) {
+            PictureDelayLine()
+        } else {
+            MenuRow(
+                stringResource(Res.string.player_subtitle_delay),
+                { actions.openMenu(PlayerMenu.SubtitleDelay) },
+                detail = stringResource(Res.string.player_delay, delayText(state.subtitleDelay)),
+                arrow = true,
+                enabled = state.delayLine == DelayLine.Usable,
+            )
+        }
+    }
+}
+
+/** Board PlSubsNoDelay: the delay line of a picture track, which focus skips; the reason under its name. */
+@Composable
+private fun PictureDelayLine() {
+    Row(
+        Modifier.fillMaxWidth().height(84.bp).padding(horizontal = 20.bp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.bp),
+    ) {
+        Box(Modifier.width(24.bp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.bp)) {
+            BasicText(stringResource(Res.string.player_subtitle_delay), style = Type.MenuRow.copy(color = MENU_DIMMED), maxLines = 1, softWrap = false)
+            BasicText(
+                stringResource(Res.string.player_delay_picture),
+                style = Type.MenuDetail.copy(color = MENU_DIMMED),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
@@ -691,6 +717,7 @@ private const val VISIBLE_LINES = 7
 private const val LIST_HEIGHT = 7 * 64 + 6 * 4
 
 private val LOADING_VEIL = Color(0xAD000000)
+private val MENU_DIMMED = Color(0xFF6E6E6E)
 private val BUFFERING_VEIL = Color(0x59000000)
 private val TOP_SHADE = Color(0xCC000000)
 private val BOTTOM_SHADE = Color(0xEB000000)

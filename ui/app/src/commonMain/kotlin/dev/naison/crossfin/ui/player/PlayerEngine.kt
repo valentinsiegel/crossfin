@@ -77,6 +77,9 @@ interface PlayerEngine {
          * read, or one in the stream that the file does not have. Nothing shows.
          */
         fun onSubtitleFailed()
+
+        /** The separate subtitle file asked with [open] or [selectSubtitle] is read: its subtitles show. */
+        fun onSubtitleLoaded()
     }
 }
 

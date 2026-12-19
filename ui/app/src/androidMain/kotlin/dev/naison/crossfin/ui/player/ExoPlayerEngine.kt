@@ -198,6 +198,11 @@ internal class ExoPlayerEngine(private val context: Context, private val silent:
             return index == null || track?.delivery == SubtitleDelivery.External
         }
         showExternal(null)
+        // Before the file's tracks are known, as after open: selected once they are.
+        if (player.currentTracks.isEmpty) {
+            pending = plan
+            return true
+        }
         val streams = plan.subtitleTracks.filter { !it.isExternalFile }.sortedBy { it.index }
         val groups = groups(C.TRACK_TYPE_TEXT)
         val found = matchTrack(streams.indexOf(track), streams.size, groups.map { it.toEngineTrack() }) {
@@ -216,7 +221,10 @@ internal class ExoPlayerEngine(private val context: Context, private val silent:
     private fun showExternal(track: SubtitleTrack?) {
         val url = track?.url
         // A new plan of the same item (quality, audio) keeps the same file: its cues stay.
-        if (url != null && url == externalUrl && (externalCues != null || subtitleLoad?.isActive == true)) return
+        if (url != null && url == externalUrl && (externalCues != null || subtitleLoad?.isActive == true)) {
+            if (externalCues != null) listener?.onSubtitleLoaded()
+            return
+        }
         subtitleLoad?.cancel()
         externalCues = null
         externalUrl = url
@@ -229,6 +237,7 @@ internal class ExoPlayerEngine(private val context: Context, private val silent:
                 listener?.onSubtitleFailed()
             } else {
                 externalCues = cues
+                listener?.onSubtitleLoaded()
             }
         }
     }
@@ -259,12 +268,19 @@ internal class ExoPlayerEngine(private val context: Context, private val silent:
 
         /** DefaultHttpDataSource's own timeouts. */
         const val TIMEOUT_MS = 8_000
+
+        /**
+         * The server answers a subtitle file of a track in the video once it has read that track out of the whole
+         * file (SubtitleEncoder, 12.4), then keeps it: more than 2 minutes the first time for a film on the test
+         * server, at once after.
+         */
+        const val SUBTITLE_READ_TIMEOUT_MS = 300_000
     }
 
     private fun download(url: String): ByteArray {
         val connection = URL(url).openConnection().apply {
             connectTimeout = TIMEOUT_MS
-            readTimeout = TIMEOUT_MS
+            readTimeout = SUBTITLE_READ_TIMEOUT_MS
         }
         return connection.getInputStream().use { it.readBytes() }
     }

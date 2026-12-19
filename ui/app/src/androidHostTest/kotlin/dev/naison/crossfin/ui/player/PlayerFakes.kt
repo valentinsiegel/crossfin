@@ -107,12 +107,16 @@ class FakeEngine : PlayerEngine {
     override var listener: PlayerEngine.Listener? = null
     val opened = mutableListOf<String>()
     val selected = mutableListOf<String>()
+
+    /** The plan of the last [open] or [selectSubtitle]. */
+    var shown: PlaybackPlan? = null
     var selects = true
     var released = false
     var playing = false
 
     override fun open(plan: PlaybackPlan, start: Duration, play: Boolean) {
         opened += "${plan.playSessionId} $start s=${plan.subtitleIndex}"
+        shown = plan
         position = start
         playing = play
         listener?.onState(EngineState.Loading)
@@ -136,7 +140,12 @@ class FakeEngine : PlayerEngine {
 
     override fun selectAudio(plan: PlaybackPlan, index: Int) = selects.also { if (it) selected += "audio $index" }
 
-    override fun selectSubtitle(plan: PlaybackPlan, index: Int?) = selects.also { if (it) selected += "subtitle $index" }
+    override fun selectSubtitle(plan: PlaybackPlan, index: Int?) = selects.also {
+        if (it) {
+            selected += "subtitle $index"
+            shown = plan
+        }
+    }
 
     override fun setSpeed(speed: Float) {
         actualSpeed = fixedSpeed ?: speed
@@ -167,8 +176,15 @@ fun playerItem(id: String, kind: ItemKind = ItemKind.Episode) = PlayerItem(
 fun audio(index: Int, language: String? = "eng", title: String? = null, codec: String = "eac3", layout: String = "5.1") =
     AudioTrack(index, language, title, codec, null, layout, isDefault = index == 1, serverLabel = null, channels = 6, bitrate = null, sampleRate = null)
 
-fun subtitle(index: Int, delivery: SubtitleDelivery, external: Boolean = false, language: String = "fre", codec: String = "subrip") =
-    SubtitleTrack(index, language, null, codec, false, false, external, delivery, if (delivery == SubtitleDelivery.External) "sub$index" else null, "srt", null)
+fun subtitle(
+    index: Int,
+    delivery: SubtitleDelivery,
+    external: Boolean = false,
+    language: String = "fre",
+    codec: String = "subrip",
+    fileUrl: String? = null,
+    picture: Boolean = false,
+) = SubtitleTrack(index, language, null, codec, false, false, external, delivery, if (delivery == SubtitleDelivery.External) "sub$index" else null, "srt", null, picture, fileUrl)
 
 fun plan(session: String, transcoded: Boolean = false, audioIndex: Int? = 1, subtitleIndex: Int? = null, itemId: String = "e6") = PlaybackPlan(
     itemId = itemId, mediaSourceId = itemId, playSessionId = session, url = "url", isTranscoded = transcoded, container = "mkv",

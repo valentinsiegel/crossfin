@@ -201,6 +201,8 @@
     <string name="player_delay_reset">Reset</string>
     <string name="player_delay_min">−10 s</string>
     <string name="player_delay_max">+10 s</string>
+    <string name="player_delay_picture">Not available for picture subtitles</string>
+    <string name="player_subtitles_loading">Loading subtitles…</string>
     <string name="stats_playback">Playback</string>
     <string name="stats_play_method">Play method</string>
     <string name="stats_direct_playing">Direct playing</string>
@@ -221,6 +223,7 @@
     <string name="stats_transcoding_info">Transcoding info</string>
     <string name="stats_target_codecs">Target codecs</string>
     <string name="stats_reasons">Reasons</string>
+    <string name="stats_progress_speed">Progress / speed</string>
     <string name="reason_container_not_supported">The container is not supported</string>
     <string name="reason_video_codec_not_supported">The video codec is not supported</string>
     <string name="reason_audio_codec_not_supported">The audio codec is not supported</string>
@@ -258,6 +261,7 @@
     <string name="unit_kilobits_stats">%1$s Kbps</string>
     <string name="unit_frames">%1$s fps</string>
     <string name="unit_bits">%1$s Bit</string>
+    <string name="unit_percent">%1$s%</string>
     <string name="error_server_returned">The server returned an error. Try again.</string>
     <string name="detail_season_error_title">Can’t load this season</string>
     <string name="search_error_title">Can’t search</string>

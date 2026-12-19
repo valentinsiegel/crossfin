@@ -89,6 +89,13 @@ data class SubtitleTrack(
     /** Format served at [url], such as "srt" or "vtt". */
     val urlFormat: String?,
     val serverLabel: String?,
+    /** A picture format (PGS, VobSub, DVB): the player cannot move it in time. */
+    val picture: Boolean = false,
+    /**
+     * A text track inside the video file as a separate SRT file, which the server extracts on request
+     * (SubtitleController, 12.4) without a new play session; null for other tracks.
+     */
+    val fileUrl: String? = null,
 )
 
 /**
@@ -180,6 +187,13 @@ data class TranscodeReport(
     val videoDirect: Boolean,
     val audioDirect: Boolean,
     val reasons: List<TranscodeReason>,
+    /** Bits per second, all streams it sends. */
+    val bitrate: Int? = null,
+    val audioChannels: Int? = null,
+    /** Part of the item converted so far, 0 to 100. */
+    val progress: Double? = null,
+    /** Frames per second the server converts at. */
+    val frameRate: Float? = null,
 )
 
 /**
@@ -208,7 +222,7 @@ data class VideoFacts(
     val level: Double?,
     /** Bits per second. */
     val bitrate: Int?,
-    /** Frames per second. */
+    /** Frames per second: the server's reference rate (MediaStream.ReferenceFrameRate, 12.4). */
     val frameRate: Float?,
     val bitDepth: Int?,
     /** For example "yuv420p". */

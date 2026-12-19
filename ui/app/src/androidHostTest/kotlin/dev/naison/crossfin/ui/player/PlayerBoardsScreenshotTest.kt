@@ -144,7 +144,6 @@ open class PlayerBoardsScreenshotTest {
     @Test
     fun plStats() = capture(PLAYING.copy(controls = false, stats = PlaybackStats(STATS_PLAN, 1f)))
 
-    /** Not drawn: PlStats with jellyfin-web's "Remuxing info". */
     @Test
     fun plStatsRemux() = capture(
         PLAYING.copy(
@@ -157,9 +156,8 @@ open class PlayerBoardsScreenshotTest {
         ),
     )
 
-    /** Not drawn: PlStats with jellyfin-web's "Direct streaming info". */
     @Test
-    fun plStatsDirectStream() = capture(
+    fun plStatsStream() = capture(
         PLAYING.copy(
             controls = false,
             stats = PlaybackStats(
@@ -170,7 +168,6 @@ open class PlayerBoardsScreenshotTest {
         ),
     )
 
-    /** Not drawn: PlStats with jellyfin-web's "Transcoding info"; the longest French reason. */
     @Test
     fun plStatsTranscode() = capture(
         PLAYING.copy(
@@ -180,7 +177,25 @@ open class PlayerBoardsScreenshotTest {
                 1f,
                 TranscodeReport(
                     "h264", "aac", videoDirect = false, audioDirect = false,
+                    listOf(TranscodeReason.VideoCodecNotSupported, TranscodeReason.AudioCodecNotSupported),
+                    bitrate = 4_000_000, audioChannels = 2, progress = 38.2, frameRate = 61f,
+                ),
+            ),
+        ),
+    )
+
+    /** Not drawn: PlStatsTranscode with the longest French reason. */
+    @Test
+    fun plStatsTranscodeLongReason() = capture(
+        PLAYING.copy(
+            controls = false,
+            stats = PlaybackStats(
+                STATS_PLAN.copy(isTranscoded = true, method = PlayMethod.Transcode),
+                1f,
+                TranscodeReport(
+                    "h264", "aac", videoDirect = false, audioDirect = false,
                     listOf(TranscodeReason.VideoRangeTypeNotSupported, TranscodeReason.AudioSampleRateNotSupported),
+                    bitrate = 4_000_000, audioChannels = 2, progress = 38.2, frameRate = 61f,
                 ),
             ),
         ),
@@ -194,6 +209,32 @@ open class PlayerBoardsScreenshotTest {
 
     @Test
     fun plDelayNeg() = capture(DELAY.copy(subtitleDelay = (-500).milliseconds))
+
+    @Test
+    fun plDelayLoad() = capture(DELAY.copy(subtitleDelay = 750.milliseconds, subtitleLoading = true))
+
+    /** The line of PlSubsNoDelay, in the Subtitles menu of Menu1 (the board draws an older side panel). */
+    @Test
+    fun plSubsNoDelay() = capture(
+        PLAYING.copy(
+            menu = PlayerMenu.Subtitles,
+            subtitles = listOf(TrackOption(2, "English", null, "SRT", external = true), TrackOption(6, "French", null, "PGS")),
+            subtitleIndex = 6,
+            delayLine = DelayLine.Picture,
+        ),
+    )
+
+    @Test
+    fun plAudioLongFormat() = capture(PLAYING.copy(menu = PlayerMenu.Audio, audio = listOf(TrackOption(1, "English", null, "Dolby Digital Plus + Dolby Atmos 5.1.2"))))
+
+    /** Not drawn: a line wider than 820 px, whose name is cut and whose format is not. */
+    @Test
+    fun plAudioLongName() = capture(
+        PLAYING.copy(
+            menu = PlayerMenu.Audio,
+            audio = listOf(TrackOption(1, "Commentary by Carrie-Anne Moss, Zach Staenberg, and John Gaeta", "English", "Dolby Digital Plus + Dolby Atmos 5.1.2")),
+        ),
+    )
 
     @Test
     fun plEnd2a() = capture(SKIP.copy(upNext = UP_NEXT))
@@ -303,7 +344,7 @@ open class PlayerBoardsScreenshotTest {
         /** Nothing on screen but the button or the card. */
         val SKIP = PLAYING.copy(controls = false)
 
-        val DELAY = PLAYING.copy(menu = PlayerMenu.SubtitleDelay, delayAvailable = true)
+        val DELAY = PLAYING.copy(menu = PlayerMenu.SubtitleDelay, delayLine = DelayLine.Usable)
 
         val UP_NEXT = UpNext(neighbour("e7").copy(name = "VII."), "Black Sails", PICTURE, full = false, fill = 0.4f)
 

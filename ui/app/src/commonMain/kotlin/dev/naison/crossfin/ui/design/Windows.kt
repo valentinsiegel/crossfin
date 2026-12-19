@@ -7,12 +7,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -160,8 +162,11 @@ fun EpisodeActionsWindow(
     LaunchedEffect(Unit) { first.requestFocus() }
 }
 
-/** Width of a player menu, as drawn: most menus, and the audio menu with long track names. */
-enum class MenuWidth(internal val width: Int) { Normal(500), Wide(820) }
+/**
+ * Width of a player menu, as drawn: most menus, the audio menu with long track names, and [Fit]: as wide as its
+ * longest line, from [Normal] to [Wide] (HandNew14, Audio and Subtitles menus).
+ */
+enum class MenuWidth(internal val width: Int) { Normal(500), Wide(820), Fit(820) }
 
 /**
  * Player menu panel: Audio, Subtitles, Playback options (boards MenuAudio, Menu1, PlMore2). [count]:
@@ -177,7 +182,7 @@ fun MenuPanel(
 ) {
     Column(
         modifier
-            .width(width.width.bp)
+            .then(if (width == MenuWidth.Fit) Modifier.widthIn(MenuWidth.Normal.width.bp, MenuWidth.Wide.width.bp).width(IntrinsicSize.Max) else Modifier.width(width.width.bp))
             .background(Colors.Menu, Corners.Window)
             .border(1.bp, Colors.WindowBorder, Corners.Window)
             .padding(start = 16.bp, top = 20.bp, end = 16.bp, bottom = 16.bp),

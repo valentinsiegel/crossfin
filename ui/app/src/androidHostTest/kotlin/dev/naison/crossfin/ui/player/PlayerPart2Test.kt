@@ -15,6 +15,7 @@ import dev.naison.crossfin.core.PlaybackPlan
 import dev.naison.crossfin.core.PlayerItem
 import dev.naison.crossfin.core.SegmentKind
 import dev.naison.crossfin.core.SourceFacts
+import dev.naison.crossfin.core.SubtitleDelivery
 import dev.naison.crossfin.core.TrackChoice
 import dev.naison.crossfin.core.TranscodeReason
 import dev.naison.crossfin.core.TranscodeReport
@@ -40,8 +41,14 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.toJavaDuration
 
 /** Player view model: scrubbing, chapters, segments, "Up next", still watching, options, delay, track choices. */
-private val ENGLISH = Units(".", "%1\$s GB", "%1\$s Mbps", "%1\$s kbps", "%1\$s Kbps", "%1\$s fps", "%1\$s Bit")
-private val FRENCH = Units(",", "%1\$s\u00A0Go", "%1\$s\u00A0Mbit/s", "%1\$s\u00A0kbit/s", "%1\$s\u00A0kbit/s", "%1\$s\u00A0i/s", "%1\$s\u00A0bits")
+private val ENGLISH = Units(".", "%1\$s GB", "%1\$s Mbps", "%1\$s kbps", "%1\$s Kbps", "%1\$s fps", "%1\$s Bit", "%1\$s%")
+private val FRENCH = Units(",", "%1\$s\u00A0Go", "%1\$s\u00A0Mbit/s", "%1\$s\u00A0kbit/s", "%1\$s\u00A0kbit/s", "%1\$s\u00A0i/s", "%1\$s\u00A0bits", "%1\$s\u00A0%")
+
+/** The file of PlStats. */
+private val BoardsStats = plan("p1").copy(
+    source = SourceFacts("mkv", 2_970_000_000, 7_700_000, VideoFacts("hevc", "Main", 120.0, 7_100_000, 23.976f, 8, "yuv420p", null, "bt709", "bt709", "bt709")),
+    audioTracks = listOf(AudioTrack(1, "eng", null, "eac3", null, "5.1", true, null, 6, 640_000, 48_000)),
+)
 
 @RunWith(RobolectricTestRunner::class)
 class PlayerPart2Test {
@@ -620,6 +627,44 @@ class PlayerPart2Test {
     }
 
     @Test
+    fun aTranscodeShowsChannelsBitrateProgressAndSpeedAsJellyfinWeb() {
+        val plan = BoardsStats.copy(isTranscoded = true, method = PlayMethod.Transcode)
+        val report = TranscodeReport(
+            "h264", "aac", videoDirect = false, audioDirect = false,
+            listOf(TranscodeReason.VideoCodecNotSupported, TranscodeReason.AudioCodecNotSupported),
+            bitrate = 4_000_000, audioChannels = 2, progress = 38.24, frameRate = 61f,
+        )
+        val english = statsLines(PlaybackStats(plan, 1f, report), ENGLISH)
+        assertEquals(ShownMethod.Transcode, english.method)
+        assertEquals("H264, AAC, 2 Ch, 4.0 Mbps", english.targetCodecs)
+        assertEquals("speed: the server's 61 fps over the file's 23.976", "38.2% / 61 fps (2.54x)", english.progress)
+        assertEquals(listOf(TranscodeReason.VideoCodecNotSupported, TranscodeReason.AudioCodecNotSupported), english.reasons)
+        val french = statsLines(PlaybackStats(plan, 1f, report), FRENCH)
+        assertEquals("H264, AAC, 2 Ch, 4,0\u00A0Mbit/s", french.targetCodecs)
+        assertEquals("38,2\u00A0% / 61\u00A0i/s (2,54x)", french.progress)
+        assertEquals("below 1 Mbps", "H264, AAC, 2 Ch, 720 Kbps", statsLines(PlaybackStats(plan, 1f, report.copy(bitrate = 720_000)), ENGLISH).targetCodecs)
+        val early = statsLines(PlaybackStats(plan, 1f, report.copy(progress = 0.0, frameRate = null, audioChannels = null, bitrate = null)), ENGLISH)
+        assertEquals("H264, AAC", early.targetCodecs)
+        assertNull(early.progress)
+        val unknownRate = plan.copy(source = plan.source.copy(video = plan.source.video?.copy(frameRate = null)))
+        assertEquals("38.2% / 61 fps", statsLines(PlaybackStats(unknownRate, 1f, report), ENGLISH).progress)
+    }
+
+    @Test
+    fun aRemuxOrADirectStreamShowsNeitherChannelsBitrateNorProgress() {
+        val plan = BoardsStats.copy(isTranscoded = true, method = PlayMethod.DirectStream)
+        val report = TranscodeReport("hevc", "eac3", videoDirect = true, audioDirect = true, listOf(TranscodeReason.ContainerNotSupported), 7_700_000, 6, 12.0, 100f)
+        val remux = statsLines(PlaybackStats(plan, 1f, report), ENGLISH)
+        assertEquals(ShownMethod.Remux, remux.method)
+        assertEquals("HEVC (direct), EAC3 (direct)", remux.targetCodecs)
+        assertNull(remux.progress)
+        val stream = statsLines(PlaybackStats(plan, 1f, report.copy(audioCodec = "aac", audioDirect = false)), ENGLISH)
+        assertEquals(ShownMethod.DirectStream, stream.method)
+        assertEquals("HEVC (direct), AAC", stream.targetCodecs)
+        assertNull(stream.progress)
+    }
+
+    @Test
     fun aQualityStopsThePlanAndPreparesAgainAtThePositionWithItsLimit() {
         val vm = playing(plan = plan("p1").copy(source = SourceFacts("mkv", null, 7_700_000, null)))
         val next = playback.plan()
@@ -649,10 +694,7 @@ class PlayerPart2Test {
 
     @Test
     fun statisticsValuesAsTheBoardWritesThem() {
-        val plan = plan("p1").copy(
-            source = SourceFacts("mkv", 2_970_000_000, 7_700_000, VideoFacts("hevc", "Main", 120.0, 7_100_000, 23.976f, 8, "yuv420p", null, "bt709", "bt709", "bt709")),
-            audioTracks = listOf(AudioTrack(1, "eng", null, "eac3", null, "5.1", true, null, 6, 640_000, 48_000)),
-        )
+        val plan = BoardsStats
         val stats = statsLines(PlaybackStats(plan, 1f), ENGLISH)
         assertEquals(ShownMethod.DirectPlay, stats.method)
         assertEquals("1×", stats.speed)
@@ -701,21 +743,132 @@ class PlayerPart2Test {
     // Subtitle delay (PlayerDelay)
 
     @Test
-    fun theDelayIsSetOnTheEngineOnlyForASeparateFile() {
+    fun theDelayIsSetOnTheEngineForASeparateFile() {
         val vm = playing()
-        assertFalse(vm.state.value.delayAvailable)
+        assertEquals("no subtitles", DelayLine.Dimmed, vm.state.value.delayLine)
         vm.chooseSubtitle(4)
         run()
-        assertTrue(vm.state.value.delayAvailable)
+        assertEquals(DelayLine.Usable, vm.state.value.delayLine)
         vm.setSubtitleDelay(750.milliseconds)
         assertEquals(750.milliseconds, engine.subtitleDelay)
         assertEquals(750.milliseconds, vm.state.value.subtitleDelay)
+        assertFalse(vm.state.value.subtitleLoading)
         vm.chooseSubtitle(3)
         run()
-        assertFalse("embedded subtitles cannot move", vm.state.value.delayAvailable)
+        assertEquals("a track in the file the server cannot give as a file", DelayLine.Dimmed, vm.state.value.delayLine)
         assertEquals("+750", delayText(750.milliseconds))
         assertEquals("−500", delayText((-500).milliseconds))
         assertEquals("0", delayText(Duration.ZERO))
+    }
+
+    /** e6 with French in the file (3, given as a file by the server), English as a file (4), a PGS track (6). */
+    private fun inFile(session: String = "p1", transcoded: Boolean = false, subtitleIndex: Int? = 3, itemId: String = "e6") =
+        plan(session, transcoded, subtitleIndex = subtitleIndex, itemId = itemId).copy(
+            subtitleTracks = listOf(
+                subtitle(3, SubtitleDelivery.Embedded, fileUrl = "file3"),
+                subtitle(4, SubtitleDelivery.External, external = true, language = "eng"),
+                subtitle(6, SubtitleDelivery.Embedded, codec = "pgssub", picture = true),
+            ),
+        )
+
+    private fun shownTrack(index: Int) = requireNotNull(engine.shown).subtitleTracks.single { it.index == index }
+
+    @Test
+    fun theFirstChangeOfTheDelayFetchesATrackOfTheFileAndSwitchesToIt() {
+        val vm = playing(plan = inFile())
+        assertEquals("looks as any text track", DelayLine.Usable, vm.state.value.delayLine)
+        val prepares = playback.calls.count { it.startsWith("prepare") }
+        vm.moveSubtitleDelay(later = true, repeat = false)
+        vm.subtitleDelayReleased()
+        assertEquals("subtitle 3", engine.selected.last())
+        assertEquals(SubtitleDelivery.External, shownTrack(3).delivery)
+        assertEquals("file3", shownTrack(3).url)
+        assertEquals("srt", shownTrack(3).urlFormat)
+        assertTrue("Loading subtitles…", vm.state.value.subtitleLoading)
+        assertEquals(50.milliseconds, engine.subtitleDelay)
+        assertEquals(3, vm.state.value.subtitleIndex)
+        assertEquals("no new plan: the video goes on", prepares, playback.calls.count { it.startsWith("prepare") })
+        val selects = engine.selected.size
+        vm.moveSubtitleDelay(later = true, repeat = false)
+        assertEquals("asked once", selects, engine.selected.size)
+        engine.listener?.onSubtitleLoaded()
+        assertFalse(vm.state.value.subtitleLoading)
+        vm.setSubtitleDelay(Duration.ZERO)
+        vm.moveSubtitleDelay(later = true, repeat = false)
+        assertEquals("the file stays", selects, engine.selected.size)
+        assertNull(vm.state.value.failedTrack)
+    }
+
+    @Test
+    fun aFileThatFailsBringsTheTrackOfTheFileBackWithTheDelayAt0AndTheToast() {
+        val vm = playing(plan = inFile())
+        vm.setSubtitleDelay(750.milliseconds)
+        engine.listener?.onSubtitleFailed()
+        run()
+        assertEquals(Duration.ZERO, vm.state.value.subtitleDelay)
+        assertEquals(Duration.ZERO, engine.subtitleDelay)
+        assertEquals(PlayerMenu.Subtitles, vm.state.value.failedTrack)
+        assertFalse(vm.state.value.subtitleLoading)
+        assertEquals(3, vm.state.value.subtitleIndex)
+        assertEquals(SubtitleDelivery.Embedded, shownTrack(3).delivery)
+        assertEquals(DelayLine.Usable, vm.state.value.delayLine)
+    }
+
+    @Test
+    fun aDelayKeptFromTheEpisodeBeforeFetchesTheFileWhenTheNextStarts() {
+        playback.neighboursAnswer = Outcome.Success(Neighbours(null, neighbour("e7")))
+        val vm = playing(plan = inFile())
+        vm.setSubtitleDelay(500.milliseconds)
+        engine.listener?.onSubtitleLoaded()
+        val next = playback.plan()
+        vm.next()
+        run()
+        next.complete(Outcome.Success(inFile("p2", itemId = "e7")))
+        run()
+        assertEquals("p2 0s s=3", engine.opened.last())
+        assertEquals("file3", shownTrack(3).url)
+        assertTrue(vm.state.value.subtitleLoading)
+        assertEquals(500.milliseconds, vm.state.value.subtitleDelay)
+    }
+
+    @Test
+    fun aTrackOfTheFileOnATranscodeIsFetchedTheSameWayAndAFileTheServerSendsIsNot() {
+        val vm = playing(plan = inFile(transcoded = true))
+        vm.setSubtitleDelay(500.milliseconds)
+        assertEquals("file3", shownTrack(3).url)
+        assertTrue(vm.state.value.subtitleLoading)
+        assertEquals("no new plan", 1, playback.calls.count { it.startsWith("prepare") })
+        engine.listener?.onSubtitleLoaded()
+        val selects = engine.selected.size
+        vm.chooseSubtitle(4)
+        run()
+        assertEquals(selects + 1, engine.selected.size)
+        assertEquals("sub4", shownTrack(4).url)
+        assertFalse("the server's own file needs nothing", vm.state.value.subtitleLoading)
+    }
+
+    @Test
+    fun aQualityChangeWithADelayOpensTheNewPlanWithTheFile() {
+        val vm = playing(plan = inFile())
+        vm.setSubtitleDelay(500.milliseconds)
+        engine.listener?.onSubtitleLoaded()
+        val next = playback.plan()
+        vm.chooseQuality(4_000_000)
+        run()
+        next.complete(Outcome.Success(inFile("p2", transcoded = true)))
+        run()
+        assertEquals("p2 10m s=3", engine.opened.last())
+        assertEquals("file3", shownTrack(3).url)
+    }
+
+    @Test
+    fun aPictureTrackCannotBeMoved() {
+        val vm = playing(plan = inFile(subtitleIndex = 6))
+        assertEquals(DelayLine.Picture, vm.state.value.delayLine)
+        val selects = engine.selected.size
+        vm.setSubtitleDelay(500.milliseconds)
+        assertEquals(selects, engine.selected.size)
+        assertFalse(vm.state.value.subtitleLoading)
     }
 
     // Starting tracks and "Keep my choice for the next episode"

@@ -91,6 +91,17 @@ class TranscodeReportTest {
     }
 
     @Test
+    fun bitrateChannelsProgressAndFrameRateAreRead() {
+        val info = """{"VideoCodec":"h264","AudioCodec":"aac","IsVideoDirect":false,"IsAudioDirect":false,"Bitrate":4000000,""" +
+            """"AudioChannels":2,"CompletionPercentage":38.24,"Framerate":61,"TranscodeReasons":["VideoCodecNotSupported"]}"""
+        sessions = listOf(session("source", info))
+        assertEquals(
+            Outcome.Success(TranscodeReport("h264", "aac", false, false, listOf(TranscodeReason.VideoCodecNotSupported), 4_000_000, 2, 38.24, 61f)),
+            report(),
+        )
+    }
+
+    @Test
     fun noTranscodingInfoForThePlansSourceIsNoReport() {
         sessions = listOf(session("source", transcoding = null), session("other", transcoding("h264", videoDirect = false)))
         assertEquals(Outcome.Success(null), report())

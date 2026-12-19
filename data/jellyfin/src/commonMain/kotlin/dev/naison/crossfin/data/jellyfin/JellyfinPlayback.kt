@@ -27,6 +27,7 @@ import org.jellyfin.sdk.api.client.extensions.mediaInfoApi
 import org.jellyfin.sdk.api.client.extensions.mediaSegmentApi
 import org.jellyfin.sdk.api.client.extensions.sessionApi
 import org.jellyfin.sdk.api.client.extensions.showApi
+import org.jellyfin.sdk.api.client.extensions.subtitleApi
 import org.jellyfin.sdk.api.client.extensions.videoApi
 import org.jellyfin.sdk.model.api.ItemFields
 import org.jellyfin.sdk.model.api.MediaSourceInfo
@@ -173,7 +174,9 @@ internal class JellyfinPlayback(private val connection: Connection) : PlaybackRe
                         container = if (source.supportsDirectPlay) source.container else source.transcodingContainer,
                         duration = source.runTimeTicks?.ticksToDuration(),
                         audioTracks = streams.filter { it.type == MediaStreamType.AUDIO }.map { it.toAudioTrack() },
-                        subtitleTracks = streams.filter { it.type == MediaStreamType.SUBTITLE }.map { it.toSubtitleTrack(api) },
+                        subtitleTracks = streams.filter { it.type == MediaStreamType.SUBTITLE }.map { stream ->
+                            stream.toSubtitleTrack(api, subtitleFile(itemId, source, stream))
+                        },
                         audioIndex = audioIndex ?: source.defaultAudioStreamIndex,
                         subtitleIndex = subtitleIndex,
                         source = source.toSourceFacts(),
@@ -201,6 +204,10 @@ internal class JellyfinPlayback(private val connection: Connection) : PlaybackRe
                 videoDirect = info.isVideoDirect,
                 audioDirect = info.isAudioDirect,
                 reasons = info.transcodeReasons.mapNotNull { reasonOf(it.serialName) },
+                bitrate = info.bitrate,
+                audioChannels = info.audioChannels,
+                progress = info.completionPercentage,
+                frameRate = info.framerate,
             )
         }
     }
@@ -261,6 +268,17 @@ internal class JellyfinPlayback(private val connection: Connection) : PlaybackRe
     }
 
     /**
+     * A text track inside the file as a separate SRT file: the server extracts and converts it on request, from the
+     * item's file, so it fits direct play and transcodes alike, whose stream starts at 0 (SubtitleController and
+     * SubtitleEncoder.GetSubtitles, 12.4). ApiKey as the server adds it to its own subtitle URLs (StreamInfo).
+     */
+    private fun Connection.Signed.subtitleFile(itemId: String, source: MediaSourceInfo, stream: MediaStream): String? {
+        if (stream.isExternal || !stream.isTextSubtitleStream) return null
+        val sourceId = source.id ?: return null
+        return api.subtitleApi.getSubtitleUrl(itemId.toUUID(), sourceId, stream.index, "srt") + "&${ApiClient.QUERY_ACCESS_TOKEN}=${account.token}"
+    }
+
+    /**
      * As jellyfin-web's playbackmanager.js: whatever plays the transcoding URL is reported as Transcode (its
      * DirectStream is the static file URL, which this app never plays). Any other method makes the server drop
      * the session's TranscodingInfo (SessionManager.OnPlaybackStart and OnPlaybackProgress, 12.4), which
@@ -304,7 +322,8 @@ internal fun urlReasons(url: String): List<TranscodeReason> =
 internal fun MediaSourceInfo.toTrackChoice() =
     TrackChoice(defaultAudioStreamIndex, defaultSubtitleStreamIndex?.takeIf { it != NO_SUBTITLES })
 
-internal fun MediaStream.toSubtitleTrack(api: ApiClient): SubtitleTrack {
+/** [fileUrl]: [SubtitleTrack.fileUrl]. */
+internal fun MediaStream.toSubtitleTrack(api: ApiClient, fileUrl: String? = null): SubtitleTrack {
     val delivery = when (deliveryMethod) {
         SubtitleDeliveryMethod.EXTERNAL -> SubtitleDelivery.External
         SubtitleDeliveryMethod.EMBED, SubtitleDeliveryMethod.HLS -> SubtitleDelivery.Embedded
@@ -324,5 +343,7 @@ internal fun MediaStream.toSubtitleTrack(api: ApiClient): SubtitleTrack {
         // DeliveryUrl ends with "Stream.<format>".
         urlFormat = path?.substringBefore('?')?.substringAfterLast('.', "")?.ifEmpty { null },
         serverLabel = displayTitle,
+        picture = !isTextSubtitleStream,
+        fileUrl = fileUrl,
     )
 }

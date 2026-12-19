@@ -356,6 +356,22 @@ class PlayerFocusTest {
     }
 
     @Test(timeout = TEST_TIMEOUT)
+    fun theDelayLineOfAPictureTrackIsSkipped() = player(
+        PLAYING.copy(
+            controls = true,
+            menu = PlayerMenu.Subtitles,
+            subtitles = listOf(PLAYING.subtitles.first(), TrackOption(6, "French", null, "PGS")),
+            subtitleIndex = 6,
+            delayLine = DelayLine.Picture,
+        ),
+    ) {
+        draw()
+        press(KeyEvent.KEYCODE_DPAD_DOWN, times = 2)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        assertEquals(listOf("subtitle 6"), clicks)
+    }
+
+    @Test(timeout = TEST_TIMEOUT)
     fun upFromTheButtonsGoesToTheBarWhereLeftAndRightScrub() = player {
         show(KeyEvent.KEYCODE_DPAD_UP)
         press(KeyEvent.KEYCODE_DPAD_UP)
