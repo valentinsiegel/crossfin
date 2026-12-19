@@ -110,6 +110,77 @@ class PlayerViewModelTest {
     }
 
     @Test
+    fun backStepsOutOfAListToItsMenuThenOutOfTheMenuThenHidesTheControls() {
+        val vm = playing()
+        vm.showControls()
+        vm.openMenu(PlayerMenu.Options)
+        vm.openMenu(PlayerMenu.Speed)
+        vm.back()
+        assertEquals(PlayerMenu.Options, vm.state.value.menu)
+        vm.openMenu(PlayerMenu.Quality)
+        vm.back()
+        assertEquals(PlayerMenu.Options, vm.state.value.menu)
+        vm.back()
+        assertNull(vm.state.value.menu)
+        assertTrue(vm.state.value.controls)
+        vm.openMenu(PlayerMenu.Subtitles)
+        vm.openMenu(PlayerMenu.SubtitleDelay)
+        vm.back()
+        assertEquals(PlayerMenu.Subtitles, vm.state.value.menu)
+        vm.back()
+        vm.back()
+        assertFalse(vm.state.value.controls)
+        assertTrue(exits.isEmpty())
+    }
+
+    @Test
+    fun theControlsStayWhileTheDelayPanelShowsAndHide3SecondsAfterLeavingIt() {
+        val vm = playing()
+        vm.showControls()
+        vm.openMenu(PlayerMenu.Subtitles)
+        vm.openMenu(PlayerMenu.SubtitleDelay)
+        run(2.seconds)
+        vm.onKey()
+        vm.setSubtitleDelay(50.milliseconds)
+        run(10.seconds)
+        assertTrue(vm.state.value.controls)
+        assertEquals(PlayerMenu.SubtitleDelay, vm.state.value.menu)
+        vm.onKey()
+        vm.back()
+        run(2.9.seconds)
+        assertTrue(vm.state.value.controls)
+        run(100.milliseconds)
+        assertFalse(vm.state.value.controls)
+    }
+
+    @Test
+    fun theBackCaretLeavesAtOnceWithTheControlsShown() {
+        val vm = playing()
+        engine.position = 12.minutes
+        vm.showControls()
+        vm.leavePlayer()
+        vm.leavePlayer()
+        vm.back()
+        run(10.seconds)
+        assertEquals(listOf(PlayerExit()), exits)
+        assertEquals("one stop report", listOf("stop p1 12m"), playback.reports.filter { it.startsWith("stop") })
+        assertEquals("stop p1 12m", playback.reports.last())
+    }
+
+    @Test
+    fun thePlayAndPauseKeysPlayAndPause() {
+        val vm = playing()
+        vm.pause()
+        vm.pause()
+        assertFalse(engine.playing)
+        assertFalse(vm.state.value.playing)
+        vm.resume()
+        vm.resume()
+        assertTrue(engine.playing)
+        assertTrue(vm.state.value.playing)
+    }
+
+    @Test
     fun nothingOpensTheControlsWhileLoading() {
         val vm = player()
         run()
@@ -124,8 +195,10 @@ class PlayerViewModelTest {
         vm.showControls()
         vm.openMenu(PlayerMenu.Audio)
         vm.back()
-        assertFalse(vm.state.value.controls)
+        assertTrue("Back closes the menu only", vm.state.value.controls)
         assertNull(vm.state.value.menu)
+        vm.back()
+        assertFalse(vm.state.value.controls)
         run(400.milliseconds)
         vm.back()
         run()

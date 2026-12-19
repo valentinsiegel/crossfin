@@ -22,6 +22,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 /** Keys in the player (NavKeys, NavWin), with real key events. OK tells what has the focus. */
 @RunWith(RobolectricTestRunner::class)
@@ -38,12 +40,31 @@ class PlayerFocusTest {
             state = state.copy(controls = true)
         }
 
+        /** As the view model: out of a list to its menu, out of a menu to the controls, then the controls hide. */
         override fun back() {
-            state = state.copy(controls = false, menu = null)
+            clicks += "back"
+            state = when (state.menu) {
+                PlayerMenu.Speed, PlayerMenu.Quality -> state.copy(menu = PlayerMenu.Options)
+                PlayerMenu.SubtitleDelay -> state.copy(menu = PlayerMenu.Subtitles)
+                null -> state.copy(controls = false)
+                else -> state.copy(menu = null)
+            }
+        }
+
+        override fun leavePlayer() {
+            clicks += "leave"
         }
 
         override fun playPause() {
             clicks += "playPause"
+        }
+
+        override fun resume() {
+            clicks += "resume"
+        }
+
+        override fun pause() {
+            clicks += "pause"
         }
 
         override fun jumpBack() {
@@ -92,7 +113,7 @@ class PlayerFocusTest {
         }
 
         override fun openMenu(menu: PlayerMenu) {
-            if (menu == PlayerMenu.Options) clicks += "options"
+            clicks += "menu $menu"
             state = state.copy(menu = menu)
         }
 
@@ -114,10 +135,177 @@ class PlayerFocusTest {
     }
 
     @Test(timeout = TEST_TIMEOUT)
-    fun withNothingOnScreenAnArrowOnlyOpensTheControlsOnPlayPause() = player {
-        show(KeyEvent.KEYCODE_DPAD_LEFT)
+    fun withNothingOnScreenUpOrDownOnlyOpensTheControlsOnPlayPause() = player {
+        show(KeyEvent.KEYCODE_DPAD_UP)
         press(KeyEvent.KEYCODE_DPAD_CENTER)
-        assertEquals(listOf("controls", "playPause"), clicks)
+        show(KeyEvent.KEYCODE_BACK)
+        show(KeyEvent.KEYCODE_DPAD_DOWN)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        assertEquals(listOf("controls", "playPause", "back", "controls", "playPause"), clicks)
+    }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun withNothingOnScreenLeftOrRightOnlyOpensTheControlsOnTheProgressBar() = player {
+        show(KeyEvent.KEYCODE_DPAD_LEFT)
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        show(KeyEvent.KEYCODE_BACK)
+        show(KeyEvent.KEYCODE_DPAD_RIGHT)
+        press(KeyEvent.KEYCODE_DPAD_LEFT)
+        assertEquals(listOf("controls", "scrub +", "released", "back", "controls", "scrub -", "released"), clicks)
+    }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun backHidesTheControlsWhateverKeyOpenedThemAndTheNextKeyOpensThemAgain() = player {
+        for (key in listOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_DPAD_LEFT)) {
+            show(key)
+            show(KeyEvent.KEYCODE_BACK)
+        }
+        show(KeyEvent.KEYCODE_DPAD_UP)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        assertEquals(List(4) { listOf("controls", "back") }.flatten() + listOf("controls", "playPause"), clicks)
+    }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun backFromTheSpeedOrQualityListGoesToItsLineThenToTheGear() = player(PLAYING.copy(controls = true)) {
+        draw()
+        press(KeyEvent.KEYCODE_DPAD_RIGHT, times = 5)
+        show(KeyEvent.KEYCODE_DPAD_CENTER)
+        show(KeyEvent.KEYCODE_DPAD_CENTER)
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        show(KeyEvent.KEYCODE_BACK)
+        show(KeyEvent.KEYCODE_DPAD_CENTER)
+        show(KeyEvent.KEYCODE_BACK)
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        show(KeyEvent.KEYCODE_DPAD_CENTER)
+        show(KeyEvent.KEYCODE_BACK)
+        show(KeyEvent.KEYCODE_DPAD_CENTER)
+        show(KeyEvent.KEYCODE_BACK)
+        show(KeyEvent.KEYCODE_BACK)
+        show(KeyEvent.KEYCODE_DPAD_CENTER)
+        assertEquals(
+            listOf(
+                "menu Options", "menu Speed", "back", "menu Speed", "back", "menu Quality", "back", "menu Quality", "back", "back", "menu Options",
+            ),
+            clicks,
+        )
+    }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun backFromTheDelayPanelGoesToItsLineThenToTheSubtitlesButton() = player(PlayerBoardsScreenshotTest.DELAY) {
+        draw()
+        show(KeyEvent.KEYCODE_BACK)
+        show(KeyEvent.KEYCODE_DPAD_CENTER)
+        show(KeyEvent.KEYCODE_BACK)
+        show(KeyEvent.KEYCODE_BACK)
+        show(KeyEvent.KEYCODE_DPAD_CENTER)
+        assertEquals(listOf("back", "menu SubtitleDelay", "back", "back", "menu Subtitles"), clicks)
+    }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun theBackCaretLeavesThePlayer() = player {
+        show(KeyEvent.KEYCODE_DPAD_UP)
+        press(KeyEvent.KEYCODE_DPAD_UP, times = 2)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        assertEquals(listOf("controls", "leave"), clicks)
+    }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun mediaKeysPlayPauseAndJumpWithTheControlsHiddenOrShown() = player {
+        press(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+        press(KeyEvent.KEYCODE_MEDIA_PAUSE)
+        press(KeyEvent.KEYCODE_MEDIA_PLAY)
+        press(KeyEvent.KEYCODE_MEDIA_FAST_FORWARD)
+        press(KeyEvent.KEYCODE_MEDIA_REWIND)
+        draw()
+        assertEquals("the controls stay hidden", listOf("playPause", "pause", "resume", "jumpForward", "jumpBack"), clicks)
+        clicks.clear()
+        show(KeyEvent.KEYCODE_DPAD_UP)
+        press(KeyEvent.KEYCODE_MEDIA_FAST_FORWARD)
+        press(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        assertEquals("the focus stays on Play/Pause", listOf("controls", "jumpForward", "playPause", "playPause"), clicks)
+    }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun aHeldMediaKeyActsOnce() = player {
+        hold(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, repeats = 3)
+        hold(KeyEvent.KEYCODE_MEDIA_FAST_FORWARD, repeats = 3)
+        hold(KeyEvent.KEYCODE_MEDIA_REWIND, repeats = 3)
+        assertEquals(listOf("playPause", "jumpForward", "jumpBack"), clicks)
+    }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun mediaKeysDoNothingWhileLoadingOnAFullScreenCardOrWhileAScrubJumpWaits() {
+        val states = listOf(
+            PLAYING.copy(controls = false, loading = true),
+            PLAYING.copy(controls = false, stillWatching = StillWatching(PlayerBoardsScreenshotTest.UP_NEXT.episode, "Black Sails", null, 45.seconds)),
+            PLAYING.copy(controls = false, upNext = PlayerBoardsScreenshotTest.UP_NEXT.copy(full = true)),
+            PlayerBoardsScreenshotTest.SCRUB.copy(scrub = Scrub(130, 1)),
+        )
+        for (state in states) player(state) {
+            draw()
+            press(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+            press(KeyEvent.KEYCODE_MEDIA_PLAY)
+            press(KeyEvent.KEYCODE_MEDIA_PAUSE)
+            press(KeyEvent.KEYCODE_MEDIA_FAST_FORWARD)
+            press(KeyEvent.KEYCODE_MEDIA_REWIND)
+        }
+        assertEquals(emptyList<String>(), clicks)
+    }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun backFromTheChaptersHidesTheControls() = player {
+        show(KeyEvent.KEYCODE_DPAD_UP)
+        show(KeyEvent.KEYCODE_DPAD_DOWN)
+        show(KeyEvent.KEYCODE_BACK)
+        show(KeyEvent.KEYCODE_DPAD_UP)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        assertEquals(listOf("controls", "back", "controls", "playPause"), clicks)
+    }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun backFromTheSkipButtonOrTheSmallCardReachesTheBackHandler() {
+        player(PLAYING.copy(controls = false, skip = SkipButton(dev.naison.crossfin.core.SegmentKind.Intro, 0f))) {
+            draw()
+            show(KeyEvent.KEYCODE_BACK)
+        }
+        player(PLAYING.copy(controls = false, upNext = PlayerBoardsScreenshotTest.UP_NEXT)) {
+            draw()
+            press(KeyEvent.KEYCODE_DPAD_RIGHT)
+            show(KeyEvent.KEYCODE_BACK)
+        }
+        assertEquals(listOf("back", "back"), clicks)
+    }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun backOnTheBackCaretHidesTheControlsAndOkLeaves() = player {
+        show(KeyEvent.KEYCODE_DPAD_UP)
+        press(KeyEvent.KEYCODE_DPAD_UP, times = 2)
+        show(KeyEvent.KEYCODE_BACK)
+        show(KeyEvent.KEYCODE_DPAD_UP)
+        press(KeyEvent.KEYCODE_DPAD_UP, times = 2)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        assertEquals(listOf("controls", "back", "controls", "leave"), clicks)
+    }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun backFromTheDelayPanelGoesToTheSelectedLineWhenTheDelayLineBecameUnavailable() = player(PlayerBoardsScreenshotTest.DELAY) {
+        draw()
+        actions.state = actions.state.copy(delayAvailable = false)
+        draw()
+        show(KeyEvent.KEYCODE_BACK)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        assertEquals(listOf("back", "subtitle null"), clicks)
+    }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun mediaKeysDoNothingInAMenu() = player(PLAYING.copy(controls = true, menu = PlayerMenu.Speed)) {
+        draw()
+        press(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+        press(KeyEvent.KEYCODE_MEDIA_FAST_FORWARD)
+        press(KeyEvent.KEYCODE_MEDIA_REWIND)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        assertEquals(listOf("speed 1.0"), clicks)
     }
 
     @Test(timeout = TEST_TIMEOUT)
@@ -129,7 +317,7 @@ class PlayerFocusTest {
         press(KeyEvent.KEYCODE_DPAD_CENTER)
         press(KeyEvent.KEYCODE_DPAD_RIGHT, times = 4)
         press(KeyEvent.KEYCODE_DPAD_CENTER)
-        assertEquals(listOf("controls", "jumpBack", "next", "options"), clicks)
+        assertEquals(listOf("controls", "jumpBack", "next", "menu Options"), clicks)
     }
 
     @Test(timeout = TEST_TIMEOUT)
@@ -148,13 +336,13 @@ class PlayerFocusTest {
         press(KeyEvent.KEYCODE_DPAD_RIGHT, times = 3)
         show(KeyEvent.KEYCODE_DPAD_CENTER)
         show(KeyEvent.KEYCODE_DPAD_CENTER)
-        assertEquals(listOf("controls", "audio 1"), clicks)
+        assertEquals(listOf("controls", "menu Audio", "audio 1"), clicks)
         show(KeyEvent.KEYCODE_DPAD_CENTER)
         press(KeyEvent.KEYCODE_DPAD_RIGHT, times = 3)
         show(KeyEvent.KEYCODE_DPAD_CENTER)
         press(KeyEvent.KEYCODE_DPAD_DOWN)
         show(KeyEvent.KEYCODE_DPAD_CENTER)
-        assertEquals(listOf("controls", "audio 1", "controls", "audio 2"), clicks)
+        assertEquals(listOf("controls", "menu Audio", "audio 1", "controls", "menu Audio", "audio 2"), clicks)
     }
 
     @Test(timeout = TEST_TIMEOUT)
@@ -167,7 +355,7 @@ class PlayerFocusTest {
         press(KeyEvent.KEYCODE_DPAD_RIGHT)
         press(KeyEvent.KEYCODE_DPAD_DOWN, times = 5)
         press(KeyEvent.KEYCODE_DPAD_CENTER)
-        assertEquals(listOf("controls", "subtitle 3"), clicks)
+        assertEquals(listOf("controls", "menu Subtitles", "subtitle 3"), clicks)
     }
 
     @Test(timeout = TEST_TIMEOUT)
@@ -183,8 +371,8 @@ class PlayerFocusTest {
     fun aHeldArrowWithNothingOnScreenOnlyOpensTheControls() = player {
         hold(KeyEvent.KEYCODE_DPAD_RIGHT, repeats = 3)
         draw()
-        press(KeyEvent.KEYCODE_DPAD_CENTER)
-        assertEquals(listOf("controls", "playPause"), clicks)
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        assertEquals("no scrub before the next press", listOf("controls", "scrub +", "released"), clicks)
     }
 
     @Test(timeout = TEST_TIMEOUT)
@@ -224,18 +412,28 @@ class PlayerFocusTest {
         show(KeyEvent.KEYCODE_DPAD_CENTER)
         press(KeyEvent.KEYCODE_DPAD_DOWN)
         press(KeyEvent.KEYCODE_DPAD_CENTER)
-        assertEquals(listOf("options", "speed 1.25"), clicks)
+        assertEquals(listOf("menu Options", "menu Speed", "speed 1.25"), clicks)
     }
 
     @Test(timeout = TEST_TIMEOUT)
-    fun theDelaySliderMovesBy250MillisecondsAndResetGoesBackToZero() = player(PLAYING.copy(controls = true, menu = PlayerMenu.SubtitleDelay)) {
+    fun theDelaySliderMovesBy50MillisecondsAndResetGoesBackToZero() = player(PLAYING.copy(controls = true, menu = PlayerMenu.SubtitleDelay)) {
         draw()
         press(KeyEvent.KEYCODE_DPAD_RIGHT, times = 3)
         press(KeyEvent.KEYCODE_DPAD_LEFT)
         draw()
         press(KeyEvent.KEYCODE_DPAD_UP)
         press(KeyEvent.KEYCODE_DPAD_CENTER)
-        assertEquals(listOf("delay 250ms", "delay 500ms", "delay 750ms", "delay 500ms", "delay 0s"), clicks)
+        assertEquals(listOf("delay 50ms", "delay 100ms", "delay 150ms", "delay 100ms", "delay 0s"), clicks)
+    }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun theDelayStopsAt10SecondsEachWay() = player(PLAYING.copy(controls = true, menu = PlayerMenu.SubtitleDelay, subtitleDelay = 9_950.milliseconds)) {
+        draw()
+        press(KeyEvent.KEYCODE_DPAD_RIGHT, times = 2)
+        actions.state = actions.state.copy(subtitleDelay = (-9_950).milliseconds)
+        draw()
+        press(KeyEvent.KEYCODE_DPAD_LEFT, times = 2)
+        assertEquals(listOf("delay 10s", "delay 10s", "delay -10s", "delay -10s"), clicks)
     }
 
     /** A key that changes what is on screen: Robolectric lays it out when something draws. */

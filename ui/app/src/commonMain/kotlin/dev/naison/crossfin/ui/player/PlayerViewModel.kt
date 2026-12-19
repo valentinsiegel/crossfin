@@ -243,7 +243,14 @@ interface PlayerActions {
     fun onKey() {}
     fun showControls() {}
     fun back() {}
+
+    /** The back caret of the controls: leaves the player. */
+    fun leavePlayer() {}
     fun playPause() {}
+
+    /** The remote's Play and Pause keys. */
+    fun resume() {}
+    fun pause() {}
     fun jumpBack() {}
     fun jumpForward() {}
     fun previous() {}
@@ -720,8 +727,14 @@ class PlayerViewModel(
 
     override fun onKey() {
         episodesInARow = 0
-        if (!_state.value.controls) return
+        hideLater()
+    }
+
+    /** The controls hide [CONTROLS_TIME] from now, unless the subtitle delay panel shows: it stays while the user is in it. */
+    private fun hideLater() {
         controlsTimer?.cancel()
+        val state = _state.value
+        if (!state.controls || state.menu == PlayerMenu.SubtitleDelay) return
         controlsTimer = viewModelScope.launch {
             delay(CONTROLS_TIME)
             hideControls()
@@ -750,10 +763,17 @@ class PlayerViewModel(
         }
     }
 
-    /** Back: hides the controls, else closes the card or button on screen (NavKeys), else leaves. */
+    /**
+     * Back: from a list of the gear's menu (Speed, Quality) to that menu, from the subtitle delay panel to the
+     * Subtitles menu, from a menu to the controls; else hides the controls, else closes the card or button on
+     * screen (NavKeys), else leaves.
+     */
     override fun back() {
         val state = _state.value
         when {
+            state.menu == PlayerMenu.Speed || state.menu == PlayerMenu.Quality -> openMenu(PlayerMenu.Options)
+            state.menu == PlayerMenu.SubtitleDelay -> openMenu(PlayerMenu.Subtitles)
+            state.menu != null -> closeMenu()
             state.controls -> hideControls()
             state.stillWatching != null -> stopWatching()
             state.upNext != null -> dismissUpNext()
@@ -766,7 +786,13 @@ class PlayerViewModel(
     /** The app left the screen: playback stops and the player closes. */
     fun onBackground() = leave(null)
 
+    override fun leavePlayer() = leave(null)
+
     override fun playPause() = if (play) engine.pause() else engine.play()
+
+    override fun resume() = engine.play()
+
+    override fun pause() = engine.pause()
 
     override fun jumpBack() = seek(engine.position - PlaybackDefaults.JumpLength)
 
@@ -782,7 +808,7 @@ class PlayerViewModel(
 
     /**
      * One press: the next preview picture of the server. Held: 30 s per step after 2 s, 60 s after 5 s.
-     * 0.5 s after the last press playback jumps there (HandScrub, NavKeys).
+     * [SCRUB_COMMIT] after the last press playback jumps there (HandScrub, NavKeys).
      */
     override fun scrub(forward: Boolean, repeat: Boolean) {
         val duration = _state.value.duration ?: return
@@ -844,7 +870,15 @@ class PlayerViewModel(
         load(episode.id, resumePoint(start), opening, kept = plan)
     }
 
-    override fun openMenu(menu: PlayerMenu) = _state.update { it.copy(menu = menu) }
+    override fun openMenu(menu: PlayerMenu) = setMenu(menu)
+
+    /** The controls stay. */
+    private fun closeMenu() = setMenu(null)
+
+    private fun setMenu(menu: PlayerMenu?) {
+        _state.update { it.copy(menu = menu) }
+        hideLater()
+    }
 
     override fun chooseAudio(index: Int) {
         hideControls()
@@ -1050,12 +1084,12 @@ class PlayerViewModel(
 
         /**
          * HandScrub: one picture per press (10 s, the step without pictures), 30 s after 2 s held, 60 s after
-         * 5 s; jump 0.5 s after the last press.
+         * 5 s. The jump comes 1 s after the last press: the owner's value, in place of HandScrub's 0.5 s.
          */
         val SCRUB_STEPS = listOf(10.seconds, 30.seconds, 60.seconds)
         val HOLD_30 = 2.seconds
         val HOLD_60 = 5.seconds
-        val SCRUB_COMMIT = 500.milliseconds
+        val SCRUB_COMMIT = 1.seconds
 
         /** The centre preview picture of ScrubB is 520 px wide: the server's width nearest to it is used. */
         const val SCRUB_PICTURE_WIDTH = 520

@@ -752,7 +752,7 @@ internal fun delayText(delay: Duration): String {
 
 /**
  * Boards PlayerDelay, PlDelay0, PlDelayNeg: Left and Right on the slider move the delay by [DELAY_STEP]
- * between −3 s and +3 s, at once; Reset goes back to 0, dimmed at 0 (NavWin).
+ * between −[DELAY_MAX] and +[DELAY_MAX], at once; Reset goes back to 0, dimmed at 0 (NavWin).
  */
 @Composable
 internal fun BoxScope.DelayPanel(delay: Duration, onDelay: (Duration) -> Unit, delayLabel: String) {
@@ -838,9 +838,9 @@ internal fun BoxScope.DelayPanel(delay: Duration, onDelay: (Duration) -> Unit, d
 /** A key down goes to [onKey]; true when it used it. */
 internal fun Modifier.onKeyDown(onKey: (Key) -> Boolean): Modifier = onKeyEvent { it.type == KeyEventType.KeyDown && onKey(it.key) }
 
-/** Subtitle delay: values drawn are 0, −500 and +750 ms; the step is not given, 250 ms fits them all. */
-internal val DELAY_STEP = 250.milliseconds
-internal val DELAY_MAX = 3.seconds
+/** Subtitle delay: the owner's values, in place of the boards' ±3 s scale. */
+internal val DELAY_STEP = 50.milliseconds
+internal val DELAY_MAX = 10.seconds
 
 internal val BAR_TRACK = Color(0x47FFFFFF)
 private val BAR_SCRUB = Color(0x99FFFFFF)

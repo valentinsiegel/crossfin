@@ -82,7 +82,7 @@ class PlayerPart2Test {
     // Scrubbing (HandScrub)
 
     @Test
-    fun scrubbingStepsByTheServersIntervalFromTheNearestPictureAndJumpsHalfASecondAfterTheLastPress() {
+    fun scrubbingStepsByTheServersIntervalFromTheNearestPictureAndJumpsOneSecondAfterTheLastPress() {
         val vm = playing(playerItem("e6").copy(trickplay = listOf(trickplay())))
         engine.position = 21.seconds
         vm.showControls()
@@ -90,11 +90,13 @@ class PlayerPart2Test {
         vm.scrub(forward = true, repeat = false)
         assertEquals("nearest to 21 s is picture 5 (20 s), then one picture", Scrub(6, 1), vm.state.value.scrub)
         vm.scrubReleased()
-        run(400.milliseconds)
+        run(900.milliseconds)
+        vm.onKey()
         vm.scrub(forward = true, repeat = false)
         vm.scrubReleased()
-        run(400.milliseconds)
+        run(900.milliseconds)
         assertEquals(21.seconds, engine.position)
+        assertTrue("the OSD stays while the jump waits", vm.state.value.controls)
         run(100.milliseconds)
         assertEquals(28.seconds, engine.position)
         assertFalse("the OSD closes", vm.state.value.controls)
@@ -146,7 +148,7 @@ class PlayerPart2Test {
         engine.position = 54.minutes + 55.seconds
         vm.scrub(forward = true, repeat = false)
         vm.scrub(forward = true, repeat = false)
-        run(500.milliseconds)
+        run(PlayerViewModel.SCRUB_COMMIT)
         assertEquals("plan of 55 min: 54:50 is the last step", 54.minutes + 50.seconds, engine.position)
     }
 
@@ -158,7 +160,7 @@ class PlayerPart2Test {
         vm.showControls()
         engine.position = 5.minutes
         vm.scrub(forward = true, repeat = false)
-        run(500.milliseconds)
+        run(PlayerViewModel.SCRUB_COMMIT)
         assertEquals(5.minutes + 10.seconds, engine.position)
     }
 
