@@ -5,6 +5,9 @@ import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Composer
+import androidx.compose.runtime.CompositionTracer
+import androidx.compose.runtime.InternalComposeTracingApi
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.mutableStateOf
@@ -255,6 +258,34 @@ class HomeFocusTest {
         draw()
         press(KeyEvent.KEYCODE_DPAD_CENTER)
         assertEquals(listOf(films.items!!.first().id), clicks)
+    }
+
+    /** A move along a row composes again the card it leaves and the card it reaches, nothing else. */
+    @OptIn(InternalComposeTracingApi::class)
+    @Test(timeout = TEST_TIMEOUT)
+    fun aMoveAlongARowComposesOnlyTheTwoCards() = home {
+        press(KeyEvent.KEYCODE_DPAD_DOWN) // "Recently added in Films"
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        draw()
+        val composed = mutableListOf<String>()
+        Composer.setTracer(object : CompositionTracer {
+            override fun isTraceInProgress() = true
+
+            override fun traceEventStart(key: Int, dirty1: Int, dirty2: Int, info: String) {
+                composed += info.substringBefore(" (")
+            }
+
+            override fun traceEventEnd() {}
+        })
+        try {
+            press(KeyEvent.KEYCODE_DPAD_RIGHT)
+            draw()
+        } finally {
+            Composer.setTracer(null)
+        }
+        val cards = composed.count { it.endsWith(".PosterCard") }
+        assertEquals("Composed: $composed", 2, cards)
+        assertTrue("Composed: $composed", composed.none { it.endsWith(".HomeScreen") || it.endsWith(".Loaded") || it.endsWith(".TitledRow") })
     }
 
     private fun home(focus: String = "", test: Remote.() -> Unit) =

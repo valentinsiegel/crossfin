@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -79,8 +80,11 @@ fun Window(width: Int, modifier: Modifier = Modifier, content: @Composable Colum
         FocusRingArea {
             Column(
                 Modifier
-                    // While it closes, the focus goes back to the screen.
-                    .focusProperties { onExit = { if (animation?.closing != true) cancelFocusChange() } }
+                    // While it closes, the focus goes back to the screen and cannot come in.
+                    .focusProperties {
+                        onExit = { if (animation?.closing != true) cancelFocusChange() }
+                        onEnter = { if (animation?.closing == true) cancelFocusChange() }
+                    }
                     .focusGroup()
                     .then(
                         if (animation == null) {
@@ -113,8 +117,9 @@ fun Window(width: Int, modifier: Modifier = Modifier, content: @Composable Colum
  * Shows the window that [content] draws for [value] while [value] is not null, and animates it in
  * and out (AnWinMin, AnWinNorm): at Normal it grows out of the element focused when it opened, or
  * out of its own centre with [byKey], for a window that a key opened, not an element ("Leave the
- * app?" after Back, AnWinKeyNorm). While it closes it keeps the last [value]. At None it shows and
- * goes at once.
+ * app?" after Back, AnWinKeyNorm). While it closes it keeps the last [value]. Opened again while it
+ * closes, it is composed anew: its contents take the focus again, and it grows out of the element
+ * focused now. At None it shows and goes at once.
  */
 @Composable
 fun <T : Any> WindowHost(value: T?, byKey: Boolean = false, content: @Composable (T) -> Unit) {
@@ -134,8 +139,10 @@ fun <T : Any> WindowHost(value: T?, byKey: Boolean = false, content: @Composable
             kept.value = null
         }
     }
+    val opens = remember { intArrayOf(0) }
+    val opening = remember(value != null) { if (value != null) ++opens[0] else opens[0] }
     val shown = value ?: kept.value ?: return
-    CompositionLocalProvider(LocalWindowAnimation provides animation) { content(shown) }
+    key(opening) { CompositionLocalProvider(LocalWindowAnimation provides animation) { content(shown) } }
 }
 
 /** [WindowHost] for a window shown while [shown] is true. */

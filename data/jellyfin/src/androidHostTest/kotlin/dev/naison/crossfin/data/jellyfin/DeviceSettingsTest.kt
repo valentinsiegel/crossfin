@@ -1,6 +1,8 @@
 package dev.naison.crossfin.data.jellyfin
 
+import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import dev.naison.crossfin.core.Animations
@@ -10,9 +12,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import java.io.IOException
 import java.nio.file.Files
 
 class DeviceSettingsTest {
@@ -36,5 +40,15 @@ class DeviceSettingsTest {
         val prefs = PreferenceDataStoreFactory.create { file }
         prefs.edit { it[stringPreferencesKey("animations")] = "Lots" }
         assertEquals(Animations.Normal, DeviceSettings(prefs).animations.first())
+    }
+
+    @Test
+    fun aFileThatCannotBeReadCountsAsNormal() = runBlocking {
+        val broken = object : DataStore<Preferences> {
+            override val data = flow<Preferences> { throw IOException("unreadable") }
+
+            override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences) = throw IOException("unreadable")
+        }
+        assertEquals(Animations.Normal, DeviceSettings(broken).animations.first())
     }
 }

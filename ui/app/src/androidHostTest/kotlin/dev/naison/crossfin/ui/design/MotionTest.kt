@@ -66,6 +66,7 @@ class MotionTest {
     private var focusedCard = -1
     private var clicks = 0
     private var open by mutableStateOf(false)
+    private val secondCard = FocusRequester()
 
     @Before
     fun setUp() {
@@ -76,6 +77,7 @@ class MotionTest {
     @After
     fun tearDown() {
         HeldKey.held = false
+        Keys.reset()
         Settings.Global.putFloat(RuntimeEnvironment.getApplication().contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
     }
 
@@ -105,13 +107,25 @@ class MotionTest {
 
     @Test(timeout = TEST_TIMEOUT)
     fun focusGlidesAtNormalAndEndsAsWithoutAnimation() {
+        val before = picture(null, { Cards() }) { }
         val still = picture(null, { Cards() }) { press(KeyEvent.KEYCODE_DPAD_RIGHT) }
         Tv(Motion.Normal) { Cards() }.use { tv ->
             tv.press(KeyEvent.KEYCODE_DPAD_RIGHT)
             assertEquals("Focus moves at once", 1, focusedCard)
-            tv.wait(AnFocus.NORMAL - 40)
-            assertFalse("Still gliding", still.sameAs(tv.picture()))
-            tv.wait(80)
+            tv.wait(AnFocus.NORMAL / 2)
+            assertBetween(before, still, tv.picture())
+            tv.wait(AnFocus.NORMAL / 2 + 40)
+            assertTrue(still.sameAs(tv.picture()))
+        }
+    }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun aFocusTheAppGivesShowsAtOnceAtNormal() {
+        val still = picture(null, { Cards() }) { press(KeyEvent.KEYCODE_DPAD_RIGHT) }
+        Tv(Motion.Normal) { Cards() }.use { tv ->
+            secondCard.requestFocus()
+            tv.wait(2 * FRAME)
+            assertEquals(1, focusedCard)
             assertTrue(still.sameAs(tv.picture()))
         }
     }
@@ -155,11 +169,12 @@ class MotionTest {
 
     @Test(timeout = TEST_TIMEOUT)
     fun theTabPillGlidesAtNormal() {
+        val before = picture(null, { Tabs() }) { }
         val still = picture(null, { Tabs() }) { press(KeyEvent.KEYCODE_DPAD_RIGHT) }
         Tv(Motion.Normal) { Tabs() }.use { tv ->
             tv.press(KeyEvent.KEYCODE_DPAD_RIGHT)
             tv.wait(AnTabFocus.NORMAL - 40)
-            assertFalse(still.sameAs(tv.picture()))
+            assertBetween(before, still, tv.picture())
             tv.wait(80)
             assertTrue(still.sameAs(tv.picture()))
         }
@@ -175,13 +190,43 @@ class MotionTest {
     }
 
     @Test(timeout = TEST_TIMEOUT)
-    fun aKeyDuringThePressActsAtOnce() = Tv(Motion.Normal) { OneButton() }.use { tv ->
+    fun aSecondOkDuringThePressActsAtOnceAndStartsNoNewPress() = Tv(Motion.Normal) { OneButton() }.use { tv ->
         tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
         tv.wait(30)
         tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
         assertEquals("The first press is cut and acts", 1, clicks)
         tv.wait(AnPress.NORMAL_DOWN + AnPress.NORMAL_UP + 40)
-        assertEquals(2, clicks)
+        assertEquals(1, clicks)
+    }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun backDuringThePressActsAtOnceAndGoesNowhereElse() {
+        var backs = 0
+        Tv(Motion.Normal) {
+            NavigationBackHandler(rememberNavigationEventState(NavigationEventInfo.None), onBackCompleted = { backs++ })
+            OneButton()
+        }.use { tv ->
+            tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
+            tv.wait(30)
+            tv.press(KeyEvent.KEYCODE_BACK)
+            assertEquals(1, clicks)
+            tv.wait(AnPress.NORMAL_DOWN + AnPress.NORMAL_UP + 40)
+            assertEquals(1, clicks)
+            assertEquals("Back only cut the press", 0, backs)
+            tv.press(KeyEvent.KEYCODE_BACK)
+            assertEquals(1, backs)
+        }
+    }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun anArrowDuringThePressActsAtOnceAndDoesNotMoveTheFocus() = Tv(Motion.Normal) { Cards() }.use { tv ->
+        tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
+        tv.wait(30)
+        tv.press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        assertEquals(1, clicks)
+        tv.wait(AnPress.NORMAL_DOWN + AnPress.NORMAL_UP + 40)
+        assertEquals(1, clicks)
+        assertEquals(0, focusedCard)
     }
 
     @Test(timeout = TEST_TIMEOUT)
@@ -213,6 +258,48 @@ class MotionTest {
             assertFalse("Back closes it at once", open)
             tv.wait(AnWin.NORMAL_OUT + 40)
             assertTrue(closed.sameAs(tv.picture()))
+        }
+    }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun aWindowOpenedAgainWhileItClosesTakesTheFocus() = Tv(Motion.Normal) { WithWindow() }.use { tv ->
+        open = true
+        tv.wait(AnWin.NORMAL_IN + 40)
+        tv.press(KeyEvent.KEYCODE_BACK)
+        assertFalse(open)
+        tv.wait(AnWin.NORMAL_OUT / 3)
+        open = true
+        tv.wait(AnWin.NORMAL_IN + 40)
+        tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
+        tv.wait(AnPress.NORMAL_DOWN + AnPress.NORMAL_UP + 40)
+        assertEquals("OK on the window's button, not on the one under it", 1, clicks)
+    }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun theFocusComesBackToTheOpenerAfterAWindowClosesAtNormal() = Tv(Motion.Normal) { WithWindow() }.use { tv ->
+        tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
+        tv.wait(AnPress.NORMAL_DOWN + AnPress.NORMAL_UP + AnWin.NORMAL_IN + 40)
+        assertTrue(open)
+        tv.press(KeyEvent.KEYCODE_BACK)
+        tv.wait(AnWin.NORMAL_OUT + 40)
+        tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
+        tv.wait(AnPress.NORMAL_DOWN + AnPress.NORMAL_UP + 40)
+        assertTrue("OK on the opener opens the window again", open)
+        assertEquals(0, clicks)
+    }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun aToastThatReplacesAnotherStaysItsFullTime() {
+        val empty = picture(null, { Toasts(ToastState()) }) { }
+        val toasts = ToastState()
+        Tv(Motion.Normal) { Toasts(toasts) }.use { tv ->
+            toasts.show(TOAST)
+            tv.wait(AnToast.NORMAL_IN + 1000)
+            toasts.show(ToastData("Can't play this episode", "Playback did not start."))
+            tv.wait(AnToast.STAY - 40)
+            assertFalse("No fade in: its 3 s start at once", empty.sameAs(tv.picture()))
+            tv.wait(40 + AnToast.NORMAL_OUT + 100)
+            assertTrue(empty.sameAs(tv.picture()))
         }
     }
 
@@ -260,13 +347,13 @@ class MotionTest {
         Tv(Motion.Normal) { Screens(stack) }.use { tv ->
             stack += "B"
             tv.wait(AnNav.NORMAL_OPEN_IN_DELAY + AnNav.NORMAL_OPEN_IN / 2)
-            assertFalse(second.sameAs(tv.picture()))
+            assertBetween(first, second, tv.picture())
             tv.wait(AnNav.NORMAL_OPEN_IN)
             assertTrue(second.sameAs(tv.picture()))
             tv.press(KeyEvent.KEYCODE_BACK)
             assertEquals(listOf("A"), stack.toList())
             tv.wait(AnNav.NORMAL_BACK_IN_DELAY + AnNav.NORMAL_BACK_IN / 2)
-            assertFalse(first.sameAs(tv.picture()))
+            assertBetween(second, first, tv.picture())
             tv.wait(AnNav.NORMAL_BACK_IN)
             assertTrue(first.sameAs(tv.picture()))
             // Back while a screen opens.
@@ -300,12 +387,12 @@ class MotionTest {
         Tv(motion) { WithWindow() }.use { tv ->
             open = true
             tv.wait(inMillis / 2)
-            assertFalse(opened.sameAs(tv.picture()))
+            assertBetween(closed, opened, tv.picture())
             tv.wait(inMillis)
             assertTrue(opened.sameAs(tv.picture()))
             open = false
             tv.wait(outMillis / 2)
-            assertFalse(closed.sameAs(tv.picture()))
+            assertBetween(opened, closed, tv.picture())
             tv.wait(outMillis)
             assertTrue(closed.sameAs(tv.picture()))
         }
@@ -323,13 +410,13 @@ class MotionTest {
                     PICTURE,
                     ImageKind.Episode,
                     0.5f,
-                    {},
+                    { clicks++ },
                     Modifier.onFocusChanged {
                         if (it.isFocused) {
                             focused = i
                             focusedCard = i
                         }
-                    }.then(if (i == 0) Modifier.focusedAtStart() else Modifier),
+                    }.then(if (i == 0) Modifier.focusedAtStart() else Modifier).then(if (i == 1) Modifier.focusRequester(secondCard) else Modifier),
                     pushed = focused in 0 until i,
                 )
             }
@@ -448,6 +535,12 @@ class MotionTest {
             idle(FRAME)
             scenario.close()
         }
+    }
+
+    /** [now] is neither [start] nor [end]: the animation is on its way. */
+    private fun assertBetween(start: Bitmap, end: Bitmap, now: Bitmap) {
+        assertFalse("Not at the start any more", start.sameAs(now))
+        assertFalse("Not at the end yet", end.sameAs(now))
     }
 
     private companion object {

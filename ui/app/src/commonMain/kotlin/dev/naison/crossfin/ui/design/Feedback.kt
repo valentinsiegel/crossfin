@@ -3,7 +3,6 @@ package dev.naison.crossfin.ui.design
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.RepeatMode
@@ -133,14 +132,20 @@ class ToastState {
 fun BoxScope.ToastHost(state: ToastState, position: ToastPosition = ToastPosition.Bottom) {
     val motion = LocalMotion.current
     val toast = state.current
+    // A toast that replaces one on screen shows at once, with no fade in.
+    val before = remember { arrayOfNulls<ToastData>(1) }
+    val replacing = before[0] != null && before[0] !== toast
+    SideEffect { before[0] = toast }
     LaunchedEffect(toast) {
         if (toast == null) return@LaunchedEffect
-        val fadeIn = when (motion) {
-            Motion.Normal -> AnToast.NORMAL_IN
-            Motion.Minimal -> AnToast.MINIMAL_IN
-            Motion.None -> 0
+        val fadeIn = when {
+            replacing -> 0
+            motion == Motion.Normal -> AnToast.NORMAL_IN
+            motion == Motion.Minimal -> AnToast.MINIMAL_IN
+            else -> 0
         }
-        mainDelay((fadeIn + AnToast.STAY).toLong())
+        animationDelay(fadeIn)
+        mainDelay(AnToast.STAY.toLong())
         state.dismiss(toast)
     }
     val place = when (position) {

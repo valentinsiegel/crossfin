@@ -112,7 +112,7 @@ fun ContinueCard(
     var focused by remember { mutableStateOf(false) }
     // The push moves the card at once; a translation from its old place to the new one draws the slide.
     val push = if (pushed) 1f else 0f
-    val slide by animateFloatAsState(push, LocalMotion.current.spec(if (HeldKey.held) null else ease(AnFocus.NORMAL)))
+    val slide by animateFloatAsState(push, LocalMotion.current.spec(if (HeldKey.held || !Keys.arrowJustPressed()) null else ease(AnFocus.NORMAL)))
     val density = LocalDensity.current
     val shift = with(density) { (widened(CONTINUE_WIDTH.roundToPx(), CONTINUE_ENLARGE) - CONTINUE_WIDTH.roundToPx()).toFloat() }
     Column(

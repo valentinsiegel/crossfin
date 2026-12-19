@@ -145,7 +145,7 @@ fun Tab(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier
     val motion = LocalMotion.current
     var labelFocused by remember { mutableStateOf(false) }
     LaunchedEffect(focused) {
-        if (motion == Motion.Normal && !HeldKey.held) mainDelay(AnTabFocus.NORMAL_LABEL.toLong())
+        if (motion == Motion.Normal && !HeldKey.held && Keys.arrowJustPressed()) animationDelay(AnTabFocus.NORMAL_LABEL)
         labelFocused = focused
     }
     Box(

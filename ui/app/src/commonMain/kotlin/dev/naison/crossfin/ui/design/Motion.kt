@@ -11,13 +11,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import dev.naison.crossfin.core.Animations
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlin.coroutines.coroutineContext
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 /*
  * Animations (HandNew8 to HandNew12). Rules every animation follows (HandNew10):
@@ -30,7 +38,10 @@ import kotlinx.coroutines.withContext
  *
  * How to add one: put its numbers in an object named after its board pair below, read the level with
  * LocalMotion.current (or currentValueOf(LocalMotion) in a Modifier.Node), and build its spec with
- * [spec] and [ease]. At Motion.None every spec is a snap, so the end state shows at once.
+ * [spec] and [ease]. At Motion.None every spec is a snap, so the end state shows at once. A wait that
+ * is part of an animation goes through [animationDelay], which follows the TV's animation scale.
+ * Only a focus move made by an arrow key animates ([Keys.arrowJustPressed]); a focus the app gives
+ * shows at once.
  */
 
 /**
@@ -47,7 +58,7 @@ val LocalMotion = staticCompositionLocalOf { Motion.None }
 
 /**
  * Provides the level in force to [content]: [setting], or [Motion.None] while the TV's animation
- * scale is 0. A change of either applies at once. Also follows held keys for [HeldKey].
+ * scale is 0. A change of either applies at once. Also follows the keys for [HeldKey] and [Keys].
  */
 @Composable
 fun ProvideMotion(setting: Animations, content: @Composable () -> Unit) {
@@ -60,7 +71,7 @@ fun ProvideMotion(setting: Animations, content: @Composable () -> Unit) {
         Box(
             Modifier.onPreviewKeyEvent {
                 HeldKey.held = it.type == KeyEventType.KeyDown && it.isRepeat()
-                false
+                Keys.seen(it)
             },
         ) { content() }
     }
@@ -79,11 +90,47 @@ object HeldKey {
         internal set
 }
 
+/** What the keys pressed last mean for the animations. */
+internal object Keys {
+    private val ARROWS = setOf(Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight)
+    private var arrowAt: TimeMark? = null
+    private var swallowUp: Key? = null
+
+    /** Whether an arrow key was pressed just now: only a focus move it causes glides; one the app makes shows at once. */
+    fun arrowJustPressed() = arrowAt?.let { it.elapsedNow() < ARROW_MOVE } == true
+
+    /** The release of [key] goes nowhere: its press was used to cut an animation. */
+    fun swallowRelease(key: Key) {
+        swallowUp = key
+    }
+
+    /** Notes [event]; true when it is a release to swallow. */
+    fun seen(event: KeyEvent): Boolean {
+        if (event.type == KeyEventType.KeyUp && event.key == swallowUp) {
+            swallowUp = null
+            return true
+        }
+        if (event.type == KeyEventType.KeyDown) arrowAt = if (event.key in ARROWS) TimeSource.Monotonic.markNow() else null
+        return false
+    }
+
+    /** Longer than the frame that applies the focus change, shorter than the time a screen takes to load. */
+    private val ARROW_MOVE = 250.milliseconds
+
+    internal fun reset() {
+        arrowAt = null
+        swallowUp = null
+    }
+}
+
 /**
  * Waits [millis] on the main thread's clock. A plain delay() in a LaunchedEffect waits on a clock
  * of its own (Compose's dispatcher has none), which tests cannot move.
  */
 suspend fun mainDelay(millis: Long) = withContext(Dispatchers.Main) { delay(millis) }
+
+/** [mainDelay] for a time that is part of an animation: it follows the TV's animation scale, as Compose's animations do. */
+suspend fun animationDelay(millis: Int) = mainDelay((millis * (coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f)).toLong())
 
 /** The curve of every animation: cubic-bezier(0.2, 0, 0, 1) (HandNew8). The linear ones use LinearEasing. */
 val Ease: Easing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
