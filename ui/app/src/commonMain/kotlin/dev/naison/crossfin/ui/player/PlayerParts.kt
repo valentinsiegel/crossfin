@@ -424,7 +424,7 @@ internal fun skipText(kind: SegmentKind) = stringResource(
 )
 
 /**
- * Board PlayerSkip: bottom right, as wide as its label with 28 px on each side, 270 px at least (PlSkipLong).
+ * Board PlayerSkip: bottom right, as wide as its label with 28 px on each side, 286 px at least (the handover's value; its board draws 270).
  * It fills in white as its time goes.
  */
 @Composable
@@ -436,7 +436,7 @@ internal fun BoxScope.SkipButtonView(skip: SkipButton, onClick: () -> Unit, focu
         onClick,
         Modifier.align(Alignment.BottomEnd).padding(end = 96.bp, bottom = 54.bp).focusRequester(focus),
         height = 64,
-        minWidth = 270,
+        minWidth = 286,
         padding = 28,
         textStyle = Type.Button,
         iconSize = 26.bp,
