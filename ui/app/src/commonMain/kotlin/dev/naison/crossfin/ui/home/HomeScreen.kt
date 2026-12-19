@@ -73,6 +73,7 @@ import dev.naison.crossfin.ui.design.ContinueCard
 import dev.naison.crossfin.ui.design.ContinueCardPlaceholder
 import dev.naison.crossfin.ui.design.Corners
 import dev.naison.crossfin.ui.design.ExitWindow
+import dev.naison.crossfin.ui.design.WindowHost
 import dev.naison.crossfin.ui.design.Icons
 import dev.naison.crossfin.ui.design.Placeholder
 import dev.naison.crossfin.ui.design.PosterCard
@@ -118,7 +119,7 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions, focus: FocusMemory = re
             else -> Loaded(content, state.slide, actions, focus)
         }
         EventToast(state.toast, { toast }, actions::toastShown)
-        if (state.askExit) ExitWindow(actions::leave, actions::back)
+        WindowHost(state.askExit, byKey = true) { ExitWindow(actions::leave, actions::back) }
     }
     // The element to focus again: read before the TV can give the focus to the first tab, when Home
     // comes back, the window closes or the focused card goes away in a reload.
@@ -252,7 +253,10 @@ private fun homeRows(content: HomeContent): List<HomeRow> {
         rows += HomeRow(CONTINUE, loaded = false) { _, _ -> ContinueRowPlaceholder(Modifier.padding(start = 92.bp)) }
     } else if (continueWatching.isNotEmpty()) {
         rows += HomeRow(CONTINUE) { actions, focus ->
-            TitledRow(continueTitle, continueWatching, { it.id }) { entry ->
+            // The card that has the focus, which pushes the next ones.
+            var rowFocus by remember { mutableStateOf(false) }
+            val focused = if (rowFocus) continueWatching.indexOfFirst { continueKey(it) == focus.key } else -1
+            TitledRow(continueTitle, continueWatching, { it.id }, Modifier.onFocusChanged { rowFocus = it.hasFocus }) { entry ->
                 ContinueCard(
                     entry.title,
                     continueSubtitle(entry),
@@ -261,6 +265,7 @@ private fun homeRows(content: HomeContent): List<HomeRow> {
                     entry.progress,
                     { actions.play(entry) },
                     Modifier.focusMemory(focus, continueKey(entry)),
+                    pushed = focused in 0 until continueWatching.indexOf(entry),
                 )
             }
         }

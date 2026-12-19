@@ -110,7 +110,6 @@ import dev.naison.crossfin.ui.design.Type
 import dev.naison.crossfin.ui.design.bp
 import dev.naison.crossfin.ui.design.episodeLine
 import dev.naison.crossfin.ui.design.durationText
-import dev.naison.crossfin.ui.design.enlarge
 import dev.naison.crossfin.ui.design.focusClick
 import dev.naison.crossfin.ui.design.focusRing
 import dev.naison.crossfin.ui.design.isRepeat
@@ -412,7 +411,7 @@ internal fun ChaptersRow(chapters: List<ChapterOption>, position: () -> Duration
 private fun ChapterCard(chapter: ChapterOption, playing: Boolean, onClick: () -> Unit, modifier: Modifier) {
     var focused by remember { mutableStateOf(false) }
     Column(
-        modifier.enlarge(focused, 1.06f).focusClick(onClick, { focused = it }).semantics(mergeDescendants = true) { role = Role.Button }.width(256.bp),
+        modifier.focusClick(onClick, { focused = it }, enlarge = 1.06f).semantics(mergeDescendants = true) { role = Role.Button }.width(256.bp),
         verticalArrangement = Arrangement.spacedBy(4.bp),
     ) {
         Box(Modifier.size(256.bp, 144.bp).focusRing(focused, Corners.Card, ring = 6.bp).background(Colors.ImageBox, Corners.Card)) {
@@ -584,8 +583,7 @@ internal fun PlayerButton(
     Row(
         modifier
             .unavailable(!enabled && dimmedOutline == null)
-            .enlarge(focused, 1.06f)
-            .focusClick(onClick, { focused = it }, enabled)
+            .focusClick(onClick, { focused = it }, enabled, enlarge = 1.06f)
             .semantics { role = Role.Button }
             .height(height.bp)
             .then(if (padding == null) Modifier.width(height.bp) else Modifier)

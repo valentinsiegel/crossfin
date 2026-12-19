@@ -8,6 +8,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import dev.naison.crossfin.core.Animations
+import dev.naison.crossfin.ui.Remote
 import dev.naison.crossfin.ui.TEST_TIMEOUT
 import dev.naison.crossfin.ui.TV_1080P
 import dev.naison.crossfin.ui.idle
@@ -24,14 +26,14 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** Settings › Account with real key events (board NavWin: Back closes a window). */
+/** Settings with real key events (board NavWin: Back closes a window). */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = TV_1080P)
 class SettingsFocusTest {
     private var asks = 0
     private val actions = object : SettingsActions {
-        var state by mutableStateOf(SettingsUiState("Alex", "Home"))
+        var state by mutableStateOf(SettingsUiState("Alex", "Home", page = SettingsPage.Account))
 
         override fun signOut() {
             asks++
@@ -66,6 +68,46 @@ class SettingsFocusTest {
             assertFalse(actions.state.askSignOut)
             press(KeyEvent.KEYCODE_DPAD_CENTER)
             assertEquals("OK on Sign out again", 2, asks)
+        }
+    }
+
+    /** Boards SetAnim, SetAnimPick; NavWin: OK on a choice applies it and closes the window, Back changes nothing. */
+    @Test(timeout = TEST_TIMEOUT)
+    fun okOnAnimationsOpensItsChoicesAndOkOnOneAppliesIt() {
+        val chosen = mutableListOf<Animations>()
+        val display = object : SettingsActions {
+            var state by mutableStateOf(SettingsUiState("Alex", "Home"))
+
+            override fun pickAnimations() {
+                state = state.copy(pickAnimations = true)
+            }
+
+            override fun chooseAnimations(animations: Animations) {
+                chosen += animations
+                state = state.copy(animations = animations, pickAnimations = false)
+            }
+
+            override fun closeAnimations() {
+                state = state.copy(pickAnimations = false)
+            }
+        }
+        ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
+            scenario.onActivity { it.setContent { Board { SettingsScreen(display.state, display, rememberFocusMemory("animations")) } } }
+            idle()
+            val remote = Remote(scenario)
+            remote.press(KeyEvent.KEYCODE_DPAD_CENTER)
+            assertTrue(display.state.pickAnimations)
+            remote.press(KeyEvent.KEYCODE_BACK)
+            assertFalse("Back closes the window", display.state.pickAnimations)
+            assertEquals(emptyList<Animations>(), chosen)
+            remote.press(KeyEvent.KEYCODE_DPAD_CENTER)
+            remote.draw()
+            remote.press(KeyEvent.KEYCODE_DPAD_DOWN)
+            remote.press(KeyEvent.KEYCODE_DPAD_CENTER)
+            assertEquals(listOf(Animations.Minimal), chosen)
+            assertFalse(display.state.pickAnimations)
+            remote.press(KeyEvent.KEYCODE_DPAD_CENTER)
+            assertTrue("The focus is back on Animations", display.state.pickAnimations)
         }
     }
 }

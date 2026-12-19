@@ -9,6 +9,7 @@ import dev.naison.crossfin.core.ImageUrls
 import dev.naison.crossfin.core.LibraryRepository
 import dev.naison.crossfin.core.PlaybackRepository
 import dev.naison.crossfin.core.SearchRepository
+import dev.naison.crossfin.core.SettingsRepository
 import org.jellyfin.sdk.Jellyfin
 
 /** The `:core` repositories backed by a Jellyfin server. Create one per app. */
@@ -22,4 +23,5 @@ class JellyfinData internal constructor(jellyfin: Jellyfin, store: DataStore<Pre
     val search: SearchRepository = JellyfinSearch(connection)
     val images: ImageUrls = JellyfinImages(connection)
     val playback: PlaybackRepository = JellyfinPlayback(connection)
+    val settings: SettingsRepository = DeviceSettings(store)
 }

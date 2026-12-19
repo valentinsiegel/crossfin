@@ -1,5 +1,8 @@
 package dev.naison.crossfin.ui.design
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
@@ -17,17 +20,24 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -44,26 +54,167 @@ import dev.naison.crossfin.ui.resources.mark_watched
 import dev.naison.crossfin.ui.resources.play
 import dev.naison.crossfin.ui.resources.resume_at
 import dev.naison.crossfin.ui.resources.start_over
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * Window in the centre of the screen over a dark veil. Focus stays inside it. The caller closes it
- * on Back.
+ * Window in the centre of the screen over a dark veil. Focus stays inside it, with its own focus
+ * ring ([FocusRingArea]). The caller closes it on Back. Shown through [WindowHost], it opens and
+ * closes with the window animation of the level in force.
  */
 @Composable
 fun Window(width: Int, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Box(modifier.fillMaxSize().background(Colors.Scrim), contentAlignment = Alignment.Center) {
-        Column(
-            Modifier
-                .focusProperties { onExit = { cancelFocusChange() } }
-                .focusGroup()
-                .width(width.bp)
-                .windowSurface()
-                .padding(start = 16.bp, top = 28.bp, end = 16.bp, bottom = 16.bp),
-            verticalArrangement = Arrangement.spacedBy(4.bp),
-            content = content,
+    val animation = LocalWindowAnimation.current
+    // The element that opened the window: the one focused when it appears.
+    val trail = LocalRingTrail.current
+    val opener = remember { trail?.last.takeIf { animation?.byKey == false } }
+    var origin by remember { mutableStateOf(TransformOrigin.Center) }
+    Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.matchParentSize()
+                .then(if (animation == null) Modifier else Modifier.graphicsLayer { alpha = animation.scrim.value })
+                .background(Colors.Scrim),
         )
+        FocusRingArea {
+            Column(
+                Modifier
+                    // While it closes, the focus goes back to the screen.
+                    .focusProperties { onExit = { if (animation?.closing != true) cancelFocusChange() } }
+                    .focusGroup()
+                    .then(
+                        if (animation == null) {
+                            Modifier
+                        } else {
+                            Modifier
+                                .onPlaced { panel ->
+                                    val centre = opener?.centreIn(panel) ?: return@onPlaced
+                                    origin = TransformOrigin(centre.x / panel.size.width, centre.y / panel.size.height)
+                                }
+                                .graphicsLayer {
+                                    alpha = animation.alpha.value
+                                    scaleX = animation.scale.value
+                                    scaleY = animation.scale.value
+                                    transformOrigin = origin
+                                }
+                        },
+                    )
+                    .width(width.bp)
+                    .windowSurface()
+                    .padding(start = 16.bp, top = 28.bp, end = 16.bp, bottom = 16.bp),
+                verticalArrangement = Arrangement.spacedBy(4.bp),
+                content = content,
+            )
+        }
     }
+}
+
+/**
+ * Shows the window that [content] draws for [value] while [value] is not null, and animates it in
+ * and out (AnWinMin, AnWinNorm): at Normal it grows out of the element focused when it opened, or
+ * out of its own centre with [byKey], for a window that a key opened, not an element ("Leave the
+ * app?" after Back, AnWinKeyNorm). While it closes it keeps the last [value]. At None it shows and
+ * goes at once.
+ */
+@Composable
+fun <T : Any> WindowHost(value: T?, byKey: Boolean = false, content: @Composable (T) -> Unit) {
+    val motion = LocalMotion.current
+    if (motion == Motion.None) {
+        if (value != null) content(value)
+        return
+    }
+    val kept = remember { mutableStateOf<T?>(null) }
+    SideEffect { if (value != null) kept.value = value }
+    val animation = remember { WindowAnimation(byKey) }
+    LaunchedEffect(value != null) {
+        if (value != null) {
+            animation.open(motion)
+        } else if (kept.value != null) {
+            animation.close(motion)
+            kept.value = null
+        }
+    }
+    val shown = value ?: kept.value ?: return
+    CompositionLocalProvider(LocalWindowAnimation provides animation) { content(shown) }
+}
+
+/** [WindowHost] for a window shown while [shown] is true. */
+@Composable
+fun WindowHost(shown: Boolean, byKey: Boolean = false, content: @Composable () -> Unit) =
+    WindowHost(shown.takeIf { it }, byKey) { content() }
+
+/** The values a [Window] shown by a [WindowHost] is drawn with. */
+@Stable
+private class WindowAnimation(val byKey: Boolean) {
+    val scrim = Animatable(0f)
+    val alpha = Animatable(0f)
+    val scale = Animatable(AnWin.NORMAL_IN_SCALE)
+    var closing by mutableStateOf(false)
+        private set
+
+    suspend fun open(motion: Motion) = coroutineScope {
+        closing = false
+        if (motion == Motion.Minimal) {
+            scale.snapTo(1f)
+            launch { scrim.animateTo(1f, ease(AnWin.MINIMAL)) }
+            alpha.animateTo(1f, ease(AnWin.MINIMAL))
+        } else {
+            launch { scrim.animateTo(1f, ease(AnWin.NORMAL_IN)) }
+            launch { alpha.animateTo(1f, ease(AnWin.NORMAL_OPAQUE)) }
+            scale.animateTo(1f, tween(AnWin.NORMAL_IN, easing = WINDOW_GROWTH))
+        }
+    }
+
+    suspend fun close(motion: Motion) {
+        closing = true
+        coroutineScope {
+            val millis = if (motion == Motion.Minimal) AnWin.MINIMAL else AnWin.NORMAL_OUT
+            launch { scrim.animateTo(0f, ease(millis)) }
+            if (motion == Motion.Normal) launch { scale.animateTo(AnWin.NORMAL_OUT_SCALE, ease(millis)) }
+            alpha.animateTo(0f, ease(millis))
+        }
+        scale.snapTo(AnWin.NORMAL_IN_SCALE)
+    }
+}
+
+private val LocalWindowAnimation = staticCompositionLocalOf<WindowAnimation?> { null }
+
+/**
+ * The window's growth as the board's CSS draws it: two intervals on [Ease], from 0.5 to 0.8, then
+ * to 1 (AnWinNorm).
+ */
+private val WINDOW_GROWTH = Easing { t ->
+    val half = (AnWin.NORMAL_HALF_SCALE - AnWin.NORMAL_IN_SCALE) / (1f - AnWin.NORMAL_IN_SCALE)
+    if (t < 0.5f) half * Ease.transform(2 * t) else half + (1 - half) * Ease.transform(2 * t - 1)
+}
+
+/**
+ * Window with the choices of a setting (boards SetPick2, SetAnimPick): its name, a text, one line
+ * per choice, a check on the [current] one, where the focus starts. OK on a line calls [onChoose]
+ * with its index; the caller closes it then, and on Back (NavWin).
+ */
+@Composable
+fun ChoiceWindow(title: String, text: String, choices: List<String>, current: Int, onChoose: (Int) -> Unit, modifier: Modifier = Modifier) {
+    val focus = remember { FocusRequester() }
+    Window(680, modifier) {
+        BasicText(title, Modifier.padding(horizontal = 20.bp), style = Type.WindowTitle)
+        BasicText(
+            text,
+            Modifier.padding(start = 20.bp, top = 8.bp, end = 20.bp, bottom = 18.bp),
+            style = Type.WindowText.copy(color = Colors.TextSecondary),
+        )
+        choices.forEachIndexed { i, choice ->
+            MenuRow(
+                choice,
+                { onChoose(i) },
+                if (i == current) Modifier.focusRequester(focus) else Modifier,
+                icon = Icons.Check.takeIf { i == current },
+                selected = i == current,
+                enlarge = false,
+            )
+        }
+    }
+    LaunchedEffect(Unit) { focus.requestFocus() }
 }
 
 /** "Leave the app?" window (board ExitAsk). Focus starts on Leave. */
@@ -223,8 +374,7 @@ fun MenuRow(
     }
     Row(
         modifier
-            .enlarge(focused, if (enlarge) 1.03f else 1f)
-            .focusClick(onClick, { focused = it }, enabled)
+            .focusClick(onClick, { focused = it }, enabled, enlarge = if (enlarge) 1.03f else 1f)
             .semantics {
                 role = Role.Button
                 this.selected = selected

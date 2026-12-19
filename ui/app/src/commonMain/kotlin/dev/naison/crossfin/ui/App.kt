@@ -2,6 +2,10 @@ package dev.naison.crossfin.ui
 
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -24,12 +28,20 @@ import androidx.navigation3.runtime.NavEntryDecorator
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import dev.naison.crossfin.core.AccountRepository
+import dev.naison.crossfin.core.Animations
 import dev.naison.crossfin.core.DetailsRepository
 import dev.naison.crossfin.core.HomeRepository
 import dev.naison.crossfin.core.ImageUrls
 import dev.naison.crossfin.core.LibraryRepository
 import dev.naison.crossfin.core.PlaybackRepository
 import dev.naison.crossfin.core.SearchRepository
+import dev.naison.crossfin.core.SettingsRepository
+import dev.naison.crossfin.ui.design.AnNav
+import dev.naison.crossfin.ui.design.FocusRingArea
+import dev.naison.crossfin.ui.design.LocalMotion
+import dev.naison.crossfin.ui.design.Motion
+import dev.naison.crossfin.ui.design.ProvideMotion
+import dev.naison.crossfin.ui.design.ease
 import dev.naison.crossfin.ui.design.Colors
 import dev.naison.crossfin.ui.design.ProvideTextStyles
 import dev.naison.crossfin.ui.design.ServerError
@@ -79,7 +91,8 @@ import dev.naison.crossfin.ui.start.StartViewModel
 
 /**
  * Root of the common UI. Every target calls it from its entry point. [onExit] leaves the app (Back
- * on the first screen is left to the platform). Screens change with a cut: no transition.
+ * on the first screen is left to the platform). Screens change with the screen change animation of
+ * the level in force (AnNavMin, AnNavNorm).
  */
 @Composable
 fun App(
@@ -90,8 +103,10 @@ fun App(
     search: SearchRepository,
     library: LibraryRepository,
     playback: PlaybackRepository,
+    settings: SettingsRepository,
     onExit: () -> Unit,
 ) {
+    val animations by settings.animations.collectAsState(Animations.Normal)
     // Held by a view model of the activity, so that it survives a recreation (TV language change)
     // together with the screens' view models, whose navigation acts on it.
     val backStack = viewModel { BackStack() }.screens
@@ -101,7 +116,11 @@ fun App(
         backStack.addAll(screens)
         backStack.removeRange(0, backStack.size - screens.size)
     }
-    ProvideTextStyles { Screens(Repositories(accounts, home, details, images, search, library, playback), backStack, push, back, replace, onExit) }
+    ProvideTextStyles {
+        ProvideMotion(animations) {
+            Screens(Repositories(accounts, home, details, images, search, library, playback, settings), backStack, push, back, replace, onExit)
+        }
+    }
 }
 
 @Composable
@@ -134,15 +153,16 @@ private fun Screens(
             }
         }
     }
+    val motion = LocalMotion.current
     Box(Modifier.fillMaxSize()) {
         NavDisplay(
             backStack = backStack,
             modifier = Modifier.fillMaxSize().background(Colors.Background),
             onBack = back,
             entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator(), rememberViewModelStoreNavEntryDecorator(), OPAQUE),
-            transitionSpec = { CUT },
-            popTransitionSpec = { CUT },
-            predictivePopTransitionSpec = { CUT },
+            transitionSpec = { screenChange(motion, back = false) },
+            popTransitionSpec = { screenChange(motion, back = true) },
+            predictivePopTransitionSpec = { screenChange(motion, back = true) },
             entryProvider = { key ->
                 NavEntry(key) {
                     when (key) {
@@ -210,7 +230,7 @@ private fun Screens(
                             HomeScreen(state, vm)
                         }
                         Screen.Settings -> {
-                            val vm = viewModel { SettingsViewModel(accounts, replace, back) }
+                            val vm = viewModel { SettingsViewModel(accounts, repositories.settings, replace, back) }
                             val state by vm.state.collectAsState()
                             SettingsScreen(state, vm)
                         }
@@ -282,13 +302,50 @@ private fun playerToastTexts(): Map<PlayerToast, ToastData> {
 }
 
 /**
+ * The screen change of [motion] (AnNavMin, AnNavNorm), opening a screen or going [back]. The screen
+ * on top is the new one when opening and the one left on Back.
+ */
+internal fun screenChange(motion: Motion, back: Boolean): ContentTransform = when (motion) {
+    Motion.None -> CUT
+    // Crossfade: the screen on top fades over the other, which stays as it is (ExitTransition.None
+    // keeps it drawn while the transition lasts).
+    Motion.Minimal -> if (back) {
+        ContentTransform(EnterTransition.None, fadeOut(ease(AnNav.MINIMAL)), sizeTransform = null)
+    } else {
+        ContentTransform(fadeIn(ease(AnNav.MINIMAL)), ExitTransition.None, sizeTransform = null)
+    }
+    Motion.Normal -> if (back) {
+        val enter = ease<Float>(AnNav.NORMAL_BACK_IN, AnNav.NORMAL_BACK_IN_DELAY)
+        val exit = ease<Float>(AnNav.NORMAL_BACK_OUT)
+        ContentTransform(
+            fadeIn(enter) + scaleIn(enter, AnNav.NORMAL_BACK_IN_SCALE),
+            fadeOut(exit) + scaleOut(exit, AnNav.NORMAL_BACK_OUT_SCALE),
+            sizeTransform = null,
+        )
+    } else {
+        val enter = ease<Float>(AnNav.NORMAL_OPEN_IN, AnNav.NORMAL_OPEN_IN_DELAY)
+        val exit = ease<Float>(AnNav.NORMAL_OPEN_OUT)
+        ContentTransform(
+            fadeIn(enter) + scaleIn(enter, AnNav.NORMAL_OPEN_IN_SCALE),
+            fadeOut(exit) + scaleOut(exit, AnNav.NORMAL_OPEN_OUT_SCALE),
+            sizeTransform = null,
+        )
+    }
+}
+
+/**
  * No transition between screens. The screen that leaves is hidden at once: with ExitTransition.None it
  * stays drawn, over or under the new one, for the frames the transition lasts.
  */
 private val CUT = ContentTransform(EnterTransition.None, fadeOut(snap()), sizeTransform = null)
 
-/** Screens are opaque: for the one frame the old screen is still drawn, it never shows through the new one. */
-private val OPAQUE = NavEntryDecorator<Screen>(decorate = { entry -> Box(Modifier.fillMaxSize().background(Colors.Background)) { entry.Content() } })
+/**
+ * Screens are opaque: while two are drawn, the one below never shows through the other. Each has
+ * its own focus ring, which never glides from one screen to the next.
+ */
+private val OPAQUE = NavEntryDecorator<Screen>(decorate = { entry ->
+    FocusRingArea { Box(Modifier.fillMaxSize().background(Colors.Background)) { entry.Content() } }
+})
 
 private class Repositories(
     val accounts: AccountRepository,
@@ -298,6 +355,7 @@ private class Repositories(
     val search: SearchRepository,
     val library: LibraryRepository,
     val playback: PlaybackRepository,
+    val settings: SettingsRepository,
 )
 
 /** The app's back stack. */

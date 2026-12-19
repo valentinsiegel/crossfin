@@ -154,7 +154,7 @@ class FocusNavigationTest {
             toasts.show(ToastData("Can’t mark as watched", "The server did not answer. Try again."))
             idle()
             assertTrue(shown)
-            Thread.sleep(3_200) // ToastHost waits with delay(), which runs on the real clock
+            repeat(3) { idle() }
             idle()
             assertFalse(shown)
         }

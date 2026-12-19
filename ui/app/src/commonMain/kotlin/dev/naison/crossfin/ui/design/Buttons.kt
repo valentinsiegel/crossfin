@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -82,8 +83,7 @@ fun Button(
     Box(
         modifier
             .unavailable(!enabled)
-            .enlarge(focused, size.scale)
-            .focusClick(onClick, { focused = it }, enabled)
+            .focusClick(onClick, { focused = it }, enabled, enlarge = size.scale)
             .semantics { role = Role.Button }
             .then(if (size == ButtonSize.Form) Modifier.width(640.bp) else Modifier)
             .height(size.height.bp)
@@ -121,8 +121,7 @@ fun IconButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier: 
     var focused by remember { mutableStateOf(false) }
     Box(
         modifier
-            .enlarge(focused, 1.06f)
-            .focusClick(onClick, { focused = it })
+            .focusClick(onClick, { focused = it }, enlarge = 1.06f)
             .semantics {
                 role = Role.Button
                 contentDescription = label
@@ -136,25 +135,33 @@ fun IconButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier: 
     }
 }
 
-/** Library tab of the top bar. [selected]: the library on screen. */
+/**
+ * Library tab of the top bar. [selected]: the library on screen. At Normal the white pill glides
+ * from tab to tab and the labels change colour half-way (AnTabFocusNorm).
+ */
 @Composable
 fun Tab(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     var focused by remember { mutableStateOf(false) }
+    val motion = LocalMotion.current
+    var labelFocused by remember { mutableStateOf(false) }
+    LaunchedEffect(focused) {
+        if (motion == Motion.Normal && !HeldKey.held) mainDelay(AnTabFocus.NORMAL_LABEL.toLong())
+        labelFocused = focused
+    }
     Box(
         modifier
-            .enlarge(focused, 1.06f)
-            .focusClick(onClick, { focused = it })
+            .focusClick(onClick, { focused = it }, enlarge = 1.06f)
             .semantics {
                 role = Role.Tab
                 this.selected = selected
             }
-            .focusRing(focused, Corners.Full, ring = 5.bp)
-            .background(if (focused) Colors.Text else Color.Transparent, Corners.Full)
+            .focusRing(focused, Corners.Full, ring = 5.bp, fill = Colors.Text)
             .selectedOutline(selected && !focused, Corners.Full)
             .padding(horizontal = 26.bp, vertical = 10.bp),
     ) {
+        val black = if (motion == Motion.Normal) labelFocused else focused
         val style = when {
-            focused -> Type.TabCurrent.copy(color = Color.Black)
+            black -> Type.TabCurrent.copy(color = Color.Black)
             selected -> Type.TabCurrent
             else -> Type.Tab.copy(color = Colors.TextSecondary)
         }
@@ -168,8 +175,7 @@ fun Pill(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifie
     var focused by remember { mutableStateOf(false) }
     Box(
         modifier
-            .enlarge(focused, 1.06f)
-            .focusClick(onClick, { focused = it })
+            .focusClick(onClick, { focused = it }, enlarge = 1.06f)
             .semantics {
                 role = Role.Tab
                 this.selected = selected
@@ -199,8 +205,7 @@ fun Letter(text: String, label: String, selected: Boolean, enabled: Boolean, onC
     var focused by remember { mutableStateOf(false) }
     Box(
         modifier
-            .enlarge(focused, 1.12f)
-            .focusClick(onClick, { focused = it }, enabled)
+            .focusClick(onClick, { focused = it }, enabled, enlarge = 1.12f)
             .semantics {
                 role = Role.Button
                 contentDescription = label
@@ -228,8 +233,7 @@ fun Key(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, wide: 
     var focused by remember { mutableStateOf(false) }
     Box(
         modifier
-            .enlarge(focused, 1.06f)
-            .focusClick(onClick, { focused = it })
+            .focusClick(onClick, { focused = it }, enlarge = 1.06f)
             .semantics { role = Role.Button }
             .height(64.bp)
             .focusRing(focused, Corners.Card, ring = 6.bp)

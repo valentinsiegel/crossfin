@@ -84,6 +84,9 @@ object Icons {
     val Lock = stroke(2f, rect(5f, 11f, 14f, 10f, 2f), "M8 11V7a4 4 0 0 1 8 0v4")
     val Server = stroke(2f, SERVER_TOP, SERVER_BOTTOM, SERVER_DOTS)
     val ServerLarge = stroke(1.8f, SERVER_TOP, SERVER_BOTTOM, SERVER_DOTS)
+
+    /** Settings category Display. */
+    val Display = stroke(2f, rect(2f, 4f, 20f, 13f, 2f), "M8 21h8M12 17v4")
     val User = stroke(2f, circle(12f, 8f, 4f), "M4 21a8 8 0 0 1 16 0")
     val UserLarge = stroke(1.8f, circle(12f, 8f, 4f), "M4 21a8 8 0 0 1 16 0")
 

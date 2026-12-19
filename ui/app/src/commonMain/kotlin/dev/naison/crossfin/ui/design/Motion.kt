@@ -1,0 +1,188 @@
+package dev.naison.crossfin.ui.design
+
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.TweenSpec
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import dev.naison.crossfin.core.Animations
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+
+/*
+ * Animations (HandNew8 to HandNew12). Rules every animation follows (HandNew10):
+ * - only position, scale and opacity move, set in graphicsLayer { } (or a draw transform): no new layout;
+ * - two full-screen layers at most at the same time;
+ * - 100 to 300 ms for the answer to a key;
+ * - a key never waits: the running animation is cut and the new one starts from where things are;
+ *   while a key is held, focus moves at once ([HeldKey]);
+ * - nothing loops but loading and the carousel.
+ *
+ * How to add one: put its numbers in an object named after its board pair below, read the level with
+ * LocalMotion.current (or currentValueOf(LocalMotion) in a Modifier.Node), and build its spec with
+ * [spec] and [ease]. At Motion.None every spec is a snap, so the end state shows at once.
+ */
+
+/**
+ * How much the screen moves: the "Animations" setting (Settings › Display), or [None] when the TV's own
+ * animation scale is 0, whatever the setting says (HandNew10).
+ */
+enum class Motion { None, Minimal, Normal }
+
+/**
+ * The level in force. [Motion.None] where nothing provides one, so that screenshots and focus tests
+ * see the end state at once; the app provides it with [ProvideMotion].
+ */
+val LocalMotion = staticCompositionLocalOf { Motion.None }
+
+/**
+ * Provides the level in force to [content]: [setting], or [Motion.None] while the TV's animation
+ * scale is 0. A change of either applies at once. Also follows held keys for [HeldKey].
+ */
+@Composable
+fun ProvideMotion(setting: Animations, content: @Composable () -> Unit) {
+    val motion = when {
+        systemAnimationsOff() -> Motion.None
+        setting == Animations.Minimal -> Motion.Minimal
+        else -> Motion.Normal
+    }
+    CompositionLocalProvider(LocalMotion provides motion) {
+        Box(
+            Modifier.onPreviewKeyEvent {
+                HeldKey.held = it.type == KeyEventType.KeyDown && it.isRepeat()
+                false
+            },
+        ) { content() }
+    }
+}
+
+/** Whether the TV's own animation scale (Settings.Global.ANIMATOR_DURATION_SCALE) is 0. Follows changes. */
+@Composable
+internal expect fun systemAnimationsOff(): Boolean
+
+/**
+ * Whether the key being pressed is held: the remote sends repeats. Focus then moves at once, with
+ * no animation (HandNew10). Read when an animation starts.
+ */
+object HeldKey {
+    var held = false
+        internal set
+}
+
+/**
+ * Waits [millis] on the main thread's clock. A plain delay() in a LaunchedEffect waits on a clock
+ * of its own (Compose's dispatcher has none), which tests cannot move.
+ */
+suspend fun mainDelay(millis: Long) = withContext(Dispatchers.Main) { delay(millis) }
+
+/** The curve of every animation: cubic-bezier(0.2, 0, 0, 1) (HandNew8). The linear ones use LinearEasing. */
+val Ease: Easing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+
+/** A tween of [millis] on [Ease], after [delay]. */
+fun <T> ease(millis: Int, delay: Int = 0): TweenSpec<T> = tween(millis, delay, Ease)
+
+/**
+ * The spec of this level: [normal] at Normal, [minimal] at Minimal. Null, and [Motion.None]: at
+ * once. Example: `motion.spec(ease(AnToast.NORMAL_IN), ease(AnToast.MINIMAL_IN))`.
+ */
+fun <T> Motion.spec(normal: FiniteAnimationSpec<T>?, minimal: FiniteAnimationSpec<T>? = null): FiniteAnimationSpec<T> =
+    when (this) {
+        Motion.Normal -> normal
+        Motion.Minimal -> minimal
+        Motion.None -> null
+    } ?: snap()
+
+/*
+ * The numbers of each animation, read on its boards' CSS @keyframes (appendix of the design changes).
+ * One object per board pair An<Name>Min / An<Name>Norm. Milliseconds unless said; MINIMAL_* for the
+ * Minimal level, NORMAL_* for Normal. A level with no number: at once.
+ */
+
+/** Focus (AnFocusMin, AnFocusNorm, HandNew8). Minimal: ring and size change at once. */
+object AnFocus {
+    /** The ring glides to the new element; the old one shrinks to 1, the new one grows; the next cards slide. */
+    const val NORMAL = 220
+}
+
+/** Top-bar tabs (AnTabFocusMin, AnTabFocusNorm, HandNew12). Minimal: the pill jumps. */
+object AnTabFocus {
+    /** The pill and its ring glide to the new tab and take its width. */
+    const val NORMAL = 220
+
+    /** The labels change colour half-way. */
+    const val NORMAL_LABEL = 110
+}
+
+/** Screen change (AnNavMin, AnNavNorm, HandNew8). */
+object AnNav {
+    /** Crossfade, both ways. */
+    const val MINIMAL = 200
+
+    /** Opening: the old screen grows to [NORMAL_OPEN_OUT_SCALE] and fades out. */
+    const val NORMAL_OPEN_OUT = 150
+    const val NORMAL_OPEN_OUT_SCALE = 1.06f
+
+    /** Opening: the new screen starts later, fades in and grows from [NORMAL_OPEN_IN_SCALE]. */
+    const val NORMAL_OPEN_IN_DELAY = 50
+    const val NORMAL_OPEN_IN = 300
+    const val NORMAL_OPEN_IN_SCALE = 0.94f
+
+    /** Back: the screen left shrinks to [NORMAL_BACK_OUT_SCALE] and fades out. */
+    const val NORMAL_BACK_OUT = 150
+    const val NORMAL_BACK_OUT_SCALE = 0.94f
+
+    /** Back: the other comes back from [NORMAL_BACK_IN_SCALE]. */
+    const val NORMAL_BACK_IN_DELAY = 50
+    const val NORMAL_BACK_IN = 250
+    const val NORMAL_BACK_IN_SCALE = 1.06f
+}
+
+/** Windows and menus (AnWinMin, AnWinNorm, AnWinKeyNorm, HandNew8, HandNew11). */
+object AnWin {
+    /** Dark layer and window fade in together, and out. */
+    const val MINIMAL = 150
+
+    /** Opening: the dark layer fades in; the window grows from [NORMAL_IN_SCALE], through [NORMAL_HALF_SCALE] half-way. */
+    const val NORMAL_IN = 260
+    const val NORMAL_IN_SCALE = 0.5f
+    const val NORMAL_HALF_SCALE = 0.8f
+
+    /** Opening: the window is opaque half-way. */
+    const val NORMAL_OPAQUE = 130
+
+    /** Closing: back to [NORMAL_OUT_SCALE], fading, with the dark layer. */
+    const val NORMAL_OUT = 180
+    const val NORMAL_OUT_SCALE = 0.6f
+}
+
+/** Toast (AnToastMin, AnToastNorm, HandNew9). */
+object AnToast {
+    const val MINIMAL_IN = 200
+    const val MINIMAL_OUT = 150
+
+    /** Fades in and rises [NORMAL_RISE] board px. */
+    const val NORMAL_IN = 200
+    const val NORMAL_RISE = 16
+    const val NORMAL_OUT = 150
+
+    /** Time it stays, between fading in and out; also how long it shows with no animation. */
+    const val STAY = 3_000
+}
+
+/** OK pressed (AnPressMin, AnPressNorm, HandNew11). Minimal: no feedback, the action starts at once. */
+object AnPress {
+    /** The focused element shrinks by [NORMAL_SHRINK] (a card: 1.08 to 1.03), comes back, then the action starts. */
+    const val NORMAL_DOWN = 60
+    const val NORMAL_UP = 60
+    const val NORMAL_SHRINK = 0.05f
+}

@@ -51,6 +51,7 @@ import dev.naison.crossfin.ui.design.ButtonSize
 import dev.naison.crossfin.ui.design.Colors
 import dev.naison.crossfin.ui.design.Backdrop
 import dev.naison.crossfin.ui.design.EpisodeActionsWindow
+import dev.naison.crossfin.ui.design.WindowHost
 import dev.naison.crossfin.ui.design.EpisodeCard
 import dev.naison.crossfin.ui.design.EpisodeCardPlaceholder
 import dev.naison.crossfin.ui.design.EpisodeState
@@ -109,8 +110,7 @@ fun ShowScreen(state: ShowUiState, actions: ShowActions, focus: FocusMemory = re
             }
             else -> Loaded(show, state, actions, focus)
         }
-        val holding = state.holding
-        if (holding != null) {
+        WindowHost(state.holding) { holding ->
             EpisodeActionsWindow(
                 episodeLabel(holding),
                 when {

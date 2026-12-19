@@ -19,7 +19,7 @@ class MainActivity : ComponentActivity() {
         // Test switch, debug builds only: "am start ... --ez silent true" plays without sound until the process ends.
         if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0 && intent.getBooleanExtra("silent", false)) silentPlayback = true
         val jellyfin = data ?: JellyfinData(applicationContext, appVersion()).also { data = it }
-        setContent { App(jellyfin.accounts, jellyfin.home, jellyfin.details, jellyfin.images, jellyfin.search, jellyfin.library, jellyfin.playback, onExit = ::finish) }
+        setContent { App(jellyfin.accounts, jellyfin.home, jellyfin.details, jellyfin.images, jellyfin.search, jellyfin.library, jellyfin.playback, jellyfin.settings, onExit = ::finish) }
     }
 
     private fun appVersion(): String = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()

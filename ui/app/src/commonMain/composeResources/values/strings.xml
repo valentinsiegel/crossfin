@@ -85,6 +85,14 @@
     <string name="toast_playback_not_started">Playback did not start. Try again.</string>
 
     <!-- Settings -->
+    <string name="settings_display">Display</string>
+    <string name="settings_on_screen">On screen</string>
+    <string name="settings_animations">Animations</string>
+    <string name="settings_animations_text">How much the screen moves when you navigate. Choose Minimal on a slow device.</string>
+    <string name="settings_animations_window_text">How much the screen moves when you navigate.</string>
+    <string name="settings_animations_normal">Normal</string>
+    <string name="settings_animations_minimal">Minimal</string>
+    <string name="settings_animations_minimal_choice">Minimal: short fades, nothing slides or zooms</string>
     <string name="settings_account">Account</string>
     <string name="settings_signed_in">Signed in</string>
     <string name="settings_sign_in">Sign in</string>

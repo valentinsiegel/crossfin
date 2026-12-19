@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,6 +31,9 @@ import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -72,8 +76,7 @@ fun PosterCard(
     var focused by remember { mutableStateOf(false) }
     Column(
         modifier
-            .enlarge(focused, 1.06f)
-            .focusClick(onClick, { focused = it })
+            .focusClick(onClick, { focused = it }, enlarge = 1.06f)
             .semantics(mergeDescendants = true) { role = Role.Button }
             .width(size.width.bp),
         verticalArrangement = Arrangement.spacedBy(CARD_TEXT_GAP),
@@ -92,7 +95,8 @@ fun PosterCard(
 
 /**
  * "Continue watching" card of Home: 408 px wide, progress bar on the picture. Focused: ring and
- * 1.08 enlargement from its left edge, which pushes the next cards.
+ * 1.08 enlargement from its left edge, which pushes the next cards. [pushed]: a card before it in
+ * its row has the focus; at Normal it slides to its new place (AnFocusNorm).
  */
 @Composable
 fun ContinueCard(
@@ -103,15 +107,22 @@ fun ContinueCard(
     progress: Float?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    pushed: Boolean = false,
 ) {
     var focused by remember { mutableStateOf(false) }
+    // The push moves the card at once; a translation from its old place to the new one draws the slide.
+    val push = if (pushed) 1f else 0f
+    val slide by animateFloatAsState(push, LocalMotion.current.spec(if (HeldKey.held) null else ease(AnFocus.NORMAL)))
+    val density = LocalDensity.current
+    val shift = with(density) { (widened(CONTINUE_WIDTH.roundToPx(), CONTINUE_ENLARGE) - CONTINUE_WIDTH.roundToPx()).toFloat() }
     Column(
         modifier
             .offset(x = (-4).bp)
-            .enlargeFromStart(focused, 1.08f)
-            .focusClick(onClick, { focused = it })
+            .graphicsLayer { translationX = (slide - push) * shift }
+            .widenWhenFocused(focused, CONTINUE_ENLARGE)
+            .focusClick(onClick, { focused = it }, enlarge = CONTINUE_ENLARGE, enlargeFrom = TransformOrigin(0f, 0.5f))
             .semantics(mergeDescendants = true) { role = Role.Button }
-            .width(408.bp),
+            .width(CONTINUE_WIDTH),
         verticalArrangement = Arrangement.spacedBy(10.bp),
     ) {
         CardFrame(396, 225, focused, modifier = Modifier.padding(6.bp)) {
@@ -150,8 +161,7 @@ fun EpisodeCard(
     var focused by remember { mutableStateOf(false) }
     Column(
         modifier
-            .enlarge(focused, 1.06f)
-            .focusClick(onClick, { focused = it }, onLongClick = onLongClick)
+            .focusClick(onClick, { focused = it }, onLongClick = onLongClick, enlarge = 1.06f)
             .semantics(mergeDescendants = true) { role = Role.Button }
             .width(320.bp),
         verticalArrangement = Arrangement.spacedBy(CARD_TEXT_GAP),
@@ -178,8 +188,7 @@ fun PersonCard(name: String, role: String?, image: Any?, onClick: () -> Unit, mo
     var focused by remember { mutableStateOf(false) }
     Column(
         modifier
-            .enlarge(focused, 1.06f)
-            .focusClick(onClick, { focused = it })
+            .focusClick(onClick, { focused = it }, enlarge = 1.06f)
             .semantics(mergeDescendants = true) { this.role = Role.Button }
             .width(168.bp),
         verticalArrangement = Arrangement.spacedBy(CARD_TEXT_GAP),
@@ -328,6 +337,9 @@ private fun CountBadge(count: Int, modifier: Modifier) {
 
 private fun Modifier.badgeShadow() =
     dropShadow(Corners.Full, Shadow(radius = 8.bp, color = Color(0x99000000), offset = DpOffset(0.bp, 2.bp)))
+
+private val CONTINUE_WIDTH = 408.bp
+private const val CONTINUE_ENLARGE = 1.08f
 
 /** 4 px gap, plus the 6 px of the ring's room that the boards keep under the picture. */
 private val CARD_TEXT_GAP = 10.bp

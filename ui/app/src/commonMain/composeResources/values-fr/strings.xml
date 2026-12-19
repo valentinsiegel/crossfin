@@ -85,6 +85,14 @@
     <string name="toast_playback_not_started">La lecture n’a pas démarré. Réessayez.</string>
 
     <!-- Settings -->
+    <string name="settings_display">Affichage</string>
+    <string name="settings_on_screen">À l’écran</string>
+    <string name="settings_animations">Animations</string>
+    <string name="settings_animations_text">Quantité de mouvement à l’écran pendant la navigation. Choisissez Minimales sur un appareil lent.</string>
+    <string name="settings_animations_window_text">Quantité de mouvement à l’écran pendant la navigation.</string>
+    <string name="settings_animations_normal">Normales</string>
+    <string name="settings_animations_minimal">Minimales</string>
+    <string name="settings_animations_minimal_choice">Minimales : fondus courts, rien ne glisse ni ne zoome</string>
     <string name="settings_account">Compte</string>
     <string name="settings_signed_in">Connecté</string>
     <string name="settings_sign_in">Connexion</string>

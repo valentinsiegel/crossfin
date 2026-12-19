@@ -1,6 +1,11 @@
 package dev.naison.crossfin.ui.design
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -20,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,6 +44,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -54,7 +61,6 @@ import dev.naison.crossfin.ui.resources.error_server_text
 import dev.naison.crossfin.ui.resources.error_server_title
 import dev.naison.crossfin.ui.resources.loading
 import dev.naison.crossfin.ui.resources.try_again
-import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 
 /** Grey block standing for text or a control while a screen loads. Fully round ends. */
@@ -102,7 +108,7 @@ enum class ToastPosition { Bottom, Top }
 @Stable
 class ToastData(val title: String, val message: String, val kind: ToastKind = ToastKind.Failure)
 
-/** Holds the toast on screen. [show] replaces the current one; [ToastHost] hides it after 3 s. */
+/** Holds the toast on screen. [show] replaces the current one; [ToastHost] hides it after [AnToast.STAY]. */
 @Stable
 class ToastState {
     var current by mutableStateOf<ToastData?>(null)
@@ -117,21 +123,45 @@ class ToastState {
     }
 }
 
-/** Shows the toast of [state] at [position] of the parent box, for 3 seconds. Focus does not move. */
+/**
+ * Shows the toast of [state] at [position] of the parent box for [AnToast.STAY], after it has faded
+ * in (AnToastMin), and rises in at Normal (AnToastNorm). Focus does not move.
+ */
 @Composable
 fun BoxScope.ToastHost(state: ToastState, position: ToastPosition = ToastPosition.Bottom) {
-    val toast = state.current ?: return
+    val motion = LocalMotion.current
+    val toast = state.current
     LaunchedEffect(toast) {
-        delay(TOAST_MILLIS)
+        if (toast == null) return@LaunchedEffect
+        val fadeIn = when (motion) {
+            Motion.Normal -> AnToast.NORMAL_IN
+            Motion.Minimal -> AnToast.MINIMAL_IN
+            Motion.None -> 0
+        }
+        mainDelay((fadeIn + AnToast.STAY).toLong())
         state.dismiss(toast)
     }
-    Toast(
-        toast,
-        when (position) {
-            ToastPosition.Bottom -> Modifier.align(Alignment.BottomCenter).padding(bottom = 56.bp)
-            ToastPosition.Top -> Modifier.align(Alignment.TopCenter).padding(top = 54.bp)
-        },
-    )
+    val place = when (position) {
+        ToastPosition.Bottom -> Modifier.align(Alignment.BottomCenter).padding(bottom = 56.bp)
+        ToastPosition.Top -> Modifier.align(Alignment.TopCenter).padding(top = 54.bp)
+    }
+    if (motion == Motion.None) {
+        if (toast != null) Toast(toast, place)
+        return
+    }
+    // The toast fading out, once the state has let it go.
+    val kept = remember { mutableStateOf<ToastData?>(null) }
+    SideEffect { if (toast != null) kept.value = toast }
+    AnimatedVisibility(
+        toast != null,
+        place,
+        enter = fadeIn(motion.spec(ease(AnToast.NORMAL_IN), ease(AnToast.MINIMAL_IN))),
+        exit = fadeOut(motion.spec(ease(AnToast.NORMAL_OUT), ease(AnToast.MINIMAL_OUT))),
+    ) {
+        val rise by transition.animateFloat({ ease(AnToast.NORMAL_IN) }) { if (it == EnterExitState.PreEnter && motion == Motion.Normal) 1f else 0f }
+        val shown = toast ?: kept.value ?: return@AnimatedVisibility
+        Toast(shown, Modifier.graphicsLayer { translationY = rise * AnToast.NORMAL_RISE.bp.toPx() })
+    }
 }
 
 /**
@@ -223,5 +253,4 @@ internal fun Modifier.windowSurface(color: Color = Colors.Window) =
         .background(color, Corners.Window)
         .border(1.bp, Colors.WindowBorder, Corners.Window)
 
-private const val TOAST_MILLIS = 3_000L
 private const val SPINNER_ARC = 0.3f

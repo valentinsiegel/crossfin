@@ -1,0 +1,40 @@
+package dev.naison.crossfin.data.jellyfin
+
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import dev.naison.crossfin.core.Animations
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import java.nio.file.Files
+
+class DeviceSettingsTest {
+    private val file = Files.createTempDirectory("store").resolve("test.preferences_pb").toFile()
+
+    @Test
+    fun animationsAreNormalUntilChangedAndKeptAcrossRestarts() = runBlocking {
+        val first = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        val settings = DeviceSettings(PreferenceDataStoreFactory.create(scope = first) { file })
+        assertEquals(Animations.Normal, settings.animations.first())
+        settings.setAnimations(Animations.Minimal)
+        assertEquals(Animations.Minimal, settings.animations.first())
+        // A restart: the first store is closed, a new one reads the same file.
+        first.coroutineContext[Job]!!.cancelAndJoin()
+        val again = DeviceSettings(PreferenceDataStoreFactory.create(scope = CoroutineScope(Dispatchers.IO + SupervisorJob())) { file })
+        assertEquals(Animations.Minimal, again.animations.first())
+    }
+
+    @Test
+    fun anUnknownValueCountsAsNormal() = runBlocking {
+        val prefs = PreferenceDataStoreFactory.create { file }
+        prefs.edit { it[stringPreferencesKey("animations")] = "Lots" }
+        assertEquals(Animations.Normal, DeviceSettings(prefs).animations.first())
+    }
+}

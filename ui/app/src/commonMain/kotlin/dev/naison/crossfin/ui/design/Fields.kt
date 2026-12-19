@@ -265,8 +265,7 @@ private fun PasswordToggle(shown: Boolean, onShownChange: (Boolean) -> Unit, ena
     val label = stringResource(Res.string.show_password)
     Box(
         Modifier
-            .enlarge(focused, 1.06f)
-            .focusClick({ onShownChange(!shown) }, { focused = it }, enabled)
+            .focusClick({ onShownChange(!shown) }, { focused = it }, enabled, enlarge = 1.06f)
             .semantics {
                 role = Role.Switch
                 contentDescription = label

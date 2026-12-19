@@ -30,6 +30,7 @@ import dev.naison.crossfin.ui.design.registerActivity
 import dev.naison.crossfin.ui.rememberFocusMemory
 import dev.naison.crossfin.ui.settings.SettingsActions
 import dev.naison.crossfin.ui.settings.SettingsScreen
+import dev.naison.crossfin.ui.settings.SettingsPage
 import dev.naison.crossfin.ui.settings.SettingsUiState
 import org.junit.Before
 import org.junit.Rule
@@ -161,10 +162,17 @@ open class HomeBoardsScreenshotTest {
 
     /** The board's focused row ("Sign in automatically") is not built: focus on "Switch user". */
     @Test(timeout = TEST_TIMEOUT)
-    fun setAccount() = capture { SettingsScreen(SettingsUiState("Alex", "Home"), object : SettingsActions {}, rememberFocusMemory("switch-user")) }
+    fun setAccount() = capture { SettingsScreen(ACCOUNT_PAGE, object : SettingsActions {}, rememberFocusMemory("switch-user")) }
 
     @Test(timeout = TEST_TIMEOUT)
-    fun setSignOutAsk() = capture { SettingsScreen(SettingsUiState("Alex", "Home", askSignOut = true), object : SettingsActions {}) }
+    fun setSignOutAsk() = capture { SettingsScreen(ACCOUNT_PAGE.copy(askSignOut = true), object : SettingsActions {}) }
+
+    /** Only "Animations" is built in Display: the other rows of the board are not there. */
+    @Test(timeout = TEST_TIMEOUT)
+    fun setAnim() = capture { SettingsScreen(SettingsUiState("Alex", "Home"), object : SettingsActions {}, rememberFocusMemory("animations")) }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun setAnimPick() = capture { SettingsScreen(SettingsUiState("Alex", "Home", pickAnimations = true), object : SettingsActions {}, rememberFocusMemory("animations")) }
 
     @get:Rule
     val test = TestName()
@@ -291,3 +299,5 @@ open class HomeBoardsScreenshotTest {
 /** The same boards in French, to check that no French text is cut. */
 @Config(qualifiers = "fr-$TV_1080P")
 class HomeBoardsFrenchScreenshotTest : HomeBoardsScreenshotTest()
+
+private val ACCOUNT_PAGE = SettingsUiState("Alex", "Home", page = SettingsPage.Account)
