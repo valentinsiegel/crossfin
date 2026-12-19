@@ -13,11 +13,13 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.StreamKey
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.hls.playlist.HlsMultivariantPlaylist
 import androidx.media3.extractor.text.CuesWithTiming
 import androidx.media3.extractor.text.DefaultSubtitleParserFactory
 import androidx.media3.extractor.text.SubtitleParser
@@ -139,7 +141,14 @@ internal class ExoPlayerEngine(private val context: Context, private val silent:
         showExternal(subtitle?.takeIf { it.delivery == SubtitleDelivery.External })
         openedAt = System.currentTimeMillis()
         waitingFirstFrame = true
-        player.setMediaItem(MediaItem.Builder().setUri(plan.url).setMimeType(if (plan.isTranscoded) MimeTypes.APPLICATION_M3U8 else null).build(), start.inWholeMilliseconds)
+        val item = MediaItem.Builder().setUri(plan.url)
+        if (plan.isTranscoded) {
+            // The first variant of the server's playlist is the stream it built for this TV's formats. For an HDR
+            // video it copies, the server lists re-encoded SDR variants after it at the same bitrate, for players
+            // that cannot say what they play (DynamicHlsHelper, 12.4); Media3 would start on the last one.
+            item.setMimeType(MimeTypes.APPLICATION_M3U8).setStreamKeys(listOf(StreamKey(HlsMultivariantPlaylist.GROUP_INDEX_VARIANT, 0)))
+        }
+        player.setMediaItem(item.build(), start.inWholeMilliseconds)
         player.playWhenReady = play
         player.prepare()
         Log.d(TAG, "open ${plan.method} ${plan.container}, video ${plan.source.video?.codec}")
