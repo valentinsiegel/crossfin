@@ -45,7 +45,7 @@ class PlayerFocusTest {
             clicks += "back"
             state = when (state.menu) {
                 PlayerMenu.Speed, PlayerMenu.Quality -> state.copy(menu = PlayerMenu.Options)
-                PlayerMenu.SubtitleDelay -> state.copy(menu = PlayerMenu.Subtitles)
+                PlayerMenu.SubtitleDelay -> state.copy(controls = false, menu = null)
                 null -> state.copy(controls = false)
                 else -> state.copy(menu = null)
             }
@@ -110,6 +110,14 @@ class PlayerFocusTest {
         override fun setSubtitleDelay(delay: kotlin.time.Duration) {
             clicks += "delay $delay"
             state = state.copy(subtitleDelay = delay)
+        }
+
+        override fun moveSubtitleDelay(later: Boolean, repeat: Boolean) {
+            clicks += "delay ${if (later) "+" else "-"}${if (repeat) " held" else ""}"
+        }
+
+        override fun subtitleDelayReleased() {
+            clicks += "delay released"
         }
 
         override fun openMenu(menu: PlayerMenu) {
@@ -191,14 +199,13 @@ class PlayerFocusTest {
     }
 
     @Test(timeout = TEST_TIMEOUT)
-    fun backFromTheDelayPanelGoesToItsLineThenToTheSubtitlesButton() = player(PlayerBoardsScreenshotTest.DELAY) {
+    fun backFromTheDelayPanelHidesTheControls() = player(PlayerBoardsScreenshotTest.DELAY.copy(subtitleDelay = 750.milliseconds)) {
         draw()
         show(KeyEvent.KEYCODE_BACK)
-        show(KeyEvent.KEYCODE_DPAD_CENTER)
-        show(KeyEvent.KEYCODE_BACK)
-        show(KeyEvent.KEYCODE_BACK)
-        show(KeyEvent.KEYCODE_DPAD_CENTER)
-        assertEquals(listOf("back", "menu SubtitleDelay", "back", "back", "menu Subtitles"), clicks)
+        show(KeyEvent.KEYCODE_DPAD_UP)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        assertEquals(listOf("back", "controls", "playPause"), clicks)
+        assertEquals(750.milliseconds, actions.state.subtitleDelay)
     }
 
     @Test(timeout = TEST_TIMEOUT)
@@ -286,16 +293,6 @@ class PlayerFocusTest {
         press(KeyEvent.KEYCODE_DPAD_UP, times = 2)
         press(KeyEvent.KEYCODE_DPAD_CENTER)
         assertEquals(listOf("controls", "back", "controls", "leave"), clicks)
-    }
-
-    @Test(timeout = TEST_TIMEOUT)
-    fun backFromTheDelayPanelGoesToTheSelectedLineWhenTheDelayLineBecameUnavailable() = player(PlayerBoardsScreenshotTest.DELAY) {
-        draw()
-        actions.state = actions.state.copy(delayAvailable = false)
-        draw()
-        show(KeyEvent.KEYCODE_BACK)
-        press(KeyEvent.KEYCODE_DPAD_CENTER)
-        assertEquals(listOf("back", "subtitle null"), clicks)
     }
 
     @Test(timeout = TEST_TIMEOUT)
@@ -416,24 +413,13 @@ class PlayerFocusTest {
     }
 
     @Test(timeout = TEST_TIMEOUT)
-    fun theDelaySliderMovesBy50MillisecondsAndResetGoesBackToZero() = player(PLAYING.copy(controls = true, menu = PlayerMenu.SubtitleDelay)) {
+    fun theDelaySliderSendsPressesHeldKeysAndReleasesAndResetGoesBackToZero() = player(PLAYING.copy(controls = true, menu = PlayerMenu.SubtitleDelay, subtitleDelay = 100.milliseconds)) {
         draw()
-        press(KeyEvent.KEYCODE_DPAD_RIGHT, times = 3)
-        press(KeyEvent.KEYCODE_DPAD_LEFT)
-        draw()
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        hold(KeyEvent.KEYCODE_DPAD_LEFT, repeats = 2)
         press(KeyEvent.KEYCODE_DPAD_UP)
         press(KeyEvent.KEYCODE_DPAD_CENTER)
-        assertEquals(listOf("delay 50ms", "delay 100ms", "delay 150ms", "delay 100ms", "delay 0s"), clicks)
-    }
-
-    @Test(timeout = TEST_TIMEOUT)
-    fun theDelayStopsAt10SecondsEachWay() = player(PLAYING.copy(controls = true, menu = PlayerMenu.SubtitleDelay, subtitleDelay = 9_950.milliseconds)) {
-        draw()
-        press(KeyEvent.KEYCODE_DPAD_RIGHT, times = 2)
-        actions.state = actions.state.copy(subtitleDelay = (-9_950).milliseconds)
-        draw()
-        press(KeyEvent.KEYCODE_DPAD_LEFT, times = 2)
-        assertEquals(listOf("delay 10s", "delay 10s", "delay -10s", "delay -10s"), clicks)
+        assertEquals(listOf("delay +", "delay released", "delay -", "delay - held", "delay - held", "delay released", "delay 0s"), clicks)
     }
 
     /** A key that changes what is on screen: Robolectric lays it out when something draws. */

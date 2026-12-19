@@ -222,7 +222,7 @@ fun PlayerScreen(
                 // Under the menus: a tall menu (Speed, Subtitles) reaches the top right.
                 state.stats?.let { StatsPanel(it) }
                 when {
-                    delayPanel -> DelayPanel(state.subtitleDelay, actions::setSubtitleDelay, stringResource(Res.string.player_delay, delayText(state.subtitleDelay)))
+                    delayPanel -> DelayPanel(state.subtitleDelay, actions, stringResource(Res.string.player_delay, delayText(state.subtitleDelay)))
                     state.controls -> Controls(state, actions, position, playPause, bar, chaptersOpen, menuBefore) { chaptersOpen = it }
                     // While the controls show, the Skip button and the card wait under them: no board draws both.
                     state.skip != null -> SkipButtonView(state.skip, actions::skip, overlay)
@@ -453,7 +453,7 @@ private fun BoxScope.Controls(
     }
     when (state.menu) {
         PlayerMenu.Audio -> AudioMenu(state, actions)
-        PlayerMenu.Subtitles -> SubtitlesMenu(state, actions, fromDelay = menuBefore == PlayerMenu.SubtitleDelay)
+        PlayerMenu.Subtitles -> SubtitlesMenu(state, actions)
         PlayerMenu.Options -> OptionsMenu(state, actions, menuBefore)
         PlayerMenu.Speed -> SpeedMenu(state, actions)
         PlayerMenu.Quality -> QualityMenu(state, actions)
@@ -532,23 +532,20 @@ private fun BoxScope.AudioMenu(state: PlayerUiState, actions: PlayerActions) {
 
 /**
  * Boards Menu1, PlSubsOff, PlSubsLong. "Subtitle delay" opens its panel (PlayerDelay); it is dimmed when the
- * subtitles shown are not a separate text file, the only ones the player can move. [fromDelay]: Back from
- * the panel, which focuses its line.
+ * subtitles shown are not a separate text file, the only ones the player can move.
  */
 @Composable
-private fun BoxScope.SubtitlesMenu(state: PlayerUiState, actions: PlayerActions, fromDelay: Boolean) {
-    val delayLine = remember { FocusRequester() }
+private fun BoxScope.SubtitlesMenu(state: PlayerUiState, actions: PlayerActions) {
     val external = stringResource(Res.string.player_external)
     val rows = listOf(MenuLine(stringResource(Res.string.player_subtitles_off), null, state.subtitleIndex == null, true) { actions.chooseSubtitle(null) }) +
         state.subtitles.map { option ->
             MenuLine(option.name, option.detail(external), option.index == state.subtitleIndex, true) { actions.chooseSubtitle(option.index) }
         }
-    TrackMenu(stringResource(Res.string.player_subtitles), rows, MenuWidth.Normal, Modifier.padding(end = 164.bp), footerFocus = delayLine.takeIf { fromDelay }) {
+    TrackMenu(stringResource(Res.string.player_subtitles), rows, MenuWidth.Normal, Modifier.padding(end = 164.bp)) {
         MenuDivider()
         MenuRow(
             stringResource(Res.string.player_subtitle_delay),
             { actions.openMenu(PlayerMenu.SubtitleDelay) },
-            Modifier.focusRequester(delayLine),
             detail = stringResource(Res.string.player_delay, delayText(state.subtitleDelay)),
             arrow = true,
             enabled = state.delayAvailable,
@@ -609,8 +606,7 @@ private class MenuLine(val text: String, val detail: String?, val selected: Bool
 
 /**
  * Menu of tracks over the controls, 16 px above them. Focus starts on [focusLine], else on the selected line,
- * or on the footer line of [footerFocus], and stays in the menu. More than [VISIBLE_LINES] lines scroll, with a
- * bar and "18 of 45" after the title.
+ * and stays in the menu. More than [VISIBLE_LINES] lines scroll, with a bar and "18 of 45" after the title.
  */
 @Composable
 private fun BoxScope.TrackMenu(
@@ -619,13 +615,11 @@ private fun BoxScope.TrackMenu(
     width: MenuWidth,
     modifier: Modifier,
     focusLine: Int? = null,
-    footerFocus: FocusRequester? = null,
     footer: @Composable ColumnScope.() -> Unit = {},
 ) {
     val first = remember { FocusRequester() }
     // Taken when the menu opens: the line Back came from.
     val line = remember { focusLine }
-    val footerLine = remember { footerFocus }
     // Else focus starts on the selected line, else on the first one.
     val start = line ?: lines.indexOfFirst { it.selected }.coerceAtLeast(0)
     var focusedLine by remember { mutableIntStateOf(start) }
@@ -677,8 +671,7 @@ private fun BoxScope.TrackMenu(
     }
     LaunchedEffect(Unit) {
         withFrameNanos { }
-        // The footer line may have become unavailable meanwhile (the delay line, when the subtitles changed).
-        if (footerLine?.requestFocus() != true) first.requestFocus()
+        first.requestFocus()
     }
 }
 

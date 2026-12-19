@@ -288,8 +288,14 @@ interface PlayerActions {
 
     fun switchStats() {}
 
-    /** Left, Right or Reset in the "Subtitle delay" panel (PlayerDelay); the panel stays open. */
+    /** Reset in the "Subtitle delay" panel (PlayerDelay); the panel stays open. */
     fun setSubtitleDelay(delay: Duration) {}
+
+    /** Left or Right on the delay slider; [repeat]: the key is held down, and the step grows as in scrubbing. */
+    fun moveSubtitleDelay(later: Boolean, repeat: Boolean) {}
+
+    /** The held Left or Right key on the delay slider is released. */
+    fun subtitleDelayReleased() {}
 }
 
 /**
@@ -371,7 +377,7 @@ class PlayerViewModel(
     /** Episodes that reached their end in a row with no key pressed ("Ask if you're still watching"). */
     private var episodesInARow = 0
 
-    /** Scrubbing: the step of a held key (HandScrub). */
+    /** The step of a held key, scrubbing or on the delay slider (HandScrub). */
     private var holdStep = SCRUB_STEPS.first()
 
     private var loading: Job? = null
@@ -764,16 +770,15 @@ class PlayerViewModel(
     }
 
     /**
-     * Back: from a list of the gear's menu (Speed, Quality) to that menu, from the subtitle delay panel to the
-     * Subtitles menu, from a menu to the controls; else hides the controls, else closes the card or button on
-     * screen (NavKeys), else leaves.
+     * Back: from a list of the gear's menu (Speed, Quality) to that menu, from a menu to the controls; else
+     * hides the controls, as from the subtitle delay panel, which keeps the delay (NavWin); else closes the card
+     * or button on screen (NavKeys), else leaves.
      */
     override fun back() {
         val state = _state.value
         when {
             state.menu == PlayerMenu.Speed || state.menu == PlayerMenu.Quality -> openMenu(PlayerMenu.Options)
-            state.menu == PlayerMenu.SubtitleDelay -> openMenu(PlayerMenu.Subtitles)
-            state.menu != null -> closeMenu()
+            state.menu != null && state.menu != PlayerMenu.SubtitleDelay -> closeMenu()
             state.controls -> hideControls()
             state.stillWatching != null -> stopWatching()
             state.upNext != null -> dismissUpNext()
@@ -814,16 +819,7 @@ class PlayerViewModel(
         val duration = _state.value.duration ?: return
         val interval = _state.value.trickplay?.interval ?: SCRUB_STEPS.first()
         val last = _state.value.trickplay?.let { it.count - 1 } ?: ((duration - 1.milliseconds) / interval).toInt()
-        if (!repeat) {
-            holdTimer?.cancel()
-            holdStep = SCRUB_STEPS[0]
-            holdTimer = viewModelScope.launch {
-                delay(HOLD_30)
-                holdStep = SCRUB_STEPS[1]
-                delay(HOLD_60 - HOLD_30)
-                holdStep = SCRUB_STEPS[2]
-            }
-        }
+        hold(repeat)
         // One press is one picture, whatever the server's interval; a held key steps by its time.
         val step = if (holdStep == SCRUB_STEPS[0]) 1 else (holdStep / interval).roundToInt().coerceAtLeast(1)
         val from = _state.value.scrub?.index ?: (engine.position / interval).roundToInt().coerceIn(0, last)
@@ -837,9 +833,26 @@ class PlayerViewModel(
     }
 
     override fun scrubReleased() {
+        released()
+        _state.update { it.copy(scrub = it.scrub?.copy(step = 1)) }
+    }
+
+    /** A new press starts [holdStep] again at its first step; held, it grows after [HOLD_30] and [HOLD_60]. */
+    private fun hold(repeat: Boolean) {
+        if (repeat) return
         holdTimer?.cancel()
         holdStep = SCRUB_STEPS[0]
-        _state.update { it.copy(scrub = it.scrub?.copy(step = 1)) }
+        holdTimer = viewModelScope.launch {
+            delay(HOLD_30)
+            holdStep = SCRUB_STEPS[1]
+            delay(HOLD_60 - HOLD_30)
+            holdStep = SCRUB_STEPS[2]
+        }
+    }
+
+    private fun released() {
+        holdTimer?.cancel()
+        holdStep = SCRUB_STEPS[0]
     }
 
     /** Playback jumps to [time], the controls close and playback resumes (NavKeys). */
@@ -936,6 +949,15 @@ class PlayerViewModel(
         engine.subtitleDelay = delay
         _state.update { it.copy(subtitleDelay = delay) }
     }
+
+    /** [DELAY_STEP] per press; held, the step grows by the scrub's factors: ×3 after [HOLD_30], ×6 after [HOLD_60]. */
+    override fun moveSubtitleDelay(later: Boolean, repeat: Boolean) {
+        hold(repeat)
+        val step = DELAY_STEP * (holdStep / SCRUB_STEPS[0]).roundToInt()
+        setSubtitleDelay((_state.value.subtitleDelay + if (later) step else -step).coerceIn(-DELAY_MAX, DELAY_MAX))
+    }
+
+    override fun subtitleDelayReleased() = released()
 
     private fun stats(plan: PlaybackPlan) = PlaybackStats(plan, engine.speed, report)
 

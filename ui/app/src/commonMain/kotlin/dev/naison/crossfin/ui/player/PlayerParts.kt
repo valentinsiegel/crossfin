@@ -102,6 +102,7 @@ import dev.naison.crossfin.ui.design.durationText
 import dev.naison.crossfin.ui.design.enlarge
 import dev.naison.crossfin.ui.design.focusClick
 import dev.naison.crossfin.ui.design.focusRing
+import dev.naison.crossfin.ui.design.isRepeat
 import dev.naison.crossfin.ui.design.unavailable
 import dev.naison.crossfin.ui.design.positionText
 import dev.naison.crossfin.ui.resources.Res
@@ -751,11 +752,11 @@ internal fun delayText(delay: Duration): String {
 }
 
 /**
- * Boards PlayerDelay, PlDelay0, PlDelayNeg: Left and Right on the slider move the delay by [DELAY_STEP]
- * between −[DELAY_MAX] and +[DELAY_MAX], at once; Reset goes back to 0, dimmed at 0 (NavWin).
+ * Boards PlayerDelay, PlDelay0, PlDelayNeg: Left and Right on the slider move the delay at once
+ * ([PlayerActions.moveSubtitleDelay]); Reset goes back to 0, dimmed at 0 (NavWin).
  */
 @Composable
-internal fun BoxScope.DelayPanel(delay: Duration, onDelay: (Duration) -> Unit, delayLabel: String) {
+internal fun BoxScope.DelayPanel(delay: Duration, actions: PlayerActions, delayLabel: String) {
     val slider = remember { FocusRequester() }
     var sliderFocused by remember { mutableStateOf(false) }
     Column(
@@ -771,7 +772,7 @@ internal fun BoxScope.DelayPanel(delay: Duration, onDelay: (Duration) -> Unit, d
             }
             val enabled = delay != Duration.ZERO
             PlayerButton(
-                { onDelay(Duration.ZERO) },
+                { actions.setSubtitleDelay(Duration.ZERO) },
                 Modifier.align(Alignment.CenterEnd),
                 height = 56,
                 padding = 24,
@@ -787,13 +788,16 @@ internal fun BoxScope.DelayPanel(delay: Duration, onDelay: (Duration) -> Unit, d
             Modifier.fillMaxWidth().height(36.bp)
                 .focusRequester(slider)
                 .onFocusChanged { sliderFocused = it.isFocused }
-                .onKeyDown { key ->
-                    val step = when (key) {
-                        Key.DirectionLeft -> -DELAY_STEP
-                        Key.DirectionRight -> DELAY_STEP
-                        else -> return@onKeyDown false
+                .onKeyEvent {
+                    val later = when (it.key) {
+                        Key.DirectionRight -> true
+                        Key.DirectionLeft -> false
+                        else -> return@onKeyEvent false
                     }
-                    onDelay((delay + step).coerceIn(-DELAY_MAX, DELAY_MAX))
+                    when (it.type) {
+                        KeyEventType.KeyDown -> actions.moveSubtitleDelay(later, it.isRepeat())
+                        KeyEventType.KeyUp -> actions.subtitleDelayReleased()
+                    }
                     true
                 }
                 .focusable(),
@@ -835,10 +839,7 @@ internal fun BoxScope.DelayPanel(delay: Duration, onDelay: (Duration) -> Unit, d
     }
 }
 
-/** A key down goes to [onKey]; true when it used it. */
-internal fun Modifier.onKeyDown(onKey: (Key) -> Boolean): Modifier = onKeyEvent { it.type == KeyEventType.KeyDown && onKey(it.key) }
-
-/** Subtitle delay: the owner's values, in place of the boards' ±3 s scale. */
+/** Subtitle delay: the owner's values, in place of the boards' ±3 s scale; a held key steps further (moveSubtitleDelay). */
 internal val DELAY_STEP = 50.milliseconds
 internal val DELAY_MAX = 10.seconds
 

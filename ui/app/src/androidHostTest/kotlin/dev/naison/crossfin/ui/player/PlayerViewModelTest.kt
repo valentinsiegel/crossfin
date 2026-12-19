@@ -123,34 +123,82 @@ class PlayerViewModelTest {
         vm.back()
         assertNull(vm.state.value.menu)
         assertTrue(vm.state.value.controls)
-        vm.openMenu(PlayerMenu.Subtitles)
-        vm.openMenu(PlayerMenu.SubtitleDelay)
-        vm.back()
-        assertEquals(PlayerMenu.Subtitles, vm.state.value.menu)
-        vm.back()
         vm.back()
         assertFalse(vm.state.value.controls)
         assertTrue(exits.isEmpty())
     }
 
     @Test
-    fun theControlsStayWhileTheDelayPanelShowsAndHide3SecondsAfterLeavingIt() {
+    fun theControlsStayWhileTheDelayPanelShowsAndBackFromItHidesThemAndKeepsTheDelay() {
         val vm = playing()
         vm.showControls()
         vm.openMenu(PlayerMenu.Subtitles)
+        run(2.9.seconds)
+        assertTrue("the menu hides after 3 s without a key", vm.state.value.controls)
         vm.openMenu(PlayerMenu.SubtitleDelay)
         run(2.seconds)
         vm.onKey()
-        vm.setSubtitleDelay(50.milliseconds)
+        vm.moveSubtitleDelay(later = true, repeat = false)
+        vm.subtitleDelayReleased()
         run(10.seconds)
         assertTrue(vm.state.value.controls)
         assertEquals(PlayerMenu.SubtitleDelay, vm.state.value.menu)
         vm.onKey()
         vm.back()
+        assertFalse(vm.state.value.controls)
+        assertNull(vm.state.value.menu)
+        assertEquals(50.milliseconds, vm.state.value.subtitleDelay)
+        assertEquals(50.milliseconds, engine.subtitleDelay)
+        assertTrue(exits.isEmpty())
+        vm.showControls()
         run(2.9.seconds)
         assertTrue(vm.state.value.controls)
         run(100.milliseconds)
-        assertFalse(vm.state.value.controls)
+        assertFalse("the timer works again", vm.state.value.controls)
+    }
+
+    @Test
+    fun aPressMovesTheDelayBy50Milliseconds() {
+        val vm = playing()
+        vm.moveSubtitleDelay(later = true, repeat = false)
+        vm.subtitleDelayReleased()
+        run(3.seconds)
+        vm.moveSubtitleDelay(later = true, repeat = false)
+        vm.subtitleDelayReleased()
+        vm.moveSubtitleDelay(later = false, repeat = false)
+        assertEquals(50.milliseconds, vm.state.value.subtitleDelay)
+    }
+
+    @Test
+    fun aHeldKeyMovesTheDelayAsScrubbingGrowsItsStepAndStopsAt10Seconds() {
+        val vm = playing()
+        vm.moveSubtitleDelay(later = true, repeat = false)
+        // Repeats every 50 ms, as the remote sends them; returns the last step.
+        fun hold(time: Duration, later: Boolean = true): Duration {
+            var step = Duration.ZERO
+            repeat((time / 50.milliseconds).toInt()) {
+                run(50.milliseconds)
+                val before = vm.state.value.subtitleDelay
+                vm.moveSubtitleDelay(later, repeat = true)
+                step = (vm.state.value.subtitleDelay - before).absoluteValue
+            }
+            return step
+        }
+        assertEquals(50.milliseconds, hold(1.95.seconds))
+        assertEquals(150.milliseconds, hold(50.milliseconds))
+        // Away from the end, so that the last step is not cut by it.
+        vm.setSubtitleDelay((-5).seconds)
+        assertEquals(150.milliseconds, hold(2.95.seconds))
+        vm.setSubtitleDelay((-5).seconds)
+        assertEquals(300.milliseconds, hold(50.milliseconds))
+        hold(5.seconds)
+        assertEquals(10.seconds, vm.state.value.subtitleDelay)
+        vm.subtitleDelayReleased()
+        vm.moveSubtitleDelay(later = false, repeat = false)
+        assertEquals("a new press starts at 50 ms", 9_950.milliseconds, vm.state.value.subtitleDelay)
+        hold(10.seconds, later = false)
+        assertEquals((-10).seconds, vm.state.value.subtitleDelay)
+        assertEquals((-10).seconds, engine.subtitleDelay)
     }
 
     @Test
