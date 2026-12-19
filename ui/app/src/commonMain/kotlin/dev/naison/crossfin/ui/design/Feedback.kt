@@ -72,17 +72,7 @@ fun Placeholder(width: Dp, height: Dp, modifier: Modifier = Modifier) {
 /** Loading spinner: a 72 px ring with a gradient arc that turns once every 1.1 s. */
 @Composable
 fun Spinner(modifier: Modifier = Modifier, label: String = stringResource(Res.string.loading)) {
-    // Still in previews and screenshots, where an endless animation would keep the clock busy.
-    val angle = if (LocalInspectionMode.current) {
-        0f
-    } else {
-        rememberInfiniteTransition().animateFloat(
-            initialValue = 0f,
-            targetValue = 360f,
-            animationSpec = infiniteRepeatable(tween(1100, easing = LinearEasing), RepeatMode.Restart),
-        ).value
-    }
-    Canvas(modifier.size(72.bp).semantics { contentDescription = label }.rotate(angle)) {
+    Canvas(modifier.size(72.bp).semantics { contentDescription = label }.rotate(spinnerAngle())) {
         val stroke = 7.bp.toPx()
         val inset = stroke / 2
         val arcSize = Size(size.width - stroke, size.height - stroke)
@@ -97,6 +87,18 @@ fun Spinner(modifier: Modifier = Modifier, label: String = stringResource(Res.st
             style = Stroke(stroke, cap = StrokeCap.Round),
         )
     }
+}
+
+/** The angle of a spinner, one turn every 1.1 s; still in previews and screenshots, where an endless animation would keep the clock busy. */
+@Composable
+internal fun spinnerAngle(): Float = if (LocalInspectionMode.current) {
+    0f
+} else {
+    rememberInfiniteTransition().animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(1100, easing = LinearEasing), RepeatMode.Restart),
+    ).value
 }
 
 /** Failure: warning sign. Confirmation: check mark (board ToastOk). */

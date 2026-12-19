@@ -4,6 +4,7 @@ import dev.naison.crossfin.ui.newViewModel
 import android.os.Looper
 import androidx.lifecycle.ViewModelStore
 import dev.naison.crossfin.core.AudioTrack
+import dev.naison.crossfin.core.Conversion
 import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.HdrFormat
 import dev.naison.crossfin.core.ItemKind
@@ -710,6 +711,8 @@ class PlayerPart2Test {
         assertEquals("1.25×", ENGLISH.speed(1.25f))
         assertEquals("720 kbps", ENGLISH.bitrate(720_000))
         assertEquals("1.5 Mbps", ENGLISH.bitrate(1_500_000))
+        assertEquals("4.0", ENGLISH.fixed(4.0, 1))
+        assertEquals("5", ENGLISH.fixed(4.6, 0))
         val french = statsLines(PlaybackStats(plan, 1.25f), FRENCH)
         assertEquals("mkv, 2,97\u00A0Go, 7,7\u00A0Mbit/s", french.container)
         assertEquals("Main, Lv 120, 7,1\u00A0Mbit/s, 23,98\u00A0i/s", french.videoAttributes)
@@ -791,7 +794,7 @@ class PlayerPart2Test {
         val selects = engine.selected.size
         vm.moveSubtitleDelay(later = true, repeat = false)
         assertEquals("asked once", selects, engine.selected.size)
-        engine.listener?.onSubtitleLoaded()
+        engine.subtitleLoaded()
         assertFalse(vm.state.value.subtitleLoading)
         vm.setSubtitleDelay(Duration.ZERO)
         vm.moveSubtitleDelay(later = true, repeat = false)
@@ -838,7 +841,7 @@ class PlayerPart2Test {
         assertEquals("file3", shownTrack(3).url)
         assertTrue(vm.state.value.subtitleLoading)
         assertEquals("no new plan", 1, playback.calls.count { it.startsWith("prepare") })
-        engine.listener?.onSubtitleLoaded()
+        engine.subtitleLoaded()
         val selects = engine.selected.size
         vm.chooseSubtitle(4)
         run()
@@ -851,7 +854,7 @@ class PlayerPart2Test {
     fun aQualityChangeWithADelayOpensTheNewPlanWithTheFile() {
         val vm = playing(plan = inFile())
         vm.setSubtitleDelay(500.milliseconds)
-        engine.listener?.onSubtitleLoaded()
+        engine.subtitleLoaded()
         val next = playback.plan()
         vm.chooseQuality(4_000_000)
         run()
@@ -859,6 +862,134 @@ class PlayerPart2Test {
         run()
         assertEquals("p2 10m s=3", engine.opened.last())
         assertEquals("file3", shownTrack(3).url)
+        assertFalse("the file read before is used again", vm.state.value.subtitleLoading)
+    }
+
+    @Test
+    fun aQualityChangeWhileTheFileLoadsKeepsLoading() {
+        val vm = playing(plan = inFile())
+        vm.setSubtitleDelay(500.milliseconds)
+        val next = playback.plan()
+        vm.chooseQuality(4_000_000)
+        run()
+        next.complete(Outcome.Success(inFile("p2", transcoded = true)))
+        run()
+        assertEquals("file3", shownTrack(3).url)
+        assertTrue(vm.state.value.subtitleLoading)
+        engine.subtitleLoaded()
+        assertFalse(vm.state.value.subtitleLoading)
+    }
+
+    /** Delay set then Reset while the file loads; then [replan] makes a new plan, which drops the file. */
+    private fun resetWhileLoadingThen(replan: (PlayerViewModel) -> Unit) {
+        val vm = playing(plan = inFile())
+        vm.setSubtitleDelay(50.milliseconds)
+        vm.setSubtitleDelay(Duration.ZERO)
+        assertTrue("the file goes on loading", vm.state.value.subtitleLoading)
+        val next = playback.plan()
+        replan(vm)
+        run()
+        next.complete(Outcome.Success(inFile("p2", transcoded = true)))
+        run()
+        engine.ready()
+        run()
+        assertEquals(SubtitleDelivery.Embedded, shownTrack(3).delivery)
+        assertFalse("no file on its way", vm.state.value.subtitleLoading)
+        // A later delay switches the new plan's track, and its failure keeps the new plan.
+        vm.setSubtitleDelay(100.milliseconds)
+        assertEquals("p2", engine.shown?.playSessionId)
+        assertEquals("file3", shownTrack(3).url)
+        assertTrue(vm.state.value.subtitleLoading)
+        engine.listener?.onSubtitleFailed()
+        run()
+        assertEquals("p2", engine.shown?.playSessionId)
+        assertEquals(SubtitleDelivery.Embedded, shownTrack(3).delivery)
+        assertEquals(Duration.ZERO, vm.state.value.subtitleDelay)
+        assertFalse(vm.state.value.subtitleLoading)
+        assertTrue("reports go on for the new plan", playback.reports.last().contains("p2"))
+    }
+
+    @Test
+    fun resetWhileTheFileLoadsThenAQualityChange() = resetWhileLoadingThen { it.chooseQuality(4_000_000) }
+
+    @Test
+    fun resetWhileTheFileLoadsThenARetryAfterAnError() = resetWhileLoadingThen { engine.listener?.onError(Conversion.All) }
+
+    @Test
+    fun anAudioChangeWhileTheFileLoadsStaysWhenTheFileFails() {
+        val vm = playing(plan = inFile())
+        vm.setSubtitleDelay(500.milliseconds)
+        vm.chooseAudio(2)
+        engine.listener?.onSubtitleFailed()
+        run()
+        assertEquals(2, vm.state.value.audioIndex)
+        assertEquals(2, engine.shown?.audioIndex)
+        assertEquals(3, vm.state.value.subtitleIndex)
+        assertEquals(SubtitleDelivery.Embedded, shownTrack(3).delivery)
+        assertEquals(Duration.ZERO, vm.state.value.subtitleDelay)
+        assertEquals(PlayerMenu.Subtitles, vm.state.value.failedTrack)
+    }
+
+    @Test
+    fun aSwitchedTrackChosenAgainLoadsItsFileAgainAndItsFailureBringsTheTrackBack() {
+        val vm = playing(plan = inFile())
+        vm.setSubtitleDelay(500.milliseconds)
+        engine.subtitleLoaded()
+        vm.chooseSubtitle(null)
+        run()
+        assertFalse(vm.state.value.subtitleLoading)
+        vm.chooseSubtitle(3)
+        run()
+        assertEquals("file3", shownTrack(3).url)
+        assertTrue("Loading subtitles…", vm.state.value.subtitleLoading)
+        assertFalse("the line looks as any track in the video file", vm.state.value.subtitles.single { it.index == 3 }.external)
+        engine.listener?.onSubtitleFailed()
+        run()
+        assertEquals(3, vm.state.value.subtitleIndex)
+        assertEquals(SubtitleDelivery.Embedded, shownTrack(3).delivery)
+        assertEquals(Duration.ZERO, vm.state.value.subtitleDelay)
+        assertEquals(Duration.ZERO, engine.subtitleDelay)
+        assertFalse(vm.state.value.subtitleLoading)
+        assertEquals(PlayerMenu.Subtitles, vm.state.value.failedTrack)
+    }
+
+    @Test
+    fun offOrAnotherTrackWhileTheFileLoadsIgnoresItsLateAnswer() {
+        val vm = playing(plan = inFile())
+        vm.setSubtitleDelay(500.milliseconds)
+        vm.chooseSubtitle(null)
+        run()
+        assertFalse(vm.state.value.subtitleLoading)
+        engine.listener?.onSubtitleLoaded()
+        assertFalse(vm.state.value.subtitleLoading)
+        assertNull(vm.state.value.subtitleIndex)
+        vm.chooseSubtitle(4)
+        run()
+        assertFalse("the server's own file", vm.state.value.subtitleLoading)
+        engine.listener?.onSubtitleFailed()
+        run()
+        assertEquals("not the failure of the track in the video file", 500.milliseconds, vm.state.value.subtitleDelay)
+        assertNull("the choice before the file that failed", vm.state.value.subtitleIndex)
+    }
+
+    @Test
+    fun aNewPlanWithASubtitleTheServerDrawsDropsTheFile() {
+        val tracks = inFile().subtitleTracks + subtitle(5, SubtitleDelivery.BurnedIn, codec = "ass")
+        val vm = playing(plan = inFile().copy(subtitleTracks = tracks))
+        vm.setSubtitleDelay(500.milliseconds)
+        assertTrue(vm.state.value.subtitleLoading)
+        val next = playback.plan()
+        vm.chooseSubtitle(5)
+        run()
+        next.complete(Outcome.Success(inFile("p2", transcoded = true, subtitleIndex = 5).copy(subtitleTracks = tracks)))
+        run()
+        assertEquals("p2 10m s=5", engine.opened.last())
+        assertFalse(vm.state.value.subtitleLoading)
+        assertEquals(DelayLine.Dimmed, vm.state.value.delayLine)
+        val selects = engine.selected.size
+        vm.setSubtitleDelay(600.milliseconds)
+        assertEquals("nothing to fetch", selects, engine.selected.size)
+        assertFalse(vm.state.value.subtitleLoading)
     }
 
     @Test

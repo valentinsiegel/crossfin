@@ -201,7 +201,7 @@ internal fun MediaSourceInfo.toSourceFacts(): SourceFacts {
                 profile = it.profile,
                 level = it.level,
                 bitrate = it.bitRate,
-                frameRate = it.referenceFrameRate ?: it.realFrameRate,
+                frameRate = it.referenceFrameRate,
                 bitDepth = it.bitDepth,
                 pixelFormat = it.pixelFormat,
                 hdr = it.videoRangeType.toHdrFormat(),

@@ -31,9 +31,14 @@ import dev.naison.crossfin.core.SubtitleTrack
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -75,8 +80,9 @@ internal class ExoPlayerEngine(private val context: Context, private val silent:
     private var externalUrl: String? = null
     private var subtitleLoad: Job? = null
 
-    /** The plan whose tracks are selected once the file's tracks are known. */
-    private var pending: PlaybackPlan? = null
+    /** The plan whose tracks are selected once the file's tracks are known: the last one given to [open] or [selectSubtitle] until then. */
+    internal var pending: PlaybackPlan? = null
+        private set
 
     /** Ready waits for the first picture after [open], so that no black frame shows. */
     private var waitingFirstFrame = false
@@ -192,17 +198,16 @@ internal class ExoPlayerEngine(private val context: Context, private val silent:
 
     override fun selectSubtitle(plan: PlaybackPlan, index: Int?): Boolean {
         val track = plan.subtitleTracks.firstOrNull { it.index == index }
+        // Before the file's tracks are known, as after open: selected once they are.
+        val waiting = pending != null || player.currentTracks.isEmpty
+        if (waiting) pending = plan
         if (track == null || track.delivery != SubtitleDelivery.Embedded) {
             disableText()
             showExternal(track?.takeIf { it.delivery == SubtitleDelivery.External })
             return index == null || track?.delivery == SubtitleDelivery.External
         }
         showExternal(null)
-        // Before the file's tracks are known, as after open: selected once they are.
-        if (player.currentTracks.isEmpty) {
-            pending = plan
-            return true
-        }
+        if (waiting) return true
         val streams = plan.subtitleTracks.filter { !it.isExternalFile }.sortedBy { it.index }
         val groups = groups(C.TRACK_TYPE_TEXT)
         val found = matchTrack(streams.indexOf(track), streams.size, groups.map { it.toEngineTrack() }) {
@@ -229,8 +234,11 @@ internal class ExoPlayerEngine(private val context: Context, private val silent:
         externalCues = null
         externalUrl = url
         if (url == null) return
+        // The server's file of a track in the video takes long the first time; a file of its own answers at once.
+        val readTimeout = if (url == track.fileUrl) SUBTITLE_READ_TIMEOUT_MS else TIMEOUT_MS
         subtitleLoad = scope.launch {
-            val cues = withContext(Dispatchers.IO) { runCatching { parseSubtitles(download(url), track.urlFormat) }.getOrNull() }
+            val cues = runCatching { download(url, readTimeout).let { withContext(Dispatchers.IO) { parseSubtitles(it, track.urlFormat) } } }.getOrNull()
+            ensureActive()
             if (cues == null) {
                 externalUrl = null
                 Log.w(TAG, "subtitle file ${track.urlFormat} not loaded")
@@ -277,12 +285,18 @@ internal class ExoPlayerEngine(private val context: Context, private val silent:
         const val SUBTITLE_READ_TIMEOUT_MS = 300_000
     }
 
-    private fun download(url: String): ByteArray {
-        val connection = URL(url).openConnection().apply {
-            connectTimeout = TIMEOUT_MS
-            readTimeout = SUBTITLE_READ_TIMEOUT_MS
+    /** A cancel closes the connection: a blocked read does not see a cancel by itself. */
+    private suspend fun download(url: String, readTimeout: Int): ByteArray = coroutineScope {
+        val connection = URL(url).openConnection() as HttpURLConnection
+        connection.connectTimeout = TIMEOUT_MS
+        connection.readTimeout = readTimeout
+        val read = async(Dispatchers.IO) { connection.inputStream.use { it.readBytes() } }
+        try {
+            read.await()
+        } finally {
+            // Off the main thread: closing a TLS connection writes to the network (close_notify).
+            withContext(NonCancellable + Dispatchers.IO) { connection.disconnect() }
         }
-        return connection.getInputStream().use { it.readBytes() }
     }
 }
 

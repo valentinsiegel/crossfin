@@ -55,6 +55,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -69,6 +70,7 @@ import dev.naison.crossfin.ui.design.Icons
 import dev.naison.crossfin.ui.design.MenuDivider
 import dev.naison.crossfin.ui.design.MenuPanel
 import dev.naison.crossfin.ui.design.MenuRow
+import dev.naison.crossfin.ui.design.MENU_DIMMED
 import dev.naison.crossfin.ui.design.MenuWidth
 import dev.naison.crossfin.ui.design.NoScrollToFocus
 import dev.naison.crossfin.ui.design.Spinner
@@ -562,7 +564,7 @@ private fun BoxScope.SubtitlesMenu(state: PlayerUiState, actions: PlayerActions)
 @Composable
 private fun PictureDelayLine() {
     Row(
-        Modifier.fillMaxWidth().height(84.bp).padding(horizontal = 20.bp),
+        Modifier.semantics(mergeDescendants = true) { disabled() }.fillMaxWidth().height(84.bp).padding(horizontal = 20.bp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.bp),
     ) {
@@ -717,7 +719,6 @@ private const val VISIBLE_LINES = 7
 private const val LIST_HEIGHT = 7 * 64 + 6 * 4
 
 private val LOADING_VEIL = Color(0xAD000000)
-private val MENU_DIMMED = Color(0xFF6E6E6E)
 private val BUFFERING_VEIL = Color(0x59000000)
 private val TOP_SHADE = Color(0xCC000000)
 private val BOTTOM_SHADE = Color(0xEB000000)

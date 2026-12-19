@@ -114,9 +114,31 @@ class FakeEngine : PlayerEngine {
     var released = false
     var playing = false
 
+    /** The separate subtitle file asked last, and whether it was read ([subtitleLoaded]). */
+    private var externalUrl: String? = null
+    private var externalRead = false
+
+    /** As ExoPlayerEngine: the same file asked again is not read again, and tells at once that it is read. */
+    private fun showExternal(plan: PlaybackPlan, index: Int?) {
+        val url = plan.subtitleTracks.firstOrNull { it.index == index && it.delivery == SubtitleDelivery.External }?.url
+        if (url != null && url == externalUrl) {
+            if (externalRead) listener?.onSubtitleLoaded()
+            return
+        }
+        externalUrl = url
+        externalRead = false
+    }
+
+    /** The separate subtitle file asked last is read. */
+    fun subtitleLoaded() {
+        externalRead = true
+        listener?.onSubtitleLoaded()
+    }
+
     override fun open(plan: PlaybackPlan, start: Duration, play: Boolean) {
         opened += "${plan.playSessionId} $start s=${plan.subtitleIndex}"
         shown = plan
+        showExternal(plan, plan.subtitleIndex)
         position = start
         playing = play
         listener?.onState(EngineState.Loading)
@@ -144,6 +166,7 @@ class FakeEngine : PlayerEngine {
         if (it) {
             selected += "subtitle $index"
             shown = plan
+            showExternal(plan, index)
         }
     }
 
@@ -152,6 +175,7 @@ class FakeEngine : PlayerEngine {
     }
 
     override fun stop() {
+        externalUrl = null
         stopped = true
         playing = false
     }

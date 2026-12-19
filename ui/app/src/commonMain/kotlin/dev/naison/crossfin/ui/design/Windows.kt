@@ -317,7 +317,7 @@ fun EpisodeActionsWindow(
  * Width of a player menu, as drawn: most menus, the audio menu with long track names, and [Fit]: as wide as its
  * longest line, from [Normal] to [Wide] (HandNew14, Audio and Subtitles menus).
  */
-enum class MenuWidth(internal val width: Int) { Normal(500), Wide(820), Fit(820) }
+enum class MenuWidth { Normal, Wide, Fit }
 
 /**
  * Player menu panel: Audio, Subtitles, Playback options (boards MenuAudio, Menu1, PlMore2). [count]:
@@ -333,7 +333,13 @@ fun MenuPanel(
 ) {
     Column(
         modifier
-            .then(if (width == MenuWidth.Fit) Modifier.widthIn(MenuWidth.Normal.width.bp, MenuWidth.Wide.width.bp).width(IntrinsicSize.Max) else Modifier.width(width.width.bp))
+            .then(
+                when (width) {
+                    MenuWidth.Normal -> Modifier.width(MENU_NORMAL.bp)
+                    MenuWidth.Wide -> Modifier.width(MENU_WIDE.bp)
+                    MenuWidth.Fit -> Modifier.widthIn(MENU_NORMAL.bp, MENU_WIDE.bp).width(IntrinsicSize.Max)
+                },
+            )
             .background(Colors.Menu, Corners.Window)
             .border(1.bp, Colors.WindowBorder, Corners.Window)
             .padding(start = 16.bp, top = 20.bp, end = 16.bp, bottom = 16.bp),
@@ -415,5 +421,9 @@ fun MenuDivider() {
     Box(Modifier.padding(horizontal = 20.bp, vertical = 8.bp).fillMaxWidth().height(1.bp).background(Colors.MenuDivider))
 }
 
-private val MENU_DIMMED = Color(0xFF6E6E6E)
+private const val MENU_NORMAL = 500
+private const val MENU_WIDE = 820
+
+/** Text of a menu line that cannot be used (HandSystem). */
+internal val MENU_DIMMED = Color(0xFF6E6E6E)
 private val MENU_DETAIL_FOCUSED = Color(0xFF444444)

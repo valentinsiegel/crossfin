@@ -182,6 +182,7 @@ class Units(
         var factor = 1L
         repeat(decimals) { factor *= 10 }
         val rounded = (value * factor).roundToLong()
+        if (decimals == 0) return "$rounded"
         return "${rounded / factor}$decimal${(rounded % factor).toString().padStart(decimals, '0')}"
     }
 
@@ -391,8 +392,12 @@ class PlayerViewModel(
      */
     private var subtitleBefore: Previous? = null
 
-    /** The plan before its subtitle track in the video file was switched to its separate file, while that file loads. */
-    private var beforeFile: PlaybackPlan? = null
+    /**
+     * The engine shows the subtitle track in the video file of [plan] from its separate file (HandNew13), from the
+     * first delay other than 0 until another track or plan. [plan] keeps the track as the server lists it; [shown]
+     * makes the switch when the plan goes to the engine.
+     */
+    private var onFile = false
     private var closing = false
 
     /** A film, as the opener said until the item is known: for the failure toast. */
@@ -450,7 +455,7 @@ class PlayerViewModel(
         report = null
         readReport()
         subtitleBefore = null
-        beforeFile = null
+        onFile = false
         started = false
         convert = null
         failedSound = null
@@ -478,9 +483,9 @@ class PlayerViewModel(
                     is Outcome.Success -> {
                         val plan = startTracks(prepared.value, kept, start)
                         if (!closing) {
-                            val shown = withFile(plan)
-                            setPlan(shown)
-                            engine.open(shown, start, play = true)
+                            fileFor(plan)
+                            setPlan(plan)
+                            engine.open(shown(plan), start, play = true)
                         }
                     }
                     is Outcome.Failure -> failedToStart(prepared.error)
@@ -604,18 +609,17 @@ class PlayerViewModel(
     override fun onSubtitleFailed() {
         if (closing) return
         val plan = plan ?: return
-        val inFile = beforeFile
-        if (inFile != null) {
-            beforeFile = null
+        if (onFile) {
+            onFile = false
             setSubtitleDelay(Duration.ZERO)
-            engine.selectSubtitle(inFile, inFile.subtitleIndex)
-            setPlan(inFile)
+            engine.selectSubtitle(plan, plan.subtitleIndex)
             _state.update { it.copy(failedTrack = PlayerMenu.Subtitles, subtitleLoading = false) }
             return
         }
         val previous = plan.copy(subtitleIndex = subtitleBefore?.index)
         subtitleBefore = null
-        engine.selectSubtitle(previous, previous.subtitleIndex)
+        fileFor(previous)
+        engine.selectSubtitle(shown(previous), previous.subtitleIndex)
         changed(previous)
         _state.update { it.copy(failedTrack = PlayerMenu.Subtitles) }
     }
@@ -637,22 +641,25 @@ class PlayerViewModel(
         replan(plan.audioIndex, plan.subtitleIndex, menu = null)
     }
 
-    override fun onSubtitleLoaded() {
-        beforeFile = null
-        _state.update { it.copy(subtitleLoading = false) }
-    }
+    override fun onSubtitleLoaded() = _state.update { it.copy(subtitleLoading = false) }
+
+    /** The subtitle track of [plan] in the video file that the server also gives as a separate file. */
+    private fun fileTrack(plan: PlaybackPlan) =
+        plan.subtitleTracks.firstOrNull { it.index == plan.subtitleIndex }?.takeIf { it.delivery == SubtitleDelivery.Embedded && it.fileUrl != null }
 
     /**
-     * [plan] with its subtitle track in the video file switched to its separate file when a delay is set: the player
-     * moves only a separate file (HandNew13). [plan] itself when nothing changes; else the file is noted as on its way.
+     * [onFile] for [plan], about to go to the engine: the player moves only a separate file, so a delay set shows
+     * [fileTrack] from its file, and "Loading subtitles…" until it is read (HandNew13).
      */
-    private fun withFile(plan: PlaybackPlan): PlaybackPlan {
-        if (_state.value.subtitleDelay == Duration.ZERO) return plan
-        val track = plan.subtitleTracks.firstOrNull { it.index == plan.subtitleIndex }?.takeIf { it.delivery == SubtitleDelivery.Embedded } ?: return plan
-        val url = track.fileUrl ?: return plan
-        beforeFile = plan
-        _state.update { it.copy(subtitleLoading = true) }
-        return plan.copy(subtitleTracks = plan.subtitleTracks.map { if (it === track) it.copy(delivery = SubtitleDelivery.External, url = url, urlFormat = FILE_FORMAT) else it })
+    private fun fileFor(plan: PlaybackPlan) {
+        onFile = _state.value.subtitleDelay != Duration.ZERO && fileTrack(plan) != null
+        _state.update { it.copy(subtitleLoading = onFile) }
+    }
+
+    /** [plan] as the engine gets it: with [fileTrack] switched to its separate file while [onFile]. */
+    private fun shown(plan: PlaybackPlan): PlaybackPlan {
+        val track = fileTrack(plan)?.takeIf { onFile } ?: return plan
+        return plan.copy(subtitleTracks = plan.subtitleTracks.map { if (it === track) it.copy(delivery = SubtitleDelivery.External, url = it.fileUrl, urlFormat = FILE_FORMAT) else it })
     }
 
     /** Watches the position while the item plays, for its segments and the statistics. */
@@ -976,14 +983,13 @@ class PlayerViewModel(
         val old = plan.subtitleTracks.firstOrNull { it.index == plan.subtitleIndex }
         // Only the server draws or removes a subtitle in the picture.
         if (new?.delivery == SubtitleDelivery.BurnedIn || old?.delivery == SubtitleDelivery.BurnedIn) return replan(plan.audioIndex, index, PlayerMenu.Subtitles)
-        beforeFile = null
-        _state.update { it.copy(subtitleLoading = false) }
-        val chosen = withFile(plan.copy(subtitleIndex = index))
-        if (engine.selectSubtitle(chosen, index)) {
+        val chosen = plan.copy(subtitleIndex = index)
+        fileFor(chosen)
+        if (engine.selectSubtitle(shown(chosen), index)) {
             subtitleBefore = Previous(plan.subtitleIndex)
             changed(chosen)
         } else {
-            beforeFile = null
+            onFile = false
             _state.update { it.copy(failedTrack = PlayerMenu.Subtitles, subtitleLoading = false) }
         }
     }
@@ -1016,11 +1022,9 @@ class PlayerViewModel(
         engine.subtitleDelay = delay
         _state.update { it.copy(subtitleDelay = delay) }
         val plan = plan ?: return
-        if (beforeFile != null) return
-        val shown = withFile(plan)
-        if (shown === plan) return
-        engine.selectSubtitle(shown, shown.subtitleIndex)
-        setPlan(shown)
+        if (onFile) return
+        fileFor(plan)
+        if (onFile) engine.selectSubtitle(shown(plan), plan.subtitleIndex)
     }
 
     /** [DELAY_STEP] per press; held, the step grows by the scrub's factors: ×3 after [HOLD_30], ×6 after [HOLD_60]. */
@@ -1081,9 +1085,9 @@ class PlayerViewModel(
             when (val prepared = playback.prepare(itemId, engine.position, audio, subtitle, capabilities(bitrate), convert)) {
                 is Outcome.Success -> {
                     _state.update { it.copy(quality = bitrate) }
-                    val shown = withFile(prepared.value)
-                    setPlan(shown)
-                    engine.open(shown, engine.position, play)
+                    fileFor(prepared.value)
+                    setPlan(prepared.value)
+                    engine.open(shown(prepared.value), engine.position, play)
                 }
                 is Outcome.Failure -> {
                     if (signInAgainIfEnded(prepared.error, accounts, replace)) return@launch
@@ -1286,7 +1290,8 @@ internal fun statsLines(stats: PlaybackStats, units: Units): StatsLines {
         else -> ShownMethod.Transcode
     }
     // playerstats.js, getTranscodingStats: channels, bitrate, progress and speed only when transcoding; a value of 0
-    // is left out as there. The speed is the server's frame rate over the file's reference frame rate.
+    // is left out as there. The speed is the server's frame rate over the file's reference frame rate, left out without
+    // one (getDisplayTranscodeFps).
     val transcoding = report?.takeIf { method == ShownMethod.Transcode }
     val frameRate = transcoding?.frameRate?.takeIf { it > 0f }?.let { rate ->
         val fps = units.format(units.frames, units.number(rate.toDouble(), 2))

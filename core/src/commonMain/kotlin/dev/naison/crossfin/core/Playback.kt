@@ -222,7 +222,10 @@ data class VideoFacts(
     val level: Double?,
     /** Bits per second. */
     val bitrate: Int?,
-    /** Frames per second: the server's reference rate (MediaStream.ReferenceFrameRate, 12.4). */
+    /**
+     * Frames per second: the server's reference rate (MediaStream.ReferenceFrameRate, 12.4), the average rate, or the
+     * real rate when the average is missing or reads 1000 or more. jellyfin-web divides the transcode speed by it.
+     */
     val frameRate: Float?,
     val bitDepth: Int?,
     /** For example "yuv420p". */

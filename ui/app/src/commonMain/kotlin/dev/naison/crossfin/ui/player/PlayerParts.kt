@@ -64,15 +64,9 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -115,6 +109,7 @@ import dev.naison.crossfin.ui.design.focusRing
 import dev.naison.crossfin.ui.design.isRepeat
 import dev.naison.crossfin.ui.design.unavailable
 import dev.naison.crossfin.ui.design.positionText
+import dev.naison.crossfin.ui.design.spinnerAngle
 import dev.naison.crossfin.ui.resources.Res
 import dev.naison.crossfin.ui.resources.player_chapter_playing
 import dev.naison.crossfin.ui.resources.player_chapters
@@ -866,13 +861,7 @@ internal fun BoxScope.DelayPanel(delay: Duration, loading: Boolean, actions: Pla
 /** The small spinner of PlDelayLoad: a grey three-quarter circle, 22 px, one turn in 1.1 s as the other spinners. */
 @Composable
 private fun LoadingArc() {
-    // Still in screenshots, as the design system's Spinner.
-    val angle = if (LocalInspectionMode.current) {
-        0f
-    } else {
-        rememberInfiniteTransition().animateFloat(0f, 360f, infiniteRepeatable(tween(1100, easing = LinearEasing))).value
-    }
-    Canvas(Modifier.size(22.bp).rotate(angle)) {
+    Canvas(Modifier.size(22.bp).rotate(spinnerAngle())) {
         // The board's 24-unit icon: radius 9, stroke 2.4.
         val stroke = size.width * 2.4f / 24
         val radius = size.width * 9f / 24
