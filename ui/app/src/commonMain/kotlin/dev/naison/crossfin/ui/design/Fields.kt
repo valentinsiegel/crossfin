@@ -1,0 +1,292 @@
+package dev.naison.crossfin.ui.design
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import dev.naison.crossfin.ui.resources.Res
+import dev.naison.crossfin.ui.resources.show_password
+import org.jetbrains.compose.resources.stringResource
+
+/**
+ * Text field of the sign in forms, typed with the TV's keyboard. Label above, [icon] at the start.
+ * Focused: ring only, the field stays dark. [enabled] false: dimmed while the form waits.
+ * [onKeyboardClosed]: called when the keyboard opened from this field closes (board SignAddr checks
+ * the address then).
+ */
+@Suppress("DEPRECATION")
+@Composable
+fun TextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    icon: ImageVector,
+    modifier: Modifier = Modifier,
+    placeholder: String = "",
+    enabled: Boolean = true,
+    keyboardType: KeyboardType = KeyboardType.Text,
+    onKeyboardClosed: (() -> Unit)? = null,
+) {
+    FieldLayout(label, modifier, enabled) {
+        Field(value, onValueChange, icon, placeholder, enabled, keyboardType, VisualTransformation.None, endPadding = 22, onKeyboardClosed)
+    }
+}
+
+/**
+ * Password field with the eye button that shows or hides the password ([shown]).
+ */
+@Suppress("DEPRECATION")
+@Composable
+fun PasswordField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    shown: Boolean,
+    onShownChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    FieldLayout(label, modifier, enabled) {
+        val transformation = if (shown) VisualTransformation.None else PasswordVisualTransformation('•')
+        Field(value, onValueChange, Icons.Lock, "", enabled, KeyboardType.Password, transformation, endPadding = 9, onKeyboardClosed = null) {
+            PasswordToggle(shown, onShownChange, enabled)
+        }
+    }
+}
+
+/** Line under a field: an error in red, or a grey information line. */
+@Composable
+fun FormMessage(text: String, modifier: Modifier = Modifier, error: Boolean = true) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.bp)) {
+        val color = if (error) Colors.Error else Colors.TextSecondary
+        Icon(if (error) Icons.FormError else Icons.FormInfo, 26.bp, color)
+        val style = if (error) Type.FormLine else Type.FormLine.copy(fontWeight = FontWeight.Normal)
+        BasicText(text, style = style.copy(color = color))
+    }
+}
+
+/** "Connecting to …", "Signing in…": white line with a wait icon. */
+@Composable
+fun FormWaiting(text: String, modifier: Modifier = Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.bp)) {
+        Icon(Icons.FormWaiting, 26.bp, Colors.Text)
+        BasicText(text, style = Type.FormLine)
+    }
+}
+
+/** Reason under a button that cannot be used ("Quick Connect is turned off on this server"). */
+@Composable
+fun FormNote(text: String, modifier: Modifier = Modifier) {
+    BasicText(text, modifier, style = Type.FormNote.copy(color = Colors.TextSecondary))
+}
+
+@Composable
+private fun FieldLayout(label: String, modifier: Modifier, enabled: Boolean, field: @Composable () -> Unit) {
+    Column(
+        modifier.width(640.bp).alpha(if (enabled) 1f else WAITING_ALPHA),
+        verticalArrangement = Arrangement.spacedBy(8.bp),
+    ) {
+        BasicText(label, style = Type.FieldLabel)
+        field()
+    }
+}
+
+/**
+ * The field box. The text area takes the space between the icon and [end] (the eye button), so
+ * that Right moves the focus from the text to the button.
+ *
+ * On the TV the D-pad focus and the typing are two steps (boards SignAddr, SignAddrKb, SignPass): the
+ * text area takes the focus without the keyboard, OK opens it, and when the keyboard closes the focus
+ * comes back to the text area. The value-based BasicTextField opens the keyboard as soon as it has
+ * the focus (it ignores showKeyboardOnFocus), so it can take the focus only after OK.
+ */
+@Suppress("DEPRECATION")
+@Composable
+private fun Field(
+    value: String,
+    onValueChange: (String) -> Unit,
+    icon: ImageVector,
+    placeholder: String,
+    enabled: Boolean,
+    keyboardType: KeyboardType,
+    transformation: VisualTransformation,
+    endPadding: Int,
+    onKeyboardClosed: (() -> Unit)?,
+    end: @Composable () -> Unit = {},
+) {
+    var areaFocused by remember { mutableStateOf(false) }
+    var typing by remember { mutableStateOf(false) }
+    val area = remember { FocusRequester() }
+    val text = remember { FocusRequester() }
+    val focused = areaFocused || typing
+    val currentOnKeyboardClosed by rememberUpdatedState(onKeyboardClosed)
+    LaunchedEffect(typing) { if (typing) text.requestFocus() }
+    // Closed with the keyboard's own keys (Back, Done): the focus comes back to the text area.
+    KeyboardClosedEffect {
+        if (typing) {
+            typing = false
+            area.requestFocus()
+            currentOnKeyboardClosed?.invoke()
+        }
+    }
+    val password = transformation != VisualTransformation.None
+    Row(
+        Modifier
+            .size(640.bp, 72.bp)
+            .focusRing(focused, Corners.Card, ring = 5.bp)
+            .background(if (focused) Colors.FieldFocused else Colors.Field, Corners.Card)
+            .padding(start = 22.bp, end = endPadding.bp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.bp),
+    ) {
+        Icon(icon, 30.bp, Colors.Text)
+        Box(
+            Modifier
+                .weight(1f)
+                .focusRequester(area)
+                .onFocusChanged { areaFocused = it.isFocused }
+                .onKeyEvent {
+                    if (!enabled || !areaFocused || it.key !in OK_KEYS) return@onKeyEvent false
+                    if (it.type == KeyEventType.KeyUp) typing = true
+                    true
+                }
+                .focusable(enabled),
+        ) {
+            // The cursor at the end, also for a value set from outside: a text longer than the field
+            // shows its end (board SignPassLong).
+            var field by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
+            if (field.text != value) field = TextFieldValue(value, TextRange(value.length))
+            BasicTextField(
+                value = field,
+                onValueChange = {
+                    field = it
+                    if (it.text != value) onValueChange(it.text)
+                },
+                modifier = Modifier
+                    .focusRequester(text)
+                    .focusProperties { canFocus = typing }
+                    // The focus moved away while typing, or a keyboard that reports no insets: typing ends here.
+                    .onFocusChanged {
+                        if (!it.isFocused && typing) {
+                            typing = false
+                            currentOnKeyboardClosed?.invoke()
+                        }
+                    },
+                enabled = enabled,
+                singleLine = true,
+                textStyle = if (password) Type.FieldPassword else Type.FieldValue,
+                keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+                visualTransformation = transformation,
+                cursorBrush = SolidColor(Colors.RingEnd),
+                decorationBox = { inner ->
+                    Box(contentAlignment = Alignment.CenterStart) {
+                        if (value.isEmpty()) BasicText(placeholder, style = Type.FieldPlaceholder.copy(color = Colors.FieldPlaceholder), maxLines = 1)
+                        inner()
+                    }
+                },
+            )
+        }
+        end()
+    }
+}
+
+/**
+ * Calls [onClosed] when the keyboard hides. The keyboard is closed with its own keys (Back, Done),
+ * which the app does not receive: only the window insets tell. On Android they need an edge-to-edge
+ * window.
+ */
+@Composable
+private fun KeyboardClosedEffect(onClosed: () -> Unit) {
+    val ime = WindowInsets.ime
+    val density = LocalDensity.current
+    val currentOnClosed by rememberUpdatedState(onClosed)
+    LaunchedEffect(ime, density) {
+        var shown = false
+        snapshotFlow { ime.getBottom(density) > 0 }.collect { open ->
+            if (!open && shown) currentOnClosed()
+            shown = open
+        }
+    }
+}
+
+/** Keys that open the keyboard on a field: OK of the remote, Enter. */
+private val OK_KEYS = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)
+
+@Composable
+private fun PasswordToggle(shown: Boolean, onShownChange: (Boolean) -> Unit, enabled: Boolean) {
+    var focused by remember { mutableStateOf(false) }
+    val label = stringResource(Res.string.show_password)
+    Box(
+        Modifier
+            .enlarge(focused, 1.06f)
+            .focusClick({ onShownChange(!shown) }, { focused = it }, enabled)
+            .semantics {
+                role = Role.Switch
+                contentDescription = label
+                toggleableState = ToggleableState(shown)
+            }
+            .size(48.bp)
+            .focusRing(focused, Corners.Full, ring = 5.bp)
+            .background(if (focused) Colors.Text else Color.Transparent, CircleShape)
+            // Board SignCred: password shown, focus elsewhere.
+            .selectedOutline(shown && !focused, Corners.Full),
+        contentAlignment = Alignment.Center,
+    ) {
+        val color = when {
+            focused -> Color.Black
+            shown -> Colors.Text
+            else -> Colors.TextSecondary
+        }
+        Icon(if (shown) Icons.Eye else Icons.EyeOff, 26.bp, color)
+    }
+}
+
+/** Fields of a form that waits for the server (boards SignAddrWait, SignPassWait). */
+private const val WAITING_ALPHA = 0.4f

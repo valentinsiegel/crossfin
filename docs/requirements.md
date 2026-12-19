@@ -15,7 +15,7 @@
 | # | Need | Requirement |
 |---|---|---|
 | 1 | Navigation | The series screen is the episode list; selecting an episode never leaves it. |
-| 2 | Density | One meta line, short synopsis; crew, ratings and tech details behind "More". |
+| 2 | Density | One meta line, short synopsis. |
 | 3 | Customization | Settings synced across devices. |
 | 4 | Speed | Cache-first, prefetch on focus. |
 | 5 | Custom home rows | Latest added, latest released, rows based on tags. Defined once, shared by all devices. |

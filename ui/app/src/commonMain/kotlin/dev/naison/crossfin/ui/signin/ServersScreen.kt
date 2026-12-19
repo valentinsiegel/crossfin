@@ -1,0 +1,95 @@
+package dev.naison.crossfin.ui.signin
+
+import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import dev.naison.crossfin.core.Server
+import dev.naison.crossfin.ui.FocusMemory
+import dev.naison.crossfin.ui.design.Icons
+import dev.naison.crossfin.ui.focusMemory
+import dev.naison.crossfin.ui.rememberFocusMemory
+import dev.naison.crossfin.ui.resources.Res
+import dev.naison.crossfin.ui.resources.sign_connect_title
+import dev.naison.crossfin.ui.resources.sign_enter_address
+import dev.naison.crossfin.ui.resources.sign_search_again
+import dev.naison.crossfin.ui.resources.sign_servers_found
+import dev.naison.crossfin.ui.resources.sign_servers_none
+import org.jetbrains.compose.resources.stringResource
+
+/**
+ * First sign in screen (boards SignServer, SignServerNone). No Back button: Back leaves the app.
+ * While the first search runs and nothing is found yet, only "Enter an address" shows.
+ */
+@Composable
+fun ServersScreen(
+    state: ServersUiState,
+    onServer: (Server) -> Unit,
+    onEnterAddress: () -> Unit,
+    onSearchAgain: () -> Unit,
+    focus: FocusMemory = rememberFocusMemory(),
+) {
+    val none = state.servers.isEmpty() && state.searched
+    val text = when {
+        state.servers.isNotEmpty() -> stringResource(Res.string.sign_servers_found)
+        none -> stringResource(Res.string.sign_servers_none)
+        else -> null
+    }
+    TileScreen(stringResource(Res.string.sign_connect_title), text, onBack = null) {
+        items(state.servers, key = { it.id }) { server ->
+            Tile(
+                TileContent.Item(icon = Icons.ServerTile),
+                server.name,
+                { onServer(server) },
+                Modifier.focusMemory(focus, server.id),
+                detail = server.address,
+            )
+        }
+        item(key = ENTER_ADDRESS) {
+            Tile(
+                TileContent.Action(Icons.Plus, 76),
+                stringResource(Res.string.sign_enter_address),
+                onEnterAddress,
+                Modifier.focusMemory(focus, ENTER_ADDRESS),
+            )
+        }
+        if (none) {
+            item(key = SEARCH_AGAIN) {
+                Tile(
+                    TileContent.Action(Icons.SearchAgain, 76),
+                    stringResource(Res.string.sign_search_again),
+                    onSearchAgain,
+                    Modifier.focusMemory(focus, SEARCH_AGAIN),
+                )
+            }
+        }
+    }
+    var serverFocused by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(state.servers, none) {
+        val target = focusTarget(focus.key, state.servers.map { it.id }, none, serverFocused)
+        if (target == state.servers.firstOrNull()?.id) serverFocused = true
+        focus.focus(target)
+    }
+}
+
+/**
+ * Element of the server screen to focus: the one focused before while it is still on screen, else the
+ * first server, else "Enter an address". Board SignServer: the first server found takes the focus
+ * once, if it is still on "Enter an address" ([serverFocused]: that happened already).
+ */
+internal fun focusTarget(remembered: String, servers: List<String>, none: Boolean, serverFocused: Boolean): String {
+    val first = servers.firstOrNull()
+    val onScreen = servers + ENTER_ADDRESS + if (none) listOf(SEARCH_AGAIN) else emptyList()
+    return when {
+        first != null && !serverFocused && remembered == ENTER_ADDRESS -> first
+        remembered in onScreen -> remembered
+        else -> first ?: ENTER_ADDRESS
+    }
+}
+
+internal const val ENTER_ADDRESS = "enter-address"
+internal const val SEARCH_AGAIN = "search-again"

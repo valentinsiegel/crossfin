@@ -1,0 +1,52 @@
+package dev.naison.crossfin.ui
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.os.Looper
+import android.os.SystemClock
+import android.view.KeyEvent
+import androidx.activity.ComponentActivity
+import androidx.test.core.app.ActivityScenario
+import org.robolectric.Shadows.shadowOf
+import java.time.Duration
+
+/** Sends key presses to the activity, as the remote does. */
+class Remote(private val scenario: ActivityScenario<ComponentActivity>) {
+    fun press(code: Int, times: Int = 1) = repeat(times) {
+        send(KeyEvent(KeyEvent.ACTION_DOWN, code))
+        send(KeyEvent(KeyEvent.ACTION_UP, code))
+    }
+
+    /** A held key: one press then [repeats] automatic repeats, as the remote sends them, then the release. */
+    fun hold(code: Int, repeats: Int) {
+        val down = SystemClock.uptimeMillis()
+        for (i in 0..repeats) send(KeyEvent(down, SystemClock.uptimeMillis(), KeyEvent.ACTION_DOWN, code, i), Duration.ofMillis(50))
+        send(KeyEvent(down, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, code, 0))
+    }
+
+    /**
+     * Draws the window once. Robolectric does not lay out a Compose screen again after a state
+     * change until something draws it; on a TV the next frame does.
+     */
+    fun draw() {
+        scenario.onActivity {
+            val view = it.window.decorView
+            view.draw(Canvas(Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)))
+        }
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+    }
+
+    private fun send(event: KeyEvent, wait: Duration = Duration.ofSeconds(1)) {
+        scenario.onActivity { it.window.decorView.dispatchKeyEvent(event) }
+        shadowOf(Looper.getMainLooper()).idleFor(wait)
+    }
+}
+
+/** Runs what the main thread has to do, for one second of the test clock. */
+fun idle() = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+
+/** A focus or scroll regression fails the test instead of keeping a Gradle daemon busy. */
+const val TEST_TIMEOUT = 60_000L
+
+/** The item and start of each player opened, without what the opener showed while it loads. */
+fun List<Screen>.played() = map { (it as Screen.Player).let { player -> player.itemId to player.start } }

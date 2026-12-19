@@ -1,0 +1,176 @@
+package dev.naison.crossfin.ui.person
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import dev.naison.crossfin.core.CreditType
+import dev.naison.crossfin.core.Date
+import dev.naison.crossfin.ui.FocusMemory
+import dev.naison.crossfin.ui.ItemCard
+import dev.naison.crossfin.ui.ItemCardRow
+import dev.naison.crossfin.ui.design.BarTitle
+import dev.naison.crossfin.ui.design.Colors
+import dev.naison.crossfin.ui.design.Corners
+import dev.naison.crossfin.ui.design.Placeholder
+import dev.naison.crossfin.ui.design.Portrait
+import dev.naison.crossfin.ui.design.PosterCardPlaceholder
+import dev.naison.crossfin.ui.design.FocusRow
+import dev.naison.crossfin.ui.design.FocusRows
+import dev.naison.crossfin.ui.design.ServerError
+import dev.naison.crossfin.ui.design.TimeFormat
+import dev.naison.crossfin.ui.design.TitledRowPlaceholder
+import dev.naison.crossfin.ui.design.TopBar
+import dev.naison.crossfin.ui.design.Type
+import dev.naison.crossfin.ui.design.bp
+import dev.naison.crossfin.ui.rememberFocusMemory
+import dev.naison.crossfin.ui.resources.Res
+import dev.naison.crossfin.ui.resources.loading
+import dev.naison.crossfin.ui.resources.months
+import dev.naison.crossfin.ui.resources.person_born
+import dev.naison.crossfin.ui.resources.person_date
+import dev.naison.crossfin.ui.resources.person_day_first
+import dev.naison.crossfin.ui.resources.role_director
+import dev.naison.crossfin.ui.resources.role_writer
+import dev.naison.crossfin.ui.resources.search_episodes
+import dev.naison.crossfin.ui.resources.search_films
+import dev.naison.crossfin.ui.resources.search_shows
+import org.jetbrains.compose.resources.stringArrayResource
+import org.jetbrains.compose.resources.stringResource
+
+/**
+ * Cast detail (boards Person, PersonDown, CaDirector, CaLoad, CaNoImg). The focus starts on the
+ * first card. With the focus on a lower row, the header goes, the name moves beside Back and that
+ * row comes to the top (board PersonDown).
+ */
+@Composable
+fun PersonScreen(state: PersonUiState, actions: PersonActions, focus: FocusMemory = rememberFocusMemory()) {
+    Box(Modifier.fillMaxSize()) {
+        val person = state.person
+        when {
+            state.unreachable -> ServerError(actions::retry, actions::back)
+            person == null -> {
+                Loading()
+                TopBar(TimeFormat.System, onBack = actions::back)
+            }
+            else -> Loaded(person, actions, focus)
+        }
+    }
+    val person = state.person
+    LaunchedEffect(person != null) {
+        if (person == null) return@LaunchedEffect
+        val first = person.rows.firstOrNull()?.let { (row, cards) -> cardKey(row, 0, cards.first().card) }
+        if (!focus.focus() && first != null) focus.focus(first)
+    }
+}
+
+@Composable
+private fun Loaded(person: PersonDetail, actions: PersonActions, focus: FocusMemory) {
+    var row by remember { mutableStateOf<Int?>(null) }
+    val scrolled = (row ?: 0) > 0
+    val rows = remember(person.rows) {
+        person.rows.map { (kind, cards) -> FocusRow(kind) { moves -> CreditRow(kind, cards, moves, actions, focus) } }
+    }
+    Box(Modifier.fillMaxSize()) {
+        if (!scrolled) Header(person)
+        FocusRows(rows, if (scrolled) 134 else 540, row ?: 0, null) { row = it }
+        TopBar(TimeFormat.System, onBack = actions::back)
+        if (scrolled) BarTitle(person.name)
+    }
+}
+
+/** Photo at the left; name, "Born 22 July 1960 · Bogotá, Colombia" and the biography on 5 lines at most. */
+@Composable
+private fun Header(person: PersonDetail) {
+    Portrait(person.image, Modifier.offset(x = 96.bp, y = 134.bp))
+    Column(Modifier.offset(x = 368.bp, y = 134.bp).width(980.bp)) {
+        // No rule for a long name: two lines, then "…".
+        BasicText(person.name, style = Type.DetailTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        val facts = listOfNotNull(person.born?.let { stringResource(Res.string.person_born, dateText(it)) }, person.birthPlace).joinToString(" · ")
+        if (facts.isNotEmpty()) BasicText(facts, Modifier.padding(top = 14.bp), style = Type.DetailMeta, maxLines = 1)
+        if (person.overview != null) {
+            BasicText(person.overview, Modifier.padding(top = 26.bp), style = Type.DetailSummary, maxLines = 5, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun CreditRow(kind: CreditRow, credits: List<CreditCard>, moves: Modifier, actions: PersonActions, focus: FocusMemory) {
+    val title = stringResource(
+        when (kind) {
+            CreditRow.Films -> Res.string.search_films
+            CreditRow.Shows -> Res.string.search_shows
+            CreditRow.Episodes -> Res.string.search_episodes
+        },
+    )
+    ItemCardRow(
+        title,
+        credits.size,
+        credits.map { it.card },
+        { i, card -> cardKey(kind, i, card) },
+        focus,
+        actions::open,
+        cardModifier = moves,
+        subtitle = { secondLine(credits[it]) },
+    )
+}
+
+/** The character played, else what the person did: "Director, Writer" (board CaDirector). */
+@Composable
+private fun secondLine(card: CreditCard): String? {
+    if (card.character != null) return card.character
+    val director = stringResource(Res.string.role_director)
+    val writer = stringResource(Res.string.role_writer)
+    // Only the roles the boards write a text for.
+    return card.roles.mapNotNull {
+        when (it) {
+            CreditType.Director -> director
+            CreditType.Writer -> writer
+            else -> null
+        }
+    }.joinToString(", ").ifEmpty { null }
+}
+
+/** "22 July 1960". */
+@Composable
+private fun dateText(date: Date): String {
+    val months = stringArrayResource(Res.array.months)
+    // French writes the first day "1er".
+    val day = if (date.day == 1) stringResource(Res.string.person_day_first) else date.day.toString()
+    return stringResource(Res.string.person_date, day, months.getOrElse(date.month - 1) { "" }, date.year)
+}
+
+/** Board CaLoad: grey blocks for the photo, the texts and two rows of posters. */
+@Composable
+private fun BoxScope.Loading() {
+    Box(Modifier.offset(x = 96.bp, y = 134.bp).size(232.bp, 348.bp).background(Colors.Placeholder, Corners.Card))
+    val label = stringResource(Res.string.loading)
+    Column(Modifier.offset(x = 368.bp, y = 134.bp).semantics { contentDescription = label }) {
+        Placeholder(520.bp, 56.bp, Modifier.padding(top = 12.bp))
+        Placeholder(420.bp, 16.bp, Modifier.padding(top = 30.bp))
+        Placeholder(960.bp, 16.bp, Modifier.padding(top = 36.bp))
+        listOf(930, 960, 900, 520).forEach { Placeholder(it.bp, 16.bp, Modifier.padding(top = 18.bp)) }
+    }
+    Column(Modifier.offset(x = 96.bp, y = 540.bp), verticalArrangement = Arrangement.spacedBy(36.bp)) {
+        listOf(130, 170).forEach { titleWidth -> TitledRowPlaceholder(titleWidth) { repeat(8) { PosterCardPlaceholder(lines = 2) } } }
+    }
+}
+
+private fun cardKey(row: CreditRow, index: Int, card: ItemCard) = "${row.name}:$index:${card.id}"

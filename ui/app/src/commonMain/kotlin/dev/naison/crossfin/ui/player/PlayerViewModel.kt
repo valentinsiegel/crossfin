@@ -1,0 +1,1180 @@
+package dev.naison.crossfin.ui.player
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dev.naison.crossfin.core.AccountRepository
+import dev.naison.crossfin.core.AudioTrack
+import dev.naison.crossfin.core.Conversion
+import dev.naison.crossfin.core.DataError
+import dev.naison.crossfin.core.Episode
+import dev.naison.crossfin.core.HdrFormat
+import dev.naison.crossfin.core.ImageUrls
+import dev.naison.crossfin.core.Item
+import dev.naison.crossfin.core.ItemKind
+import dev.naison.crossfin.core.MediaSegment
+import dev.naison.crossfin.core.Outcome
+import dev.naison.crossfin.core.PlayMethod
+import dev.naison.crossfin.core.PlaybackPlan
+import dev.naison.crossfin.core.PlaybackRepository
+import dev.naison.crossfin.core.PlayerCapabilities
+import dev.naison.crossfin.core.SegmentKind
+import dev.naison.crossfin.core.TrackChoice
+import dev.naison.crossfin.core.TranscodeReason
+import dev.naison.crossfin.core.TranscodeReport
+import dev.naison.crossfin.core.Trickplay
+import dev.naison.crossfin.core.SubtitleDelivery
+import dev.naison.crossfin.core.SubtitleTrack
+import dev.naison.crossfin.ui.Screen
+import dev.naison.crossfin.ui.WatchChanges
+import dev.naison.crossfin.ui.design.Picture
+import dev.naison.crossfin.ui.design.url
+import dev.naison.crossfin.ui.signInAgainIfEnded
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlin.math.roundToLong
+
+/** What the opener of the player knows, shown at once while it loads (PlLoad2), and for the failure toast. */
+data class PlayerOpening(val title: PlayerTitle?, val film: Boolean, val backdrop: String?)
+
+/**
+ * The tracks an item starts with: the server's own pick for this user ([PlaybackPlan.serverChoice]), else what
+ * the plan was prepared with.
+ */
+internal fun startChoice(plan: PlaybackPlan): TrackChoice =
+    plan.serverChoice?.let { TrackChoice(it.audioIndex ?: plan.audioIndex, it.subtitleIndex) } ?: TrackChoice(plan.audioIndex, plan.subtitleIndex)
+
+/**
+ * Stop reports sent after the player closed, on a scope that outlives it: the player closes at once, and the
+ * screen below asks the server again only once the last stop was sent ([sent]), to read the new position.
+ */
+object PlayerStops {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private var last: Job? = null
+
+    /** Returns the job of [report], to wait for it: cancelling the wait does not cancel the report. */
+    internal fun send(report: suspend () -> Unit): Job {
+        WatchChanges.add()
+        val previous = last
+        return scope.launch {
+            previous?.join()
+            withTimeoutOrNull(STOP_WAIT) { report() }
+        }.also { last = it }
+    }
+
+    suspend fun sent() {
+        last?.join()
+    }
+
+    /** A stop report is still on its way. */
+    val pending: Boolean get() = last?.isActive == true
+
+    /** jellyfin-androidtv waits as long for its stop report. */
+    private val STOP_WAIT = 2.seconds
+}
+
+/** A subtitle index that was chosen, null being "Off". */
+private class Previous(val index: Int?)
+
+/** Title lines: a film's name and [year], or a show's name and "S1 E6 · [episodeName]". */
+data class PlayerTitle(val title: String, val episodeName: String? = null, val season: Int? = null, val number: Int? = null, val year: Int? = null)
+
+/**
+ * A line of the Audio or Subtitles menu: [name], then in grey the [language] when the name is the
+ * track's title, the [format] ("Dolby Digital+ 5.1", "SRT") and "External" for a separate file.
+ */
+data class TrackOption(val index: Int, val name: String, val language: String?, val format: String?, val external: Boolean = false)
+
+/** Menus of the controls: Audio, Subtitles, the gear's "Playback options" and the lists it opens, the subtitle delay panel. */
+enum class PlayerMenu { Audio, Subtitles, Options, Speed, Quality, SubtitleDelay }
+
+/** A line of the chapters row (PlayerChapters). [image]: URL, null when the chapter has no picture. */
+data class ChapterOption(val name: String?, val start: Duration, val image: String?)
+
+/** Scrubbing (HandScrub): preview picture [index] in the centre, its neighbours [step] pictures away. */
+data class Scrub(val index: Int, val step: Int)
+
+/** The Skip button of a segment (PlayerSkip, PlSkip…): [fill] is the part of its time gone. */
+data class SkipButton(val kind: SegmentKind, val fill: Float)
+
+/**
+ * The "Up next" card of [episode] of [show]: [full] screen after the end (EndFullA), else small during the
+ * end segment (PlEnd2a). [fill]: part of the countdown gone; null when the next episode does not start by
+ * itself (PlEndNoAuto).
+ */
+data class UpNext(val episode: Episode, val show: String, val image: String?, val full: Boolean, val fill: Float?)
+
+/** "Are you still watching?" (PlStill) before [episode] of [show]; the player closes after [left]. */
+data class StillWatching(val episode: Episode, val show: String, val image: String?, val left: Duration)
+
+/**
+ * What the statistics panel shows (PlStats): the plan's facts, the speed the engine plays at and, on a remux or
+ * transcode, the server's [report] of what it does, null until it is read.
+ */
+data class PlaybackStats(val plan: PlaybackPlan, val speed: Float, val report: TranscodeReport? = null)
+
+/** The play method as jellyfin-web's playback info names it (playmethodhelper.js, getDisplayPlayMethod). */
+enum class ShownMethod {
+    DirectPlay,
+
+    /** Video and sound copied. */
+    Remux,
+
+    /** Video copied, sound re-encoded. */
+    DirectStream,
+    Transcode,
+}
+
+/** Lines of the statistics panel, written for the TV's language. A null value leaves its line out. */
+data class StatsLines(
+    val method: ShownMethod,
+    val speed: String,
+    /** "HEVC (direct), AAC", as jellyfin-web's playback info. */
+    val targetCodecs: String?,
+    val reasons: List<TranscodeReason>,
+    val container: String?,
+    val videoCodec: String?,
+    val videoAttributes: String?,
+    val videoBitDepth: String?,
+    val videoColors: String?,
+    val audioCodec: String?,
+    val audioAttributes: String?,
+)
+
+/**
+ * How numbers and units are written in the TV's language: [decimal] is "." or ","; the others are formats
+ * with the number as "%1${'$'}s", such as "%1${'$'}s Mbps". [statsKilobits] is the "Kbps" of PlStats, [kilobits] the
+ * "kbps" of PlQuality.
+ */
+class Units(
+    val decimal: String,
+    val gigabytes: String,
+    val megabits: String,
+    val kilobits: String,
+    val statsKilobits: String,
+    val frames: String,
+    val bits: String,
+) {
+    /** [value] rounded to [decimals], without trailing zeros: "7.7", "2,97", "25". */
+    fun number(value: Double, decimals: Int) = short(value, decimals).replace(".", decimal)
+
+    fun format(format: String, value: String) = format.replace("%1${'$'}s", value)
+
+    /** "6 Mbps", "720 kbps" (PlQuality). */
+    fun bitrate(bitrate: Int, kilo: String = kilobits) =
+        if (bitrate >= 1_000_000) format(megabits, number(bitrate / 1e6, 1)) else format(kilo, "${bitrate / 1000}")
+
+    /** "1×", "1.25×". */
+    fun speed(speed: Float) = "${number(speed.toDouble(), 2)}×"
+}
+
+/** Toast on the screen the player closes to (boards PbErrStart, PbErrStop). */
+enum class PlayerToast { CantPlayEpisode, CantPlayFilm, Stopped }
+
+/**
+ * How the player closed. [show]: the show detail to open in place of the one below, on the episode played
+ * last; with [following], the next episode was not played and the detail opens whatever screen is below
+ * (HandPlayer).
+ */
+data class PlayerExit(val toast: PlayerToast? = null, val show: Screen.Show? = null, val following: Boolean = false)
+
+/**
+ * [loading]: board PlLoad2, until the video shows. [controls]: the controls are on screen, with
+ * [menu] open over them. [previous] and [next] are null when there is none or they are not known.
+ * [failedTrack]: a track or quality change failed, until its toast shows (PlToastTrack).
+ * [trickplay]: the preview pictures used for scrubbing, null without. [quality]: the bitrate chosen in
+ * the Quality menu, null for Auto; [sourceBitrate] and [directPlay] describe the stream.
+ * [stats]: the statistics panel, null when off. [delayAvailable]: the subtitles shown are a separate
+ * text file, which [subtitleDelay] moves. [clock]: the time at the top right (PlClock).
+ */
+data class PlayerUiState(
+    val title: PlayerTitle? = null,
+    val backdrop: String? = null,
+    val loading: Boolean = true,
+    val buffering: Boolean = false,
+    val playing: Boolean = true,
+    val controls: Boolean = false,
+    val menu: PlayerMenu? = null,
+    val duration: Duration? = null,
+    val audio: List<TrackOption> = emptyList(),
+    val audioIndex: Int? = null,
+    val subtitles: List<TrackOption> = emptyList(),
+    val subtitleIndex: Int? = null,
+    val episode: Boolean = false,
+    val previous: Episode? = null,
+    val next: Episode? = null,
+    val failedTrack: PlayerMenu? = null,
+    val chapters: List<ChapterOption> = emptyList(),
+    val segments: List<MediaSegment> = emptyList(),
+    val trickplay: Trickplay? = null,
+    val scrub: Scrub? = null,
+    val skip: SkipButton? = null,
+    val upNext: UpNext? = null,
+    val stillWatching: StillWatching? = null,
+    val speed: Float = 1f,
+    val quality: Int? = null,
+    val sourceBitrate: Int? = null,
+    val directPlay: Boolean = true,
+    val stats: PlaybackStats? = null,
+    val subtitleDelay: Duration = Duration.ZERO,
+    val delayAvailable: Boolean = false,
+    val clock: Boolean = PlaybackDefaults.CLOCK_IN_PLAYER,
+)
+
+/** What the user can do in the player. Default bodies do nothing, for screenshots. */
+interface PlayerActions {
+    /** Any key: the controls stay 3 seconds more. */
+    fun onKey() {}
+    fun showControls() {}
+    fun back() {}
+    fun playPause() {}
+    fun jumpBack() {}
+    fun jumpForward() {}
+    fun previous() {}
+    fun next() {}
+    fun openMenu(menu: PlayerMenu) {}
+    fun chooseAudio(index: Int) {}
+    fun chooseSubtitle(index: Int?) {}
+
+    fun toastShown() {}
+
+    /** Left or Right on the progress bar; [repeat]: the key is held down (HandScrub). */
+    fun scrub(forward: Boolean, repeat: Boolean) {}
+
+    /** The held Left or Right key is released. */
+    fun scrubReleased() {}
+
+    fun chooseChapter(start: Duration) {}
+
+    /** OK on the Skip button. */
+    fun skip() {}
+
+    fun playNow() {}
+
+    /** "Dismiss" on the "Up next" card. */
+    fun dismissUpNext() {}
+
+    fun keepWatching() {}
+
+    fun stopWatching() {}
+
+    fun chooseSpeed(speed: Float) {}
+
+    /** [bitrate] in bits per second, null for Auto. */
+    fun chooseQuality(bitrate: Int?) {}
+
+    fun switchStats() {}
+
+    /** Left, Right or Reset in the "Subtitle delay" panel (PlayerDelay); the panel stays open. */
+    fun setSubtitleDelay(delay: Duration) {}
+}
+
+/**
+ * The player. The item and the stream are asked at once; playback starts with the stream, the item
+ * (titles, chapters) and then the neighbouring episodes come beside it.
+ *
+ * The server hears of the playback as jellyfin-androidtv tells it: start once the video shows,
+ * progress every 3 s while playing and every 15 s while paused, at once on pause, play and seek, and
+ * stop with the last position when the player closes, also for the background, an error or the end:
+ * only for the session the server heard of, once. The player closes at once and the stop goes on
+ * through [PlayerStops].
+ */
+class PlayerViewModel(
+    private val playback: PlaybackRepository,
+    private val accounts: AccountRepository,
+    private val images: ImageUrls,
+    val engine: PlayerEngine,
+    itemId: String,
+    start: Duration,
+    opening: PlayerOpening,
+    private val replace: (List<Screen>) -> Unit,
+    private val close: (PlayerExit) -> Unit,
+) : ViewModel(), PlayerActions, PlayerEngine.Listener {
+    private val _state = MutableStateFlow(PlayerUiState())
+    val state: StateFlow<PlayerUiState> = _state.asStateFlow()
+
+    /** The playing position, apart from [state] so that only the times and the bar redraw as it moves. */
+    private val _position = MutableStateFlow(Duration.ZERO)
+    val position: StateFlow<Duration> = _position.asStateFlow()
+
+    /** The settings, at their default (PlaybackDefaults); tests change them. */
+    internal var segmentActions = PlaybackDefaults.SegmentActions
+    internal var playNextByItself = PlaybackDefaults.PLAY_NEXT_BY_ITSELF
+
+    private var itemId = itemId
+    private var item: Item? = null
+    private var plan: PlaybackPlan? = null
+
+    /** Play session whose start the server was sent. */
+    private var reportedSession: String? = null
+
+    /** The video of the current item has shown once. */
+    private var started = false
+
+    /** The player failed on the current item once: what its plans have the server re-encode since ([onError]). */
+    private var convert: Conversion? = null
+
+    /** The user's choice; the engine may wait for data meanwhile. */
+    private var play = true
+
+    /** Episode moved to with Previous or Next. */
+    private var movedTo: Episode? = null
+
+    /**
+     * The subtitle chosen before the separate file being read, to go back to if it cannot be read; set
+     * for the current plan only.
+     */
+    private var subtitleBefore: Previous? = null
+    private var closing = false
+
+    /** A film, as the opener said until the item is known: for the failure toast. */
+    private var film = false
+    private var backIgnored = false
+
+    /** Segments of the current item whose start was seen, so that each acts once. */
+    private val seenSegments = mutableSetOf<MediaSegment>()
+    private var skipping: MediaSegment? = null
+
+    /** The "Up next" card showed for the current item (end segment), whatever became of it. */
+    private var cardShown = false
+
+    /** Episodes that reached their end in a row with no key pressed ("Ask if you're still watching"). */
+    private var episodesInARow = 0
+
+    /** Scrubbing: the step of a held key (HandScrub). */
+    private var holdStep = SCRUB_STEPS.first()
+
+    private var loading: Job? = null
+    private var trackChange: Job? = null
+    private var controlsTimer: Job? = null
+    private var reporter: Job? = null
+    private var backPause: Job? = null
+    private var watcher: Job? = null
+    private var skipTimer: Job? = null
+    private var upNextTimer: Job? = null
+    private var stillTimer: Job? = null
+    private var holdTimer: Job? = null
+    private var scrubCommit: Job? = null
+
+    /** The server's report of the current plan, read while the statistics panel shows a remux or transcode. */
+    private var report: TranscodeReport? = null
+    private var reportReader: Job? = null
+    private var readSession: String? = null
+
+    /** The play session whose start report the server accepted: only then does it report on it. */
+    private var startedSession: String? = null
+    private val reports = Mutex()
+
+    init {
+        engine.listener = this
+        load(itemId, resumePoint(start), opening, kept = null)
+    }
+
+    /**
+     * [opening]: what the opener already knows, shown at once (PlLoad2). [kept]: the plan of the episode
+     * played before, whose audio and subtitle choice the new one keeps.
+     */
+    private fun load(id: String, start: Duration, opening: PlayerOpening, kept: PlaybackPlan?) {
+        listOfNotNull(loading, trackChange, watcher, skipTimer, upNextTimer, stillTimer, holdTimer, scrubCommit).forEach { it.cancel() }
+        itemId = id
+        item = null
+        plan = null
+        report = null
+        readReport()
+        subtitleBefore = null
+        started = false
+        convert = null
+        play = true
+        film = opening.film
+        seenSegments.clear()
+        skipping = null
+        cardShown = false
+        _position.value = start
+        _state.update {
+            PlayerUiState(
+                title = opening.title,
+                backdrop = opening.backdrop ?: it.backdrop,
+                episode = !opening.film,
+                speed = it.speed,
+                quality = it.quality,
+                stats = it.stats,
+                subtitleDelay = it.subtitleDelay,
+            )
+        }
+        loading = viewModelScope.launch {
+            val itemCall = async { playback.playerItem(id) }
+            launch {
+                when (val prepared = playback.prepare(id, start, null, null, capabilities())) {
+                    is Outcome.Success -> {
+                        val plan = startTracks(prepared.value, kept, start)
+                        if (!closing) {
+                            setPlan(plan)
+                            engine.open(plan, start, play = true)
+                        }
+                    }
+                    is Outcome.Failure -> failedToStart(prepared.error)
+                }
+            }
+            // Only the plan is needed to play: without the item there are no chapters, pictures or segments.
+            val loaded = when (val result = itemCall.await()) {
+                is Outcome.Success -> result.value
+                is Outcome.Failure -> return@launch if (result.error == DataError.Unauthorized) failedToStart(result.error) else Unit
+            }
+            item = loaded.item
+            film = loaded.item.kind == ItemKind.Movie
+            _state.update {
+                it.copy(
+                    title = loaded.item.toTitle(),
+                    backdrop = images.url(loaded.item.backdropImage, Picture.Backdrop) ?: it.backdrop,
+                    episode = loaded.item.kind == ItemKind.Episode,
+                    chapters = loaded.chapters.map { chapter ->
+                        ChapterOption(chapter.name, chapter.start, chapter.image?.let { image -> images.url(image, CHAPTER_WIDTH, CHAPTER_HEIGHT) })
+                    },
+                    segments = loaded.segments,
+                    // Pictures that stop long before the end (a generation the server left unfinished) are
+                    // as none: scrubbing would stop at their last one (board ScrubBNone).
+                    trickplay = loaded.trickplay.minByOrNull { trickplay -> abs(trickplay.width - SCRUB_PICTURE_WIDTH) }
+                        ?.takeIf { trickplay -> loaded.item.runtime.let { it == null || trickplay.interval * (trickplay.count + 1) >= it } },
+                )
+            }
+            // Unknown neighbours (a failure) leave the buttons as with none: playback goes on.
+            val neighbours = (playback.neighbours(loaded.item) as? Outcome.Success)?.value ?: return@launch
+            _state.update { it.copy(previous = neighbours.previous, next = neighbours.next) }
+        }
+    }
+
+    private suspend fun capabilities(bitrate: Int? = _state.value.quality): PlayerCapabilities =
+        engine.capabilities().let { if (bitrate == null) it else it.copy(maxBitrate = minOf(bitrate, it.maxBitrate)) }
+
+    /**
+     * The tracks the item starts with ([startChoice]); "Keep my choice for the next episode" (SetSubs, SetAudio)
+     * keeps the audio language and the subtitles of the episode played before ([kept]). The server makes a new
+     * plan only when it must (a transcode, a subtitle it draws).
+     */
+    private suspend fun startTracks(plan: PlaybackPlan, kept: PlaybackPlan?, start: Duration): PlaybackPlan {
+        val first = startChoice(plan)
+        val audio = if (kept != null && PlaybackDefaults.KEEP_AUDIO_CHOICE) sameAudio(kept, plan) else first.audioIndex
+        val subtitle = if (kept != null && PlaybackDefaults.KEEP_SUBTITLE_CHOICE) sameSubtitle(kept, plan) else first.subtitleIndex
+        if (audio == plan.audioIndex && subtitle == plan.subtitleIndex) return plan
+        val burnedIn = plan.subtitleTracks.any { it.delivery == SubtitleDelivery.BurnedIn && (it.index == subtitle || it.index == plan.subtitleIndex) }
+        if (!plan.isTranscoded && !burnedIn) return plan.copy(audioIndex = audio, subtitleIndex = subtitle)
+        return (playback.prepare(plan.itemId, start, audio, subtitle, capabilities()) as? Outcome.Success)?.value ?: plan
+    }
+
+    private fun setPlan(plan: PlaybackPlan) {
+        if (plan.playSessionId != this.plan?.playSessionId) report = null
+        this.plan = plan
+        _state.update {
+            it.copy(
+                duration = plan.duration,
+                audio = plan.audioTracks.map { track -> track.toOption() },
+                audioIndex = plan.audioIndex,
+                subtitles = plan.subtitleTracks.map { track -> track.toOption() },
+                subtitleIndex = plan.subtitleIndex,
+                sourceBitrate = plan.source.bitrate,
+                directPlay = !plan.isTranscoded,
+                stats = if (it.stats != null) stats(plan) else null,
+                delayAvailable = plan.subtitleTracks.any { track -> track.index == plan.subtitleIndex && track.delivery == SubtitleDelivery.External },
+            )
+        }
+        readReport()
+    }
+
+    private fun failedToStart(error: DataError) {
+        if (closing) return
+        if (signInAgainIfEnded(error, accounts, replace)) {
+            closing = true
+            return
+        }
+        leave(cantPlay())
+    }
+
+    private fun cantPlay() = if (film) PlayerToast.CantPlayFilm else PlayerToast.CantPlayEpisode
+
+    override fun onState(state: EngineState) {
+        if (closing) return
+        when (state) {
+            EngineState.Loading -> _state.update { it.copy(buffering = true) }
+            EngineState.Ready -> {
+                if (!started) watch()
+                started = true
+                _position.value = engine.position
+                _state.update { it.copy(loading = false, buffering = false) }
+                val plan = plan ?: return
+                if (reportedSession != plan.playSessionId) {
+                    reportedSession = plan.playSessionId
+                    val position = engine.position
+                    viewModelScope.launch {
+                        if (report { playback.reportStart(plan, position, paused = !play) } is Outcome.Success) {
+                            startedSession = plan.playSessionId
+                            readReport()
+                        }
+                    }
+                    restartReports(now = false)
+                }
+            }
+            EngineState.Ended -> itemEnded()
+        }
+    }
+
+    override fun onPlaying(playing: Boolean) {
+        if (closing || playing == play) return
+        play = playing
+        _state.update { it.copy(playing = playing) }
+        restartReports(now = true)
+    }
+
+    /** The previous choice comes back, else no subtitles, with the toast (PlToastTrack). */
+    override fun onSubtitleFailed() {
+        if (closing) return
+        val plan = plan ?: return
+        val previous = plan.copy(subtitleIndex = subtitleBefore?.index)
+        subtitleBefore = null
+        engine.selectSubtitle(previous, previous.subtitleIndex)
+        changed(previous)
+        _state.update { it.copy(failedTrack = PlayerMenu.Subtitles) }
+    }
+
+    /**
+     * The first error of an item, unless the server could not be reached, gets one new plan from the server at the
+     * same position, with the same tracks and quality, that re-encodes what [convert] names; later plans of the item
+     * do the same. A second error, or a server out of reach, closes the player. The retry itself is what
+     * jellyfin-androidtv, Wholphin, Moonfin and Litefin all do.
+     */
+    override fun onError(convert: Conversion?) {
+        if (closing) return
+        val plan = plan
+        if (convert == null || this.convert != null || plan == null) return leave(if (started) PlayerToast.Stopped else cantPlay(), failed = true)
+        this.convert = convert
+        trackChange?.cancel()
+        _state.update { it.copy(buffering = true) }
+        replan(plan.audioIndex, plan.subtitleIndex, menu = null)
+    }
+
+    /** Watches the position while the item plays, for its segments and the statistics. */
+    private fun watch() {
+        watcher?.cancel()
+        watcher = viewModelScope.launch {
+            while (true) {
+                _position.value = engine.position
+                atPosition(engine.position)
+                if (_state.value.stats != null) plan?.let { plan -> _state.update { it.copy(stats = stats(plan)) } }
+                delay(TICK)
+            }
+        }
+    }
+
+    /** What the segment at [position] does when it starts: settings Intro… Ads (SetPlaySeg), HandPlayer, HandNew. */
+    private fun atPosition(position: Duration) {
+        val segment = _state.value.segments.firstOrNull { position >= it.start && position < it.end }
+        // The Skip button would go back once its segment is over.
+        if (skipping != null && skipping != segment) hideSkip()
+        // The small card is for the end segment only (HandPlayer): it goes when playback leaves it, and comes back with it.
+        val card = _state.value.upNext
+        if (card != null && !card.full && segment?.kind != SegmentKind.Credits) {
+            upNextTimer?.cancel()
+            _state.update { it.copy(upNext = null) }
+            seenSegments.removeAll { it.kind == SegmentKind.Credits }
+        }
+        if (segment == null || !seenSegments.add(segment)) return
+        if (segment.kind == SegmentKind.Credits) {
+            val next = _state.value.next
+            if (_state.value.episode && next != null) return endOfEpisode(next, full = false)
+        }
+        when (segmentActions.getValue(segment.kind)) {
+            SegmentAction.ShowSkipButton -> showSkip(segment)
+            SegmentAction.SkipByItself -> seek(segment.end)
+            SegmentAction.DoNothing -> Unit
+        }
+    }
+
+    private fun showSkip(segment: MediaSegment) {
+        skipTimer?.cancel()
+        skipping = segment
+        _state.update { it.copy(skip = SkipButton(segment.kind, 0f)) }
+        skipTimer = countdown(PlaybackDefaults.SkipButtonTime, { fill -> _state.update { it.copy(skip = it.skip?.copy(fill = fill)) } }) { hideSkip() }
+    }
+
+    private fun hideSkip() {
+        skipTimer?.cancel()
+        skipping = null
+        _state.update { it.copy(skip = null) }
+    }
+
+    override fun skip() {
+        val segment = skipping ?: return
+        hideSkip()
+        seek(segment.end)
+    }
+
+    /**
+     * The "Up next" card (HandPlayer), or "Are you still watching?" in its place once the set number of
+     * episodes played in a row with no key pressed (HandNew, HandSettings).
+     */
+    private fun endOfEpisode(next: Episode, full: Boolean) {
+        val first = !cardShown
+        cardShown = true
+        val auto = playNextByItself
+        val show = item?.seriesName ?: _state.value.title?.title.orEmpty()
+        val image = images.url(next.image, Picture.Backdrop)
+        if (auto && first && ++episodesInARow >= PlaybackDefaults.STILL_WATCHING_AFTER) return askStillWatching(next, show, image)
+        if (full) hideControls()
+        _state.update { it.copy(upNext = UpNext(next, show, image, full, if (auto) 0f else null)) }
+        upNextTimer?.cancel()
+        upNextTimer = countdown(
+            PlaybackDefaults.UpNextTime,
+            { fill -> if (auto) _state.update { it.copy(upNext = it.upNext?.copy(fill = fill)) } },
+        ) { if (auto) playNow() else _state.update { it.copy(upNext = null) } }
+    }
+
+    private fun askStillWatching(next: Episode, show: String, image: String?) {
+        hideControls()
+        hideSkip()
+        engine.pause()
+        _state.update { it.copy(upNext = null, stillWatching = StillWatching(next, show, image, STILL_WATCHING_TIME)) }
+        stillTimer?.cancel()
+        stillTimer = viewModelScope.launch {
+            var left = STILL_WATCHING_TIME
+            while (left > Duration.ZERO) {
+                delay(1.seconds)
+                left -= 1.seconds
+                _state.update { it.copy(stillWatching = it.stillWatching?.copy(left = left)) }
+            }
+            leave(null)
+        }
+    }
+
+    /** Calls [tick] with the part of [time] gone, every [FILL_TICK], then [end]. */
+    private fun countdown(time: Duration, tick: (Float) -> Unit, end: () -> Unit) = viewModelScope.launch {
+        var gone = Duration.ZERO
+        while (gone < time) {
+            tick((gone / time).toFloat())
+            delay(FILL_TICK)
+            gone += FILL_TICK
+        }
+        end()
+    }
+
+    override fun playNow() {
+        val next = _state.value.upNext?.episode ?: return
+        moveTo(next)
+    }
+
+    override fun dismissUpNext() {
+        val card = _state.value.upNext ?: return
+        upNextTimer?.cancel()
+        _state.update { it.copy(upNext = null) }
+        if (card.full) leaveTo(card.episode)
+    }
+
+    override fun keepWatching() {
+        val next = _state.value.stillWatching?.episode ?: return
+        moveTo(next)
+    }
+
+    override fun stopWatching() {
+        if (_state.value.stillWatching != null) leave(null)
+    }
+
+    /**
+     * The video reached its end (HandPlayer). A film, the last episode, or an episode whose next one is not
+     * known: the player closes. Else the next episode starts, or the full-screen "Up next" card shows, or the
+     * player closes to the show detail on the next episode.
+     */
+    private fun itemEnded() {
+        val next = _state.value.next
+        when {
+            !_state.value.episode || next == null -> leave(null)
+            _state.value.upNext?.fill != null -> playNow()
+            cardShown || !playNextByItself -> leaveTo(next)
+            else -> endOfEpisode(next, full = true)
+        }
+    }
+
+    override fun onKey() {
+        episodesInARow = 0
+        if (!_state.value.controls) return
+        controlsTimer?.cancel()
+        controlsTimer = viewModelScope.launch {
+            delay(CONTROLS_TIME)
+            hideControls()
+        }
+    }
+
+    override fun showControls() {
+        if (_state.value.loading || closing) return
+        _position.value = engine.position
+        _state.update { it.copy(controls = true) }
+        onKey()
+    }
+
+    private fun hideControls() {
+        scrubCommit?.cancel()
+        holdTimer?.cancel()
+        if (!_state.value.controls) return
+        controlsTimer?.cancel()
+        _state.update { it.copy(controls = false, menu = null, scrub = null) }
+        // A second Back right after the controls hide does not stop the video (NavKeys).
+        backIgnored = true
+        backPause?.cancel()
+        backPause = viewModelScope.launch {
+            delay(BACK_IGNORED)
+            backIgnored = false
+        }
+    }
+
+    /** Back: hides the controls, else closes the card or button on screen (NavKeys), else leaves. */
+    override fun back() {
+        val state = _state.value
+        when {
+            state.controls -> hideControls()
+            state.stillWatching != null -> stopWatching()
+            state.upNext != null -> dismissUpNext()
+            state.skip != null -> hideSkip()
+            backIgnored -> Unit
+            else -> leave(null)
+        }
+    }
+
+    /** The app left the screen: playback stops and the player closes. */
+    fun onBackground() = leave(null)
+
+    override fun playPause() = if (play) engine.pause() else engine.play()
+
+    override fun jumpBack() = seek(engine.position - PlaybackDefaults.JumpLength)
+
+    override fun jumpForward() = seek(engine.position + PlaybackDefaults.JumpLength)
+
+    private fun seek(to: Duration) {
+        val end = _state.value.duration
+        val target = if (end != null) to.coerceIn(Duration.ZERO, end) else to.coerceAtLeast(Duration.ZERO)
+        engine.seekTo(target)
+        _position.value = target
+        restartReports(now = true)
+    }
+
+    /**
+     * One press: the next preview picture of the server. Held: 30 s per step after 2 s, 60 s after 5 s.
+     * 0.5 s after the last press playback jumps there (HandScrub, NavKeys).
+     */
+    override fun scrub(forward: Boolean, repeat: Boolean) {
+        val duration = _state.value.duration ?: return
+        val interval = _state.value.trickplay?.interval ?: SCRUB_STEPS.first()
+        val last = _state.value.trickplay?.let { it.count - 1 } ?: ((duration - 1.milliseconds) / interval).toInt()
+        if (!repeat) {
+            holdTimer?.cancel()
+            holdStep = SCRUB_STEPS[0]
+            holdTimer = viewModelScope.launch {
+                delay(HOLD_30)
+                holdStep = SCRUB_STEPS[1]
+                delay(HOLD_60 - HOLD_30)
+                holdStep = SCRUB_STEPS[2]
+            }
+        }
+        // One press is one picture, whatever the server's interval; a held key steps by its time.
+        val step = if (holdStep == SCRUB_STEPS[0]) 1 else (holdStep / interval).roundToInt().coerceAtLeast(1)
+        val from = _state.value.scrub?.index ?: (engine.position / interval).roundToInt().coerceIn(0, last)
+        val index = (from + if (forward) step else -step).coerceIn(0, last)
+        _state.update { it.copy(scrub = Scrub(index, step)) }
+        scrubCommit?.cancel()
+        scrubCommit = viewModelScope.launch {
+            delay(SCRUB_COMMIT)
+            jumpTo(interval * index)
+        }
+    }
+
+    override fun scrubReleased() {
+        holdTimer?.cancel()
+        holdStep = SCRUB_STEPS[0]
+        _state.update { it.copy(scrub = it.scrub?.copy(step = 1)) }
+    }
+
+    /** Playback jumps to [time], the controls close and playback resumes (NavKeys). */
+    private fun jumpTo(time: Duration) {
+        seek(time)
+        hideControls()
+        if (!play) engine.play()
+    }
+
+    override fun chooseChapter(start: Duration) = jumpTo(start)
+
+    override fun previous() {
+        _state.value.previous?.let(::moveTo)
+    }
+
+    override fun next() {
+        _state.value.next?.let(::moveTo)
+    }
+
+    private fun moveTo(episode: Episode) {
+        val series = item?.seriesName ?: _state.value.title?.title ?: return
+        hideControls()
+        stopReporting()
+        engine.pause()
+        movedTo = episode
+        val start = if (!episode.watch.played) episode.watch.position else Duration.ZERO
+        val opening = PlayerOpening(PlayerTitle(series, episode.name, episode.seasonNumber, episode.number), film = false, backdrop = null)
+        load(episode.id, resumePoint(start), opening, kept = plan)
+    }
+
+    override fun openMenu(menu: PlayerMenu) = _state.update { it.copy(menu = menu) }
+
+    override fun chooseAudio(index: Int) {
+        hideControls()
+        val plan = plan ?: return
+        if (index == plan.audioIndex || trackChange?.isActive == true) return
+        when {
+            plan.isTranscoded -> replan(index, plan.subtitleIndex, PlayerMenu.Audio)
+            engine.selectAudio(plan, index) -> changed(plan.copy(audioIndex = index))
+            else -> _state.update { it.copy(failedTrack = PlayerMenu.Audio) }
+        }
+    }
+
+    override fun chooseSubtitle(index: Int?) {
+        hideControls()
+        val plan = plan ?: return
+        if (index == plan.subtitleIndex || trackChange?.isActive == true) return
+        val new = plan.subtitleTracks.firstOrNull { it.index == index }
+        val old = plan.subtitleTracks.firstOrNull { it.index == plan.subtitleIndex }
+        when {
+            // Only the server draws or removes a subtitle in the picture.
+            new?.delivery == SubtitleDelivery.BurnedIn || old?.delivery == SubtitleDelivery.BurnedIn ->
+                replan(plan.audioIndex, index, PlayerMenu.Subtitles)
+            engine.selectSubtitle(plan, index) -> {
+                subtitleBefore = Previous(plan.subtitleIndex)
+                changed(plan.copy(subtitleIndex = index))
+            }
+            else -> _state.update { it.copy(failedTrack = PlayerMenu.Subtitles) }
+        }
+    }
+
+    override fun chooseSpeed(speed: Float) {
+        hideControls()
+        engine.setSpeed(speed)
+        _state.update { it.copy(speed = speed, stats = it.stats?.copy(speed = engine.speed)) }
+    }
+
+    /**
+     * A new plan from the server at the current position, with [bitrate] as its limit (PlQuality). On a
+     * failure the previous quality keeps playing, with a toast (HandNew).
+     */
+    override fun chooseQuality(bitrate: Int?) {
+        hideControls()
+        val plan = plan ?: return
+        if (bitrate == _state.value.quality || trackChange?.isActive == true) return
+        replan(plan.audioIndex, plan.subtitleIndex, PlayerMenu.Quality, bitrate)
+    }
+
+    override fun switchStats() {
+        hideControls()
+        _state.update { it.copy(stats = if (it.stats == null) plan?.let(::stats) else null) }
+        readReport()
+    }
+
+    override fun setSubtitleDelay(delay: Duration) {
+        engine.subtitleDelay = delay
+        _state.update { it.copy(subtitleDelay = delay) }
+    }
+
+    private fun stats(plan: PlaybackPlan) = PlaybackStats(plan, engine.speed, report)
+
+    /**
+     * While the statistics panel shows a plan that is not direct play, the server's report of it: once the server
+     * accepted the plan's start report (before, it has no session to report on), or at once when the panel opens
+     * after that, then every [REPORT_READ] as jellyfin-web's playback info. The plan is the server's prediction,
+     * the report what it does. A failed or empty read leaves the panel as it was.
+     */
+    private fun readReport() {
+        val plan = plan?.takeIf { _state.value.stats != null && it.isTranscoded && it.playSessionId == startedSession && !closing }
+        if (plan != null && plan.playSessionId == readSession && reportReader?.isActive == true) return
+        reportReader?.cancel()
+        readSession = plan?.playSessionId
+        if (plan == null) return
+        reportReader = viewModelScope.launch {
+            while (true) {
+                val read = (playback.transcodeReport(plan) as? Outcome.Success)?.value
+                if (read != null) {
+                    report = read
+                    _state.update { it.copy(stats = it.stats?.copy(report = read)) }
+                }
+                delay(REPORT_READ)
+            }
+        }
+    }
+
+    private fun changed(plan: PlaybackPlan) {
+        setPlan(plan)
+        restartReports(now = true)
+    }
+
+    /**
+     * A change the stream cannot make itself: a new plan from the server, as the KDoc of [PlaybackPlan] says. With
+     * no [menu], the retry after a player error ([onError]): the old session stops as failed, and a failure leaves.
+     */
+    private fun replan(audio: Int?, subtitle: Int?, menu: PlayerMenu?, bitrate: Int? = _state.value.quality) {
+        val old = plan ?: return
+        subtitleBefore = null
+        trackChange = viewModelScope.launch {
+            reporter?.cancel()
+            val wasReported = reportedSession == old.playSessionId
+            reportedSession = null
+            // Through PlayerStops, as the server's session and transcode stay open without it: a cancel of this
+            // change (Back, the end of "Still watching", the next episode) must not cancel the stop.
+            val position = engine.position
+            if (wasReported) PlayerStops.send { reports.withLock { playback.reportStop(old, position, failed = menu == null) } }.join()
+            when (val prepared = playback.prepare(itemId, engine.position, audio, subtitle, capabilities(bitrate), convert)) {
+                is Outcome.Success -> {
+                    _state.update { it.copy(quality = bitrate) }
+                    setPlan(prepared.value)
+                    engine.open(prepared.value, engine.position, play)
+                }
+                is Outcome.Failure -> {
+                    if (signInAgainIfEnded(prepared.error, accounts, replace)) return@launch
+                    if (menu == null) return@launch leave(if (started) PlayerToast.Stopped else cantPlay())
+                    _state.update { it.copy(failedTrack = menu) }
+                    // The previous plan keeps playing: the server hears of it again.
+                    if (wasReported) {
+                        reportedSession = old.playSessionId
+                        report { playback.reportStart(old, engine.position, paused = !play) }
+                        restartReports(now = false)
+                    }
+                }
+            }
+        }
+    }
+
+    override fun toastShown() = _state.update { it.copy(failedTrack = null) }
+
+    /** Progress reports at their interval; with [now], one at once. */
+    private fun restartReports(now: Boolean) {
+        reporter?.cancel()
+        val plan = plan ?: return
+        if (closing || reportedSession != plan.playSessionId) return
+        reporter = viewModelScope.launch {
+            if (!now) delay(if (play) PLAYING_REPORT else PAUSED_REPORT)
+            while (true) {
+                report { playback.reportProgress(plan, engine.position, paused = !play) }
+                delay(if (play) PLAYING_REPORT else PAUSED_REPORT)
+            }
+        }
+    }
+
+    /** The stop of the current plan, sent in order after the reports before it, even if the player closes. */
+    private fun stopReporting() {
+        reporter?.cancel()
+        val plan = plan ?: return
+        val position = engine.position
+        if (reportedSession == plan.playSessionId) {
+            // Through PlayerStops: Back right after Next must not cancel it.
+            PlayerStops.send { reports.withLock { playback.reportStop(plan, position) } }
+        }
+        reportedSession = null
+    }
+
+    private suspend fun report(call: suspend () -> Outcome<Unit>): Outcome<Unit> {
+        val result = reports.withLock { call() }
+        if (result is Outcome.Failure && !closing) signInAgainIfEnded(result.error, accounts, replace)
+        return result
+    }
+
+    /** The next episode is not played: the player closes and the show detail opens on it (HandPlayer). */
+    private fun leaveTo(next: Episode) {
+        val show = item?.seriesId ?: return leave(null)
+        leave(null, Screen.Show(show, next.id, next.seasonId), following = true)
+    }
+
+    /** [failed]: playback stopped on a player or stream error, which the stop report says. */
+    private fun leave(toast: PlayerToast?, show: Screen.Show? = null, following: Boolean = false, failed: Boolean = false) {
+        if (closing) return
+        closing = true
+        listOfNotNull(loading, trackChange, controlsTimer, reporter, backPause, watcher, skipTimer, upNextTimer, stillTimer, holdTimer, scrubCommit, reportReader)
+            .forEach { it.cancel() }
+        // Only the session the server heard of is stopped, once.
+        val plan = plan?.takeIf { it.playSessionId == reportedSession }
+        reportedSession = null
+        val position = engine.position
+        engine.stop()
+        val played = show ?: movedTo?.let { episode -> item?.seriesId?.let { Screen.Show(it, episode.id, episode.seasonId) } }
+        if (plan != null) PlayerStops.send { reports.withLock { playback.reportStop(plan, position, failed) } }
+        close(PlayerExit(toast, played, following))
+    }
+
+    override fun onCleared() {
+        engine.listener = null
+        engine.release()
+    }
+
+    private fun Item.toTitle(): PlayerTitle {
+        val series = seriesName
+        return if (kind == ItemKind.Episode && series != null) PlayerTitle(series, name, seasonNumber, episodeNumber) else PlayerTitle(name, year = year)
+    }
+
+    internal companion object {
+        val CONTROLS_TIME = 3.seconds
+        val BACK_IGNORED = 500.milliseconds
+        val TICK = 500.milliseconds
+
+        /** jellyfin-androidtv's PlaybackController: PROGRESS_REPORTING_INTERVAL and PROGRESS_REPORTING_PAUSE_INTERVAL. */
+        val PLAYING_REPORT = 3.seconds
+        val PAUSED_REPORT = 15.seconds
+
+        /** jellyfin-web's playerstats reads the session again after 10 s. */
+        val REPORT_READ = 10.seconds
+
+        /**
+         * HandScrub: one picture per press (10 s, the step without pictures), 30 s after 2 s held, 60 s after
+         * 5 s; jump 0.5 s after the last press.
+         */
+        val SCRUB_STEPS = listOf(10.seconds, 30.seconds, 60.seconds)
+        val HOLD_30 = 2.seconds
+        val HOLD_60 = 5.seconds
+        val SCRUB_COMMIT = 500.milliseconds
+
+        /** The centre preview picture of ScrubB is 520 px wide: the server's width nearest to it is used. */
+        const val SCRUB_PICTURE_WIDTH = 520
+
+        /** Chapter pictures of PlayerChapters: 256 × 144 px. */
+        const val CHAPTER_WIDTH = 256
+        const val CHAPTER_HEIGHT = 144
+
+        /** HandNew: with no answer for 60 seconds the player closes. */
+        val STILL_WATCHING_TIME = 60.seconds
+
+        /** How often the fill of the Skip button and of "Play now" grows. */
+        val FILL_TICK = 100.milliseconds
+    }
+}
+
+/** [start] moved back by "Resume a little earlier", when playback resumes. */
+private fun resumePoint(start: Duration) =
+    if (start > Duration.ZERO) (start - PlaybackDefaults.ResumeEarlier).coerceAtLeast(Duration.ZERO) else start
+
+/**
+ * The server's way of naming an audio track (MediaStream.DisplayTitle, server 12.4): the profile, else
+ * the codec with the Dolby and DTS names, then the channel layout.
+ */
+internal fun AudioTrack.toOption(): TrackOption {
+    val codecName = profile?.takeUnless { it.equals("lc", ignoreCase = true) } ?: codec?.let(::audioCodecName)
+    val layout = channelLayout?.replaceFirstChar { it.uppercaseChar() } ?: channels?.let { "$it ch" }
+    val format = listOfNotNull(codecName, layout).joinToString(" ").ifEmpty { null }
+    val languageName = language?.let(::languageName)
+    return TrackOption(index, title ?: languageName ?: serverLabel ?: format.orEmpty(), languageName.takeIf { title != null }, format)
+}
+
+internal fun SubtitleTrack.toOption(): TrackOption {
+    val languageName = language?.let(::languageName)
+    val format = codec?.let { if (it.equals("subrip", ignoreCase = true)) "SRT" else it.uppercase() }
+    return TrackOption(index, title ?: languageName ?: serverLabel ?: format.orEmpty(), languageName.takeIf { title != null }, format, isExternalFile)
+}
+
+private fun audioCodecName(codec: String) = when (codec.lowercase()) {
+    "ac3" -> "Dolby Digital"
+    "eac3" -> "Dolby Digital+"
+    "dca" -> "DTS"
+    else -> codec.uppercase()
+}
+
+/** The name of an ISO 639-2 language in the TV's language, such as "English" for "eng". Null when unknown. */
+internal expect fun languageName(code: String): String?
+
+/**
+ * Choices of the Quality menu, in bits per second: the list of "Video quality" (SetQuality) and the 420 kbps
+ * of PlQuality. The menu shows those below the source's bitrate.
+ */
+internal val QUALITIES = listOf(120_000_000, 80_000_000, 40_000_000, 20_000_000, 10_000_000, 6_000_000, 4_000_000, 3_000_000, 1_500_000, 720_000, 420_000)
+
+/** Speeds of the Speed menu (PlSpeed). */
+internal val SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
+
+/** The audio track of [now] in the language of the track played in [before], if [now] has one. */
+internal fun sameAudio(before: PlaybackPlan, now: PlaybackPlan): Int? {
+    val language = before.audioTracks.firstOrNull { it.index == before.audioIndex }?.language ?: return now.audioIndex
+    if (now.audioTracks.firstOrNull { it.index == now.audioIndex }?.language == language) return now.audioIndex
+    return now.audioTracks.firstOrNull { it.language == language }?.index ?: now.audioIndex
+}
+
+/**
+ * The subtitles of [now] like those of [before]: off when they were off, else the same language and
+ * "forced" kind, a separate file again when it was one. The server's choice when [now] has no such track.
+ */
+internal fun sameSubtitle(before: PlaybackPlan, now: PlaybackPlan): Int? {
+    val track = before.subtitleTracks.firstOrNull { it.index == before.subtitleIndex } ?: return null
+    val matching = now.subtitleTracks.filter { it.language == track.language && it.isForced == track.isForced }
+    if (matching.isEmpty()) return now.subtitleIndex
+    if (matching.any { it.index == now.subtitleIndex }) return now.subtitleIndex
+    return (matching.firstOrNull { it.isExternalFile == track.isExternalFile } ?: matching.first()).index
+}
+
+/** The statistics panel's lines (PlStats), as the board writes them: "mkv, 2.97 GB, 7.7 Mbps". */
+internal fun statsLines(stats: PlaybackStats, units: Units): StatsLines {
+    val plan = stats.plan
+    val report = stats.report
+    val source = plan.source
+    val video = source.video
+    val audio = plan.audioTracks.firstOrNull { it.index == plan.audioIndex }
+    fun line(vararg parts: String?) = parts.filterNotNull().joinToString(", ").ifEmpty { null }
+    fun bitrate(value: Int) = units.bitrate(value, units.statsKilobits)
+    // playerstats.js leaves out an empty codec (`if (videoCodec)`).
+    fun target(codec: String?, direct: Boolean) = codec?.takeIf { it.isNotEmpty() }?.uppercase()?.let { if (direct) "$it (direct)" else it }
+    return StatsLines(
+        // Until the server reports, the plan: a remux is SupportsDirectStream, but a plan that re-encodes the sound
+        // alone is a transcode for PlaybackInfo, so it shows as Transcode until the report.
+        method = when {
+            plan.method == PlayMethod.DirectPlay -> ShownMethod.DirectPlay
+            report == null -> if (plan.method == PlayMethod.DirectStream) ShownMethod.Remux else ShownMethod.Transcode
+            (report.videoDirect || report.videoCodec.isNullOrEmpty()) && report.audioDirect -> ShownMethod.Remux
+            report.videoDirect -> ShownMethod.DirectStream
+            else -> ShownMethod.Transcode
+        },
+        speed = units.speed(stats.speed),
+        targetCodecs = report?.let { line(target(it.videoCodec, it.videoDirect), target(it.audioCodec, it.audioDirect)) },
+        reasons = report?.reasons ?: plan.reasons,
+        container = line(source.container, source.size?.let { units.format(units.gigabytes, units.number(it / 1e9, 2)) }, source.bitrate?.let(::bitrate)),
+        videoCodec = video?.codec?.uppercase(),
+        videoAttributes = video?.let {
+            line(
+                it.profile,
+                it.level?.let { level -> "Lv ${units.number(level, 1)}" },
+                it.bitrate?.let(::bitrate),
+                it.frameRate?.let { rate -> units.format(units.frames, units.number(rate.toDouble(), 2)) },
+            )
+        },
+        videoBitDepth = video?.let { line(it.bitDepth?.let { depth -> units.format(units.bits, "$depth") }, it.pixelFormat, it.hdr?.let(::hdrName) ?: "SDR") },
+        videoColors = video?.let { listOfNotNull(it.colorPrimaries, it.colorTransfer, it.colorSpace).distinct().joinToString(", ").ifEmpty { null } },
+        audioCodec = audio?.codec?.uppercase(),
+        audioAttributes = audio?.let { line(it.channels?.let { channels -> "$channels Ch" }, it.bitrate?.let(::bitrate), it.sampleRate?.let { rate -> "$rate Hz" }) },
+    )
+}
+
+private fun hdrName(hdr: HdrFormat) = when (hdr) {
+    HdrFormat.Hdr10 -> "HDR10"
+    HdrFormat.Hdr10Plus -> "HDR10+"
+    HdrFormat.DolbyVision -> "Dolby Vision"
+    HdrFormat.Hlg -> "HLG"
+}
+
+/** [value] rounded to [decimals], without trailing zeros, with a dot: "7.7", "2.97", "25". */
+private fun short(value: Double, decimals: Int): String {
+    var factor = 1L
+    repeat(decimals) { factor *= 10 }
+    val rounded = (value * factor).roundToLong()
+    val whole = rounded / factor
+    val fraction = (rounded % factor).toString().padStart(decimals, '0').trimEnd('0')
+    return if (fraction.isEmpty()) "$whole" else "$whole.$fraction"
+}

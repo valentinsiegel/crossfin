@@ -1,0 +1,211 @@
+package dev.naison.crossfin.ui.film
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dev.naison.crossfin.core.AccountRepository
+import dev.naison.crossfin.core.DetailsRepository
+import dev.naison.crossfin.core.Film
+import dev.naison.crossfin.core.HdrFormat
+import dev.naison.crossfin.core.ImageUrls
+import dev.naison.crossfin.core.MediaFacts
+import dev.naison.crossfin.core.Outcome
+import dev.naison.crossfin.ui.Screen
+import dev.naison.crossfin.ui.design.Picture
+import dev.naison.crossfin.ui.design.url
+import dev.naison.crossfin.ui.detail.DetailCalls
+import dev.naison.crossfin.ui.detail.PersonEntry
+import dev.naison.crossfin.ui.detail.WatchToast
+import dev.naison.crossfin.ui.detail.toEntry
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import dev.naison.crossfin.ui.player.PlayerOpening
+import dev.naison.crossfin.ui.player.PlayerStops
+import dev.naison.crossfin.ui.player.PlayerTitle
+import kotlin.time.Duration
+
+/** What the film detail shows. [badges]: see [qualityBadges]. */
+data class FilmDetail(
+    val id: String,
+    val name: String,
+    val logo: String?,
+    val backdrop: String?,
+    val year: Int?,
+    val rating: String?,
+    val runtime: Duration?,
+    val played: Boolean,
+    val position: Duration,
+    val overview: String?,
+    val badges: List<String>,
+    val directors: List<String>,
+    val cast: List<PersonEntry>,
+) {
+    val inProgress: Boolean get() = !played && position > Duration.ZERO
+}
+
+/** [film] null: loading (board FiLoad). [unreachable]: board ShErr1. */
+data class FilmUiState(val film: FilmDetail? = null, val unreachable: Boolean = false, val toast: WatchToast? = null)
+
+/** What the user can do on a film detail. Default bodies do nothing, for screenshots. */
+interface FilmActions {
+    fun resume() {}
+    fun startOver() {}
+    fun play() {}
+    fun toggleWatched() {}
+    fun openPerson(person: PersonEntry) {}
+    fun retry() {}
+    fun back() {}
+    fun toastShown() {}
+}
+
+/**
+ * Film detail: one call. "Mark as watched" changes the buttons at once and goes back with a toast
+ * if the server refuses (HandBehave). Back from the player ([onShown]), the film is asked again,
+ * without the loading state, for what playback changed.
+ */
+class FilmViewModel(
+    private val details: DetailsRepository,
+    accounts: AccountRepository,
+    private val images: ImageUrls,
+    private val filmId: String,
+    private val navigate: (Screen) -> Unit,
+    replace: (List<Screen>) -> Unit,
+    private val leave: () -> Unit,
+) : ViewModel(), FilmActions {
+    private val _state = MutableStateFlow(FilmUiState())
+    val state: StateFlow<FilmUiState> = _state.asStateFlow()
+
+    private val calls = DetailCalls(viewModelScope, details, accounts, navigate, replace)
+    private var loading: Job? = null
+
+    init {
+        load()
+    }
+
+    private fun load() {
+        loading?.cancel()
+        _state.value = FilmUiState()
+        loading = viewModelScope.launch {
+            when (val result = details.film(filmId)) {
+                is Outcome.Success -> _state.update { it.copy(film = result.value.toDetail()) }
+                is Outcome.Failure -> if (!calls.signInEnded(result.error)) _state.update { it.copy(unreachable = true) }
+            }
+        }
+    }
+
+    /** The screen is on screen again. Back from the player, the film is asked again. */
+    fun onShown() {
+        if (!calls.backFromPlayer() || _state.value.film == null || loading?.isActive == true) return
+        loading = viewModelScope.launch {
+            PlayerStops.sent()
+            when (val result = details.film(filmId)) {
+                is Outcome.Success -> _state.update { it.copy(film = result.value.toDetail()) }
+                is Outcome.Failure -> calls.signInEnded(result.error)
+            }
+        }
+    }
+
+    override fun resume() = _state.value.film?.let { calls.play(it.id, it.position, it.opening()) } ?: Unit
+
+    override fun startOver() = play()
+
+    override fun play() = _state.value.film?.let { calls.play(it.id, Duration.ZERO, it.opening()) } ?: Unit
+
+    private fun FilmDetail.opening() = PlayerOpening(PlayerTitle(name, year = year), film = true, backdrop = backdrop)
+
+    override fun toggleWatched() {
+        val film = _state.value.film ?: return
+        calls.setWatched(
+            film.id,
+            !film.played,
+            film.position,
+            { watched, position -> _state.update { s -> s.copy(film = s.film?.copy(played = watched, position = position)) } },
+            { toast -> _state.update { it.copy(toast = toast) } },
+        )
+    }
+
+    override fun openPerson(person: PersonEntry) = navigate(Screen.Person(person.personId))
+
+    override fun retry() = load()
+
+    override fun back() = leave()
+
+    override fun toastShown() = _state.update { it.copy(toast = null) }
+
+    private fun Film.toDetail() = FilmDetail(
+        id = id,
+        name = name,
+        logo = images.url(logo, Picture.Logo),
+        backdrop = images.url(backdropImage, Picture.Backdrop),
+        year = year,
+        rating = officialRating,
+        runtime = runtime,
+        played = watch.played,
+        position = watch.position,
+        overview = overview,
+        badges = qualityBadges(media),
+        directors = directors.map { it.name },
+        cast = cast.map { it.toEntry(images) },
+    )
+}
+
+/**
+ * The badges after the film's facts (board Film): resolution ("4K", "1080p",
+ * "720p", "SD") from the picture size; HDR format, none for a standard picture; sound, the format
+ * and channel layout of the default audio track ("DTS-HD MA 5.1").
+ */
+fun qualityBadges(media: MediaFacts?): List<String> {
+    if (media == null) return emptyList()
+    val w = media.width ?: 0
+    val h = media.height ?: 0
+    val resolution = when {
+        w == 0 && h == 0 -> null
+        // Width first: a wide film in 4K is 3840 × 1600.
+        w >= 3200 || h >= 2000 -> "4K"
+        w >= 1800 || h >= 1000 -> "1080p"
+        w >= 1200 || h >= 700 -> "720p"
+        else -> "SD"
+    }
+    val hdr = when (media.hdr) {
+        HdrFormat.Hdr10 -> "HDR10"
+        HdrFormat.Hdr10Plus -> "HDR10+"
+        HdrFormat.DolbyVision -> "Dolby Vision"
+        HdrFormat.Hlg -> "HLG"
+        null -> null
+    }
+    val sound = listOfNotNull(soundFormat(media.audioProfile, media.audioCodec), channels(media.audioChannelLayout)).joinToString(" ")
+    return listOfNotNull(resolution, hdr, sound.ifEmpty { null })
+}
+
+/**
+ * The format as the server's own track titles write it (jellyfin v12.4, MediaStream.DisplayTitle
+ * and AudioCodec.GetFriendlyName): the profile when it names the format ("DTS-HD MA"), not AAC's
+ * "LC"; else the codec, with the server's names for ac3, eac3 and dca.
+ */
+private fun soundFormat(profile: String?, codec: String?): String? {
+    if (!profile.isNullOrBlank() && !profile.equals("lc", ignoreCase = true)) return profile
+    return when (codec?.lowercase()) {
+        null, "" -> null
+        "ac3" -> "Dolby Digital"
+        "eac3" -> "Dolby Digital+"
+        "dca", "dts" -> "DTS"
+        else -> codec.uppercase()
+    }
+}
+
+/** The layout as the board writes it, "2.0", "5.1", "7.1", from ffmpeg's names ("stereo", "5.1(side)"). */
+private fun channels(layout: String?): String? {
+    val name = layout?.lowercase()?.substringBefore('(')?.trim() ?: return null
+    return when {
+        name == "mono" -> "1.0"
+        name == "stereo" -> "2.0"
+        name == "quad" -> "4.0"
+        CHANNELS.matches(name) -> name
+        else -> null
+    }
+}
+
+private val CHANNELS = Regex("""\d+\.\d+(\.\d+)?""")

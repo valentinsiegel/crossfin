@@ -1,23 +1,304 @@
 package dev.naison.crossfin.ui
 
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import androidx.navigation3.runtime.NavEntry
+import androidx.navigation3.runtime.NavEntryDecorator
+import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.navigation3.ui.NavDisplay
+import dev.naison.crossfin.core.AccountRepository
+import dev.naison.crossfin.core.DetailsRepository
+import dev.naison.crossfin.core.HomeRepository
+import dev.naison.crossfin.core.ImageUrls
+import dev.naison.crossfin.core.LibraryRepository
+import dev.naison.crossfin.core.PlaybackRepository
+import dev.naison.crossfin.core.SearchRepository
+import dev.naison.crossfin.ui.design.Colors
+import dev.naison.crossfin.ui.design.ProvideTextStyles
+import dev.naison.crossfin.ui.design.ServerError
+import dev.naison.crossfin.ui.design.ToastData
+import dev.naison.crossfin.ui.design.ToastHost
+import dev.naison.crossfin.ui.design.ToastState
+import dev.naison.crossfin.ui.player.PlayerExit
+import dev.naison.crossfin.ui.player.PlayerScreen
+import dev.naison.crossfin.ui.player.PlayerToast
+import dev.naison.crossfin.ui.player.PlayerViewModel
+import dev.naison.crossfin.ui.player.Subtitles
+import dev.naison.crossfin.ui.player.VideoSurface
+import dev.naison.crossfin.ui.player.rememberEngineFactory
+import dev.naison.crossfin.ui.resources.Res
+import dev.naison.crossfin.ui.resources.toast_cant_play_episode
+import dev.naison.crossfin.ui.resources.toast_cant_play_film
+import dev.naison.crossfin.ui.resources.toast_connection_lost
+import dev.naison.crossfin.ui.resources.toast_playback_not_started
+import dev.naison.crossfin.ui.resources.toast_playback_stopped
+import org.jetbrains.compose.resources.stringResource
+import dev.naison.crossfin.ui.home.HomeScreen
+import dev.naison.crossfin.ui.home.HomeViewModel
+import dev.naison.crossfin.ui.film.FilmScreen
+import dev.naison.crossfin.ui.film.FilmViewModel
+import dev.naison.crossfin.ui.library.LibraryScreen
+import dev.naison.crossfin.ui.library.LibraryViewModel
+import dev.naison.crossfin.ui.person.PersonScreen
+import dev.naison.crossfin.ui.person.PersonViewModel
+import dev.naison.crossfin.ui.search.SearchScreen
+import dev.naison.crossfin.ui.search.SearchViewModel
+import dev.naison.crossfin.ui.settings.SettingsScreen
+import dev.naison.crossfin.ui.settings.SettingsViewModel
+import dev.naison.crossfin.ui.show.ShowScreen
+import dev.naison.crossfin.ui.show.ShowViewModel
+import dev.naison.crossfin.ui.signin.AddressScreen
+import dev.naison.crossfin.ui.signin.AddressViewModel
+import dev.naison.crossfin.ui.signin.PasswordScreen
+import dev.naison.crossfin.ui.signin.PasswordViewModel
+import dev.naison.crossfin.ui.signin.QuickConnectScreen
+import dev.naison.crossfin.ui.signin.QuickConnectViewModel
+import dev.naison.crossfin.ui.signin.ServersScreen
+import dev.naison.crossfin.ui.signin.ServersViewModel
+import dev.naison.crossfin.ui.signin.UsersScreen
+import dev.naison.crossfin.ui.signin.UsersViewModel
+import dev.naison.crossfin.ui.start.StartScreen
+import dev.naison.crossfin.ui.start.StartViewModel
 
-/** Root of the common UI. Every target calls it from its entry point. */
+/**
+ * Root of the common UI. Every target calls it from its entry point. [onExit] leaves the app (Back
+ * on the first screen is left to the platform). Screens change with a cut: no transition.
+ */
 @Composable
-fun App() {
-    Box(
-        modifier = Modifier.fillMaxSize().background(Color.Black),
-        contentAlignment = Alignment.Center,
-    ) {
-        BasicText("cross-fin", style = TextStyle(color = Color.White, fontSize = 32.sp))
+fun App(
+    accounts: AccountRepository,
+    home: HomeRepository,
+    details: DetailsRepository,
+    images: ImageUrls,
+    search: SearchRepository,
+    library: LibraryRepository,
+    playback: PlaybackRepository,
+    onExit: () -> Unit,
+) {
+    // Held by a view model of the activity, so that it survives a recreation (TV language change)
+    // together with the screens' view models, whose navigation acts on it.
+    val backStack = viewModel { BackStack() }.screens
+    val push: (Screen) -> Unit = { backStack.add(it) }
+    val back: () -> Unit = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) else onExit() }
+    val replace: (List<Screen>) -> Unit = { screens ->
+        backStack.addAll(screens)
+        backStack.removeRange(0, backStack.size - screens.size)
     }
+    ProvideTextStyles { Screens(Repositories(accounts, home, details, images, search, library, playback), backStack, push, back, replace, onExit) }
+}
+
+@Composable
+private fun Screens(
+    repositories: Repositories,
+    backStack: List<Screen>,
+    push: (Screen) -> Unit,
+    back: () -> Unit,
+    replace: (List<Screen>) -> Unit,
+    onExit: () -> Unit,
+) {
+    val accounts = repositories.accounts
+    val signedIn = { replace(listOf(Screen.Home)) }
+    val playerToasts = remember { ToastState() }
+    val toastTexts = playerToastTexts()
+    // Back to the screen playback started from, with the toast of a failure (HandBehave); the show
+    // detail below opens on the episode played last (NavBack).
+    val closePlayer: (Screen.Player, PlayerExit) -> Unit = { key, exit ->
+        if (backStack.lastOrNull() == key) {
+            exit.toast?.let { playerToasts.show(toastTexts.getValue(it)) }
+            val below = backStack.getOrNull(backStack.size - 2)
+            val show = exit.show
+            when {
+                show != null && below is Screen.Show && below.showId == show.showId -> replace(backStack.dropLast(2) + show)
+                // The next episode was not played: its show detail opens over the screen playback started from.
+                show != null && exit.following -> replace(backStack.dropLast(1) + show)
+                else -> back()
+            }
+        }
+    }
+    Box(Modifier.fillMaxSize()) {
+        NavDisplay(
+            backStack = backStack,
+            modifier = Modifier.fillMaxSize().background(Colors.Background),
+            onBack = back,
+            entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator(), rememberViewModelStoreNavEntryDecorator(), OPAQUE),
+            transitionSpec = { CUT },
+            popTransitionSpec = { CUT },
+            predictivePopTransitionSpec = { CUT },
+            entryProvider = { key ->
+                NavEntry(key) {
+                    when (key) {
+                        Screen.Start -> {
+                            val vm = viewModel { StartViewModel(accounts, replace) }
+                            val unreachable by vm.unreachable.collectAsState()
+                            if (unreachable) ServerError(vm::restore, onExit) else StartScreen()
+                        }
+                        Screen.Servers -> {
+                            val vm = viewModel { ServersViewModel(accounts) }
+                            val state by vm.state.collectAsState()
+                            ServersScreen(state, { push(Screen.Users(it)) }, { push(Screen.Address) }, vm::search)
+                        }
+                        Screen.Address -> {
+                            val vm = viewModel { AddressViewModel(accounts) { push(Screen.Users(it)) } }
+                            val state by vm.state.collectAsState()
+                            AddressScreen(state, vm::onAddressChange, vm::check, vm::connect, vm::cancel, back)
+                        }
+                        is Screen.Users -> {
+                            val vm = viewModel {
+                                UsersViewModel(accounts, key.server, signedIn) { push(Screen.Password(key.server, it.name, expired = true)) }
+                            }
+                            val state by vm.state.collectAsState()
+                            UsersScreen(
+                                key.server.name,
+                                state,
+                                onUser = { tile -> tile.saved?.let(vm::open) ?: push(Screen.Password(key.server, tile.user.name)) },
+                                onAnotherAccount = { push(Screen.Password(key.server, null)) },
+                                onRetry = vm::load,
+                                onBack = back,
+                            )
+                        }
+                        is Screen.Password -> {
+                            val vm = viewModel { PasswordViewModel(accounts, key.server, key.userName, key.expired, signedIn) }
+                            val state by vm.state.collectAsState()
+                            PasswordScreen(
+                                state,
+                                vm::onUserNameChange,
+                                vm::onPasswordChange,
+                                vm::onPasswordShownChange,
+                                vm::signIn,
+                                vm::cancel,
+                                onQuickConnect = { push(Screen.QuickConnect(key.server)) },
+                                onBack = back,
+                            )
+                        }
+                        is Screen.QuickConnect -> {
+                            val vm = viewModel { QuickConnectViewModel(accounts, key.server, signedIn) }
+                            val state by vm.state.collectAsState()
+                            LifecycleStartEffect(vm) {
+                                vm.resume()
+                                onStopOrDispose { vm.pause() }
+                            }
+                            QuickConnectScreen(state, vm::start, back)
+                        }
+                        Screen.Home -> {
+                            val vm = viewModel {
+                                with(repositories) { HomeViewModel(home, details, accounts, images, push, replace, onExit) }
+                            }
+                            val state by vm.state.collectAsState()
+                            LifecycleStartEffect(vm) {
+                                vm.onShown()
+                                onStopOrDispose { vm.onHidden() }
+                            }
+                            HomeScreen(state, vm)
+                        }
+                        Screen.Settings -> {
+                            val vm = viewModel { SettingsViewModel(accounts, replace, back) }
+                            val state by vm.state.collectAsState()
+                            SettingsScreen(state, vm)
+                        }
+                        Screen.Search -> {
+                            val vm = viewModel { with(repositories) { SearchViewModel(search, accounts, images, push, replace, back) } }
+                            val state by vm.state.collectAsState()
+                            SearchScreen(state, vm)
+                        }
+                        is Screen.Library -> {
+                            val vm = viewModel {
+                                with(repositories) { LibraryViewModel(library, accounts, images, key.libraryId, key.libraries, push, replace, back) }
+                            }
+                            val state by vm.state.collectAsState()
+                            LibraryScreen(state, vm)
+                        }
+                        is Screen.Show -> {
+                            val vm = viewModel {
+                                with(repositories) { ShowViewModel(details, accounts, images, key.showId, key.episodeId, key.seasonId, push, replace, back) }
+                            }
+                            val state by vm.state.collectAsState()
+                            LifecycleEventEffect(Lifecycle.Event.ON_START) { vm.onShown() }
+                            ShowScreen(state, vm)
+                        }
+                        is Screen.Film -> {
+                            val vm = viewModel { with(repositories) { FilmViewModel(details, accounts, images, key.filmId, push, replace, back) } }
+                            val state by vm.state.collectAsState()
+                            LifecycleEventEffect(Lifecycle.Event.ON_START) { vm.onShown() }
+                            FilmScreen(state, vm)
+                        }
+                        is Screen.Person -> {
+                            val vm = viewModel { with(repositories) { PersonViewModel(details, accounts, images, key.personId, push, replace, back) } }
+                            val state by vm.state.collectAsState()
+                            PersonScreen(state, vm)
+                        }
+                        is Screen.Player -> {
+                            val newEngine = rememberEngineFactory()
+                            val vm = viewModel {
+                                with(repositories) {
+                                    PlayerViewModel(playback, accounts, images, newEngine(), key.itemId, key.start, key.opening, replace) { closePlayer(key, it) }
+                                }
+                            }
+                            val state by vm.state.collectAsState()
+                            val position = vm.position.collectAsState()
+                            LifecycleStartEffect(vm) { onStopOrDispose { vm.onBackground() } }
+                            PlayerScreen(
+                                state,
+                                vm,
+                                position = { position.value },
+                                video = { VideoSurface(vm.engine, keepScreenOn = state.playing) },
+                                subtitles = { bottom -> Subtitles(vm.engine, bottom) },
+                            )
+                        }
+                    }
+                }
+            },
+        )
+        ToastHost(playerToasts)
+    }
+}
+
+@Composable
+private fun playerToastTexts(): Map<PlayerToast, ToastData> {
+    val notStarted = stringResource(Res.string.toast_playback_not_started)
+    return mapOf(
+        PlayerToast.CantPlayEpisode to ToastData(stringResource(Res.string.toast_cant_play_episode), notStarted),
+        PlayerToast.CantPlayFilm to ToastData(stringResource(Res.string.toast_cant_play_film), notStarted),
+        PlayerToast.Stopped to ToastData(stringResource(Res.string.toast_playback_stopped), stringResource(Res.string.toast_connection_lost)),
+    )
+}
+
+/**
+ * No transition between screens. The screen that leaves is hidden at once: with ExitTransition.None it
+ * stays drawn, over or under the new one, for the frames the transition lasts.
+ */
+private val CUT = ContentTransform(EnterTransition.None, fadeOut(snap()), sizeTransform = null)
+
+/** Screens are opaque: for the one frame the old screen is still drawn, it never shows through the new one. */
+private val OPAQUE = NavEntryDecorator<Screen>(decorate = { entry -> Box(Modifier.fillMaxSize().background(Colors.Background)) { entry.Content() } })
+
+private class Repositories(
+    val accounts: AccountRepository,
+    val home: HomeRepository,
+    val details: DetailsRepository,
+    val images: ImageUrls,
+    val search: SearchRepository,
+    val library: LibraryRepository,
+    val playback: PlaybackRepository,
+)
+
+/** The app's back stack. */
+private class BackStack : ViewModel() {
+    val screens = mutableStateListOf<Screen>(Screen.Start)
 }
