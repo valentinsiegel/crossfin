@@ -69,7 +69,8 @@ data class EpisodeEntry(
 }
 
 /**
- * [show] null: loading (board SdLoad), with what the opener knows in [known] (board SdLoadKnown).
+ * [show] null: loading (board SdLoad), with what the opener knows in [known] (board SdLoadKnown);
+ * [titleKnown] false: the title keeps its placeholder (logo or name not known).
  * [season]: index in [seasons] of the open season, whose [episodes] are null while they load;
  * [seasonFailed]: they did not load (board SdEpisodesErr). [current]: the episode in the header, the focused one or the
  * last focused one (HandNew4). [rowFocus]: the card Down from the pills goes to. [rowStart]: the
@@ -78,6 +79,7 @@ data class EpisodeEntry(
 data class ShowUiState(
     val show: ShowFacts? = null,
     val known: ShowFacts? = null,
+    val titleKnown: Boolean = false,
     val seasons: List<SeasonPill> = emptyList(),
     val season: Int = 0,
     val episodes: List<EpisodeEntry>? = null,
@@ -110,8 +112,9 @@ interface ShowActions {
  * Show detail. One call for the show, then one for the season of the episode to open on: both at
  * once when the screen is given that episode's season ([openSeasonId]). While they run, what the
  * opener knows ([known]) shows. A season already loaded is not asked again. A season that fails
- * stays selected with a message and "Try again" in place of its episodes (HandNew14). Back from the player ([onShown]), the show and the open season
- * are asked again, for what playback changed.
+ * stays selected with a message and "Try again" in place of its episodes (HandNew14). Back from the
+ * player ([onShown]), the show and the open season are asked again, for what playback changed. A
+ * watched mark made while episodes are asked is kept over their answer.
  */
 class ShowViewModel(
     private val details: DetailsRepository,
@@ -120,7 +123,9 @@ class ShowViewModel(
     private val showId: String,
     private val openEpisodeId: String?,
     private val openSeasonId: String?,
+    private val openSeasonNumber: Int?,
     known: Item?,
+    logoKnown: Boolean,
     private val navigate: (Screen) -> Unit,
     replace: (List<Screen>) -> Unit,
     private val leave: () -> Unit,
@@ -133,6 +138,10 @@ class ShowViewModel(
     private var seasonIds = emptyList<String>()
     private var loading: Job? = null
     private var seasonLoading: Job? = null
+
+    /** Episodes marked watched or not since their season was last asked. */
+    private val marked = mutableSetOf<String>()
+    private val titleKnown = logoKnown && !known?.name.isNullOrBlank()
     private val preview = known?.let {
         ShowFacts(
             name = it.name,
@@ -150,13 +159,7 @@ class ShowViewModel(
         load()
         // Opened by the player in place of the detail below (HandPlayer): shown at once, asked again once
         // the player's stop report is sent, for the new position.
-        if (PlayerStops.pending) {
-            viewModelScope.launch {
-                PlayerStops.sent()
-                loading?.join()
-                reload()
-            }
-        }
+        if (PlayerStops.pending) reload()
     }
 
     private fun selectedSeasonId() = seasonIds.getOrNull(_state.value.season)
@@ -165,8 +168,9 @@ class ShowViewModel(
         loading?.cancel()
         seasonLoading?.cancel()
         loaded.clear()
-        _state.value = ShowUiState(known = preview)
+        _state.value = ShowUiState(known = preview, titleKnown = titleKnown)
         loading = viewModelScope.launch {
+            forgetSentMarks()
             val early = openSeasonId?.let { async { details.episodes(showId, it) } }
             val show = when (val result = details.show(showId)) {
                 is Outcome.Success -> result.value
@@ -188,7 +192,7 @@ class ShowViewModel(
             val seasonId = index?.let { seasonIds[it] } ?: return@launch _state.update { it.copy(episodes = emptyList()) }
             val result = if (early != null && seasonId == openSeasonId) early.await() else details.episodes(showId, seasonId)
             val list = when (result) {
-                is Outcome.Success -> result.value.map { it.toEntry() }.also { loaded[seasonId] = it }
+                is Outcome.Success -> withMarks(result.value.map { it.toEntry() }).also { loaded[seasonId] = it }
                 is Outcome.Failure -> if (calls.signInEnded(result.error)) return@launch else null
             }
             if (selectedSeasonId() != seasonId) return@launch
@@ -212,11 +216,15 @@ class ShowViewModel(
         if (calls.backFromPlayer()) reload()
     }
 
+    /** After the load running, if any: its answer may be from before playback. */
     private fun reload() {
-        if (_state.value.show == null || loading?.isActive == true) return
-        val seasonId = selectedSeasonId()
+        val before = loading
         loading = viewModelScope.launch {
+            before?.join()
+            if (_state.value.show == null) return@launch
+            val seasonId = selectedSeasonId()
             PlayerStops.sent()
+            forgetSentMarks()
             val show = async { details.show(showId) }
             val episodes = seasonId?.let { details.episodes(showId, it) }
             val s = show.await()
@@ -224,12 +232,12 @@ class ShowViewModel(
             if (s is Outcome.Success) _state.update { it.copy(show = s.value.toFacts(), cast = s.value.cast.map { c -> c.toEntry(images) }) }
             if (episodes is Outcome.Failure) calls.signInEnded(episodes.error)
             if (episodes !is Outcome.Success) return@launch
-            val list = episodes.value.map { it.toEntry() }
+            val list = withMarks(episodes.value.map { it.toEntry() })
             // Other seasons may have changed too (next episode, watched marks): they are asked again when opened.
             loaded.clear()
             loaded[seasonId] = list
             if (selectedSeasonId() != seasonId) return@launch
-            _state.update { st -> st.copy(episodes = list, current = list.firstOrNull { it.id == st.current?.id } ?: st.current) }
+            _state.update { st -> st.copy(episodes = list, seasonFailed = false, current = list.firstOrNull { it.id == st.current?.id } ?: st.current) }
         }
     }
 
@@ -256,8 +264,9 @@ class ShowViewModel(
 
     private fun loadSeason(seasonId: String) {
         seasonLoading = viewModelScope.launch {
+            forgetSentMarks()
             val result = details.episodes(showId, seasonId)
-            if (result is Outcome.Success) loaded[seasonId] = result.value.map { it.toEntry() }
+            if (result is Outcome.Success) loaded[seasonId] = withMarks(result.value.map { it.toEntry() })
             if (selectedSeasonId() != seasonId) return@launch
             when (result) {
                 is Outcome.Success -> {
@@ -297,10 +306,25 @@ class ShowViewModel(
                 episode.id,
                 action == EpisodeAction.MarkWatched,
                 episode.position,
-                { watched, position -> changeEpisode(episode.id) { it.copy(played = watched, position = position) } },
+                { watched, position ->
+                    marked += episode.id
+                    changeEpisode(episode.id) { it.copy(played = watched, position = position) }
+                },
                 { toast -> _state.update { it.copy(toast = toast) } },
             )
         }
+    }
+
+    /** Marks already on the server need not be kept over the next answer. */
+    private fun forgetSentMarks() {
+        if (calls.marking == 0) marked.clear()
+    }
+
+    /** [list] with the marks made since it was asked, or still being sent, as the screen shows them. */
+    private fun withMarks(list: List<EpisodeEntry>): List<EpisodeEntry> {
+        if (marked.isEmpty()) return list
+        val shown = (loaded.values.flatten() + listOfNotNull(_state.value.current)).associateBy { it.id }
+        return list.map { e -> shown[e.id]?.takeIf { e.id in marked }?.let { e.copy(played = it.played, position = it.position) } ?: e }
     }
 
     private fun changeEpisode(id: String, change: (EpisodeEntry) -> EpisodeEntry) {
@@ -325,6 +349,7 @@ class ShowViewModel(
     private fun seasonIndex(show: Show): Int? {
         if (show.seasons.isEmpty()) return null
         openSeasonId?.let { id -> show.seasons.indexOfFirst { it.id == id }.takeIf { it >= 0 }?.let { return it } }
+        openSeasonNumber?.let { n -> show.seasons.indexOfFirst { it.number == n }.takeIf { it >= 0 }?.let { return it } }
         val episode = show.startEpisode ?: return 0
         return show.seasons.indexOfFirst { it.id == episode.seasonId }.takeIf { it >= 0 }
             ?: show.seasons.indexOfFirst { it.number != null && it.number == episode.seasonNumber }.takeIf { it >= 0 }

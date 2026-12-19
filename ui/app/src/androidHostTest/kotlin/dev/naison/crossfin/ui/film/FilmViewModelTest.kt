@@ -2,6 +2,7 @@ package dev.naison.crossfin.ui.film
 
 import dev.naison.crossfin.ui.newViewModel
 import dev.naison.crossfin.ui.played
+import dev.naison.crossfin.ui.WatchChanges
 import dev.naison.crossfin.core.CreditType
 import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.Film
@@ -55,7 +56,7 @@ class FilmViewModelTest {
     private val opened = mutableListOf<Screen>()
     private var replaced: List<Screen>? = null
 
-    private val vm = newViewModel { FilmViewModel(details, accounts, FakeImages, "film", null, null, { opened += it }, { replaced = it }, {}) }
+    private val vm = newViewModel { FilmViewModel(details, accounts, FakeImages, "film", null, null, 0, { opened += it }, { replaced = it }, {}) }
 
     private val state get() = vm.state.value
 
@@ -78,7 +79,7 @@ class FilmViewModelTest {
     @Test
     fun whatTheCardKnowsShowsWhileTheFilmLoadsAndItsButtonsWork() {
         val card = dev.naison.crossfin.ui.item("film", name = "L'Odyssée", position = 60.minutes).copy(officialRating = "12")
-        val vm = newViewModel { FilmViewModel(details, accounts, FakeImages, "film", card, "Summary", { opened += it }, { replaced = it }, {}) }
+        val vm = newViewModel { FilmViewModel(details, accounts, FakeImages, "film", card, "Summary", WatchChanges.count, { opened += it }, { replaced = it }, {}) }
         idle()
         // Board FiLoadKnown: everything but the badges, the director and the cast.
         val known = vm.state.value.film!!
@@ -92,6 +93,53 @@ class FilmViewModelTest {
         idle()
         assertTrue(vm.state.value.film!!.complete)
         assertEquals(listOf("Name d1"), vm.state.value.film?.directors)
+    }
+
+    private fun preview(knownAt: Int = WatchChanges.count): FilmViewModel {
+        val card = dev.naison.crossfin.ui.item("film", name = "L'Odyssée", position = 60.minutes)
+        return newViewModel { FilmViewModel(details, accounts, FakeImages, "film", card, null, knownAt, { opened += it }, { replaced = it }, {}) }.also { idle() }
+    }
+
+    @Test
+    fun aMarkMadeWhileTheFilmLoadsIsKeptOverItsAnswer() {
+        val vm = preview()
+        vm.toggleWatched()
+        assertTrue(vm.state.value.film!!.played)
+        // The film's answer was asked before the mark, and comes while the mark is still being sent.
+        details.filmAnswer.complete(Outcome.Success(testFilm(WatchState(false, 60.minutes, null, null))))
+        idle()
+        assertTrue(vm.state.value.film!!.complete)
+        assertTrue(vm.state.value.film!!.played)
+        details.watchedAnswer.complete(Outcome.Success(Unit))
+        idle()
+        assertTrue(vm.state.value.film!!.played)
+    }
+
+    @Test
+    fun aCardFromBeforeAWatchChangeWaitsForTheFilmBeforeItsButtons() {
+        val vm = preview(knownAt = WatchChanges.count - 1)
+        assertFalse(vm.state.value.film!!.watchKnown)
+        vm.resume()
+        vm.play()
+        vm.toggleWatched()
+        assertEquals(emptyList<Screen>(), opened)
+        assertFalse(details.calls.any { it.startsWith("watched") })
+        details.filmAnswer.complete(Outcome.Success(testFilm(WatchState(false, 70.minutes, null, null))))
+        idle()
+        assertTrue(vm.state.value.film!!.watchKnown)
+        vm.resume()
+        assertEquals(listOf("film" to 70.minutes), opened.played())
+    }
+
+    @Test
+    fun backFromAShortPlaybackStartedBeforeTheFilmArrivedAsksItAgain() {
+        val vm = preview()
+        vm.resume()
+        vm.onShown()
+        val before = details.calls.count { it == "film film" }
+        details.filmAnswer.complete(Outcome.Success(testFilm(WatchState(false, 60.minutes, null, null))))
+        idle()
+        assertEquals(before + 1, details.calls.count { it == "film film" })
     }
 
     @Test

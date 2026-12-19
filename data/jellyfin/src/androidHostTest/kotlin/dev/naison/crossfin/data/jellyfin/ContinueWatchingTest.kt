@@ -94,19 +94,8 @@ class LatestWatchTest {
             item("series", ItemKind.Series, null),
             item("film", ItemKind.Movie, null),
         )
-        val added = kotlin.time.Instant.fromEpochSeconds(1_000)
-        val shows = mapOf("A" to item("A", ItemKind.Series, null).copy(watch = showA, dateAdded = added), "B" to item("B", ItemKind.Series, null).copy(watch = showB))
-        val result = withShowWatch(latest, shows)
+        val result = withShowWatch(latest, mapOf("A" to showA, "B" to showB))
         assertEquals(listOf(showA, showB, latest[2].watch, latest[3].watch), result.map { it.watch })
-        assertEquals(listOf(added, null, null, null), result.map { it.dateAdded })
-    }
-
-    @Test
-    fun withoutTheirShowEntriesHaveNoDateAdded() {
-        val episode = item("ep", ItemKind.Episode, "A").copy(dateAdded = kotlin.time.Instant.fromEpochSeconds(1_000))
-        val result = withShowWatch(listOf(episode), emptyMap()).single()
-        assertEquals(episode.watch, result.watch)
-        assertEquals(null, result.dateAdded)
     }
 }
 

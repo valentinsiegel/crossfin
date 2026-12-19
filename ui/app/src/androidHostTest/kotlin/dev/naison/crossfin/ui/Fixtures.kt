@@ -30,6 +30,7 @@ fun item(
     season: Int? = null,
     episode: Int? = null,
     unplayed: Int? = null,
+    seasonId: String? = null,
 ) = Item(
     id = id,
     kind = kind,
@@ -44,12 +45,13 @@ fun item(
     primaryImage = Image(id, ImageType.Primary, "t"),
     thumbImage = null,
     backdropImage = Image(id, ImageType.Backdrop, "t"),
+    seasonId = seasonId,
 )
 
-/** What a screen opens, for checks that leave out what the opener knows: "film", "show", "show:episode", "person". */
-fun Screen.target(): String = when (this) {
-    is Screen.Film -> filmId
-    is Screen.Show -> listOfNotNull(showId, episodeId).joinToString(":")
-    is Screen.Person -> personId
-    else -> toString()
+/** A screen without what its opener knows, to compare where it goes: the rest of each screen is kept. */
+fun Screen.withoutKnown(): Screen = when (this) {
+    is Screen.Film -> copy(known = null, overview = null, knownAt = 0)
+    is Screen.Show -> copy(known = null)
+    is Screen.Person -> copy(name = null, image = null)
+    else -> this
 }

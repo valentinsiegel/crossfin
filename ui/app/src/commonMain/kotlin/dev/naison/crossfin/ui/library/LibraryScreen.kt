@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.semantics.contentDescription
@@ -127,9 +128,9 @@ fun LibraryScreen(state: LibraryUiState, actions: LibraryActions, focus: FocusMe
 /**
  * The letter rail and the grid. Left from the first column goes to the letter of the focused
  * poster; Right from the rail to that poster, or after a jump to the letter's first title; Up from
- * the first row to the library's tab. The focus moving to another letter of the rail, or OK on a
- * letter, moves the grid: the line holding the letter's first title comes first under the top bar
- * (HandNew13, board LiLetter); the focus stays on the letter.
+ * the first row to the library's tab. The focus moving to another letter of the rail (once Up or
+ * Down is released), or OK on a letter, moves the grid: the line holding the letter's first title
+ * comes first under the top bar (HandNew13, board LiLetter); the focus stays on the letter.
  *
  * Up and Down are handled here, by whole rows: the focus moves only to a loaded poster. Toward a
  * row still loading it stays where it is, and the first press (not the repeats of a held key) asks
@@ -276,7 +277,6 @@ private fun Grid(
                             size = PosterSize.Grid,
                             watched = p.watched,
                             remaining = p.remaining,
-                            newBadge = p.newBadge,
                         )
                     }
                 }
@@ -299,6 +299,7 @@ private fun Rail(
     onLetter: (Char) -> Unit,
     right: () -> FocusRequester,
 ) {
+    val focused = remember { arrayOfNulls<Char>(1) }
     Column(
         Modifier.padding(start = 96.bp, top = 134.bp).width(48.bp)
             .focusProperties {
@@ -307,7 +308,15 @@ private fun Rail(
                     if (requestedFocusDirection != FocusDirection.Enter && letter != null) rail.getValue(letter).requestFocus()
                 }
             }
-            .focusGroup(),
+            .focusGroup()
+            // The grid follows the focus when Up or Down is released: a held key moves along the rail
+            // and costs one jump. Entering the rail from the grid lands on the marked letter: the grid
+            // stays. Without the rail's starts (they failed), only OK asks the server.
+            .onKeyEvent { event ->
+                val letter = focused[0]
+                if (event.type == KeyEventType.KeyUp && event.key in VERTICAL && letters != null && letter != null && letter != marked()) onLetter(letter)
+                false
+            },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         LETTERS.forEach { letter ->
@@ -320,9 +329,7 @@ private fun Rail(
                 modifier = if (usable) {
                     Modifier.focusRequester(rail.getValue(letter))
                         .focusProperties { this.right = right() }
-                        // Entering the rail from the grid lands on the marked letter: the grid stays. Without
-                        // the rail's starts (they failed), only OK asks the server.
-                        .onFocusChanged { if (it.isFocused && letters != null && letter != marked()) onLetter(letter) }
+                        .onFocusChanged { if (it.isFocused) focused[0] = letter else if (focused[0] == letter) focused[0] = null }
                 } else {
                     Modifier
                 },
@@ -356,6 +363,8 @@ private fun Empty(name: String) {
         Modifier.fillMaxSize().padding(top = 134.bp),
     )
 }
+
+private val VERTICAL = setOf(Key.DirectionUp, Key.DirectionDown)
 
 private fun tabKey(libraryId: String) = "tab:$libraryId"
 

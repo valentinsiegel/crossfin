@@ -11,6 +11,7 @@ import dev.naison.crossfin.core.Item
 import dev.naison.crossfin.core.MediaFacts
 import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.ui.Screen
+import dev.naison.crossfin.ui.WatchChanges
 import dev.naison.crossfin.ui.design.Picture
 import dev.naison.crossfin.ui.design.url
 import dev.naison.crossfin.ui.detail.DetailCalls
@@ -45,6 +46,8 @@ data class FilmDetail(
     val cast: List<PersonEntry>,
     /** False: what the card that opened the screen knows, while the film loads (board FiLoadKnown). */
     val complete: Boolean = true,
+    /** False: [played] and [position] may be old; the buttons wait for the film. */
+    val watchKnown: Boolean = true,
 ) {
     val inProgress: Boolean get() = !played && position > Duration.ZERO
 }
@@ -66,9 +69,11 @@ interface FilmActions {
 
 /**
  * Film detail: one call. While it runs, what the opener knows ([known], [overview]) shows, buttons
- * included (HandNew13). "Mark as watched" changes the buttons at once and goes back with a toast
- * if the server refuses (HandBehave). Back from the player ([onShown]), the film is asked again,
- * without the loading state, for what playback changed.
+ * included (HandNew13), unless a watch state changed in the app since the opener got them
+ * ([knownAt], [WatchChanges]). "Mark as watched" changes the buttons at once and goes back with a
+ * toast if the server refuses (HandBehave); an answer asked before the mark, or while it is sent,
+ * keeps it. Back from the player ([onShown]), the film is asked again, after the load running if
+ * any, without the loading state, for what playback changed.
  */
 class FilmViewModel(
     private val details: DetailsRepository,
@@ -77,6 +82,7 @@ class FilmViewModel(
     private val filmId: String,
     known: Item?,
     overview: String?,
+    knownAt: Int,
     private val navigate: (Screen) -> Unit,
     replace: (List<Screen>) -> Unit,
     private val leave: () -> Unit,
@@ -86,6 +92,9 @@ class FilmViewModel(
 
     private val calls = DetailCalls(viewModelScope, details, accounts, navigate, replace)
     private var loading: Job? = null
+
+    /** Watched marks made on this screen. */
+    private var marks = 0
     private val preview = known?.let {
         FilmDetail(
             id = filmId,
@@ -102,6 +111,7 @@ class FilmViewModel(
             directors = emptyList(),
             cast = emptyList(),
             complete = false,
+            watchKnown = knownAt == WatchChanges.count,
         )
     }
 
@@ -112,36 +122,45 @@ class FilmViewModel(
     private fun load() {
         loading?.cancel()
         _state.value = FilmUiState(preview)
-        loading = viewModelScope.launch {
-            when (val result = details.film(filmId)) {
-                is Outcome.Success -> _state.update { it.copy(film = result.value.toDetail()) }
-                is Outcome.Failure -> if (!calls.signInEnded(result.error)) _state.update { it.copy(unreachable = true) }
-            }
-        }
+        loading = viewModelScope.launch { ask(first = true) }
     }
 
     /** The screen is on screen again. Back from the player, the film is asked again. */
     fun onShown() {
-        if (!calls.backFromPlayer() || _state.value.film?.complete != true || loading?.isActive == true) return
+        if (!calls.backFromPlayer()) return
+        val before = loading
         loading = viewModelScope.launch {
+            before?.join()
+            if (_state.value.film?.complete != true) return@launch
             PlayerStops.sent()
-            when (val result = details.film(filmId)) {
-                is Outcome.Success -> _state.update { it.copy(film = result.value.toDetail()) }
-                is Outcome.Failure -> calls.signInEnded(result.error)
-            }
+            ask(first = false)
         }
     }
 
-    override fun resume() = _state.value.film?.let { calls.play(it.id, it.position, it.opening()) } ?: Unit
+    /** [first]: a failure is the full-screen error; else the screen stays as it is. */
+    private suspend fun ask(first: Boolean) {
+        val before = marks
+        when (val result = details.film(filmId)) {
+            is Outcome.Success -> _state.update { s ->
+                val film = result.value.toDetail()
+                val shown = s.film?.takeIf { it.watchKnown && (marks != before || calls.marking > 0) }
+                s.copy(film = if (shown == null) film else film.copy(played = shown.played, position = shown.position))
+            }
+            is Outcome.Failure -> if (!calls.signInEnded(result.error) && first) _state.update { it.copy(unreachable = true) }
+        }
+    }
+
+    override fun resume() = _state.value.film?.takeIf { it.watchKnown }?.let { calls.play(it.id, it.position, it.opening()) } ?: Unit
 
     override fun startOver() = play()
 
-    override fun play() = _state.value.film?.let { calls.play(it.id, Duration.ZERO, it.opening()) } ?: Unit
+    override fun play() = _state.value.film?.takeIf { it.watchKnown }?.let { calls.play(it.id, Duration.ZERO, it.opening()) } ?: Unit
 
     private fun FilmDetail.opening() = PlayerOpening(PlayerTitle(name, year = year), film = true, backdrop = backdrop)
 
     override fun toggleWatched() {
-        val film = _state.value.film ?: return
+        val film = _state.value.film?.takeIf { it.watchKnown } ?: return
+        marks++
         calls.setWatched(
             film.id,
             !film.played,

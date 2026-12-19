@@ -40,11 +40,6 @@ class BrowseScreenshotTest {
                     size = PosterSize.Grid,
                     watched = it == "Show 1",
                     remaining = if (it == "Show 2") 12 else null,
-                    newBadge = when (it) {
-                        "Show 3" -> NewBadge.Season
-                        "Show 4" -> NewBadge.Series
-                        else -> null
-                    },
                 )
             }
         }

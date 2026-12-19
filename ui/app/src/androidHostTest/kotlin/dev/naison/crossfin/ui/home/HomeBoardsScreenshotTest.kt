@@ -1,7 +1,6 @@
 package dev.naison.crossfin.ui.home
 
 import dev.naison.crossfin.ui.Screen
-import dev.naison.crossfin.ui.design.NewBadge
 
 import dev.naison.crossfin.ui.ItemCard
 import android.os.Looper
@@ -249,13 +248,9 @@ open class HomeBoardsScreenshotTest {
         )
 
         fun posters(kind: ImageKind, vararg items: Pair<String, Int?>) = items.map { (title, left) ->
-            // A count: episodes left of a show; 0 on a film: watched. "New season" is not built.
-            val new = NewBadge.Series.takeIf { title in NEW_SERIES }
-            ItemCard(title, title, PICTURE, kind, watched = left == 0, remaining = left?.takeIf { it > 0 }, newBadge = new)
+            // A count: episodes left of a show; 0 on a film: watched.
+            ItemCard(title, title, PICTURE, kind, watched = left == 0, remaining = left?.takeIf { it > 0 })
         }
-
-        /** The shows the board HomeRows labels "New series". */
-        private val NEW_SERIES = setOf("Blade Runner 2099", "The Ghost in the Shell")
 
         val ROWS = listOf(
             LatestRow(

@@ -1,6 +1,6 @@
 package dev.naison.crossfin.ui.person
 
-import dev.naison.crossfin.ui.target
+import dev.naison.crossfin.ui.withoutKnown
 import dev.naison.crossfin.ui.newViewModel
 import dev.naison.crossfin.core.CreditType
 import dev.naison.crossfin.core.DataError
@@ -76,7 +76,9 @@ class PersonViewModelTest {
         vm.open(rows.getValue(CreditRow.Films).first().card)
         vm.open(rows.getValue(CreditRow.Shows).first().card)
         vm.open(rows.getValue(CreditRow.Episodes).first().card)
-        assertEquals(listOf("f2", "s1", "show:e1"), opened.map { it.target() })
+        // The fixture episode has no season id: its season number stands for it.
+        val screens = listOf(Screen.Film("f2", knownAt = 0), Screen.Show("s1"), Screen.Show("show", "e1", null, 1, logoKnown = false))
+        assertEquals(screens, opened.map { it.withoutKnown() })
     }
 
     @Test

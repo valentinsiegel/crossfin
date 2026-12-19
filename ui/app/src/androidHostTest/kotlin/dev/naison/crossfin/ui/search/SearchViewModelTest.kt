@@ -1,6 +1,6 @@
 package dev.naison.crossfin.ui.search
 
-import dev.naison.crossfin.ui.target
+import dev.naison.crossfin.ui.withoutKnown
 import dev.naison.crossfin.ui.runQueued
 import dev.naison.crossfin.ui.newViewModel
 import dev.naison.crossfin.ui.design.ImageKind
@@ -221,7 +221,7 @@ class SearchViewModelTest {
             when (it) {
                 SearchKind.Movies -> page(item("f1"))
                 SearchKind.Shows -> page(item("s1", ItemKind.Series))
-                SearchKind.Episodes -> page(item("e1", ItemKind.Episode, seriesId = "s1", season = 1, episode = 3))
+                SearchKind.Episodes -> page(item("e1", ItemKind.Episode, seriesId = "s1", season = 1, episode = 3, seasonId = "season1"))
                 SearchKind.People -> page(item("p1", ItemKind.Person))
             }
         }
@@ -229,7 +229,8 @@ class SearchViewModelTest {
         val cards = state.rows!!.map { it.cards.single() }
         cards.forEach(vm::open)
         // Each screen gets what the card knows (HandNew13); an episode opens its show on it (HandNew14).
-        assertEquals(listOf("f1", "s1", "s1:e1", "p1"), opened.map { it.target() })
+        val screens = listOf(Screen.Film("f1", knownAt = 0), Screen.Show("s1"), Screen.Show("s1", "e1", "season1", 1, logoKnown = false), Screen.Person("p1"))
+        assertEquals(screens, opened.map { it.withoutKnown() })
         assertEquals("f1", (opened[0] as Screen.Film).known?.id)
         assertEquals(Screen.Person("p1", "p1", "url:p1"), opened[3])
         val episode = cards[2]

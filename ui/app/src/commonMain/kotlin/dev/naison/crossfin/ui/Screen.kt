@@ -40,14 +40,27 @@ sealed interface Screen {
     data object Settings : Screen
 
     /**
-     * Show detail, on the episode [episodeId] of season [seasonId] when given (after playback, board
-     * HandPlayer; an episode card, HandNew14), else on the show's start episode (board NavBack).
-     * [known]: the show as the card that opens it knows it, shown while it loads (HandNew13).
+     * Show detail, on the episode [episodeId] of season [seasonId] (else of season number [seasonNumber])
+     * when given (after playback, board HandPlayer; an episode card, HandNew14), else on the show's start
+     * episode (board NavBack). [known]: the show as the card that opens it knows it, shown while it loads
+     * (HandNew13). [logoKnown] false: the opener does not know whether the show has a logo (a season or an
+     * episode card), so the title keeps its placeholder until the show is there.
      */
-    data class Show(val showId: String, val episodeId: String? = null, val seasonId: String? = null, val known: Item? = null) : Screen
+    data class Show(
+        val showId: String,
+        val episodeId: String? = null,
+        val seasonId: String? = null,
+        val seasonNumber: Int? = null,
+        val known: Item? = null,
+        val logoKnown: Boolean = true,
+    ) : Screen
 
-    /** Film detail. [known] and [overview]: what the card or slide that opens it knows, shown while it loads (HandNew13). */
-    data class Film(val filmId: String, val known: Item? = null, val overview: String? = null) : Screen
+    /**
+     * Film detail. [known] and [overview]: what the card or slide that opens it knows, shown while it loads
+     * (HandNew13). [knownAt]: [WatchChanges.count] when the opener got [known]; if it moved since, its watch
+     * state may be old and the buttons wait for the film.
+     */
+    data class Film(val filmId: String, val known: Item? = null, val overview: String? = null, val knownAt: Int = WatchChanges.count) : Screen
 
     /** Cast detail. [name] and [image] (picture URL): what the card that opens it knows, shown while it loads (HandNew13). */
     data class Person(val personId: String, val name: String? = null, val image: String? = null) : Screen

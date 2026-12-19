@@ -14,8 +14,6 @@
         <item quantity="one">%1$d episode left</item>
         <item quantity="other">%1$d episodes left</item>
     </plurals>
-    <string name="badge_new_season">New season</string>
-    <string name="badge_new_series">New series</string>
 
     <!-- Loading and errors -->
     <string name="loading">Loading</string>

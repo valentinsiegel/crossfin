@@ -282,7 +282,6 @@ private fun homeRows(content: HomeContent): List<HomeRow> {
                     Modifier.focusMemory(focus, posterKey(row, entry)),
                     watched = entry.watched,
                     remaining = entry.remaining,
-                    newBadge = entry.newBadge,
                 )
             }
         }

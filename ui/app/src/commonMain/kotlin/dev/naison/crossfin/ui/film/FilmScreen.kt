@@ -85,7 +85,7 @@ fun FilmScreen(state: FilmUiState, actions: FilmActions, focus: FocusMemory = re
     val film = state.film
     // On opening, coming back, and when the buttons change with the watched mark: the element that
     // had the focus, else the first button.
-    LaunchedEffect(film != null, film?.played, film?.inProgress) {
+    LaunchedEffect(film != null, film?.watchKnown, film?.played, film?.inProgress) {
         if (film != null && !focus.focus()) focus.focus(FIRST)
     }
 }
@@ -123,6 +123,21 @@ private fun BoxScope.Loaded(film: FilmDetail, actions: FilmActions, focus: Focus
             overflow = TextOverflow.Ellipsis,
         )
     }
+    if (film.watchKnown) Buttons(film, actions, focus) else ButtonsPlaceholder(Modifier.offset(x = 96.bp, y = 682.bp))
+    if (!film.complete) {
+        CastPlaceholder()
+    } else if (film.cast.isNotEmpty()) {
+        val title = stringResource(Res.string.detail_cast)
+        // A person can appear twice (two roles): the position makes the key.
+        TitledRow(title, film.cast.withIndex().toList(), { it.index }, Modifier.offset(y = 896.bp)) { (i, person) ->
+            PersonCard(person.name, person.role, person.image, { actions.openPerson(person) }, Modifier.focusMemory(focus, "cast:$i:${person.personId}"))
+        }
+    }
+}
+
+/** In progress: Resume, Start over, Mark as watched; else Play and Mark as (un)watched. */
+@Composable
+private fun Buttons(film: FilmDetail, actions: FilmActions, focus: FocusMemory) {
     // The first button keeps 5 px of room for its ring on the boards: the next one starts 17 px after it.
     Row(Modifier.offset(x = 96.bp, y = 682.bp), horizontalArrangement = Arrangement.spacedBy(12.bp)) {
         val first = Modifier.padding(end = 5.bp).focusMemory(focus, FIRST)
@@ -140,15 +155,6 @@ private fun BoxScope.Loaded(film: FilmDetail, actions: FilmActions, focus: Focus
                 Icons.CheckButton,
                 ButtonSize.DetailSecondary,
             )
-        }
-    }
-    if (!film.complete) {
-        CastPlaceholder()
-    } else if (film.cast.isNotEmpty()) {
-        val title = stringResource(Res.string.detail_cast)
-        // A person can appear twice (two roles): the position makes the key.
-        TitledRow(title, film.cast.withIndex().toList(), { it.index }, Modifier.offset(y = 896.bp)) { (i, person) ->
-            PersonCard(person.name, person.role, person.image, { actions.openPerson(person) }, Modifier.focusMemory(focus, "cast:$i:${person.personId}"))
         }
     }
 }
@@ -193,12 +199,17 @@ private fun BoxScope.Loading() {
         Placeholder(700.bp, 16.bp, Modifier.padding(top = 18.bp))
         Placeholder(480.bp, 16.bp, Modifier.padding(top = 18.bp))
         Placeholder(300.bp, 16.bp, Modifier.padding(top = 38.bp))
-        Row(Modifier.padding(top = 39.bp), horizontalArrangement = Arrangement.spacedBy(17.bp)) {
-            Placeholder(150.bp, 68.bp)
-            Placeholder(250.bp, 68.bp)
-        }
+        ButtonsPlaceholder(Modifier.padding(top = 39.bp))
     }
     CastPlaceholder()
+}
+
+@Composable
+private fun ButtonsPlaceholder(modifier: Modifier) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(17.bp)) {
+        Placeholder(150.bp, 68.bp)
+        Placeholder(250.bp, 68.bp)
+    }
 }
 
 @Composable

@@ -125,7 +125,9 @@ private fun Screens(
             val below = backStack.getOrNull(backStack.size - 2)
             val show = exit.show
             when {
-                show != null && below is Screen.Show && below.showId == show.showId -> replace(backStack.dropLast(2) + show)
+                // The detail below is replaced: what its opener knew goes on to its replacement.
+                show != null && below is Screen.Show && below.showId == show.showId ->
+                    replace(backStack.dropLast(2) + show.copy(known = below.known, logoKnown = below.logoKnown))
                 // The next episode was not played: its show detail opens over the screen playback started from.
                 show != null && exit.following -> replace(backStack.dropLast(1) + show)
                 else -> back()
@@ -226,14 +228,14 @@ private fun Screens(
                         }
                         is Screen.Show -> {
                             val vm = viewModel {
-                                with(repositories) { ShowViewModel(details, accounts, images, key.showId, key.episodeId, key.seasonId, key.known, push, replace, back) }
+                                with(repositories) { ShowViewModel(details, accounts, images, key.showId, key.episodeId, key.seasonId, key.seasonNumber, key.known, key.logoKnown, push, replace, back) }
                             }
                             val state by vm.state.collectAsState()
                             LifecycleEventEffect(Lifecycle.Event.ON_START) { vm.onShown() }
                             ShowScreen(state, vm)
                         }
                         is Screen.Film -> {
-                            val vm = viewModel { with(repositories) { FilmViewModel(details, accounts, images, key.filmId, key.known, key.overview, push, replace, back) } }
+                            val vm = viewModel { with(repositories) { FilmViewModel(details, accounts, images, key.filmId, key.known, key.overview, key.knownAt, push, replace, back) } }
                             val state by vm.state.collectAsState()
                             LifecycleEventEffect(Lifecycle.Event.ON_START) { vm.onShown() }
                             FilmScreen(state, vm)

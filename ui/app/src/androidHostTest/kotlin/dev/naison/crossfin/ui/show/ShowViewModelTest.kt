@@ -41,7 +41,8 @@ class ShowViewModelTest {
     private val opened = mutableListOf<Screen>()
     private var replaced: List<Screen>? = null
 
-    private fun vm(episodeId: String? = null, seasonId: String? = null) = newViewModel { ShowViewModel(details, accounts, FakeImages, "show", episodeId, seasonId, null, { opened += it }, { replaced = it }, { opened += Screen.Home }) }
+    private fun vm(episodeId: String? = null, seasonId: String? = null, seasonNumber: Int? = null) =
+        newViewModel { ShowViewModel(details, accounts, FakeImages, "show", episodeId, seasonId, seasonNumber, null, true, { opened += it }, { replaced = it }, { opened += Screen.Home }) }
 
     @Test
     fun specialsAreNotCountedInTheSeasons() {
@@ -64,7 +65,7 @@ class ShowViewModelTest {
     @Test
     fun whatTheCardKnowsShowsWhileTheShowLoads() {
         val card = dev.naison.crossfin.ui.item("show", ItemKind.Series, name = "New Girl").copy(year = 2011, endYear = 2018, officialRating = "TV-14")
-        val vm = newViewModel { ShowViewModel(details, accounts, FakeImages, "show", null, null, card, { opened += it }, { replaced = it }, {}) }
+        val vm = newViewModel { ShowViewModel(details, accounts, FakeImages, "show", null, null, null, card, true, { opened += it }, { replaced = it }, {}) }
         idle()
         // Board SdLoadKnown.
         assertNull(vm.state.value.show)
@@ -72,6 +73,54 @@ class ShowViewModelTest {
         details.showAnswer.complete(Outcome.Success(testShow(ep(2, 3))))
         idle()
         assertEquals("New Girl", vm.state.value.show?.name)
+    }
+
+    @Test
+    fun withoutItsSeasonIdAnEpisodeCardOpensTheSeasonOfItsNumber() {
+        val vm = vm(episodeId = "s1e3", seasonNumber = 1)
+        details.showAnswer.complete(Outcome.Success(testShow(ep(2, 3))))
+        idle()
+        assertEquals(0, vm.state.value.season)
+        assertEquals("s1e3", vm.state.value.current?.id)
+    }
+
+    @Test
+    fun theTitleKeepsItsPlaceholderWhenTheOpenerDoesNotKnowTheLogo() {
+        val card = dev.naison.crossfin.ui.item("show", ItemKind.Series, name = "New Girl")
+        fun known(item: dev.naison.crossfin.core.Item, logoKnown: Boolean) =
+            newViewModel { ShowViewModel(details, accounts, FakeImages, "show", null, null, null, item, logoKnown, {}, {}, {}) }.state.value.titleKnown
+        assertTrue(known(card, logoKnown = true))
+        assertFalse(known(card, logoKnown = false))
+        assertFalse(known(card.copy(name = ""), logoKnown = true))
+    }
+
+    @Test
+    fun backFromThePlayerClearsTheErrorOfASeasonThatLoadsThen() {
+        val failing = wait("s2")
+        val vm = vm()
+        details.showAnswer.complete(Outcome.Success(testShow(ep(2, 3))))
+        idle()
+        failing.complete(Outcome.Failure(DataError.Unexpected))
+        idle()
+        assertTrue(vm.state.value.seasonFailed)
+        vm.play(vm.state.value.current!!)
+        vm.onShown()
+        idle()
+        assertFalse(vm.state.value.seasonFailed)
+        assertEquals("s2e1", vm.ids?.first())
+    }
+
+    @Test
+    fun aMarkMadeWhileTheSeasonIsAskedAgainIsKept() {
+        val vm = loaded(ep(2, 3))
+        vm.play(vm.state.value.current!!)
+        val again = wait("s2")
+        vm.onShown()
+        idle()
+        vm.apply(vm.state.value.episodes!!.last(), EpisodeAction.MarkWatched)
+        again.complete(Outcome.Success(season(2)))
+        idle()
+        assertTrue(vm.state.value.episodes!!.last().played)
     }
 
     @Test

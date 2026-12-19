@@ -14,8 +14,6 @@
         <item quantity="one">%1$d épisode restant</item>
         <item quantity="other">%1$d épisodes restants</item>
     </plurals>
-    <string name="badge_new_season">Nouvelle saison</string>
-    <string name="badge_new_series">Nouvelle série</string>
 
     <!-- Loading and errors -->
     <string name="loading">Chargement</string>

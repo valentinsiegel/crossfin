@@ -56,6 +56,10 @@ class DetailCalls(
 ) {
     private var playing = false
 
+    /** Watched marks being sent: an answer the server gives meanwhile may not have them yet. */
+    var marking = 0
+        private set
+
     fun play(itemId: String, start: Duration, opening: PlayerOpening) {
         playing = true
         navigate(Screen.Player(itemId, start, opening))
@@ -74,8 +78,13 @@ class DetailCalls(
     fun setWatched(itemId: String, watched: Boolean, position: Duration, mark: (watched: Boolean, position: Duration) -> Unit, failed: (WatchToast) -> Unit) {
         mark(watched, Duration.ZERO)
         WatchChanges.add()
+        marking++
         scope.launch {
-            val result = details.setWatched(itemId, watched)
+            val result = try {
+                details.setWatched(itemId, watched)
+            } finally {
+                marking--
+            }
             if (result is Outcome.Failure && !signInEnded(result.error)) {
                 mark(!watched, position)
                 failed(if (watched) WatchToast.CantMarkWatched else WatchToast.CantMarkUnwatched)

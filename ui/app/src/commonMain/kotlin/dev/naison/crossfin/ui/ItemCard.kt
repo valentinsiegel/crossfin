@@ -6,11 +6,7 @@ import dev.naison.crossfin.core.ImageUrls
 import dev.naison.crossfin.core.Item
 import dev.naison.crossfin.core.ItemKind
 import dev.naison.crossfin.core.WatchState
-import dev.naison.crossfin.ui.design.NewBadge
-import kotlin.time.Clock
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.days
-import kotlin.time.Instant
 import dev.naison.crossfin.ui.design.EpisodeCard
 import dev.naison.crossfin.ui.design.ImageKind
 import dev.naison.crossfin.ui.design.PersonCard
@@ -24,7 +20,6 @@ import dev.naison.crossfin.ui.design.url
  * A card of the rows and of the library grid: a film or show poster, an episode or a person.
  * [remaining]: episodes left, for a show. [season], [episode] and [showName]: an episode's
  * "S1 E3 · <title>" and the line under it. [open]: the screen OK opens; null when OK does nothing.
- * [newBadge]: the "New series" label of a show (HandNew13).
  */
 data class ItemCard(
     val id: String,
@@ -37,16 +32,15 @@ data class ItemCard(
     val season: Int? = null,
     val episode: Int? = null,
     val showName: String? = null,
-    val newBadge: NewBadge? = null,
 )
 
 /**
  * The card of this item. With [asShow], a season or an episode is drawn as its show, as "Recently
  * added" on Home does: its show's name and poster, and OK opens the show. OK on an episode card
  * opens its show on that episode (HandNew14). Each screen opened gets what the card knows
- * (HandNew13). [now]: for the "New series" label.
+ * (HandNew13).
  */
-fun Item.toCard(images: ImageUrls, asShow: Boolean = false, now: Instant = Clock.System.now()): ItemCard = when {
+fun Item.toCard(images: ImageUrls, asShow: Boolean = false): ItemCard = when {
     kind == ItemKind.Movie -> ItemCard(id, name, images.url(primaryImage, Picture.Poster), ImageKind.Film, watch.played, open = Screen.Film(id, known = this))
     kind == ItemKind.Person -> {
         val image = images.url(primaryImage, Picture.Person)
@@ -58,7 +52,7 @@ fun Item.toCard(images: ImageUrls, asShow: Boolean = false, now: Instant = Clock
         images.url(primaryImage ?: thumbImage, Picture.Still),
         ImageKind.Episode,
         watch.played,
-        open = seriesId?.let { Screen.Show(it, id, seasonId, known = itsShow()) },
+        open = seriesId?.let { Screen.Show(it, id, seasonId, seasonNumber, known = itsShow(), logoKnown = false) },
         season = seasonNumber,
         episode = episodeNumber,
         showName = seriesName,
@@ -74,26 +68,14 @@ fun Item.toCard(images: ImageUrls, asShow: Boolean = false, now: Instant = Clock
             watch.unplayedCount?.takeIf { it > 0 },
             open = when {
                 kind == ItemKind.Series -> Screen.Show(id, known = this)
-                ofShow -> seriesId?.let { Screen.Show(it, known = itsShow()) }
+                ofShow -> seriesId?.let { Screen.Show(it, known = itsShow(), logoKnown = false) }
                 else -> null
             },
-            newBadge = NewBadge.Series.takeIf { isNewSeries(now) },
         )
     }
 }
 
-/**
- * "New series": added in the last 30 days, no episode played (HandNew13). A season or an episode
- * drawn as its show carries its show's date and watch state (see HomeRepository.latest).
- */
-private fun Item.isNewSeries(now: Instant): Boolean {
-    val added = dateAdded ?: return false
-    return (kind == ItemKind.Series || kind == ItemKind.Season || kind == ItemKind.Episode) && now - added <= NEW_SERIES_DAYS && !watch.anyPlayed
-}
-
-private val NEW_SERIES_DAYS = 30.days
-
-/** What an episode or a season knows of its show: name and backdrop. */
+/** What an episode or a season knows of its show: name and backdrop; not whether it has a logo. */
 private fun Item.itsShow() = Item(
     id = seriesId.orEmpty(),
     kind = ItemKind.Series,
@@ -140,7 +122,6 @@ fun ItemCardRow(
                 watched = card.watched,
                 remaining = card.remaining,
                 padded = true,
-                newBadge = card.newBadge,
             )
             ImageKind.Episode -> EpisodeCard(
                 episodeLine(card.season, card.episode, card.title).orEmpty(),

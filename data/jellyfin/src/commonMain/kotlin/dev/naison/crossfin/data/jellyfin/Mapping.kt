@@ -73,8 +73,6 @@ internal fun UserItemDataDto?.toWatchState() = WatchState(
     position = (this?.playbackPositionTicks ?: 0).ticksToDuration(),
     unplayedCount = this?.unplayedItemCount,
     lastPlayed = this?.lastPlayedDate.orNullIfMissing()?.toInstant(),
-    // The server counts the episodes marked played under a show or a season (Folder.FillUserDataDtoValues).
-    anyPlayed = (this?.playedPercentage ?: 0.0) > 0.0,
 )
 
 private fun BaseItemDto.ownImage(type: SdkImageType, coreType: ImageType): Image? =
@@ -115,7 +113,6 @@ internal fun BaseItemDto.toItem() = Item(
     officialRating = officialRating,
     endYear = endDate.orNullIfMissing()?.utcYear(),
     seasonId = seasonId?.toString(),
-    dateAdded = dateCreated.orNullIfMissing()?.toInstant(),
 )
 
 internal fun BaseItemDto.toFeaturedTitle() = FeaturedTitle(toItem(), overview, genres.orEmpty(), logoImage(), running = status == "Continuing")

@@ -39,8 +39,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
 import dev.naison.crossfin.ui.resources.Res
-import dev.naison.crossfin.ui.resources.badge_new_season
-import dev.naison.crossfin.ui.resources.badge_new_series
 import dev.naison.crossfin.ui.resources.badge_watched
 import dev.naison.crossfin.ui.resources.badge_episodes_left
 import org.jetbrains.compose.resources.pluralStringResource
@@ -53,8 +51,6 @@ enum class PosterSize(internal val width: Int) {
 }
 
 /** Label at the bottom left of a show poster. */
-enum class NewBadge { Season, Series }
-
 /**
  * Film or show poster. [remaining]: episodes left to watch (shows); [watched]: check mark. Focused:
  * ring and 1.06 enlargement. [padded]: 4 px on each side of the texts; Home and the library draw a
@@ -71,7 +67,6 @@ fun PosterCard(
     subtitle: String? = null,
     watched: Boolean = false,
     remaining: Int? = null,
-    newBadge: NewBadge? = null,
     padded: Boolean = subtitle != null,
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -85,7 +80,6 @@ fun PosterCard(
     ) {
         CardFrame(size.width, size.width * 3 / 2, focused) {
             ItemImage(image, kind, Modifier.fillMaxSize().padding(3.bp), shape = Corners.Picture)
-            if (newBadge != null) NewLabel(newBadge, Modifier.align(Alignment.BottomStart))
             when {
                 remaining != null -> CountBadge(remaining, Modifier.align(Alignment.TopEnd))
                 watched -> WatchedBadge(Modifier.align(Alignment.TopEnd))
@@ -329,19 +323,6 @@ private fun CountBadge(count: Int, modifier: Modifier) {
         contentAlignment = Alignment.Center,
     ) {
         BasicText(count.toString(), style = Type.BadgeCount.copy(color = Color.Black))
-    }
-}
-
-@Composable
-private fun NewLabel(badge: NewBadge, modifier: Modifier) {
-    val text = stringResource(if (badge == NewBadge.Season) Res.string.badge_new_season else Res.string.badge_new_series)
-    Box(
-        modifier.padding(13.bp).height(34.bp)
-            .background(Colors.Text, Corners.Full)
-            .padding(horizontal = 14.bp),
-        contentAlignment = Alignment.Center,
-    ) {
-        BasicText(text, style = Type.BadgeLabel.copy(color = Color.Black), maxLines = 1)
     }
 }
 

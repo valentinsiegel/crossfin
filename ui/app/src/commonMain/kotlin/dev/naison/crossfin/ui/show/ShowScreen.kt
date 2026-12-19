@@ -104,7 +104,7 @@ fun ShowScreen(state: ShowUiState, actions: ShowActions, focus: FocusMemory = re
         when {
             state.unreachable -> ServerError(actions::retry, actions::back)
             show == null -> {
-                Loading(state.known)
+                Loading(state.known, state.titleKnown)
                 TopBar(TimeFormat.System, onBack = actions::back)
             }
             else -> Loaded(show, state, actions, focus)
@@ -140,8 +140,9 @@ private fun Loaded(show: ShowFacts, state: ShowUiState, actions: ShowActions, fo
     val episodesRow = remember { FocusRequester() }
     val list = rememberLazyListState()
     val rows = lowerRows(state, !lower, actions, focus)
-    // "Try again" pressed: the button goes, so the focus goes to the cards once they are there.
-    val retried = remember { booleanArrayOf(false) }
+    // The season whose "Try again" was pressed: the button goes, so the focus goes to its cards once
+    // they are there. Forgotten when it fails again or another season opens.
+    val retried = remember { intArrayOf(-1) }
     val firstLower = rows.firstOrNull()?.let { focus.requester("row:${it.key}") }
     Box(Modifier.fillMaxSize()) {
         if (!lower) {
@@ -166,7 +167,7 @@ private fun Loaded(show: ShowFacts, state: ShowUiState, actions: ShowActions, fo
         }
         if (state.seasonFailed) {
             SeasonError(
-                { retried[0] = true; actions.retrySeason() },
+                { retried[0] = state.season; actions.retrySeason() },
                 Modifier.offset(y = cardsTop.bp).focusRequester(episodesRow),
                 moves.focusMemory(focus, RETRY),
             )
@@ -193,13 +194,17 @@ private fun Loaded(show: ShowFacts, state: ShowUiState, actions: ShowActions, fo
     LaunchedEffect(state.season, state.rowStart, episodes != null, state.seasonFailed) {
         if (episodes == null) return@LaunchedEffect
         // A season that did not load: the focus goes to "Try again" (HandNew14).
-        if (state.seasonFailed) return@LaunchedEffect run { focus.focus(RETRY) }
-        if (retried[0]) {
-            retried[0] = false
+        if (state.seasonFailed) {
+            retried[0] = -1
+            return@LaunchedEffect run { focus.focus(RETRY) }
+        }
+        if (retried[0] == state.season) {
+            retried[0] = -1
             shownStart.value = "${state.season}:${state.rowStart}"
             list.scrollToItem(state.rowStart)
             return@LaunchedEffect openingFocus()
         }
+        retried[0] = -1
         val start = "${state.season}:${state.rowStart}"
         if (shownStart.value != start) {
             val first = shownStart.value.isEmpty()
@@ -404,23 +409,22 @@ private fun PillStrip(modifier: Modifier, content: @Composable () -> Unit) {
 
 /**
  * Board SdLoad: grey blocks for the header, the pills, the episodes and the cast. What the opener
- * knows ([known]: backdrop, title, facts) shows at its place instead (board SdLoadKnown).
+ * knows ([known]: backdrop, title, facts) shows at its place instead (board SdLoadKnown); the title
+ * only when [titleKnown].
  */
 @Composable
-private fun BoxScope.Loading(known: ShowFacts?) {
+private fun BoxScope.Loading(known: ShowFacts?, titleKnown: Boolean) {
     Backdrop(known?.backdrop)
     val label = stringResource(Res.string.loading)
     Column(Modifier.offset(x = 96.bp, y = SHOW_HEADER_TOP.bp).semantics { contentDescription = label }) {
         val facts = known?.let { showFacts(it) }.orEmpty()
-        when {
-            known == null -> Placeholder(440.bp, 56.bp, Modifier.padding(top = 44.bp))
-            else -> ShowTitle(known.name, known.logo)
-        }
+        val title = known?.takeIf { titleKnown }
+        if (title != null) ShowTitle(title.name, title.logo) else Placeholder(440.bp, 56.bp, Modifier.padding(top = 44.bp))
         if (facts.isEmpty()) {
-            Placeholder(380.bp, 16.bp, Modifier.padding(top = if (known == null) 39.bp else 17.bp))
+            Placeholder(380.bp, 16.bp, Modifier.padding(top = if (title == null) 39.bp else 17.bp))
             Placeholder(300.bp, 24.bp, Modifier.padding(top = 41.bp))
         } else {
-            BasicText(facts, Modifier.padding(top = 10.bp), style = Type.DetailMeta, maxLines = 1)
+            BasicText(facts, Modifier.padding(top = if (title == null) 32.bp else 10.bp), style = Type.DetailMeta, maxLines = 1)
             Placeholder(300.bp, 24.bp, Modifier.padding(top = 34.bp))
         }
         Placeholder(90.bp, 16.bp, Modifier.padding(top = 20.bp))
