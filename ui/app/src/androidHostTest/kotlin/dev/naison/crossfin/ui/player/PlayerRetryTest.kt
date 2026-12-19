@@ -146,6 +146,7 @@ class PlayerRetryTest {
         vm.next()
         run()
         assertEquals("prepare e7 0s a=null s=null", prepares.last())
+        assertEquals("the next episode lists every sound format again", ALL_SOUND, playback.audioCodecs.last())
         next.complete(Outcome.Success(plan("p3", itemId = "e7")))
         playback.item("e7").complete(Outcome.Success(playerItem("e7")))
         run()
@@ -208,6 +209,20 @@ class PlayerRetryTest {
     }
 
     @Test
+    fun theRetryLeavesOutTheSoundFormatOfTheTrackThatFailed() {
+        playing()
+        failsAndRetries(convert = Conversion.Sound)
+        assertEquals(listOf(ALL_SOUND, setOf("aac", "ac3")), playback.audioCodecs)
+    }
+
+    @Test
+    fun aFullConversionLeavesItOutTooForTheTrackThatWasPlaying() {
+        playing(plan("p1", audioIndex = 2))
+        failsAndRetries()
+        assertEquals(setOf("aac", "eac3"), playback.audioCodecs.last())
+    }
+
+    @Test
     fun aQualityChangeAfterTheRetryStaysConverted() {
         val vm = playing()
         failsAndRetries()
@@ -215,6 +230,7 @@ class PlayerRetryTest {
         vm.chooseQuality(4_000_000)
         run()
         assertEquals("prepare e6 30m a=1 s=null convert=All", prepares.last())
+        assertEquals(setOf("aac", "ac3"), playback.audioCodecs.last())
     }
 
     @Test
@@ -259,5 +275,9 @@ class PlayerRetryTest {
         run()
         assertEquals(listOf("start p1 10m", "stop p1 30m failed"), playback.reports)
         assertEquals("no prepare after Back", 1, prepares.size)
+    }
+
+    private companion object {
+        val ALL_SOUND = setOf("aac", "ac3", "eac3")
     }
 }

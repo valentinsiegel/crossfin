@@ -330,6 +330,13 @@ class PlayerViewModel(
     /** The player failed on the current item once: what its plans have the server re-encode since ([onError]). */
     private var convert: Conversion? = null
 
+    /**
+     * The sound format of the track that was playing when the player failed, left out of the capabilities since, as
+     * Moonfin does. Left in, the server keeps it as the only sound target of the new stream (StreamBuilder, 12.4):
+     * the same failing format again, or one its encoder lacks (E-AC-3), which ended as MP3 on the TV.
+     */
+    private var failedSound: String? = null
+
     /** The user's choice; the engine may wait for data meanwhile. */
     private var play = true
 
@@ -400,6 +407,7 @@ class PlayerViewModel(
         subtitleBefore = null
         started = false
         convert = null
+        failedSound = null
         play = true
         film = opening.film
         seenSegments.clear()
@@ -460,7 +468,9 @@ class PlayerViewModel(
     }
 
     private suspend fun capabilities(bitrate: Int? = _state.value.quality): PlayerCapabilities =
-        engine.capabilities().let { if (bitrate == null) it else it.copy(maxBitrate = minOf(bitrate, it.maxBitrate)) }
+        engine.capabilities()
+            .let { if (bitrate == null) it else it.copy(maxBitrate = minOf(bitrate, it.maxBitrate)) }
+            .let { caps -> failedSound?.let { caps.copy(audioCodecs = caps.audioCodecs - it) } ?: caps }
 
     /**
      * The tracks the item starts with ([startChoice]); "Keep my choice for the next episode" (SetSubs, SetAudio)
@@ -562,6 +572,7 @@ class PlayerViewModel(
         val plan = plan
         if (convert == null || this.convert != null || plan == null) return leave(if (started) PlayerToast.Stopped else cantPlay(), failed = true)
         this.convert = convert
+        failedSound = plan.audioTracks.firstOrNull { it.index == plan.audioIndex }?.codec?.lowercase()
         trackChange?.cancel()
         _state.update { it.copy(buffering = true) }
         replan(plan.audioIndex, plan.subtitleIndex, menu = null)

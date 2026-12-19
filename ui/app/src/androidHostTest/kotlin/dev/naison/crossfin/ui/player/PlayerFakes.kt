@@ -29,6 +29,9 @@ class FakePlayback : PlaybackRepository {
 
     /** The bitrate limit of each [prepare]. */
     val bitrates = mutableListOf<Int>()
+
+    /** The sound formats of each [prepare]. */
+    val audioCodecs = mutableListOf<Set<String>>()
     val items = mutableMapOf<String, CompletableDeferred<Outcome<PlayerItem>>>()
     val plans = ArrayDeque<CompletableDeferred<Outcome<PlaybackPlan>>>()
     var neighboursAnswer: Outcome<Neighbours> = Outcome.Success(Neighbours(null, null))
@@ -63,6 +66,7 @@ class FakePlayback : PlaybackRepository {
     ): Outcome<PlaybackPlan> {
         calls += "prepare $itemId $start a=$audioIndex s=$subtitleIndex${convert?.let { " convert=$it" } ?: ""}"
         bitrates += capabilities.maxBitrate
+        audioCodecs += capabilities.audioCodecs
         return (plans.removeFirstOrNull() ?: CompletableDeferred()).await()
     }
 
@@ -91,7 +95,7 @@ class FakePlayback : PlaybackRepository {
 
 /** [PlayerEngine] that plays nothing: the test moves [position] and sends the events. */
 class FakeEngine : PlayerEngine {
-    override suspend fun capabilities() = PlayerCapabilities(emptySet(), emptySet(), emptySet(), emptySet(), 1920, 1080, 8, 120_000_000, emptySet(), emptySet())
+    override suspend fun capabilities() = PlayerCapabilities(emptySet(), emptySet(), setOf("aac", "ac3", "eac3"), emptySet(), 1920, 1080, 8, 120_000_000, emptySet(), emptySet())
     override var position: Duration = Duration.ZERO
     private var actualSpeed = 1f
     override val speed get() = actualSpeed
