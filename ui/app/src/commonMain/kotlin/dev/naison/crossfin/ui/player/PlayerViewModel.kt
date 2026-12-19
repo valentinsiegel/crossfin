@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.naison.crossfin.core.AccountRepository
 import dev.naison.crossfin.core.AudioTrack
+import dev.naison.crossfin.core.Conversion
 import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.Episode
 import dev.naison.crossfin.core.HdrFormat
@@ -67,13 +68,14 @@ object PlayerStops {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var last: Job? = null
 
-    internal fun send(report: suspend () -> Unit) {
+    /** Returns the job of [report], to wait for it: cancelling the wait does not cancel the report. */
+    internal fun send(report: suspend () -> Unit): Job {
         WatchChanges.add()
         val previous = last
-        last = scope.launch {
+        return scope.launch {
             previous?.join()
             withTimeoutOrNull(STOP_WAIT) { report() }
-        }
+        }.also { last = it }
     }
 
     suspend fun sent() {
@@ -325,6 +327,9 @@ class PlayerViewModel(
     /** The video of the current item has shown once. */
     private var started = false
 
+    /** The player failed on the current item once: what its plans have the server re-encode since ([onError]). */
+    private var convert: Conversion? = null
+
     /** The user's choice; the engine may wait for data meanwhile. */
     private var play = true
 
@@ -394,6 +399,7 @@ class PlayerViewModel(
         readReport()
         subtitleBefore = null
         started = false
+        convert = null
         play = true
         film = opening.film
         seenSegments.clear()
@@ -545,9 +551,20 @@ class PlayerViewModel(
         _state.update { it.copy(failedTrack = PlayerMenu.Subtitles) }
     }
 
-    override fun onError() {
+    /**
+     * The first error of an item, unless the server could not be reached, gets one new plan from the server at the
+     * same position, with the same tracks and quality, that re-encodes what [convert] names; later plans of the item
+     * do the same. A second error, or a server out of reach, closes the player. The retry itself is what
+     * jellyfin-androidtv, Wholphin, Moonfin and Litefin all do.
+     */
+    override fun onError(convert: Conversion?) {
         if (closing) return
-        leave(if (started) PlayerToast.Stopped else cantPlay(), failed = true)
+        val plan = plan
+        if (convert == null || this.convert != null || plan == null) return leave(if (started) PlayerToast.Stopped else cantPlay(), failed = true)
+        this.convert = convert
+        trackChange?.cancel()
+        _state.update { it.copy(buffering = true) }
+        replan(plan.audioIndex, plan.subtitleIndex, menu = null)
     }
 
     /** Watches the position while the item plays, for its segments and the statistics. */
@@ -906,16 +923,22 @@ class PlayerViewModel(
         restartReports(now = true)
     }
 
-    /** A change the stream cannot make itself: a new plan from the server, as the KDoc of [PlaybackPlan] says. */
-    private fun replan(audio: Int?, subtitle: Int?, menu: PlayerMenu, bitrate: Int? = _state.value.quality) {
+    /**
+     * A change the stream cannot make itself: a new plan from the server, as the KDoc of [PlaybackPlan] says. With
+     * no [menu], the retry after a player error ([onError]): the old session stops as failed, and a failure leaves.
+     */
+    private fun replan(audio: Int?, subtitle: Int?, menu: PlayerMenu?, bitrate: Int? = _state.value.quality) {
         val old = plan ?: return
         subtitleBefore = null
         trackChange = viewModelScope.launch {
             reporter?.cancel()
             val wasReported = reportedSession == old.playSessionId
             reportedSession = null
-            if (wasReported) report { playback.reportStop(old, engine.position) }
-            when (val prepared = playback.prepare(itemId, engine.position, audio, subtitle, capabilities(bitrate))) {
+            // Through PlayerStops, as the server's session and transcode stay open without it: a cancel of this
+            // change (Back, the end of "Still watching", the next episode) must not cancel the stop.
+            val position = engine.position
+            if (wasReported) PlayerStops.send { reports.withLock { playback.reportStop(old, position, failed = menu == null) } }.join()
+            when (val prepared = playback.prepare(itemId, engine.position, audio, subtitle, capabilities(bitrate), convert)) {
                 is Outcome.Success -> {
                     _state.update { it.copy(quality = bitrate) }
                     setPlan(prepared.value)
@@ -923,6 +946,7 @@ class PlayerViewModel(
                 }
                 is Outcome.Failure -> {
                     if (signInAgainIfEnded(prepared.error, accounts, replace)) return@launch
+                    if (menu == null) return@launch leave(if (started) PlayerToast.Stopped else cantPlay())
                     _state.update { it.copy(failedTrack = menu) }
                     // The previous plan keeps playing: the server hears of it again.
                     if (wasReported) {

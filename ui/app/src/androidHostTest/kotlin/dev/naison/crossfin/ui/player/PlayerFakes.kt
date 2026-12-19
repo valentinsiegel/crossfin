@@ -1,6 +1,7 @@
 package dev.naison.crossfin.ui.player
 
 import dev.naison.crossfin.core.AudioTrack
+import dev.naison.crossfin.core.Conversion
 import dev.naison.crossfin.core.Episode
 import dev.naison.crossfin.core.Item
 import dev.naison.crossfin.core.ItemKind
@@ -52,8 +53,15 @@ class FakePlayback : PlaybackRepository {
         return neighboursAnswer
     }
 
-    override suspend fun prepare(itemId: String, start: Duration, audioIndex: Int?, subtitleIndex: Int?, capabilities: PlayerCapabilities): Outcome<PlaybackPlan> {
-        calls += "prepare $itemId $start a=$audioIndex s=$subtitleIndex"
+    override suspend fun prepare(
+        itemId: String,
+        start: Duration,
+        audioIndex: Int?,
+        subtitleIndex: Int?,
+        capabilities: PlayerCapabilities,
+        convert: Conversion?,
+    ): Outcome<PlaybackPlan> {
+        calls += "prepare $itemId $start a=$audioIndex s=$subtitleIndex${convert?.let { " convert=$it" } ?: ""}"
         bitrates += capabilities.maxBitrate
         return (plans.removeFirstOrNull() ?: CompletableDeferred()).await()
     }

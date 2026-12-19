@@ -18,11 +18,13 @@ import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.ExoPlaybackException
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.hls.playlist.HlsMultivariantPlaylist
 import androidx.media3.extractor.text.CuesWithTiming
 import androidx.media3.extractor.text.DefaultSubtitleParserFactory
 import androidx.media3.extractor.text.SubtitleParser
+import dev.naison.crossfin.core.Conversion
 import dev.naison.crossfin.core.PlaybackPlan
 import dev.naison.crossfin.core.SubtitleDelivery
 import dev.naison.crossfin.core.SubtitleTrack
@@ -103,7 +105,7 @@ internal class ExoPlayerEngine(private val context: Context, private val silent:
 
                 override fun onPlayerError(error: PlaybackException) {
                     Log.w(TAG, "playback error ${error.errorCodeName}")
-                    listener?.onError()
+                    listener?.onError(conversion(error))
                 }
 
                 override fun onTracksChanged(tracks: Tracks) {
@@ -267,6 +269,24 @@ internal class ExoPlayerEngine(private val context: Context, private val silent:
         return connection.getInputStream().use { it.readBytes() }
     }
 }
+
+/**
+ * The stream a failed playback needs from the server. None when the server could not be reached. The sound alone
+ * when the error comes from the sound: an audio output error (5xxx), or a renderer error on an audio format, as
+ * Moonfin tells them apart (Media3 1.11.1 has no renderer type on its errors). Anything else, the server's own
+ * errors (HTTP status) included: video and sound.
+ */
+@OptIn(UnstableApi::class)
+internal fun conversion(error: PlaybackException): Conversion? = when {
+    error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
+        error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT -> null
+    error.errorCode in AUDIO_TRACK_ERRORS -> Conversion.Sound
+    error is ExoPlaybackException && error.type == ExoPlaybackException.TYPE_RENDERER &&
+        MimeTypes.isAudio(error.rendererFormat?.sampleMimeType) -> Conversion.Sound
+    else -> Conversion.All
+}
+
+private val AUDIO_TRACK_ERRORS = PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED..PlaybackException.ERROR_CODE_AUDIO_TRACK_OFFLOAD_INIT_FAILED
 
 /** A Media3 track as [matchTrack] compares it. [language] is Media3's normalised code ("en"). */
 internal data class EngineTrack(val language: String?, val mime: String?, val channels: Int?, val label: String?) {

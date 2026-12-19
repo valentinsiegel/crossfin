@@ -1,6 +1,7 @@
 package dev.naison.crossfin.data.jellyfin
 
 import dev.naison.crossfin.core.AudioTrack
+import dev.naison.crossfin.core.Conversion
 import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.core.PlayMethod
@@ -102,6 +103,7 @@ internal class JellyfinPlayback(private val connection: Connection) : PlaybackRe
         audioIndex: Int?,
         subtitleIndex: Int?,
         capabilities: PlayerCapabilities,
+        convert: Conversion?,
     ): Outcome<PlaybackPlan> {
         val result = connection.withUser {
             coroutineScope {
@@ -128,8 +130,13 @@ internal class JellyfinPlayback(private val connection: Connection) : PlaybackRe
                         subtitleStreamIndex = subtitleIndex ?: NO_SUBTITLES,
                         maxAudioChannels = capabilities.maxAudioChannels,
                         deviceProfile = capabilities.toDeviceProfile(),
-                        enableDirectPlay = true,
-                        enableDirectStream = true,
+                        // Turning off direct play and direct stream alone still gives a stream that copies what the
+                        // transcoding profile names: the copy flags go into the transcoding URL (MediaInfoHelper,
+                        // 12.4), where the server reads them before copying a stream.
+                        enableDirectPlay = convert == null,
+                        enableDirectStream = convert == null,
+                        allowVideoStreamCopy = convert != Conversion.All,
+                        allowAudioStreamCopy = convert == null,
                         enableTranscoding = true,
                         alwaysBurnInSubtitleWhenTranscoding = false,
                     ),

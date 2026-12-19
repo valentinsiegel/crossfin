@@ -2,6 +2,7 @@ package dev.naison.crossfin.ui.player
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import dev.naison.crossfin.core.Conversion
 import dev.naison.crossfin.core.PlaybackPlan
 import dev.naison.crossfin.core.PlayerCapabilities
 import kotlin.time.Duration
@@ -64,8 +65,12 @@ interface PlayerEngine {
         /** Playing or paused, asked by [play] and [pause] or done by the system (audio focus, headphones). */
         fun onPlaying(playing: Boolean)
 
-        /** Playback failed; the engine stopped. */
-        fun onError()
+        /**
+         * Playback failed; the engine stopped. [convert]: what a stream from the server must re-encode to avoid
+         * the failure ([Conversion.Sound] when the sound failed); null when the server could not be reached
+         * (connection failed or timed out), which no other stream changes.
+         */
+        fun onError(convert: Conversion?)
 
         /**
          * The subtitles asked with [open] or [selectSubtitle] cannot show: a separate file that could not be

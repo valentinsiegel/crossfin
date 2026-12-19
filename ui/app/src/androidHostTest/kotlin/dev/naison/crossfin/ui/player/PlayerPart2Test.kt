@@ -482,9 +482,26 @@ class PlayerPart2Test {
         vm.switchStats()
         run()
         assertEquals(3, playback.reportReads.size)
-        engine.listener?.onError()
+        engine.listener?.onError(null)
         run(30.seconds)
         assertEquals("playback ended", 3, playback.reportReads.size)
+    }
+
+    @Test
+    fun afterAPlayerErrorTheStatisticsReadTheRetriedSession() {
+        val vm = playing(plan = plan("p1", transcoded = true))
+        vm.switchStats()
+        run()
+        assertEquals(listOf("p1"), playback.reportReads)
+        val retry = playback.plan()
+        engine.listener?.onError(dev.naison.crossfin.core.Conversion.All)
+        run()
+        retry.complete(Outcome.Success(plan("p2", transcoded = true)))
+        run()
+        engine.ready()
+        run()
+        assertEquals("p2", playback.reportReads.last())
+        assertEquals("p2", vm.state.value.stats?.plan?.playSessionId)
     }
 
     @Test

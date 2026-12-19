@@ -260,7 +260,7 @@ class PlayerViewModelTest {
         playback.item("e6").complete(Outcome.Success(playerItem("e6", ItemKind.Movie)))
         player()
         run()
-        engine.listener?.onError()
+        engine.listener?.onError(null)
         run()
         assertEquals(listOf(PlayerExit(PlayerToast.CantPlayFilm)), exits)
         assertTrue("the server never heard of this session", playback.reports.isEmpty())
@@ -270,7 +270,7 @@ class PlayerViewModelTest {
     fun playbackThatStopsClosesWithThePositionKept() {
         playing()
         engine.position = 30.minutes
-        engine.listener?.onError()
+        engine.listener?.onError(null)
         run()
         assertEquals("stop p1 30m failed", playback.reports.last())
         assertEquals(listOf(PlayerExit(PlayerToast.Stopped)), exits)

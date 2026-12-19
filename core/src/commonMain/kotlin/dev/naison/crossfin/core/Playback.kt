@@ -280,6 +280,15 @@ data class PlayerItem(
  */
 data class Neighbours(val previous: Episode?, val next: Episode?)
 
+/** What the server re-encodes in place of copying it, after the player failed on a stream: [PlaybackRepository.prepare]. */
+enum class Conversion {
+    /** The sound; the video is still copied when the player plays its format. */
+    Sound,
+
+    /** Video and sound. */
+    All,
+}
+
 interface PlaybackRepository {
     /**
      * Preview pictures are those of the item's own file, which [prepare] plays (server 12.4 puts it first). The
@@ -298,7 +307,9 @@ interface PlaybackRepository {
     /**
      * [subtitleIndex] null means no subtitles. Null [audioIndex] lets the server choose. The player seeks to
      * [start] itself, on direct play and on transcodes; see [PlaybackPlan]. A lower [PlayerCapabilities.maxBitrate] than
-     * [SourceFacts.bitrate] gives a transcode whose video bitrate is that limit minus the audio bitrate.
+     * [SourceFacts.bitrate] gives a transcode whose video bitrate is that limit minus the audio bitrate. [convert]: for a
+     * stream the player failed on, no direct play and no copy of what it names, which the server re-encodes to the
+     * formats and bitrate of [capabilities].
      */
     suspend fun prepare(
         itemId: String,
@@ -306,6 +317,7 @@ interface PlaybackRepository {
         audioIndex: Int?,
         subtitleIndex: Int?,
         capabilities: PlayerCapabilities,
+        convert: Conversion? = null,
     ): Outcome<PlaybackPlan>
 
     /**
