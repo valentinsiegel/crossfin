@@ -2,7 +2,8 @@ package dev.naison.crossfin.ui
 
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,6 +20,7 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavEntry
+import androidx.navigation3.runtime.NavEntryDecorator
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import dev.naison.crossfin.core.AccountRepository
@@ -135,7 +137,7 @@ private fun Screens(
             backStack = backStack,
             modifier = Modifier.fillMaxSize().background(Colors.Background),
             onBack = back,
-            entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator(), rememberViewModelStoreNavEntryDecorator()),
+            entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator(), rememberViewModelStoreNavEntryDecorator(), OPAQUE),
             transitionSpec = { CUT },
             popTransitionSpec = { CUT },
             predictivePopTransitionSpec = { CUT },
@@ -277,8 +279,14 @@ private fun playerToastTexts(): Map<PlayerToast, ToastData> {
     )
 }
 
-/** No transition between screens. */
-private val CUT = ContentTransform(EnterTransition.None, ExitTransition.None, sizeTransform = null)
+/**
+ * No transition between screens. The screen that leaves is hidden at once: with ExitTransition.None it
+ * stays drawn, over or under the new one, for the frames the transition lasts.
+ */
+private val CUT = ContentTransform(EnterTransition.None, fadeOut(snap()), sizeTransform = null)
+
+/** Screens are opaque: for the one frame the old screen is still drawn, it never shows through the new one. */
+private val OPAQUE = NavEntryDecorator<Screen>(decorate = { entry -> Box(Modifier.fillMaxSize().background(Colors.Background)) { entry.Content() } })
 
 private class Repositories(
     val accounts: AccountRepository,

@@ -42,9 +42,11 @@ import kotlin.time.Duration.Companion.milliseconds
  * itself into [externalCues], which [Subtitles] draws at the playing position minus [subtitleDelay].
  * Media3 1.11.1 has no subtitle offset, and the player hands out cues only when they are due, which
  * cannot show them earlier. Logs never hold URLs: they carry the access token.
+ *
+ * [silent]: no audio track is ever played, the choices are kept (debug builds, [silentPlayback]).
  */
 @OptIn(UnstableApi::class)
-internal class ExoPlayerEngine(private val context: Context) : PlayerEngine {
+internal class ExoPlayerEngine(private val context: Context, private val silent: Boolean = false) : PlayerEngine {
     override suspend fun capabilities() = capabilitiesOf(context).await()
 
     val player: ExoPlayer = ExoPlayer.Builder(context)
@@ -73,6 +75,7 @@ internal class ExoPlayerEngine(private val context: Context) : PlayerEngine {
     private var openedAt = 0L
 
     init {
+        if (silent) player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true).build()
         player.addListener(
             object : Player.Listener {
                 override fun onPlaybackStateChanged(playbackState: Int) {
@@ -219,7 +222,7 @@ internal class ExoPlayerEngine(private val context: Context) : PlayerEngine {
 
     private fun select(group: Tracks.Group) {
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
-            .setTrackTypeDisabled(group.type, false)
+            .setTrackTypeDisabled(group.type, silent && group.type == C.TRACK_TYPE_AUDIO)
             .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, 0))
             .build()
     }

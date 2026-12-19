@@ -2,6 +2,7 @@ package dev.naison.crossfin.ui.player
 
 import android.graphics.Color
 import android.graphics.Typeface
+import android.text.SpannableStringBuilder
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.SurfaceView
@@ -16,6 +17,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
+import androidx.media3.common.text.Cue
 import androidx.media3.common.text.CueGroup
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.withFrameMillis
@@ -26,10 +28,16 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.SubtitleView
 
+/**
+ * Test switch of debug builds: the player outputs no sound, for testing on a TV someone lives with.
+ * Set once per process by the activity, which only does so when the app is debuggable.
+ */
+var silentPlayback = false
+
 @Composable
 internal actual fun rememberEngineFactory(): () -> PlayerEngine {
     val context = LocalContext.current.applicationContext
-    return remember(context) { { ExoPlayerEngine(context) } }
+    return remember(context) { { ExoPlayerEngine(context, silentPlayback) } }
 }
 
 /**
@@ -84,9 +92,9 @@ internal actual fun Subtitles(engine: PlayerEngine, bottom: Int, modifier: Modif
     val external = exo.externalCues
     if (external == null) {
         DisposableEffect(player) {
-            view.setCues(player.currentCues.cues)
+            view.setCues(stackCues(player.currentCues.cues))
             val listener = object : Player.Listener {
-                override fun onCues(cueGroup: CueGroup) = view.setCues(cueGroup.cues)
+                override fun onCues(cueGroup: CueGroup) = view.setCues(stackCues(cueGroup.cues))
             }
             player.addListener(listener)
             onDispose { player.removeListener(listener) }
@@ -101,7 +109,7 @@ internal actual fun Subtitles(engine: PlayerEngine, bottom: Int, modifier: Modif
                 val time = (player.currentPosition.milliseconds - exo.subtitleDelay).inWholeMicroseconds
                 if (shown != null && time >= shown.from && time < shown.until) continue
                 shown = timeline.at(time)
-                view.setCues(shown.cues)
+                view.setCues(stackCues(shown.cues))
             }
         }
     }
@@ -110,6 +118,23 @@ internal actual fun Subtitles(engine: PlayerEngine, bottom: Int, modifier: Modif
         modifier = modifier.fillMaxSize(),
         update = { it.setBottomPaddingFraction(bottom / BOARD_HEIGHT) },
     )
+}
+
+/**
+ * Cues with no line of their own (SubRip, most text subtitles) are all drawn at the bottom, over each
+ * other, by Media3. Shown at the same time, such as a dialogue and a sign, they are joined into one cue,
+ * one under the other, in their order.
+ */
+@OptIn(UnstableApi::class)
+internal fun stackCues(cues: List<Cue>): List<Cue> {
+    val (bottom, placed) = cues.partition { it.line == Cue.DIMEN_UNSET && it.bitmap == null && it.text != null }
+    if (bottom.size < 2) return cues
+    val text = SpannableStringBuilder()
+    bottom.forEachIndexed { i, cue ->
+        if (i > 0) text.append('\n')
+        text.append(cue.text)
+    }
+    return placed + bottom.first().buildUpon().setText(text).build()
 }
 
 /** The default subtitle look (PlaybackDefaults): Noto Sans 500 at 40 board px, white, shadow, no box. */

@@ -197,6 +197,8 @@ fun PlayerScreen(
                     )
                 }
                 if (state.buffering) Buffering()
+                // Under the menus: a tall menu (Speed, Subtitles) reaches the top right.
+                state.stats?.let { StatsPanel(it) }
                 when {
                     delayPanel -> DelayPanel(state.subtitleDelay, actions::setSubtitleDelay, stringResource(Res.string.player_delay, delayText(state.subtitleDelay)))
                     state.controls -> Controls(state, actions, position, playPause, bar, chaptersOpen) { chaptersOpen = it }
@@ -204,7 +206,6 @@ fun PlayerScreen(
                     state.skip != null -> SkipButtonView(state.skip, actions::skip, overlay)
                     card != null -> UpNextCard(card, actions, overlay)
                 }
-                state.stats?.let { StatsPanel(it) }
             }
         }
         EventToast(state.failedTrack, toastTexts::get, actions::toastShown, ToastPosition.Top)

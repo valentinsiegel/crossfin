@@ -1,5 +1,6 @@
 package dev.naison.crossfin
 
+import android.content.pm.ApplicationInfo
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -7,6 +8,7 @@ import androidx.activity.enableEdgeToEdge
 import dev.naison.crossfin.data.jellyfin.JellyfinData
 import dev.naison.crossfin.ui.App
 import dev.naison.crossfin.ui.player.preloadCapabilities
+import dev.naison.crossfin.ui.player.silentPlayback
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -14,6 +16,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         preloadCapabilities(applicationContext)
+        // Test switch, debug builds only: "am start ... --ez silent true" plays without sound until the process ends.
+        if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0 && intent.getBooleanExtra("silent", false)) silentPlayback = true
         val jellyfin = data ?: JellyfinData(applicationContext, appVersion()).also { data = it }
         setContent { App(jellyfin.accounts, jellyfin.home, jellyfin.details, jellyfin.images, jellyfin.search, jellyfin.library, jellyfin.playback, onExit = ::finish) }
     }

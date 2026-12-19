@@ -74,7 +74,7 @@ class PlayerPart2Test {
         return vm
     }
 
-    private fun trickplay(interval: Duration = 4.seconds, count: Int = 100) =
+    private fun trickplay(interval: Duration = 4.seconds, count: Int = 1000) =
         Trickplay(width = 320, height = 180, columns = 10, rows = 10, count = count, interval = interval, sheetUrls = listOf("sheet0"))
 
     // Scrubbing (HandScrub)
@@ -127,7 +127,7 @@ class PlayerPart2Test {
 
     @Test
     fun nothingBeforeTheFirstPictureNorAfterTheLast() {
-        val vm = playing(playerItem("e6").copy(trickplay = listOf(trickplay(count = 10))))
+        val vm = playing(playerItem("e6").copy(trickplay = listOf(trickplay(interval = 6.minutes, count = 10))))
         vm.showControls()
         engine.position = 2.seconds
         vm.scrub(forward = false, repeat = false)
@@ -146,6 +146,18 @@ class PlayerPart2Test {
         vm.scrub(forward = true, repeat = false)
         run(500.milliseconds)
         assertEquals("plan of 55 min: 54:50 is the last step", 54.minutes + 50.seconds, engine.position)
+    }
+
+    @Test
+    fun picturesThatStopLongBeforeTheEndAreAsNone() {
+        // A 55 min episode with 2 pictures of 10 s: the server's generation was left unfinished.
+        val vm = playing(playerItem("e6").copy(trickplay = listOf(trickplay(interval = 10.seconds, count = 2))))
+        assertNull(vm.state.value.trickplay)
+        vm.showControls()
+        engine.position = 5.minutes
+        vm.scrub(forward = true, repeat = false)
+        run(500.milliseconds)
+        assertEquals(5.minutes + 10.seconds, engine.position)
     }
 
     @Test

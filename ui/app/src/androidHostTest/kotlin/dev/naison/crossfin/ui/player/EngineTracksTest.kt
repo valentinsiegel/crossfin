@@ -61,4 +61,14 @@ class EngineTracksTest {
         val vtt = "WEBVTT\n\n00:01.000 --> 00:02.000\nBonjour\n".toByteArray()
         assertEquals(listOf("Bonjour"), CueTimeline(parseSubtitles(vtt, "vtt")).at(1_500_000).cues.map { it.text.toString() })
     }
+
+    @Test
+    fun cuesShownTogetherAtTheBottomAreStackedNotDrawnOverEachOther() {
+        // A dialogue and the translation of a sign, at the same time.
+        val srt = "1\n00:00:01,000 --> 00:00:03,000\nFalling objects\n\n2\n00:00:02,000 --> 00:00:04,000\nLet's go\n\n" +
+            "3\n00:00:02,000 --> 00:00:04,000\n{\\an8}On top\n"
+        val shown = stackCues(CueTimeline(parseSubtitles(srt.toByteArray(), "srt")).at(2_500_000).cues)
+        assertEquals(listOf("On top", "Falling objects\nLet's go"), shown.map { it.text.toString() })
+        assertEquals(listOf("Alone"), stackCues(CueTimeline(parseSubtitles("1\n00:00:01,000 --> 00:00:02,000\nAlone\n".toByteArray(), "srt")).at(1_500_000).cues).map { it.text.toString() })
+    }
 }

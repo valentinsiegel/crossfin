@@ -321,10 +321,12 @@ internal fun DrawScope.drawTrickplayPicture(sheet: Painter, trickplay: Trickplay
  */
 @Composable
 internal fun ChaptersRow(chapters: List<ChapterOption>, position: () -> Duration, onChoose: (Duration) -> Unit, onFocus: (Boolean) -> Unit, modifier: Modifier) {
-    val playing = remember { chapters.indexOfLast { it.start <= position() }.coerceAtLeast(0) }
-    var focusedIndex by remember { mutableIntStateOf(playing) }
+    // -1: the position is before the first chapter; the focus then comes in on the first one.
+    val playing = remember { chapters.indexOfLast { it.start <= position() } }
+    val start = playing.coerceAtLeast(0)
+    var focusedIndex by remember { mutableIntStateOf(start) }
     val first = remember { FocusRequester() }
-    val list = rememberLazyListState(initialFirstVisibleItemIndex = playing)
+    val list = rememberLazyListState(initialFirstVisibleItemIndex = start)
     Column(modifier.onFocusChanged { onFocus(it.hasFocus) }) {
         Row(Modifier.padding(start = 96.bp)) {
             BasicText(stringResource(Res.string.player_chapters), Modifier.alignByBaseline(), style = Type.MenuTitle)
@@ -347,7 +349,7 @@ internal fun ChaptersRow(chapters: List<ChapterOption>, position: () -> Duration
                     playing = i == playing,
                     onClick = { onChoose(chapter.start) },
                     modifier = Modifier
-                        .then(if (i == playing) Modifier.focusRequester(first) else Modifier)
+                        .then(if (i == start) Modifier.focusRequester(first) else Modifier)
                         .onFocusChanged { if (it.isFocused) focusedIndex = i },
                 )
             }

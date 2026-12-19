@@ -411,7 +411,10 @@ class PlayerViewModel(
                         ChapterOption(chapter.name, chapter.start, chapter.image?.let { image -> images.url(image, CHAPTER_WIDTH, CHAPTER_HEIGHT) })
                     },
                     segments = loaded.segments,
-                    trickplay = loaded.trickplay.minByOrNull { trickplay -> abs(trickplay.width - SCRUB_PICTURE_WIDTH) },
+                    // Pictures that stop long before the end (a generation the server left unfinished) are
+                    // as none: scrubbing would stop at their last one (board ScrubBNone).
+                    trickplay = loaded.trickplay.minByOrNull { trickplay -> abs(trickplay.width - SCRUB_PICTURE_WIDTH) }
+                        ?.takeIf { trickplay -> loaded.item.runtime.let { it == null || trickplay.interval * (trickplay.count + 1) >= it } },
                 )
             }
             // Unknown neighbours (a failure) leave the buttons as with none: playback goes on.
