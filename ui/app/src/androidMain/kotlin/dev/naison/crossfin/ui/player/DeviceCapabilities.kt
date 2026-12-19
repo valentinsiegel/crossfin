@@ -4,13 +4,11 @@ package dev.naison.crossfin.ui.player
 
 import android.content.Context
 import android.util.Log
-import android.hardware.display.DisplayManager
 import android.media.AudioFormat
 import android.media.MediaCodecInfo
 import android.media.MediaCodecInfo.CodecProfileLevel
 import android.media.MediaCodecList
 import android.os.Build
-import android.view.Display
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -134,13 +132,8 @@ private fun deviceCapabilities(context: Context): PlayerCapabilities {
     // FfmpegLibrary answers false when its native library does not load.
     val audio = AUDIO.filterValues { has(it) || passthrough(it) || (PlaybackDefaults.SOFTWARE_DECODING && FfmpegLibrary.supportsFormat(it)) }.keys + PCM
 
-    // HDR: what the decoders take (HevcCodecCapabilities) and the screen shows ("HDR formats": Auto).
-    val display = context.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
-    val screen = when {
-        display == null -> emptySet()
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE -> display.mode.supportedHdrTypes.toSet()
-        else -> @Suppress("DEPRECATION") display.hdrCapabilities?.supportedHdrTypes?.toSet().orEmpty()
-    }
+    // HDR: what the decoders take (HevcCodecCapabilities, "HDR formats": Auto). The screen is not read, as in
+    // jellyfin-androidtv.
     val level4 = CodecProfileLevel.HEVCMainTierLevel4
     val q = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
     val hevcMain10 = has(MimeTypes.VIDEO_H265, CodecProfileLevel.HEVCProfileMain10, level4)
@@ -153,11 +146,11 @@ private fun deviceCapabilities(context: Context): PlayerCapabilities {
         )
     val dolbyVision = has(MimeTypes.VIDEO_DOLBY_VISION)
     val hdr = buildSet {
-        if ((hevcHdr10 || av1Hdr10) && Display.HdrCapabilities.HDR_TYPE_HDR10 in screen) add(HdrFormat.Hdr10)
-        if (hdr10Plus && Display.HdrCapabilities.HDR_TYPE_HDR10_PLUS in screen) add(HdrFormat.Hdr10Plus)
-        if (dolbyVision && Display.HdrCapabilities.HDR_TYPE_DOLBY_VISION in screen) add(HdrFormat.DolbyVision)
-        // jellyfin-androidtv has no HLG rule: the screen alone decides, as before.
-        if (Display.HdrCapabilities.HDR_TYPE_HLG in screen) add(HdrFormat.Hlg)
+        if (hevcHdr10 || av1Hdr10) add(HdrFormat.Hdr10)
+        if (hdr10Plus) add(HdrFormat.Hdr10Plus)
+        if (dolbyVision) add(HdrFormat.DolbyVision)
+        // jellyfin-androidtv has no HLG rule: HLG is never left to the server.
+        add(HdrFormat.Hlg)
     }
     // HevcCodecCapabilities.supportsHevcDolbyVisionEL, and KnownDefects: the Shield (model "SHIELD Android TV")
     // plays profile 7 without reporting it, when it has Dolby Vision, HEVC Main 10 and HDR10.

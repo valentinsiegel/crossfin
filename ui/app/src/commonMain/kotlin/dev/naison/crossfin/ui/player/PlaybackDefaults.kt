@@ -31,7 +31,7 @@ internal object PlaybackDefaults {
      */
     const val PGS_SUBTITLES = true
 
-    /** "Software decoding" (SetAdvMid): On. H.264 level, HEVC level, HDR formats: Auto, what the TV reports. */
+    /** "Software decoding" (SetAdvMid): On. H.264 level, HEVC level, HDR formats: Auto, what the decoders report. */
     const val SOFTWARE_DECODING = true
 
     // Subtitle look (SetSubs): text size Medium, colour White, background None, position Low. Sizes
