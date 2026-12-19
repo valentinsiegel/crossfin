@@ -145,7 +145,7 @@ internal class ExoPlayerEngine(private val context: Context, private val silent:
         if (plan.isTranscoded) {
             // The first variant of the server's playlist is the stream it built for this TV's formats. For an HDR
             // video it copies, the server lists re-encoded SDR variants after it at the same bitrate, for players
-            // that cannot say what they play (DynamicHlsHelper, 12.4); Media3 would start on the last one.
+            // that cannot say what they play (DynamicHlsHelper, 12.4); Media3 started on a re-encoded one.
             item.setMimeType(MimeTypes.APPLICATION_M3U8).setStreamKeys(listOf(StreamKey(HlsMultivariantPlaylist.GROUP_INDEX_VARIANT, 0)))
         }
         player.setMediaItem(item.build(), start.inWholeMilliseconds)
