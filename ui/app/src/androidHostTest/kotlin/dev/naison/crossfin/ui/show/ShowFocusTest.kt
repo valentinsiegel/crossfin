@@ -246,6 +246,19 @@ class ShowFocusTest {
         assertEquals(1, left)
     }
 
+    /** The focus moved to Back while the show itself loads: it stays there when the show and the episodes arrive. */
+    @Test(timeout = TEST_TIMEOUT)
+    fun theFocusMovedWhileTheShowLoadsStays() = real { _, _ ->
+        draw()
+        target = "back"
+        draw()
+        details.showAnswer.complete(Outcome.Success(testShow(ep(2, 3))))
+        draw()
+        answer("s2", ep(2, 1, played = true), ep(2, 2, played = true), ep(2, 3), ep(2, 4))
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        assertEquals(1, left)
+    }
+
     @Test(timeout = TEST_TIMEOUT)
     fun aSeasonThatLoadsAfterOkThenDown() = real { _, _ ->
         details.showAnswer.complete(Outcome.Success(testShow(ep(2, 3))))
