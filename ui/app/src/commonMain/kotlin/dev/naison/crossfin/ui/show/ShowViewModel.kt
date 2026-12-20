@@ -1,0 +1,383 @@
+package dev.naison.crossfin.ui.show
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dev.naison.crossfin.core.AccountRepository
+import dev.naison.crossfin.core.DataError
+import dev.naison.crossfin.core.DetailsRepository
+import dev.naison.crossfin.core.Episode
+import dev.naison.crossfin.core.ImageUrls
+import dev.naison.crossfin.core.Item
+import dev.naison.crossfin.core.countWithoutSpecials
+import dev.naison.crossfin.core.Outcome
+import dev.naison.crossfin.core.Show
+import dev.naison.crossfin.ui.Screen
+import dev.naison.crossfin.ui.design.EpisodeAction
+import dev.naison.crossfin.ui.design.Picture
+import dev.naison.crossfin.ui.design.url
+import dev.naison.crossfin.ui.detail.DetailCalls
+import dev.naison.crossfin.ui.detail.PersonEntry
+import dev.naison.crossfin.ui.detail.WatchToast
+import dev.naison.crossfin.ui.detail.toEntry
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import dev.naison.crossfin.ui.player.PlayerOpening
+import dev.naison.crossfin.ui.player.PlayerStops
+import dev.naison.crossfin.ui.player.PlayerTitle
+import kotlin.time.Duration
+
+/**
+ * "2011–2018 · 7 seasons · Comedy · TV-14": the parts the server gave; [seasonCount] 0 leaves the count
+ * out. [overview]: the show's summary, shown when a season does not load (board SdEpisodesErr).
+ */
+data class ShowFacts(
+    val name: String,
+    val logo: String?,
+    val backdrop: String?,
+    val startYear: Int?,
+    val endYear: Int?,
+    val seasonCount: Int,
+    val genre: String?,
+    val rating: String?,
+    val overview: String? = null,
+)
+
+data class SeasonPill(val id: String, val name: String)
+
+data class EpisodeEntry(
+    val id: String,
+    val name: String,
+    val season: Int?,
+    val number: Int?,
+    val runtime: Duration?,
+    val overview: String?,
+    val image: String?,
+    val played: Boolean,
+    val position: Duration,
+    val guests: List<PersonEntry>,
+) {
+    val inProgress: Boolean get() = !played && position > Duration.ZERO
+
+    /** Share played, for the bar of an episode in progress; null without a runtime. */
+    val progress: Float?
+        get() = runtime?.takeIf { inProgress && it > Duration.ZERO }?.let { (position / it).toFloat() }
+}
+
+/**
+ * [show] null: loading (board SdLoad), with what the opener knows in [known] (board SdLoadKnown);
+ * [titleKnown] false: the title keeps its placeholder (logo or name not known).
+ * [season]: index in [seasons] of the open season, whose [episodes] are null while they load;
+ * [seasonFailed]: they did not load (board SdEpisodesErr). [current]: the episode in the header, the focused one or the
+ * last focused one (HandNew4). [rowFocus]: the card Down from the pills goes to. [rowStart]: the
+ * card the row starts at when a season is shown. [holding]: the episode whose window is open.
+ */
+data class ShowUiState(
+    val show: ShowFacts? = null,
+    val known: ShowFacts? = null,
+    val titleKnown: Boolean = false,
+    val seasons: List<SeasonPill> = emptyList(),
+    val season: Int = 0,
+    val episodes: List<EpisodeEntry>? = null,
+    val seasonFailed: Boolean = false,
+    val current: EpisodeEntry? = null,
+    val rowFocus: String? = null,
+    val rowStart: Int = 0,
+    val cast: List<PersonEntry> = emptyList(),
+    val holding: EpisodeEntry? = null,
+    val unreachable: Boolean = false,
+    val toast: WatchToast? = null,
+)
+
+/** What the user can do on a show detail. Default bodies do nothing, for screenshots. */
+interface ShowActions {
+    fun focusEpisode(episode: EpisodeEntry) {}
+    fun openSeason(index: Int) {}
+    fun retrySeason() {}
+    fun play(episode: EpisodeEntry) {}
+    fun hold(episode: EpisodeEntry) {}
+    fun closeWindow() {}
+    fun apply(episode: EpisodeEntry, action: EpisodeAction) {}
+    fun openPerson(person: PersonEntry) {}
+    fun retry() {}
+    fun back() {}
+    fun toastShown() {}
+}
+
+/**
+ * Show detail. One call for the show, then one for the season of the episode to open on: both at
+ * once when the screen is given that episode's season ([openSeasonId]). While they run, what the
+ * opener knows ([known]) shows. A season already loaded is not asked again. A season that fails
+ * stays selected with a message and "Try again" in place of its episodes (HandNew14). Back from the
+ * player ([onShown]), the show and the open season are asked again, for what playback changed. A
+ * watched mark made while episodes are asked is kept over their answer.
+ */
+class ShowViewModel(
+    private val details: DetailsRepository,
+    accounts: AccountRepository,
+    private val images: ImageUrls,
+    private val showId: String,
+    private val openEpisodeId: String?,
+    private val openSeasonId: String?,
+    private val openSeasonNumber: Int?,
+    known: Item?,
+    logoKnown: Boolean,
+    private val navigate: (Screen) -> Unit,
+    replace: (List<Screen>) -> Unit,
+    private val leave: () -> Unit,
+) : ViewModel(), ShowActions {
+    private val _state = MutableStateFlow(ShowUiState())
+    val state: StateFlow<ShowUiState> = _state.asStateFlow()
+
+    private val calls = DetailCalls(viewModelScope, details, accounts, navigate, replace)
+    private val loaded = mutableMapOf<String, List<EpisodeEntry>>()
+    private var seasonIds = emptyList<String>()
+    private var loading: Job? = null
+    private var seasonLoading: Job? = null
+
+    /** Episodes marked watched or not since their season was last asked. */
+    private val marked = mutableSetOf<String>()
+    private val titleKnown = logoKnown && !known?.name.isNullOrBlank()
+    private val preview = known?.let {
+        ShowFacts(
+            name = it.name,
+            logo = images.url(it.logo, Picture.Logo),
+            backdrop = images.url(it.backdropImage, Picture.Backdrop),
+            startYear = it.year,
+            endYear = it.endYear,
+            seasonCount = 0,
+            genre = null,
+            rating = it.officialRating,
+        )
+    }
+
+    init {
+        load()
+        // Opened by the player in place of the detail below (HandPlayer): shown at once, asked again once
+        // the player's stop report is sent, for the new position.
+        if (PlayerStops.pending) reload()
+    }
+
+    private fun selectedSeasonId() = seasonIds.getOrNull(_state.value.season)
+
+    private fun load() {
+        loading?.cancel()
+        seasonLoading?.cancel()
+        loaded.clear()
+        _state.value = ShowUiState(known = preview, titleKnown = titleKnown)
+        loading = viewModelScope.launch {
+            forgetSentMarks()
+            val early = openSeasonId?.let { async { details.episodes(showId, it) } }
+            val show = when (val result = details.show(showId)) {
+                is Outcome.Success -> result.value
+                is Outcome.Failure -> return@launch failed(result.error)
+            }
+            seasonIds = show.seasons.map { it.id }
+            val index = seasonIndex(show)
+            val start = show.startEpisode?.takeIf { openEpisodeId == null || it.id == openEpisodeId }
+            _state.update {
+                it.copy(
+                    show = show.toFacts(),
+                    seasons = show.seasons.map { s -> SeasonPill(s.id, s.name) },
+                    season = index ?: 0,
+                    current = start?.toEntry(),
+                    rowFocus = openEpisodeId ?: start?.id,
+                    cast = show.cast.map { c -> c.toEntry(images) },
+                )
+            }
+            val seasonId = index?.let { seasonIds[it] } ?: return@launch _state.update { it.copy(episodes = emptyList()) }
+            val result = if (early != null && seasonId == openSeasonId) early.await() else details.episodes(showId, seasonId)
+            val list = when (result) {
+                is Outcome.Success -> withMarks(result.value.map { it.toEntry() }).also { loaded[seasonId] = it }
+                is Outcome.Failure -> if (calls.signInEnded(result.error)) return@launch else null
+            }
+            if (selectedSeasonId() != seasonId) return@launch
+            // The screen stays; the pills can still open the other seasons.
+            if (list == null) return@launch _state.update { it.copy(episodes = emptyList(), seasonFailed = true) }
+            _state.update { s ->
+                val focus = list.indexOfFirst { it.id == s.rowFocus }
+                s.copy(
+                    episodes = list,
+                    current = list.getOrNull(focus) ?: s.current,
+                    rowFocus = list.getOrNull(focus.coerceAtLeast(0))?.id,
+                    // The row starts one card before the episode to open on (boards Detail, SdOneSeason).
+                    rowStart = (focus - 1).coerceAtLeast(0),
+                )
+            }
+        }
+    }
+
+    /** The screen is on screen again. Back from the player, the show and the open season are asked again. */
+    fun onShown() {
+        if (calls.backFromPlayer()) reload()
+    }
+
+    /** After the load running, if any: its answer may be from before playback. */
+    private fun reload() {
+        val before = loading
+        loading = viewModelScope.launch {
+            before?.join()
+            if (_state.value.show == null) return@launch
+            val seasonId = selectedSeasonId()
+            PlayerStops.sent()
+            forgetSentMarks()
+            val show = async { details.show(showId) }
+            val episodes = seasonId?.let { details.episodes(showId, it) }
+            val s = show.await()
+            if (s is Outcome.Failure) calls.signInEnded(s.error)
+            if (s is Outcome.Success) _state.update { it.copy(show = s.value.toFacts(), cast = s.value.cast.map { c -> c.toEntry(images) }) }
+            if (episodes is Outcome.Failure) calls.signInEnded(episodes.error)
+            if (episodes !is Outcome.Success) return@launch
+            val list = withMarks(episodes.value.map { it.toEntry() })
+            // Other seasons may have changed too (next episode, watched marks): they are asked again when opened.
+            loaded.clear()
+            loaded[seasonId] = list
+            if (selectedSeasonId() != seasonId) return@launch
+            _state.update { st -> st.copy(episodes = list, seasonFailed = false, current = list.firstOrNull { it.id == st.current?.id } ?: st.current) }
+        }
+    }
+
+    override fun focusEpisode(episode: EpisodeEntry) = _state.update { it.copy(current = episode, rowFocus = episode.id) }
+
+    /** OK on a pill: the season opens, its row starting at its first unwatched episode (board SdPillOpen). */
+    override fun openSeason(index: Int) {
+        val seasonId = seasonIds.getOrNull(index) ?: return
+        if (index == _state.value.season) return
+        seasonLoading?.cancel()
+        val cached = loaded[seasonId]
+        _state.update { it.copy(season = index, episodes = cached, seasonFailed = false) }
+        if (cached != null) return showSeason(cached)
+        loadSeason(seasonId)
+    }
+
+    /** "Try again" in place of the episodes of a season that did not load. */
+    override fun retrySeason() {
+        val seasonId = selectedSeasonId() ?: return
+        seasonLoading?.cancel()
+        _state.update { it.copy(episodes = null, seasonFailed = false) }
+        loadSeason(seasonId)
+    }
+
+    private fun loadSeason(seasonId: String) {
+        seasonLoading = viewModelScope.launch {
+            forgetSentMarks()
+            val result = details.episodes(showId, seasonId)
+            if (result is Outcome.Success) loaded[seasonId] = withMarks(result.value.map { it.toEntry() })
+            if (selectedSeasonId() != seasonId) return@launch
+            when (result) {
+                is Outcome.Success -> {
+                    val list = loaded.getValue(seasonId)
+                    _state.update { it.copy(episodes = list) }
+                    showSeason(list)
+                }
+                is Outcome.Failure -> if (!calls.signInEnded(result.error)) _state.update { it.copy(episodes = emptyList(), seasonFailed = true) }
+            }
+        }
+    }
+
+    private fun showSeason(episodes: List<EpisodeEntry>) {
+        val first = episodes.indexOfFirst { !it.played }.coerceAtLeast(0)
+        _state.update { it.copy(rowFocus = episodes.getOrNull(first)?.id, rowStart = first) }
+    }
+
+    /** An episode in progress resumes where it stopped (HandNew4). */
+    override fun play(episode: EpisodeEntry) = play(episode, if (episode.inProgress) episode.position else Duration.ZERO)
+
+    private fun play(episode: EpisodeEntry, start: Duration) {
+        val show = _state.value.show
+        val title = show?.let { PlayerTitle(it.name, episode.name, episode.season, episode.number) }
+        calls.play(episode.id, start, PlayerOpening(title, film = false, backdrop = show?.backdrop))
+    }
+
+    override fun hold(episode: EpisodeEntry) = _state.update { it.copy(holding = episode) }
+
+    override fun closeWindow() = _state.update { it.copy(holding = null) }
+
+    override fun apply(episode: EpisodeEntry, action: EpisodeAction) {
+        closeWindow()
+        when (action) {
+            EpisodeAction.Resume, EpisodeAction.Play -> play(episode)
+            EpisodeAction.StartOver -> play(episode, Duration.ZERO)
+            EpisodeAction.MarkWatched, EpisodeAction.MarkUnwatched -> calls.setWatched(
+                episode.id,
+                action == EpisodeAction.MarkWatched,
+                episode.position,
+                { watched, position ->
+                    marked += episode.id
+                    changeEpisode(episode.id) { it.copy(played = watched, position = position) }
+                },
+                { toast -> _state.update { it.copy(toast = toast) } },
+            )
+        }
+    }
+
+    /** Marks already on the server need not be kept over the next answer. */
+    private fun forgetSentMarks() {
+        if (calls.marking == 0) marked.clear()
+    }
+
+    /** [list] with the marks made since it was asked, or still being sent, as the screen shows them. */
+    private fun withMarks(list: List<EpisodeEntry>): List<EpisodeEntry> {
+        if (marked.isEmpty()) return list
+        val shown = (loaded.values.flatten() + listOfNotNull(_state.value.current)).associateBy { it.id }
+        return list.map { e -> shown[e.id]?.takeIf { e.id in marked }?.let { e.copy(played = it.played, position = it.position) } ?: e }
+    }
+
+    private fun changeEpisode(id: String, change: (EpisodeEntry) -> EpisodeEntry) {
+        val update = { e: EpisodeEntry -> if (e.id == id) change(e) else e }
+        loaded.entries.forEach { entry -> entry.setValue(entry.value.map(update)) }
+        _state.update { s -> s.copy(episodes = s.episodes?.map(update), current = s.current?.let(update)) }
+    }
+
+    override fun openPerson(person: PersonEntry) = navigate(Screen.Person(person.personId, person.name, person.image))
+
+    override fun retry() = load()
+
+    override fun back() = leave()
+
+    override fun toastShown() = _state.update { it.copy(toast = null) }
+
+    private fun failed(error: DataError) {
+        if (!calls.signInEnded(error)) _state.update { it.copy(unreachable = true) }
+    }
+
+    /** The season to open: the given one, else the start episode's; null without seasons. */
+    private fun seasonIndex(show: Show): Int? {
+        if (show.seasons.isEmpty()) return null
+        openSeasonId?.let { id -> show.seasons.indexOfFirst { it.id == id }.takeIf { it >= 0 }?.let { return it } }
+        openSeasonNumber?.let { n -> show.seasons.indexOfFirst { it.number == n }.takeIf { it >= 0 }?.let { return it } }
+        val episode = show.startEpisode ?: return 0
+        return show.seasons.indexOfFirst { it.id == episode.seasonId }.takeIf { it >= 0 }
+            ?: show.seasons.indexOfFirst { it.number != null && it.number == episode.seasonNumber }.takeIf { it >= 0 }
+            ?: 0
+    }
+
+    private fun Show.toFacts() = ShowFacts(
+        name = name,
+        logo = images.url(logo, Picture.Logo),
+        backdrop = images.url(backdropImage, Picture.Backdrop),
+        startYear = startYear,
+        endYear = endYear,
+        seasonCount = seasons.countWithoutSpecials(),
+        genre = genres.firstOrNull(),
+        rating = officialRating,
+        overview = overview,
+    )
+
+    private fun Episode.toEntry() = EpisodeEntry(
+        id = id,
+        name = name,
+        season = seasonNumber,
+        number = number,
+        runtime = runtime,
+        overview = overview,
+        image = images.url(image, Picture.Still),
+        played = watch.played,
+        position = watch.position,
+        guests = guestStars.map { it.toEntry(images) },
+    )
+}

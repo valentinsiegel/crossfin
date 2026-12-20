@@ -1,0 +1,275 @@
+<resources>
+    <string name="app_name">Crossfin</string>
+
+    <!-- Top bar and icon buttons -->
+    <string name="back">Retour</string>
+    <string name="search">Rechercher</string>
+    <string name="settings">Paramètres</string>
+    <string name="clock_am">%1$s AM</string>
+    <string name="clock_pm">%1$s PM</string>
+
+    <!-- Cards -->
+    <string name="badge_watched">Vu</string>
+    <plurals name="badge_episodes_left">
+        <item quantity="one">%1$d épisode restant</item>
+        <item quantity="other">%1$d épisodes restants</item>
+    </plurals>
+
+    <!-- Loading and errors -->
+    <string name="loading">Chargement</string>
+    <string name="error_server_title">Impossible de joindre le serveur</string>
+    <string name="error_server_text">Vérifiez que le serveur est allumé et que ce téléviseur est sur le même réseau.</string>
+    <string name="try_again">Réessayer</string>
+
+    <!-- Windows -->
+    <string name="cancel">Annuler</string>
+    <string name="exit_title">Quitter l’application ?</string>
+    <string name="exit_text">Vous pouvez désactiver cette question dans Paramètres, sous Écran d’accueil.</string>
+    <string name="exit_leave">Quitter</string>
+    <string name="resume_at">Reprendre à %1$s</string>
+    <string name="start_over">Recommencer</string>
+    <string name="play">Lecture</string>
+    <string name="mark_watched">Marquer comme vu</string>
+    <string name="mark_unwatched">Marquer comme non vu</string>
+
+    <!-- Forms -->
+    <string name="show_password">Afficher le mot de passe</string>
+
+    <!-- Sign in -->
+    <string name="sign_connect_title">Connectez-vous à votre serveur</string>
+    <string name="sign_servers_found">Trouvé sur votre réseau</string>
+    <string name="sign_servers_none">Aucun serveur trouvé sur votre réseau.</string>
+    <string name="sign_enter_address">Saisir l’adresse</string>
+    <string name="sign_search_again">Rechercher</string>
+    <string name="sign_server_address">Adresse du serveur</string>
+    <string name="sign_server_address_example">Par exemple 192.168.1.20</string>
+    <string name="sign_connect">Connexion</string>
+    <string name="sign_connecting">Connexion à %1$s…</string>
+    <string name="sign_address_not_found">Aucun serveur Jellyfin trouvé à cette adresse</string>
+    <string name="sign_addresses_tried">Adresses essayées</string>
+    <string name="sign_address_invalid">Adresse non valide. Utilisez une IP ou un nom d’hôte.</string>
+    <string name="sign_users_title">Qui regarde ?</string>
+    <string name="sign_users_text">Comptes du serveur « %1$s »</string>
+    <string name="sign_users_none">Le serveur « %1$s » n’affiche aucun compte. Connectez-vous avec votre nom d’utilisateur.</string>
+    <string name="sign_another_account">Autre compte</string>
+    <string name="sign_in">Se connecter</string>
+    <string name="sign_username">Nom d’utilisateur</string>
+    <string name="sign_password">Mot de passe</string>
+    <string name="sign_use_quick_connect">Utiliser Quick Connect</string>
+    <string name="sign_quick_connect_off">Quick Connect est désactivé sur ce serveur</string>
+    <string name="sign_signing_in">Connexion…</string>
+    <string name="sign_wrong_password">Connexion impossible. Vérifiez votre mot de passe.</string>
+    <string name="sign_blocked">Compte bloqué. Contactez le propriétaire du serveur.</string>
+    <string name="sign_expired">Le serveur vous a déconnecté. Saisissez votre mot de passe.</string>
+    <string name="sign_quick_title">Se connecter avec Quick Connect</string>
+    <string name="sign_quick_step_1">Ouvrez Jellyfin sur votre téléphone ou votre ordinateur et connectez-vous.</string>
+    <string name="sign_quick_step_2">Ouvrez le menu utilisateur, puis « Quick Connect ».</string>
+    <string name="sign_quick_step_3">Saisissez ce code :</string>
+    <string name="sign_quick_code">Code %1$s</string>
+    <string name="sign_quick_waiting">En attente de la saisie du code…</string>
+    <string name="sign_quick_expired">Ce code a expiré.</string>
+    <string name="sign_quick_new_code">Obtenir un nouveau code</string>
+    <string name="sign_quick_unreachable">Serveur injoignable. Vérifiez qu’il est allumé et que ce téléviseur est sur le même réseau.</string>
+    <string name="sign_quick_accepted">Code accepté. Connexion…</string>
+    <string name="sign_use_password">Utiliser un mot de passe</string>
+
+    <!-- Home -->
+    <string name="home_continue_watching">Reprendre</string>
+    <string name="home_recently_added">Ajouts récents dans %1$s</string>
+    <string name="home_more">Plus d’infos</string>
+    <string name="home_show_slide">Afficher la diapositive %1$d</string>
+    <string name="season_episode">S%1$d E%2$d</string>
+    <string name="runtime_hours_minutes">%1$d h %2$d min</string>
+    <string name="runtime_minutes">%1$d min</string>
+    <string name="toast_cant_play_episode">Impossible de lire cet épisode</string>
+    <string name="toast_playback_not_started">La lecture n’a pas démarré. Réessayez.</string>
+
+    <!-- Settings -->
+    <string name="settings_display">Affichage</string>
+    <string name="settings_on_screen">À l’écran</string>
+    <string name="settings_animations">Animations</string>
+    <string name="settings_animations_text">Quantité de mouvement à l’écran pendant la navigation. Choisissez Minimales sur un appareil lent.</string>
+    <string name="settings_animations_window_text">Quantité de mouvement à l’écran pendant la navigation.</string>
+    <string name="settings_animations_normal">Normales</string>
+    <string name="settings_animations_minimal">Minimales</string>
+    <string name="settings_animations_minimal_choice">Minimales : fondus courts, ni glissement ni zoom</string>
+    <string name="settings_account">Compte</string>
+    <string name="settings_signed_in">Connecté</string>
+    <string name="settings_sign_in">Connexion</string>
+    <string name="settings_user">Utilisateur</string>
+    <string name="settings_user_text">Le compte utilisé sur ce téléviseur.</string>
+    <string name="settings_server">Serveur</string>
+    <string name="settings_server_text">Le serveur Jellyfin auquel ce téléviseur est connecté.</string>
+    <string name="settings_switch_user">Changer d’utilisateur</string>
+    <string name="settings_switch_user_text">Se connecter avec un autre compte sur le même serveur.</string>
+    <string name="settings_sign_out">Se déconnecter</string>
+    <string name="settings_sign_out_text">Retire votre compte de ce téléviseur. Votre bibliothèque n’est pas modifiée.</string>
+    <string name="settings_sign_out_title">Se déconnecter ?</string>
+    <string name="settings_sign_out_ask">Le compte %1$s sera retiré de ce téléviseur. Votre bibliothèque n’est pas modifiée.</string>
+    <string name="toast_cant_sign_out">Impossible de se déconnecter</string>
+    <string name="toast_server_no_answer">Le serveur n’a pas répondu. Réessayez.</string>
+
+    <!-- Search -->
+    <string name="search_space">Espace</string>
+    <string name="search_delete">Effacer</string>
+    <string name="search_hint">Recherchez des films, des séries, des épisodes et des personnes</string>
+    <string name="search_films">Films</string>
+    <string name="search_shows">Séries</string>
+    <string name="search_episodes">Épisodes</string>
+    <string name="search_people">Personnes</string>
+    <string name="search_searching">Recherche en cours</string>
+    <string name="search_none_title">Aucun résultat pour « %1$s »</string>
+    <string name="search_none_text">Vérifiez l’orthographe ou essayez un autre mot.</string>
+
+    <!-- Library -->
+    <string name="library_jump_to">Aller à %1$s</string>
+    <string name="library_loading">Chargement : %1$s</string>
+    <string name="library_empty_title">Rien dans %1$s pour l’instant</string>
+    <string name="library_empty_text">Ce que vous ajoutez à cette bibliothèque sur le serveur apparaîtra ici.</string>
+    <string name="library_cant_load_more">Impossible de charger la suite</string>
+
+    <!-- Detail screens -->
+    <plurals name="detail_seasons">
+        <item quantity="one">%1$d saison</item>
+        <item quantity="other">%1$d saisons</item>
+    </plurals>
+    <string name="detail_time_left">%1$s restantes</string>
+    <string name="detail_cast">Distribution</string>
+    <string name="detail_guests">Invités de cet épisode</string>
+    <string name="detail_ends_at">Se termine à %1$s</string>
+    <string name="detail_directed_by">Réalisé par</string>
+    <string name="toast_cant_mark_watched">Impossible de marquer comme vu</string>
+    <string name="toast_cant_mark_unwatched">Impossible de marquer comme non vu</string>
+    <string name="person_born">Naissance : %1$s</string>
+    <string name="person_date">%1$s %2$s %3$d</string>
+    <string name="person_day_first">1er</string>
+    <string-array name="months">
+        <item>janvier</item>
+        <item>février</item>
+        <item>mars</item>
+        <item>avril</item>
+        <item>mai</item>
+        <item>juin</item>
+        <item>juillet</item>
+        <item>août</item>
+        <item>septembre</item>
+        <item>octobre</item>
+        <item>novembre</item>
+        <item>décembre</item>
+    </string-array>
+    <string name="role_director">Réalisation</string>
+    <string name="role_writer">Scénario</string>
+    <!-- Player -->
+    <string name="player_previous_episode">Épisode précédent</string>
+    <string name="player_next_episode">Épisode suivant</string>
+    <string name="player_jump_back">Reculer de %1$d secondes</string>
+    <string name="player_jump_forward">Avancer de %1$d secondes</string>
+    <string name="player_pause">Pause</string>
+    <string name="player_audio">Audio</string>
+    <string name="player_subtitles">Sous-titres</string>
+    <string name="player_options">Options de lecture</string>
+    <string name="player_subtitles_off">Désactivés</string>
+    <string name="player_subtitle_delay">Décalage des sous-titres</string>
+    <string name="player_external">Externe</string>
+    <string name="player_count">%1$d sur %2$d</string>
+    <string name="player_buffering">Mise en mémoire tampon</string>
+    <string name="toast_cant_play_film">Impossible de lire ce film</string>
+    <string name="toast_playback_stopped">Lecture interrompue</string>
+    <string name="toast_connection_lost">La connexion au serveur a été perdue.</string>
+    <string name="toast_cant_change_audio">Impossible de changer l’audio</string>
+    <string name="toast_previous_track_kept">La piste précédente continue.</string>
+    <string name="toast_cant_load_subtitles">Impossible de charger ces sous-titres</string>
+    <string name="toast_previous_choice_kept">Le choix précédent est conservé.</string>
+    <string name="player_chapters">Chapitres</string>
+    <string name="player_chapter_playing">%1$s · En cours</string>
+    <string name="player_skip_intro">Passer l’intro</string>
+    <string name="player_skip_recap">Passer le récapitulatif</string>
+    <string name="player_skip_preview">Passer l’aperçu</string>
+    <string name="player_skip_credits">Passer le générique</string>
+    <string name="player_skip_ad">Passer la publicité</string>
+    <string name="player_up_next">À suivre</string>
+    <string name="player_up_next_show">À suivre · %1$s</string>
+    <string name="player_play_now">Lire maintenant</string>
+    <string name="player_dismiss">Ignorer</string>
+    <string name="player_still_watching">Vous regardez toujours ?</string>
+    <string name="player_still_stops">La lecture s’arrête dans %1$s</string>
+    <string name="player_keep_watching">Continuer</string>
+    <string name="player_stop">Arrêter</string>
+    <string name="player_speed">Vitesse</string>
+    <string name="player_speed_normal">Normale</string>
+    <string name="player_quality">Qualité</string>
+    <string name="player_quality_auto">Auto</string>
+    <string name="player_direct_play">Lecture directe · %1$s</string>
+    <string name="player_stats">Statistiques de lecture</string>
+    <string name="player_stats_on">Activées</string>
+    <string name="player_stats_off">Désactivées</string>
+    <string name="player_delay">%1$s ms</string>
+    <string name="player_delay_reset">Réinitialiser</string>
+    <string name="player_delay_min">−10 s</string>
+    <string name="player_delay_max">+10 s</string>
+    <string name="player_delay_picture">Indisponible pour les sous-titres en image</string>
+    <string name="player_subtitles_loading">Chargement des sous-titres…</string>
+    <string name="stats_playback">Lecture</string>
+    <string name="stats_play_method">Méthode de lecture</string>
+    <string name="stats_direct_playing">Lecture directe</string>
+    <string name="stats_speed">Vitesse</string>
+    <string name="stats_original_media">Média d’origine</string>
+    <string name="stats_container">Conteneur</string>
+    <string name="stats_video_codec">Codec vidéo</string>
+    <string name="stats_video_attributes">Attributs vidéo</string>
+    <string name="stats_video_bit_depth">Profondeur de couleur</string>
+    <string name="stats_video_colors">Couleurs vidéo</string>
+    <string name="stats_audio_codec">Codec audio</string>
+    <string name="stats_audio_attributes">Attributs audio</string>
+    <string name="stats_remuxing">Remultiplexage</string>
+    <string name="stats_transcoding">Transcodage</string>
+    <string name="stats_direct_streaming">Streaming direct</string>
+    <string name="stats_direct_streaming_info">Informations de streaming direct</string>
+    <string name="stats_remuxing_info">Informations de remultiplexage</string>
+    <string name="stats_transcoding_info">Informations de transcodage</string>
+    <string name="stats_target_codecs">Codecs cibles</string>
+    <string name="stats_reasons">Raisons</string>
+    <string name="stats_progress_speed">Progression / vitesse</string>
+    <string name="reason_container_not_supported">Le conteneur n’est pas pris en charge</string>
+    <string name="reason_video_codec_not_supported">Le codec vidéo n’est pas pris en charge</string>
+    <string name="reason_audio_codec_not_supported">Le codec audio n’est pas pris en charge</string>
+    <string name="reason_subtitle_codec_not_supported">Le codec de sous-titre n’est pas pris en charge</string>
+    <string name="reason_audio_is_external">Le flux audio est externe</string>
+    <string name="reason_secondary_audio_not_supported">Les pistes audio secondaires ne sont pas prises en charge</string>
+    <string name="reason_video_profile_not_supported">Le profil du codec vidéo n’est pas pris en charge</string>
+    <string name="reason_video_level_not_supported">Le niveau du codec vidéo n’est pas pris en charge</string>
+    <string name="reason_video_resolution_not_supported">La résolution de la vidéo n’est pas prise en charge</string>
+    <string name="reason_video_bit_depth_not_supported">La profondeur de bit de la vidéo n’est pas prise en charge</string>
+    <string name="reason_video_framerate_not_supported">La fréquence d’images de la vidéo n’est pas prise en charge</string>
+    <string name="reason_ref_frames_not_supported">Les images de référence ne sont pas prises en charge</string>
+    <string name="reason_anamorphic_video_not_supported">La vidéo anamorphique n’est pas prise en charge</string>
+    <string name="reason_interlaced_video_not_supported">La vidéo entrelacée n’est pas prise en charge</string>
+    <string name="reason_audio_channels_not_supported">Le nombre de canaux audio n’est pas pris en charge</string>
+    <string name="reason_audio_profile_not_supported">Le profil du codec audio n’est pas pris en charge</string>
+    <string name="reason_audio_sample_rate_not_supported">La fréquence d’échantillonnage de l’audio n’est pas prise en charge</string>
+    <string name="reason_audio_bit_depth_not_supported">La profondeur de bit de l’audio n’est pas prise en charge</string>
+    <string name="reason_container_bitrate_exceeds_limit">Le débit binaire de la vidéo dépasse la limite</string>
+    <string name="reason_video_bitrate_not_supported">Le débit de la vidéo n’est pas pris en charge</string>
+    <string name="reason_audio_bitrate_not_supported">Le débit de l’audio n’est pas pris en charge</string>
+    <string name="reason_unknown_video_stream_info">Pas d’information sur le flux vidéo</string>
+    <string name="reason_unknown_audio_stream_info">Pas d’information sur le flux audio</string>
+    <string name="reason_direct_play_error">Une erreur s’est produite lors du démarrage de la lecture directe</string>
+    <string name="reason_video_range_type_not_supported">Le type de plage de la vidéo n’est pas pris en charge</string>
+    <string name="reason_video_codec_tag_not_supported">La balise de codec vidéo n’est pas prise en charge</string>
+    <string name="reason_stream_count_exceeds_limit">Le nombre de flux dépasse la limite</string>
+    <string name="reason_video_rotation_not_supported">La rotation de la vidéo n’est pas prise en charge</string>
+    <string name="toast_cant_change_quality">Impossible de changer la qualité</string>
+    <string name="toast_previous_quality_kept">La qualité précédente est conservée.</string>
+    <string name="unit_decimal">,</string>
+    <string name="unit_gigabytes">%1$s Go</string>
+    <string name="unit_megabits">%1$s Mbit/s</string>
+    <string name="unit_kilobits">%1$s kbit/s</string>
+    <string name="unit_kilobits_stats">%1$s kbit/s</string>
+    <string name="unit_frames">%1$s i/s</string>
+    <string name="unit_bits">%1$s bits</string>
+    <string name="unit_percent">%1$s %</string>
+    <string name="error_server_returned">Le serveur a renvoyé une erreur. Réessayez.</string>
+    <string name="detail_season_error_title">Impossible de charger cette saison</string>
+    <string name="search_error_title">Impossible de rechercher</string>
+    <string name="sign_servers_looking">Recherche de serveurs sur votre réseau…</string>
+</resources>

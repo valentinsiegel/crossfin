@@ -1,0 +1,65 @@
+package dev.naison.crossfin.core
+
+interface HomeRepository {
+    suspend fun libraries(): Outcome<List<Library>>
+
+    /**
+     * "Continue watching": films and episodes in progress plus, for each show being watched, the episode right
+     * after its most recently played one (also during a rewatch, whatever the watched marks say). One entry per
+     * show, the most recent activity winning; most recently played first. An entry in progress has
+     * [WatchState.position] above zero; a next episode has zero.
+     */
+    suspend fun continueWatching(): Outcome<List<Item>>
+
+    /**
+     * Latest added items of a library. In a show library one entry per show, whose kind is Episode, Season
+     * or Series depending on what was added. Episode and Season entries are drawn as their show: they carry
+     * their show's poster as [Item.primaryImage] (a season keeps its own poster when it has one) and their
+     * show's [Item.watch] (episodes left in [WatchState.unplayedCount], all watched in [WatchState.played]).
+     * The shows' watch states are a second request, which needs the first; if it fails, entries keep their own.
+     */
+    suspend fun latest(libraryId: String): Outcome<List<Item>>
+
+    /**
+     * The Home carousel: for each of [libraries], in that order, its film or show with the most recent release
+     * date. A library without any gives no slide. "Play" on a show slide plays [Show.startEpisode]. Libraries
+     * are asked at the same time; a library whose request fails gives no slide. The call fails only when every
+     * library failed, or on [DataError.Unauthorized].
+     */
+    suspend fun featured(libraries: List<Library>): Outcome<List<FeaturedTitle>>
+}
+
+/**
+ * A carousel slide: the card fields plus what the hero adds. The picture is [Item.backdropImage]; [logo] is the
+ * title's logo (transparent), null when it has none. [running]: a show the server marks as continuing.
+ */
+data class FeaturedTitle(val item: Item, val overview: String?, val genres: List<String>, val logo: Image?, val running: Boolean = false)
+
+interface LibraryRepository {
+    /** Films and shows of a library, in the server's order by sort name ("matrix" for "The Matrix"). */
+    suspend fun items(libraryId: String, startIndex: Int, limit: Int): Outcome<Page<Item>>
+
+    /** Position in [items] of the first item whose name starts with [letter] (A to Z). '#' gives 0. */
+    suspend fun indexOfLetter(libraryId: String, letter: Char): Outcome<Int>
+
+    /**
+     * The letter rail of a library in one call: '#' then A to Z, each with the position in [items] of its first
+     * title (the same value as [indexOfLetter]) and whether it has any title. A failure fails the whole rail.
+     */
+    suspend fun letterStarts(libraryId: String): Outcome<List<LetterStart>>
+}
+
+/** [index]: position in [LibraryRepository.items] where [letter] starts. A letter without titles has none to show. */
+data class LetterStart(val letter: Char, val index: Int, val hasTitles: Boolean)
+
+enum class SearchKind { Movies, Shows, Episodes, People }
+
+interface SearchRepository {
+    /** [Page.totalCount] is the count the server gives. */
+    suspend fun search(text: String, kind: SearchKind, limit: Int): Outcome<Page<Item>>
+}
+
+interface ImageUrls {
+    /** URL of [image] no larger than the given size in pixels. Needs no authentication. Null when nobody is signed in. */
+    fun url(image: Image, maxWidth: Int, maxHeight: Int): String?
+}
