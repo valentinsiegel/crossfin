@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.math.ceil
 import kotlin.math.floor
+import kotlin.math.roundToInt
 
 /*
  * Scrolling (HandNew9). A row moves only when the focused card would leave the screen, and then by
@@ -211,36 +212,33 @@ class RowScroller internal constructor(private val state: LazyListState, private
     private fun scrolled(pitch: Float) = state.firstVisibleItemIndex * pitch + state.firstVisibleItemScrollOffset
 
     /**
-     * Where the row is, in cards (the card at its start), or where the slide that runs ends; null
-     * before it is laid out. Read before its items change, for [changed].
+     * The row's items change to the ones of [keys], with the focus on the card of key [focused]: that
+     * card stays where it is on screen, or as near as the row allows. Without this, the list keeps
+     * the card at the row's start in place by key, and the focused card moves when cards before it
+     * change places (the card played comes first in "Continue watching"). Called in composition,
+     * before the row is laid out with them, so that no frame shows the row elsewhere. With no focus
+     * in the row, or during a slide (which ends at its card, [focus]), the list's rule stays.
      */
-    internal fun position(): Float? = Snapshot.withoutReadObservation {
+    internal fun keep(keys: List<Any>, focused: Any?) = Snapshot.withoutReadObservation {
         val info = state.layoutInfo
-        when {
-            job?.isActive == true -> aim
-            info.visibleItemsInfo.isEmpty() -> null
-            else -> pitch(info).let { scrolled(it) / it }
+        val card = info.visibleItemsInfo.firstOrNull { it.key == focused }
+        val index = focused?.let { keys.indexOf(it) } ?: -1
+        if (card != null && index >= 0 && job?.isActive != true) {
+            val pitch = pitch(info)
+            val first = (index - card.offset / pitch).coerceAtLeast(0f)
+            val anchor = floor(first).toInt()
+            state.requestScrollToItem(anchor, ((first - anchor) * pitch).roundToInt())
         }
     }
 
     /**
-     * The row's items changed to the ones of [keys]; it was at [before] ([position]). Once it is laid
-     * out with them, it is put back at [before], at once: the list keeps the card at its start in
-     * place by key, which moves the row when cards before that one change places. Then the card that
-     * has the focus, of key [focused], moves the row as a focus move does ([focus]). During a slide,
-     * the slide keeps its end in cards.
+     * The row's items changed to the ones of [keys]: once the row is laid out with them, the card that
+     * has the focus then, of key [focused], moves the row as a focus move does ([focus]).
      */
-    internal suspend fun changed(keys: List<Any>, before: Float?, focused: () -> Any?) {
-        val info = snapshotFlow { state.layoutInfo }.first { info -> info.visibleItemsInfo.all { keys.getOrNull(it.index) == it.key } }
-        val index = focused()?.let { keys.indexOf(it) }?.takeIf { it >= 0 }
-        if (before == null || job?.isActive == true || info.visibleItemsInfo.isEmpty()) {
-            if (index != null) focus(index)
-            return
-        }
-        val pitch = pitch(info)
-        val first = index?.let { place(it, before, info, pitch) } ?: before
-        job = null
-        state.dispatchRawDelta(first * pitch - scrolled(pitch))
+    internal suspend fun changed(keys: List<Any>, focused: () -> Any?) {
+        snapshotFlow { state.layoutInfo }.first { info -> info.visibleItemsInfo.all { keys.getOrNull(it.index) == it.key } }
+        val index = focused()?.let { keys.indexOf(it) } ?: return
+        if (index >= 0) focus(index)
     }
 
     /** Where card [index] starts in the row's viewport, in px; counted in cards from the first one shown when it is not laid out. */

@@ -64,13 +64,6 @@ class Remote(private val scenario: ActivityScenario<ComponentActivity>) {
         return bounds
     }
 
-    /** Where the card whose first text is [title] is laid out in the window, as [focusedBounds]. */
-    fun cardBounds(title: String): Rect? {
-        var bounds: Rect? = null
-        scenario.onActivity { bounds = it.cardBounds(title) }
-        return bounds
-    }
-
     private fun send(event: KeyEvent, wait: Duration = Duration.ofSeconds(1)) {
         scenario.onActivity { it.window.decorView.dispatchKeyEvent(event) }
         shadowOf(Looper.getMainLooper()).idleFor(wait)

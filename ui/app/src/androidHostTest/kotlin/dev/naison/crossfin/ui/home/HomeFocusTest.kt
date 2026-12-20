@@ -257,27 +257,56 @@ class HomeFocusTest {
 
     /**
      * Back from the player, Right is pressed before the card played comes first in "Continue
-     * watching": the row does not move, as the focus stays on screen. The card played shows whole at
-     * the row's start, not cut at the left edge of the screen.
+     * watching": the focused card stays where it is, and the card played shows whole at the row's
+     * start, not cut at the left edge of the screen.
      */
     @Test(timeout = TEST_TIMEOUT)
-    fun theRowDoesNotMoveWhenTheCardPlayedComesFirstWithTheFocusOnAnother() = home("continue:Dexter: Resurrection") {
-        press(KeyEvent.KEYCODE_DPAD_RIGHT) // "House"
-        val cards = CONTINUE_CARDS
-        val played = cards.first { it.id == "Dexter: Resurrection" }
-        actions.state = actions.state.copy(content = CONTENT.copy(continueWatching = listOf(played) + cards.minus(played)))
-        draw()
-        draw()
-        assertEquals(ROW_START - CARD_OFFSET, cardBounds(played.title)!!.left, 0.5f)
-        val card = focusedBounds()!!
-        assertTrue("$card", card.left >= ROW_START - FOCUS_GROWTH && card.right <= SCREEN_WIDTH + FOCUS_GROWTH)
-        press(KeyEvent.KEYCODE_DPAD_CENTER)
+    fun theRowDoesNotMoveWhenTheCardPlayedComesFirstWithTheFocusOnAnother() {
+        val played = CONTINUE_CARDS.first { it.id == "Dexter: Resurrection" }
+        continueChanges("continue:Dexter: Resurrection", KeyEvent.KEYCODE_DPAD_RIGHT, 1, "House", listOf(played) + CONTINUE_CARDS.minus(played)) {
+            assertEquals(ROW_START - CARD_OFFSET, it.cardBounds(played.title)!!.left, 0.5f)
+        }
         assertEquals(listOf("House"), clicks)
     }
 
     /**
+     * Back from the player, Left is pressed before the card played comes first: the focused card,
+     * at the row's start, stays there. The card played goes left of it, in the margin.
+     */
+    @Test(timeout = TEST_TIMEOUT)
+    fun theFocusedCardStaysWhenTheCardPlayedComesFirstWithTheFocusLeftOfIt() {
+        val played = CONTINUE_CARDS.first { it.id == "Dexter: Resurrection" }
+        continueChanges("continue:Dexter: Resurrection", KeyEvent.KEYCODE_DPAD_LEFT, 1, "Blade Runner 2099", listOf(played) + CONTINUE_CARDS.minus(played))
+        assertEquals(listOf("Blade Runner 2099"), clicks)
+    }
+
+    /** The row is at its end and a card left of the screen goes: the focused card stays where it is. */
+    @Test(timeout = TEST_TIMEOUT)
+    fun theRowAtItsEndDoesNotMoveWhenACardLeftOfTheScreenGoes() =
+        endOfRowChanges(CONTINUE_CARDS.filter { it.id != "Blade Runner 2099" })
+
+    /** The row is at its end and a card on screen comes first: the focused card stays where it is. */
+    @Test(timeout = TEST_TIMEOUT)
+    fun theRowAtItsEndDoesNotMoveWhenACardOnScreenComesFirst() {
+        val played = CONTINUE_CARDS.first { it.id == "New Girl" }
+        endOfRowChanges(listOf(played) + CONTINUE_CARDS.minus(played))
+    }
+
+    private fun endOfRowChanges(cards: List<ContinueEntry>) = home {
+        press(KeyEvent.KEYCODE_DPAD_RIGHT, 6) // "Station Eleven", the last card
+        val before = focusedBounds()!!
+        actions.state = actions.state.copy(content = CONTENT.copy(continueWatching = cards))
+        repeat(2) { frame ->
+            draw()
+            assertEquals("frame $frame", before, focusedBounds())
+        }
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        assertEquals(listOf("Station Eleven"), clicks)
+    }
+
+    /**
      * At Normal, the row slides for the card right of the one played, then the card played comes
-     * first: the row stays where it was, at a whole card, and so does the focused card.
+     * first: the focused card stays where it is, at once and after.
      */
     @Test(timeout = TEST_TIMEOUT)
     fun theRowStaysAtAWholeCardWhenTheCardPlayedComesFirstAfterASlide() {
@@ -286,15 +315,32 @@ class HomeFocusTest {
             tv.press(KeyEvent.KEYCODE_DPAD_RIGHT) // "Paprika": the row slides by one card
             tv.wait(1000)
             val before = tv.withActivity { it.cardBounds("Paprika") }!!
-            val cards = CONTINUE_CARDS
-            val played = cards.first { it.id == "New Girl" }
-            actions.state = actions.state.copy(content = CONTENT.copy(continueWatching = listOf(played) + cards.minus(played)))
+            val played = CONTINUE_CARDS.first { it.id == "New Girl" }
+            actions.state = actions.state.copy(content = CONTENT.copy(continueWatching = listOf(played) + CONTINUE_CARDS.minus(played)))
+            tv.wait(16)
+            assertEquals(before.left, tv.withActivity { it.cardBounds("Paprika") }!!.left, 0.5f)
             tv.wait(1000)
             assertEquals(before.left, tv.withActivity { it.cardBounds("Paprika") }!!.left, 0.5f)
             tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
             tv.wait(500)
             assertEquals(listOf("Paprika"), clicks)
         }
+    }
+
+    /** At Normal, the card played comes first while the row slides: the slide ends where it would have. */
+    @Test(timeout = TEST_TIMEOUT)
+    fun theCardPlayedComingFirstDuringASlideKeepsItsEnd() {
+        fun paprika(reorder: Boolean) = Tv(Motion.Normal) { HomeScreen(actions.state, actions, rememberFocusMemory("continue:New Girl")) }.use { tv ->
+            actions.state = HomeUiState(CONTENT)
+            tv.wait(1000)
+            tv.press(KeyEvent.KEYCODE_DPAD_RIGHT) // "Paprika": the row slides by one card
+            tv.wait(100)
+            val played = CONTINUE_CARDS.first { it.id == "New Girl" }
+            if (reorder) actions.state = actions.state.copy(content = CONTENT.copy(continueWatching = listOf(played) + CONTINUE_CARDS.minus(played)))
+            tv.wait(1000)
+            tv.withActivity { it.cardBounds("Paprika") }!!
+        }
+        assertEquals(paprika(reorder = false), paprika(reorder = true))
     }
 
     /**
@@ -554,6 +600,30 @@ class HomeFocusTest {
                 press(KeyEvent.KEYCODE_DPAD_UP)
                 assertEquals(key, memory.key)
             }
+        }
+    }
+
+    /**
+     * Home with the focus on [focus], then [key] pressed [times] to the card [title]; then
+     * "Continue watching" becomes [cards]. On the first frame after and a second later, [title] is
+     * where it was and [check] holds. Then OK on the focused card.
+     */
+    private fun continueChanges(focus: String, key: Int, times: Int, title: String, cards: List<ContinueEntry>, check: (ComponentActivity) -> Unit = {}) {
+        Tv(null) { HomeScreen(actions.state, actions, rememberFocusMemory(focus)) }.use { tv ->
+            tv.wait(1000)
+            repeat(times) {
+                tv.press(key)
+                tv.wait(1000)
+            }
+            val before = tv.withActivity { it.cardBounds(title) }!!
+            actions.state = actions.state.copy(content = CONTENT.copy(continueWatching = cards))
+            for (wait in listOf(16, 1000)) {
+                tv.wait(wait)
+                assertEquals("after $wait ms", before, tv.withActivity { it.cardBounds(title) })
+                tv.withActivity(check)
+            }
+            tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
+            tv.wait(500)
         }
     }
 
