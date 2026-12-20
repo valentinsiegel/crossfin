@@ -54,7 +54,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onPlaced
-import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.runtime.mutableIntStateOf
 import dev.naison.crossfin.ui.design.rememberSlide
 import dev.naison.crossfin.ui.design.slideTo
@@ -200,11 +200,19 @@ private fun Loaded(content: HomeContent, slideIndex: Int, moving: Boolean, shown
             else RowTop(row.key, onScreen = box.localPositionOf(coordinates).y)
         }
     }
+    // The row the page last moved for, and its top in the page then: when the rows above it change
+    // under the focus (a part arrives, or goes in a reload), the page moves for it again.
+    val movedFor = remember { arrayOf<String?>(null) }
+    val movedAt = remember { floatArrayOf(0f) }
+    val rowY = { key: String -> rowCoordinates[key]?.takeIf { it.isAttached }?.positionInParent()?.y }
     // With the focus in the hero or the first row, the page is at its top (board Main); in a lower
     // row, that row's top sits under the top bar (board HomeRows). The page jumps there, and slides at
     // Normal (AnDown), in its layer only.
     val scrollTo = { i: Int ->
-        val top = if (i <= 0) 0f else rowCoordinates[rows[i].key]?.takeIf { it.isAttached }?.positionInParent()?.y?.minus(rowsTop)
+        val y = rows.getOrNull(i)?.let { rowY(it.key) }
+        movedFor[0] = rows.getOrNull(i)?.key
+        movedAt[0] = y ?: 0f
+        val top = if (i <= 0) 0f else y?.minus(rowsTop)
         // As far as the page goes: the last rows end at the bottom of the screen.
         val end = (pageHeight[0] - (viewport[0]?.size?.height ?: 0)).coerceAtLeast(0)
         if (top != null) {
@@ -221,7 +229,14 @@ private fun Loaded(content: HomeContent, slideIndex: Int, moving: Boolean, shown
             if (pageTop == 0) drawContent() else clipRect(top = ROWS_TOP.toPx()) { this@slidingPage.drawContent() }
         },
     ) {
-        Column(Modifier.fillMaxSize().slideTo(page, unbounded = true) { -pageTop.toFloat() }.onSizeChanged { pageHeight[0] = it.height }) {
+        Column(
+            Modifier.fillMaxSize().slideTo(page, unbounded = true) { -pageTop.toFloat() }.onGloballyPositioned { column ->
+                pageHeight[0] = column.size.height
+                val key = movedFor[0] ?: return@onGloballyPositioned
+                val i = rows.indexOfFirst { it.key == key }
+                if (i >= 0 && rowY(key).let { it != null && it != movedAt[0] }) scrollTo(i)
+            },
+        ) {
             if (hero) {
                 Loadable(arrival, slide != null, placeholder = { HeroPlaceholder() }) {
                     if (slide != null) {

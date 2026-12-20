@@ -116,8 +116,15 @@ fun <T> TitledRow(
             ) {
                 itemsIndexed(items, { _, it -> key(it) }) { i, it ->
                     val stacking = remember { Stacking() }
+                    val focused = remember { booleanArrayOf(false) }
+                    FollowFocus(scroller, i, key(it)) { focused[0] }
                     CompositionLocalProvider(LocalStacking provides stacking) {
-                        Box(Modifier.stacked(stacking).then(arrive(i)).onFocusChanged { focus -> if (focus.hasFocus) scroller.focus(i) }) { item(it) }
+                        Box(
+                            Modifier.stacked(stacking).then(arrive(i)).onFocusChanged { focus ->
+                                focused[0] = focus.hasFocus
+                                if (focus.hasFocus) scroller.focus(i)
+                            },
+                        ) { item(it) }
                     }
                 }
             }

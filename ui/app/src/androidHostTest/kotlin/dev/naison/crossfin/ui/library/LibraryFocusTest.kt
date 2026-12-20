@@ -189,6 +189,29 @@ class LibraryFocusTest {
         }
     }
 
+    /**
+     * The focused poster shows whole, also in a row the grid cannot bring to the top at the end of
+     * the library: 51 titles, the last row of 3 at the bottom of the screen.
+     */
+    @Test(timeout = TEST_TIMEOUT)
+    fun upFromTheEndOfTheLibraryShowsEachFocusedPosterWhole() {
+        val titles = FILMS_STATE.posters!!.filterNotNull()
+        val all = List(51) { titles[it % titles.size].copy(id = "f$it") }
+        library(loaded = false) {
+            state = FILMS_STATE.copy(posters = all, letters = LibraryBoards.letters(listOf(0) + List(26) { 51 }, 51))
+            draw()
+            press(KeyEvent.KEYCODE_DPAD_DOWN, 8) // the last row
+            draw()
+            for (row in 6 downTo 0) {
+                val poster = focusedBounds()!!
+                assertTrue("row $row: $poster", poster.top >= GRID_TOP - FOCUS_GROWTH && poster.bottom <= SCREEN_HEIGHT)
+                if (row == 0) break
+                press(KeyEvent.KEYCODE_DPAD_UP)
+                draw()
+            }
+        }
+    }
+
     // With the real view model: 1000 titles, "a000" to "z999", whose pages answer when the test says.
 
     private val films = (0 until 1000).map { i -> "${'a' + i * 26 / 1000}${i.toString().padStart(3, '0')}".let { item("f$i").copy(name = it) } }
@@ -266,5 +289,14 @@ class LibraryFocusTest {
             }
             remote.test()
         }
+    }
+
+    private companion object {
+        /** Top of the grid's first row shown, under the top bar, in px. */
+        const val GRID_TOP = 134f
+
+        /** How far up a focused poster's enlargement reaches, in px. */
+        const val FOCUS_GROWTH = 20f
+        const val SCREEN_HEIGHT = 1080f
     }
 }

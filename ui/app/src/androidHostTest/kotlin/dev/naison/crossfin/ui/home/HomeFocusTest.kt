@@ -211,6 +211,38 @@ class HomeFocusTest {
         assertEquals(listOf("Blade Runner 2099"), clicks)
     }
 
+    /**
+     * The card played comes first in "Continue watching" after the reload, with the focus on it: the
+     * row moves back to its start, so that the card shows whole.
+     */
+    @Test(timeout = TEST_TIMEOUT)
+    fun theFocusedCardMovedFirstByAReloadShowsWhole() = home {
+        press(KeyEvent.KEYCODE_DPAD_RIGHT, 5) // "Paprika": the row has moved by two cards
+        val played = CONTENT.continueWatching!!.first { it.id == "Paprika" }
+        actions.state = actions.state.copy(content = CONTENT.copy(continueWatching = listOf(played) + CONTENT.continueWatching.minus(played)))
+        draw()
+        val card = focusedBounds()!!
+        assertTrue("$card", card.left >= ROW_START - FOCUS_GROWTH)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        assertEquals(listOf("Paprika"), clicks)
+    }
+
+    /**
+     * A reload takes away "Continue watching" while the focus is in a lower row: the page moves so
+     * that the row stays under the top bar (board HomeRows).
+     */
+    @Test(timeout = TEST_TIMEOUT)
+    fun theFocusedRowStaysUnderTheTopBarWhenARowAboveGoes() = home {
+        press(KeyEvent.KEYCODE_DPAD_DOWN, 2) // the second "Recently added" row, under the top bar
+        draw()
+        val before = focusedBounds()!!
+        actions.state = actions.state.copy(content = CONTENT.copy(continueWatching = emptyList()))
+        draw()
+        draw()
+        val card = focusedBounds()!!
+        assertEquals(before.top, card.top, 1f)
+    }
+
     /** The libraries only: every other part loads. */
     private val partsLoading = CONTENT.copy(slides = null, continueWatching = null, rows = CONTENT.rows.map { it.copy(items = null) })
 
@@ -397,5 +429,12 @@ class HomeFocusTest {
             Remote(scenario).test()
         }
     }
-}
 
+    private companion object {
+        /** Left of the first card of a row at its start, in px. */
+        const val ROW_START = 96f
+
+        /** How far left a focused "Continue watching" card's enlargement reaches, in px. */
+        const val FOCUS_GROWTH = 40f
+    }
+}

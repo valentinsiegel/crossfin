@@ -185,7 +185,8 @@ private fun Grid(
     var slides by remember { mutableIntStateOf(0) }
     // Puts [row] first under the top bar: it slides there when [animated] (AnDown), else jumps. At the
     // end of the library the grid cannot go that far: the first row shown, even in part, is then the
-    // one to compose as posters.
+    // one to compose as posters, and the first row shown whole is the top row, so that a focus moving
+    // to the row cut above it scrolls the grid.
     val showRow: suspend (Int, Boolean) -> Unit = { row, animated ->
         topRow = row
         blocked = minOf(blocked, row)
@@ -203,8 +204,9 @@ private fun Grid(
         } else {
             gridState.scrollToItem(row * COLUMNS)
         }
-        gridState.layoutInfo.visibleItemsInfo.firstOrNull { it.offset.y + it.size.height > 0 }?.let { topRow = it.row }
-        blocked = topRow
+        val items = gridState.layoutInfo.visibleItemsInfo
+        items.firstOrNull { it.offset.y >= 0 }?.let { topRow = it.row }
+        blocked = items.firstOrNull { it.offset.y + it.size.height > 0 }?.row ?: topRow
     }
     val motion = LocalMotion.current
     // A poster in a row above the grid brings that row to the top; in a row cut at the bottom, it

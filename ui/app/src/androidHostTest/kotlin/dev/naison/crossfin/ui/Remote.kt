@@ -5,7 +5,15 @@ import android.graphics.Canvas
 import android.os.Looper
 import android.os.SystemClock
 import android.view.KeyEvent
+import android.view.View
+import android.view.ViewGroup
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.ViewRootForTest
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.unit.toSize
 import androidx.test.core.app.ActivityScenario
 import org.robolectric.Shadows.shadowOf
 import java.time.Duration
@@ -34,6 +42,26 @@ class Remote(private val scenario: ActivityScenario<ComponentActivity>) {
             view.draw(Canvas(Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)))
         }
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+    }
+
+    /**
+     * Where the element that has the focus is laid out in the window, in px, with the layers' moves
+     * and scales but before any clip. Null when nothing has the focus.
+     */
+    fun focusedBounds(): Rect? {
+        var bounds: Rect? = null
+        scenario.onActivity { activity ->
+            fun roots(view: View): List<ViewRootForTest> = when {
+                view is ViewRootForTest -> listOf(view)
+                view is ViewGroup -> (0 until view.childCount).flatMap { roots(view.getChildAt(it)) }
+                else -> emptyList()
+            }
+            fun focused(node: SemanticsNode): SemanticsNode? =
+                if (node.config.getOrNull(SemanticsProperties.Focused) == true) node else node.children.firstNotNullOfOrNull { focused(it) }
+            val node = roots(activity.window.decorView).firstNotNullOfOrNull { focused(it.semanticsOwner.unmergedRootSemanticsNode) }
+            bounds = node?.let { Rect(it.positionInRoot, it.size.toSize()) }
+        }
+        return bounds
     }
 
     private fun send(event: KeyEvent, wait: Duration = Duration.ofSeconds(1)) {
