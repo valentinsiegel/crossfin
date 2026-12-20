@@ -8,6 +8,7 @@ import dev.naison.crossfin.ui.design.Button
 import dev.naison.crossfin.ui.design.Motion
 import dev.naison.crossfin.ui.design.ScreenShown
 import dev.naison.crossfin.ui.design.Tv
+import dev.naison.crossfin.ui.design.AnRow
 import dev.naison.crossfin.ui.design.FRAME
 import androidx.compose.ui.geometry.Rect
 import kotlin.math.roundToInt
@@ -386,12 +387,26 @@ class HomeFocusTest {
     }
 
     /**
+     * At Normal, the reload comes during the slide of Right: the row is at rest when the slide would
+     * have ended, 250 ms after Right (and 3 frames), not after a second slide.
+     */
+    @Test(timeout = 300_000)
+    fun theCardPlayedComingFirstAsTheRowSlidesKeepsTheSlideTime() {
+        for (played in 3..4) {
+            for (after in 0..224 step FRAME) {
+                // The reload takes 2 frames: the checks come AnRow.NORMAL + 3 frames after Right.
+                backThenReload(Motion.Normal, played, KeyEvent.KEYCODE_DPAD_RIGHT, after, settle = AnRow.NORMAL + FRAME - after)
+            }
+        }
+    }
+
+    /**
      * Home at [motion], the card at [played] opened (reached with Right) and the player left with
      * Back; [key] (null: none) is pressed 250 ms after Back and, when [reload], the card played comes
-     * first [after] ms after the key. At rest, the cards up to the focused one sit at whole-card
+     * first [after] ms after the key; the checks come [settle] ms after the reload ends. At rest, the cards up to the focused one sit at whole-card
      * places from the row's start, and the focused one shows whole; OK opens it. Returns where it is.
      */
-    private fun backThenReload(motion: Motion, played: Int, key: Int?, after: Int, reload: Boolean = true): Rect {
+    private fun backThenReload(motion: Motion, played: Int, key: Int?, after: Int, reload: Boolean = true, settle: Int = 1500): Rect {
         val card = CONTINUE_CARDS[played]
         val focused = when (key) {
             KeyEvent.KEYCODE_DPAD_RIGHT -> CONTINUE_CARDS[played + 1]
@@ -432,7 +447,7 @@ class HomeFocusTest {
             actions.state = actions.state.copy(content = actions.state.content!!.copy(continueWatching = cards.map { if (it == card) it.copy(progress = 0.5f) else it }))
             tv.wait(FRAME)
             actions.state = actions.state.copy(content = actions.state.content!!.copy(rows = CONTENT.rows.map { it.copy(items = it.items?.toList()) }))
-            tv.wait(1500)
+            tv.wait(settle)
             // Not the cards after the focused one: its enlargement pushes them.
             for (entry in cards.take(cards.indexOf(focused) + 1)) {
                 val left = tv.withActivity { it.cardBounds(entry.title) }?.left ?: continue
