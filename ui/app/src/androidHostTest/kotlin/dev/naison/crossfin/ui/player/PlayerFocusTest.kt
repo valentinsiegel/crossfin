@@ -39,6 +39,7 @@ import dev.naison.crossfin.ui.design.registerActivity
 import dev.naison.crossfin.ui.idle
 import dev.naison.crossfin.ui.player.PlayerBoardsScreenshotTest.Companion.PLAYING
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -516,6 +517,75 @@ class PlayerFocusTest {
         assertEquals("OK, Down and Back act in the menu, not on the button", listOf("audio 1", "delay +", "delay released", "back"), clicks)
     }
 
+    // The Skip button and the small card over the controls (owner's rule): the controls keep the keys; once they hide, OK is theirs.
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun theSkipButtonShowsOverTheControlsWhichKeepOkAndBack() {
+        player(PLAYING.copy(controls = true, skip = SkipButton(SegmentKind.Intro, 0.4f))) {
+            draw()
+            assertNotNull("the button shows over the controls", shown("Skip intro"))
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            show(KeyEvent.KEYCODE_BACK)
+            assertNotNull("the button stays once the controls hide", shown("Skip intro"))
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+        }
+        assertEquals("OK on Play/Pause, Back hides the controls, OK on the button", listOf("playPause", "back", "skip"), clicks)
+        clicks.clear()
+        player(PLAYING.copy(controls = true, menu = PlayerMenu.Audio, skip = SkipButton(SegmentKind.Intro, 0.4f))) {
+            draw()
+            show(KeyEvent.KEYCODE_BACK)
+            assertNotNull("the button shows over the controls", shown("Skip intro"))
+            show(KeyEvent.KEYCODE_BACK)
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+        }
+        assertEquals("Back: menu, then controls, then OK on the button", listOf("back", "back", "skip"), clicks)
+    }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun theSmallCardShowsOverTheControlsWhichKeepOkAndBack() {
+        player(PLAYING.copy(controls = true, upNext = PlayerBoardsScreenshotTest.UP_NEXT)) {
+            draw()
+            assertNotNull("the card shows over the controls", shown("Up next"))
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            show(KeyEvent.KEYCODE_BACK)
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+        }
+        assertEquals("OK on Play/Pause, Back hides the controls, OK on Play now", listOf("playPause", "back", "playNow"), clicks)
+    }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun theControlsShownWhenTheCreditsStartShowTheCardWhoseCountdownPlaysTheNext() {
+        val (vm, playback, engine) = playingViewModel(MediaSegment(SegmentKind.Credits, 50.minutes, 55.minutes))
+        Tv(Motion.Normal) { PlayerScreen(vm.state.collectAsState().value, vm, position = { PlayerBoardsScreenshotTest.PLAYING_POSITION }) }.use { tv ->
+            vm.showControls()
+            tv.wait(500)
+            engine.position = 50.minutes
+            tv.wait(1000)
+            assertTrue(vm.state.value.controls)
+            assertNotNull("the card shows over the controls", tv.withActivity { it.cardBounds("Up next") })
+            tv.wait(PlaybackDefaults.UpNextTime.inWholeMilliseconds.toInt())
+            assertEquals("prepare e7 0s a=null s=null", playback.calls.last { it.startsWith("prepare") })
+        }
+    }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun theControlsShownWhenAnIntroStartsShowTheSkipButtonWithItsCountdown() {
+        val (vm, _, engine) = playingViewModel(MediaSegment(SegmentKind.Intro, 11.minutes, 13.minutes))
+        Tv(Motion.Normal) { PlayerScreen(vm.state.collectAsState().value, vm, position = { PlayerBoardsScreenshotTest.PLAYING_POSITION }) }.use { tv ->
+            vm.showControls()
+            tv.wait(500)
+            engine.position = 11.minutes
+            tv.wait(1000)
+            assertTrue(vm.state.value.controls)
+            assertNotNull("the button shows over the controls", tv.withActivity { it.cardBounds("Skip intro") })
+            tv.press(KeyEvent.KEYCODE_BACK)
+            assertFalse("Back hides the controls", vm.state.value.controls)
+            tv.wait(4000)
+            assertNotNull("the button stays", tv.withActivity { it.cardBounds("Skip intro") })
+            assertEquals(0.5f, vm.state.value.skip?.fill ?: 0f, 0.1f)
+        }
+    }
+
     @Test(timeout = TEST_TIMEOUT)
     fun aMenuOpenWhenTheCreditsStartShowsTheCardWhoseCountdownPlaysTheNext() {
         val (vm, playback, engine) = playingViewModel(MediaSegment(SegmentKind.Credits, 50.minutes, 55.minutes))
@@ -542,7 +612,7 @@ class PlayerFocusTest {
             engine.position = 11.minutes
             tv.wait(1000)
             assertNotNull("the button shows over the menu", tv.withActivity { it.cardBounds("Skip intro") })
-            tv.wait(3000)
+            tv.wait(4000)
             assertEquals(0.5f, vm.state.value.skip?.fill ?: 0f, 0.1f)
             tv.press(KeyEvent.KEYCODE_BACK)
             assertEquals("Back closes the menu", null, vm.state.value.menu)

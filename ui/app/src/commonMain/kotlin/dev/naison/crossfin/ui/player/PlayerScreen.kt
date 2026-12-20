@@ -285,11 +285,10 @@ fun PlayerScreen(
                             DelayPanel(state.subtitleDelay, state.subtitleLoading, actions, stringResource(Res.string.player_delay, delayText(state.subtitleDelay)), layer)
                     }
                 }
-                // While the controls show with no menu, the Skip button and the card wait under them: no board draws both.
-                // Over an open menu they show, drawn after it, so above it (owner's rule); the menu keeps the focus.
-                val skip = rememberOverlayPresence(state.skip.takeIf { state.overlayShown })
+                // Drawn after the controls and the menus, so above them (owner's rule); while the controls show they keep the focus.
+                val skip = rememberOverlayPresence(state.skip)
                 skip.value?.let { OverlayBox(skip, root, focusable = !state.controls) { SkipButtonView(it, actions::skip, if (skip.leaving) spare else overlay) } }
-                val smallCard = rememberOverlayPresence(card.takeIf { state.overlayShown && state.skip == null })
+                val smallCard = rememberOverlayPresence(card.takeIf { state.skip == null })
                 smallCard.value?.let { OverlayBox(smallCard, root, focusable = !state.controls) { UpNextCard(it, actions, if (smallCard.leaving) spare else overlay) } }
             }
         }

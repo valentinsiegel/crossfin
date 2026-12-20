@@ -56,8 +56,8 @@ internal object PlaybackDefaults {
     /** "Intro", "Recap", "Preview", "Credits", "Ads" (SetPlaySeg, HandSettings): all on "Show a Skip button". */
     val SegmentActions: Map<SegmentKind, SegmentAction> = SegmentKind.entries.associateWith { SegmentAction.ShowSkipButton }
 
-    /** "Skip button" (SetSkipTime): 8 seconds. */
-    val SkipButtonTime: Duration = 8.seconds
+    /** "Skip button" (SetSkipTime): 10 seconds, owner's rule (the board says 8). */
+    val SkipButtonTime: Duration = 10.seconds
 
     /** "Keep my choice for the next episode" of Subtitles (SetSubs) and of Audio (SetAudio): On. */
     const val KEEP_AUDIO_CHOICE = true

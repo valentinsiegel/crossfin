@@ -204,7 +204,7 @@ class PlayerPart2Test {
             engine.position = 11.minutes
             run(500.milliseconds)
             assertEquals(kind, vm.state.value.skip?.kind)
-            run(4.seconds)
+            run(PlaybackDefaults.SkipButtonTime / 2)
             assertEquals(0.5f, vm.state.value.skip?.fill ?: 0f, 0.05f)
             vm.skip()
             run()
@@ -214,11 +214,13 @@ class PlayerPart2Test {
     }
 
     @Test
-    fun theSkipButtonGoesAfter8SecondsOrBack() {
+    fun theSkipButtonGoesAfter10SecondsOrBack() {
         val vm = playing(segments(MediaSegment(SegmentKind.Intro, 11.minutes, 13.minutes)))
         engine.position = 11.minutes
         run(500.milliseconds)
-        run(8.seconds)
+        run(9.seconds)
+        assertNotNull("still there after 9 s", vm.state.value.skip)
+        run(1.seconds)
         assertNull(vm.state.value.skip)
         store.clear()
         playback.items.clear()
@@ -236,7 +238,7 @@ class PlayerPart2Test {
         vm.showControls()
         engine.position = 11.minutes
         run(500.milliseconds)
-        assertNotNull("waits under the controls", vm.state.value.skip)
+        assertNotNull("shows over the controls", vm.state.value.skip)
         run(PlayerViewModel.CONTROLS_TIME - 500.milliseconds)
         assertFalse(vm.state.value.controls)
         run(300.milliseconds)
@@ -250,26 +252,18 @@ class PlayerPart2Test {
         assertTrue(exits.isEmpty())
     }
 
-    /** A Skip button that the controls hid all along is not used up: it shows when playback comes back to its segment. */
+    /** Over the controls the Skip button is on screen (owner's rule): once gone, it is used up. */
     @Test
-    fun aSkipButtonNeverOnScreenShowsWhenTheSegmentComesBack() {
+    fun aSkipButtonShownOverTheControlsIsUsedUp() {
         val vm = playing(segments(MediaSegment(SegmentKind.Intro, 11.minutes, 13.minutes)))
         vm.showControls()
         engine.position = 11.minutes
         run(500.milliseconds)
+        assertNotNull(vm.state.value.skip)
         engine.position = 14.minutes // scrubbed past the intro, the controls still on screen
         run(500.milliseconds)
         assertNull(vm.state.value.skip)
-        engine.position = 11.minutes + 30.seconds
-        run(500.milliseconds)
-        assertNotNull(vm.state.value.skip)
-        run(PlayerViewModel.CONTROLS_TIME)
-        assertFalse(vm.state.value.controls)
-        assertNotNull("on screen now", vm.state.value.skip)
-        run(8.seconds)
-        assertNull(vm.state.value.skip)
-        engine.position = 14.minutes
-        run(500.milliseconds)
+        assertTrue(vm.state.value.controls)
         engine.position = 11.minutes + 30.seconds
         run(500.milliseconds)
         assertNull("shown once: used up", vm.state.value.skip)
@@ -284,26 +278,9 @@ class PlayerPart2Test {
         engine.position = 11.minutes
         run(500.milliseconds)
         assertNotNull(vm.state.value.skip)
-        run(8.seconds)
+        run(PlaybackDefaults.SkipButtonTime)
         assertNull(vm.state.value.skip)
         assertEquals("the menu stays", PlayerMenu.Audio, vm.state.value.menu)
-        engine.position = 14.minutes
-        run(500.milliseconds)
-        engine.position = 11.minutes + 30.seconds
-        run(500.milliseconds)
-        assertNull("shown once: used up", vm.state.value.skip)
-    }
-
-    /** A Skip button under the controls is on screen once a menu opens. */
-    @Test
-    fun aSkipButtonIsOnScreenOnceAMenuOpens() {
-        val vm = playing(segments(MediaSegment(SegmentKind.Intro, 11.minutes, 13.minutes)))
-        vm.showControls()
-        engine.position = 11.minutes
-        run(500.milliseconds)
-        vm.openMenu(PlayerMenu.Audio)
-        run(8.seconds)
-        assertNull(vm.state.value.skip)
         engine.position = 14.minutes
         run(500.milliseconds)
         engine.position = 11.minutes + 30.seconds

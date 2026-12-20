@@ -285,7 +285,7 @@ internal fun <T : Any> rememberOverlayPresence(value: T?): Presence<T> {
  * The place of the Skip button and of the small card: bottom right, 96 px from the right, 54 px from the
  * bottom. It fades with [presence] and, at Normal, slides in from the right [AnSkip.NORMAL_SLIDE] px. Its layer
  * reaches [GLOW] px further out, so that the focus glow is not cut while it moves. Not [focusable]: the focus
- * cannot come in, so that it stays in the menu the box shows over.
+ * cannot come in, so that it stays in the controls or the menu the box shows over.
  */
 @Composable
 internal fun BoxScope.OverlayBox(presence: Presence<*>, fallback: FocusRequester, focusable: Boolean = true, content: @Composable () -> Unit) {

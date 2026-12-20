@@ -47,6 +47,7 @@ import dev.naison.crossfin.ui.newViewModel
 import dev.naison.crossfin.ui.player.PlayerBoardsScreenshotTest.Companion.PLAYING
 import dev.naison.crossfin.ui.player.PlayerBoardsScreenshotTest.Companion.PLAYING_POSITION
 import dev.naison.crossfin.ui.player.PlayerBoardsScreenshotTest.Companion.SCRUB
+import dev.naison.crossfin.ui.cardBounds
 import dev.naison.crossfin.ui.player.PlayerBoardsScreenshotTest.Companion.UP_NEXT
 import dev.naison.crossfin.ui.signin.ACCOUNT
 import dev.naison.crossfin.ui.signin.FakeAccounts
@@ -55,6 +56,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -520,7 +522,33 @@ class PlayerMotionTest {
             tv.press(KeyEvent.KEYCODE_BACK)
             tv.wait(AnSkip.NORMAL_IN / 3)
             tv.press(KeyEvent.KEYCODE_BACK)
-            assertEquals("Back reaches the screen while the button comes back", listOf("skip", "controls", "back", "back"), clicks)
+            assertEquals("Back reaches the screen over the button", listOf("skip", "controls", "back", "back"), clicks)
+        }
+    }
+
+    /** The controls show and hide over the Skip button and the small card: these stay, and come back to their focused place (owner's rule). */
+    @Test(timeout = TEST_TIMEOUT)
+    fun theSkipButtonAndTheCardStayWhileTheControlsShowAndHide() {
+        for (motion in listOf(Motion.Normal, Motion.Minimal)) {
+            for ((state, text) in listOf(
+                PLAYING.copy(controls = false, skip = SkipButton(SegmentKind.Intro, 0.4f)) to "Skip intro",
+                PLAYING.copy(controls = false, upNext = UP_NEXT) to "Up next",
+            )) {
+                actions.state = state
+                Tv(motion) { Player() }.use { tv ->
+                    tv.wait(1000)
+                    val place = tv.withActivity { it.cardBounds(text) }
+                    assertNotNull(place)
+                    tv.press(KeyEvent.KEYCODE_DPAD_UP)
+                    tv.wait(AnOsd.NORMAL_IN + AnSkip.NORMAL_OUT + 6 * FRAME)
+                    assertTrue(actions.state.controls)
+                    // Not focused: its bounds differ from the focused ones.
+                    assertNotNull("$text over the controls at $motion", tv.withActivity { it.cardBounds(text) })
+                    tv.press(KeyEvent.KEYCODE_BACK)
+                    tv.wait(AnOsd.NORMAL_OUT + 6 * FRAME)
+                    assertEquals("$text once the controls hide at $motion", place, tv.withActivity { it.cardBounds(text) })
+                }
+            }
         }
     }
 
