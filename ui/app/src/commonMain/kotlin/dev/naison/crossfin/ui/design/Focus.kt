@@ -167,26 +167,33 @@ private class FocusScaleNode(var factor: Float, var origin: TransformOrigin) :
 
     override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult {
         val placeable = measurable.measure(constraints)
-        return layout(placeable.width, placeable.height) {
-            val z = when {
-                !focused -> 0f
-                under -> -1f
-                else -> 1f
-            }
-            placeable.placeWithLayer(0, 0, zIndex = z, layerBlock = layer)
-        }
+        return layout(placeable.width, placeable.height) { placeable.placeWithLayer(0, 0, zIndex = z(), layerBlock = layer) }
     }
+
+    private fun z() = when {
+        !focused -> 0f
+        under -> -1f
+        else -> 1f
+    }
+
+    /** Tells the box around this element, if any, its new drawing order, before the layout that uses it. */
+    private fun restack() {
+        if (isAttached) currentValueOf(LocalStacking)?.z = z()
+    }
+
+    override fun onAttach() = restack()
 
     override fun onFocusEvent(focusState: FocusState) {
         if (focusState.isFocused == focused) return
         focused = focusState.isFocused
         finishPress()
         if (!isAttached) return
+        restack()
         invalidatePlacement()
         if (keyMove(this)) {
             drawUnder(focused)
             launch {
-                animate(scale, target(), animationSpec = ease(AnFocus.NORMAL)) { value, _ -> scale = value }
+                animate(scale, target(), animationSpec = ease(Keys.glideMillis())) { value, _ -> scale = value }
                 drawUnder(false)
             }
         } else {
@@ -242,6 +249,7 @@ private class FocusScaleNode(var factor: Float, var origin: TransformOrigin) :
     private fun drawUnder(value: Boolean) {
         if (under == value) return
         under = value
+        restack()
         if (isAttached) invalidatePlacement()
     }
 
@@ -251,6 +259,23 @@ private class FocusScaleNode(var factor: Float, var origin: TransformOrigin) :
         job?.cancel()
         job = coroutineScope.launch(block = block)
     }
+}
+
+/**
+ * The drawing order that a focusable element inside a box of its own asks of that box: a lazy row's
+ * item (see TitledRow) places its box with it, so that the focused card is drawn above, or while it
+ * grows under, the cards around it.
+ */
+internal class Stacking {
+    var z by mutableFloatStateOf(0f)
+}
+
+internal val LocalStacking = staticCompositionLocalOf<Stacking?> { null }
+
+/** Places this element with the drawing order of [stacking]. */
+internal fun Modifier.stacked(stacking: Stacking): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    layout(placeable.width, placeable.height) { placeable.place(0, 0, zIndex = stacking.z) }
 }
 
 /**
@@ -349,7 +374,7 @@ internal class FocusRingNode(
         from = Rect(mine.localPositionOf(theirs, rect.topLeft), mine.localPositionOf(theirs, rect.bottomRight))
         fillGlides = fill.isSpecified && previous.fill.isSpecified
         progress = 0f
-        val millis = if (fillGlides) AnTabFocus.NORMAL else AnFocus.NORMAL
+        val millis = if (fillGlides) AnTabFocus.NORMAL else Keys.glideMillis()
         job = coroutineScope.launch { animate(0f, 1f, animationSpec = ease(millis)) { value, _ -> progress = value } }
     }
 

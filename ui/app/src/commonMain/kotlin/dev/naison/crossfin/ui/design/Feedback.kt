@@ -62,10 +62,10 @@ import dev.naison.crossfin.ui.resources.loading
 import dev.naison.crossfin.ui.resources.try_again
 import org.jetbrains.compose.resources.stringResource
 
-/** Grey block standing for text or a control while a screen loads. Fully round ends. */
+/** Grey block standing for text or a control while a screen loads. Fully round ends. [band]: see [placeholderFill]. */
 @Composable
-fun Placeholder(width: Dp, height: Dp, modifier: Modifier = Modifier) {
-    Box(modifier.size(width, height).background(Colors.Placeholder, Corners.Full))
+fun Placeholder(width: Dp, height: Dp, modifier: Modifier = Modifier, band: Boolean = true) {
+    Box(modifier.size(width, height).placeholderFill(Corners.Full, band))
 }
 
 /** Loading spinner: a 72 px ring with a gradient arc that turns once every 1.1 s. */
@@ -96,8 +96,19 @@ internal fun spinnerAngle(): Float = if (LocalInspectionMode.current) {
     rememberInfiniteTransition().animateFloat(
         initialValue = 0f,
         targetValue = 360f,
-        animationSpec = infiniteRepeatable(tween(1100, easing = LinearEasing), RepeatMode.Restart),
+        animationSpec = infiniteRepeatable(tween(SPINNER_TURN, easing = LinearEasing), RepeatMode.Restart),
     ).value
+}
+
+/**
+ * Turns this element once every [SPINNER_TURN], linearly, at both levels (SignServerSearch, AnFind*,
+ * AnConnect*); still at None. The angle is read in the layer: no new composition per frame.
+ */
+@Composable
+fun Modifier.spin(): Modifier {
+    if (LocalMotion.current == Motion.None) return this
+    val angle = rememberInfiniteTransition().animateFloat(0f, 360f, infiniteRepeatable(tween(SPINNER_TURN, easing = LinearEasing), RepeatMode.Restart))
+    return graphicsLayer { rotationZ = angle.value }
 }
 
 /** Failure: warning sign. Confirmation: check mark (board ToastOk). */

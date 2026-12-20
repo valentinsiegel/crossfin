@@ -114,9 +114,9 @@ fun FormMessage(text: String, modifier: Modifier = Modifier, error: Boolean = tr
 
 /** "Connecting to …", "Signing in…": white line with a wait icon. */
 @Composable
-fun FormWaiting(text: String, modifier: Modifier = Modifier) {
+fun FormWaiting(text: String, modifier: Modifier = Modifier, spinning: Boolean = false) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.bp)) {
-        Icon(Icons.FormWaiting, 26.bp, Colors.Text)
+        Icon(Icons.FormWaiting, 26.bp, Colors.Text, if (spinning) Modifier.spin() else Modifier)
         BasicText(text, style = Type.FormLine)
     }
 }

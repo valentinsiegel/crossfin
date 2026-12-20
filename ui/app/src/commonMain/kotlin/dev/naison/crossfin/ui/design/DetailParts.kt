@@ -40,12 +40,21 @@ import kotlin.time.Duration.Companion.seconds
 /**
  * Backdrop of the Home carousel and the detail screens: 1280 × 720 px at the top right, faded to
  * black at its left and over its last [bottomFade] px (Home 260, detail screens 300). [model] is
- * what Coil loads; grey while it loads or without one.
+ * what Coil loads; grey while it loads or without one. A late picture fades in ([LateFade]).
  */
 @Composable
-fun BoxScope.Backdrop(model: Any?, bottomFade: Int = 300) {
-    Box(Modifier.align(Alignment.TopEnd).wrapContentHeight(Alignment.Top, unbounded = true).size(1280.bp, 720.bp).background(BACKDROP)) {
-        if (model != null) AsyncImage(model, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+fun BoxScope.Backdrop(model: Any?, bottomFade: Int = 300) = Backdrop(bottomFade) {
+    if (model != null) {
+        val fade = rememberLateFade(model)
+        AsyncImage(model, null, Modifier.fillMaxSize().then(fade.modifier), contentScale = ContentScale.Crop, onSuccess = fade::arrived)
+    }
+}
+
+/** [Backdrop] with its [picture] drawn by the caller (the carousel's), inside the backdrop's box. */
+@Composable
+fun BoxScope.Backdrop(bottomFade: Int, picture: @Composable BoxScope.() -> Unit) {
+    Box(Modifier.align(Alignment.TopEnd).wrapContentHeight(Alignment.Top, unbounded = true).size(1280.bp, 720.bp).clipToBounds().background(BACKDROP)) {
+        picture()
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color.Black, 0.25f to Color(0xD9000000), 0.65f to Color.Transparent)))
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(bottomFade.bp).background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black))))
     }
@@ -78,7 +87,7 @@ fun FocusRows(rows: List<FocusRow>, top: Int, first: Int, above: FocusRequester?
     val requester = { key: Any -> requesters.getOrPut(key) { FocusRequester() } }
     // Room above the rows for the focus ring of their cards; the glow above is cut.
     Box(Modifier.fillMaxSize().padding(top = (top - ROWS_CLIP_ROOM).bp).clipToBounds().onFocusChanged { if (!it.hasFocus) onFocus(null) }) {
-        RowStack(first, 36.bp, Modifier.padding(top = ROWS_CLIP_ROOM.bp)) {
+        RowStack(first, top, 36.bp, rememberSlide(), Modifier.padding(top = ROWS_CLIP_ROOM.bp)) {
             rows.forEachIndexed { i, row ->
                 val up = if (i == 0) above else requester(rows[i - 1].key)
                 val down = rows.getOrNull(i + 1)?.let { requester(it.key) }
@@ -94,16 +103,20 @@ fun FocusRows(rows: List<FocusRow>, top: Int, first: Int, above: FocusRequester?
     }
 }
 
-/** Rows one under the other, [gap] apart, with row [first] at the top and the rows before it above the top. */
+/**
+ * Rows one under the other, [gap] apart, with row [first] at the top and the rows before it above the
+ * top. A change of [first] or of the stack's [top] (board px) slides the rows ([slide], AnDown).
+ */
 @Composable
-private fun RowStack(first: Int, gap: Dp, modifier: Modifier, content: @Composable () -> Unit) {
+private fun RowStack(first: Int, top: Int, gap: Dp, slide: Slide, modifier: Modifier, content: @Composable () -> Unit) {
     Layout(content, modifier) { measurables, constraints ->
         val placeables = measurables.map { it.measure(Constraints(maxWidth = constraints.maxWidth)) }
         val space = gap.roundToPx()
         val tops = placeables.runningFold(0) { y, p -> y + p.height + space }
         val shift = tops.getOrElse(first) { 0 }
         layout(constraints.maxWidth, constraints.maxHeight) {
-            placeables.forEachIndexed { i, p -> p.place(0, tops[i] - shift) }
+            slide.moveTo(top.bp.toPx() - shift)
+            placeables.forEachIndexed { i, p -> p.placeWithLayer(0, tops[i] - shift) { translationY = slide.offset } }
         }
     }
 }

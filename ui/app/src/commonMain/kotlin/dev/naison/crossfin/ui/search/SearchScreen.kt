@@ -64,6 +64,19 @@ import dev.naison.crossfin.ui.design.TimeFormat
 import dev.naison.crossfin.ui.design.TitledRowPlaceholder
 import dev.naison.crossfin.ui.design.TopBar
 import dev.naison.crossfin.ui.design.NoScrollToFocus
+import dev.naison.crossfin.ui.design.AnDown
+import dev.naison.crossfin.ui.design.AnSearch
+import dev.naison.crossfin.ui.design.Arrival
+import dev.naison.crossfin.ui.design.Crossfade
+import dev.naison.crossfin.ui.design.Loadable
+import dev.naison.crossfin.ui.design.arrive
+import dev.naison.crossfin.ui.design.normalCrossing
+import dev.naison.crossfin.ui.design.rememberArrival
+import dev.naison.crossfin.ui.design.Keys
+import dev.naison.crossfin.ui.design.LocalMotion
+import dev.naison.crossfin.ui.design.Motion
+import dev.naison.crossfin.ui.design.ease
+import androidx.compose.foundation.gestures.animateScrollBy
 import dev.naison.crossfin.ui.design.Type
 import dev.naison.crossfin.ui.design.bp
 import dev.naison.crossfin.ui.focusMemory
@@ -101,12 +114,26 @@ fun SearchScreen(state: SearchUiState, actions: SearchActions, focus: FocusMemor
             QueryLine(state.query, cursor = keysFocused, Modifier.offset(96.bp, 134.bp))
             Keys(actions, focus, Modifier.offset(96.bp, 230.bp).onFocusChanged { keysFocused = it.hasFocus })
             val rows = state.rows
-            when {
-                state.query.isBlank() -> Hint()
-                rows == null -> Loading()
-                state.failed -> Failed()
-                rows.isEmpty() -> NoResults(state.query.trim())
-                else -> Results(rows, actions, focus)
+            val blank = state.query.isBlank()
+            val arrival = rememberArrival(rows != null)
+            // The first letter typed: at Normal the placeholders fade in over the hint (AnSearchNorm).
+            val wasBlank = remember { booleanArrayOf(blank) }
+            val motion = LocalMotion.current
+            val crossing = if (wasBlank[0] && !blank) motion.normalCrossing(AnSearch.NORMAL_PLACEHOLDERS) else null
+            wasBlank[0] = blank
+            Crossfade(blank, { it }, crossing, Modifier.fillMaxSize()) { hint ->
+                if (hint) {
+                    Hint()
+                } else {
+                    Loadable(arrival, rows != null, Modifier.fillMaxSize(), placeholder = { Loading() }) {
+                        when {
+                            rows == null -> Unit
+                            state.failed -> Failed(Modifier.arrive(arrival))
+                            rows.isEmpty() -> NoResults(state.query.trim(), Modifier.arrive(arrival))
+                            else -> Results(rows, arrival, actions, focus)
+                        }
+                    }
+                }
             }
         }
     }
@@ -210,24 +237,24 @@ private fun Hint() {
 
 /** Board SearchNoneMsg. */
 @Composable
-private fun NoResults(query: String) {
+private fun NoResults(query: String, modifier: Modifier) {
     Message(
         Icons.NoResults,
         stringResource(Res.string.search_none_title, query),
         stringResource(Res.string.search_none_text),
-        Modifier.offset(676.bp, 134.bp).size(1148.bp, 592.bp),
+        modifier.offset(676.bp, 134.bp).size(1148.bp, 592.bp),
         boxed = true,
     )
 }
 
 /** Board SeErr. */
 @Composable
-private fun Failed() {
+private fun Failed(modifier: Modifier) {
     Message(
         Icons.Failure,
         stringResource(Res.string.search_error_title),
         stringResource(Res.string.error_server_returned),
-        Modifier.offset(676.bp, 134.bp).size(1148.bp, 592.bp),
+        modifier.offset(676.bp, 134.bp).size(1148.bp, 592.bp),
         boxed = true,
     )
 }
@@ -251,10 +278,19 @@ private fun Loading() {
  * (boards SeResult, SearchDown); nothing of the rows above shows.
  */
 @Composable
-private fun Results(rows: List<ResultRow>, actions: SearchActions, focus: FocusMemory) {
+private fun Results(rows: List<ResultRow>, arrival: Arrival, actions: SearchActions, focus: FocusMemory) {
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val nested = LocalBringIntoViewSpec.current
+    val motion = LocalMotion.current
+    // The row with the focus comes to the top: it slides there at Normal after an arrow key (AnDown).
+    val showRow = { i: Int ->
+        val offset = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == i }?.offset
+        val animated = motion == Motion.Normal && Keys.arrowMove()
+        scope.launch {
+            if (animated && offset != null) list.animateScrollBy(offset.toFloat(), ease(AnDown.NORMAL)) else list.scrollToItem(i)
+        }
+    }
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
@@ -272,7 +308,8 @@ private fun Results(rows: List<ResultRow>, actions: SearchActions, focus: FocusM
             ) {
                 itemsIndexed(rows, { _, row -> row.kind }) { i, row ->
                     CompositionLocalProvider(LocalBringIntoViewSpec provides nested) {
-                        ResultsRow(row, actions, focus, Modifier.onFocusChanged { if (it.hasFocus) scope.launch { list.scrollToItem(i) } })
+                        // The rows arrive one after the other (AnSearchNorm).
+                        ResultsRow(row, actions, focus, Modifier.arrive(arrival, AnSearch.NORMAL_ROW_GAP * i).onFocusChanged { if (it.hasFocus) showRow(i) })
                     }
                 }
             }

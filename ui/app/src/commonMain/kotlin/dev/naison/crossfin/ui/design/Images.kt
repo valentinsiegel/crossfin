@@ -16,6 +16,16 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import coil3.compose.AsyncImage
+import coil3.compose.AsyncImagePainter
+import coil3.decode.DataSource
+import androidx.compose.animation.core.animate
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import dev.naison.crossfin.core.Image
 import dev.naison.crossfin.core.ImageUrls
 
@@ -52,9 +62,38 @@ enum class ImageKind(internal val icon: androidx.compose.ui.graphics.vector.Imag
 }
 
 /**
+ * A picture that arrives after its screen fades in at Normal (AnImgNorm); one already in the memory
+ * cache when its screen appears, and every picture at Minimal (AnImgMin), shows at once. Give
+ * [arrived] to the picture's onSuccess and [modifier] to the picture.
+ */
+@Stable
+class LateFade internal constructor(private val scope: CoroutineScope, private val motion: Motion) {
+    private var alpha by mutableFloatStateOf(1f)
+    private var job: Job? = null
+
+    /** Draws the picture at its fade's opacity; nothing at Minimal and None. */
+    val modifier: Modifier = if (motion == Motion.Normal) Modifier.graphicsLayer { alpha = this@LateFade.alpha } else Modifier
+
+    fun arrived(success: AsyncImagePainter.State.Success) {
+        if (motion != Motion.Normal || success.result.dataSource == DataSource.MEMORY_CACHE) return
+        job?.cancel()
+        alpha = 0f
+        job = scope.launch { animate(0f, 1f, animationSpec = ease(AnImg.NORMAL)) { value, _ -> alpha = value } }
+    }
+}
+
+/** The [LateFade] of a picture loaded from [model]. */
+@Composable
+fun rememberLateFade(model: Any?): LateFade {
+    val scope = rememberCoroutineScope()
+    val motion = LocalMotion.current
+    return remember(model, scope, motion) { LateFade(scope, motion) }
+}
+
+/**
  * Picture of an item, cropped to fill its box. [model] is what Coil loads (usually a URL); with no
  * model, or when loading fails, the box shows the "no picture" icon of [kind]. While the picture
- * loads, the box stays empty.
+ * loads, the box stays empty; a late picture fades in ([LateFade]).
  */
 @Composable
 fun ItemImage(
@@ -66,6 +105,7 @@ fun ItemImage(
     shape: Shape = Corners.Card,
 ) {
     var failed by remember(model) { mutableStateOf(false) }
+    val fade = rememberLateFade(model)
     Box(modifier.clip(shape).background(Colors.ImageBox), contentAlignment = Alignment.Center) {
         if (model == null || failed) {
             Icon(kind.icon, iconSize, Colors.NoImageIcon)
@@ -73,9 +113,10 @@ fun ItemImage(
             AsyncImage(
                 model = model,
                 contentDescription = null,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().then(fade.modifier),
                 contentScale = ContentScale.Crop,
                 alpha = alpha,
+                onSuccess = fade::arrived,
                 onError = { failed = true },
             )
         }

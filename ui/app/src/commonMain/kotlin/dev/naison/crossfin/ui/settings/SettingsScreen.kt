@@ -41,6 +41,9 @@ import dev.naison.crossfin.ui.design.ToastData
 import dev.naison.crossfin.ui.design.TopBar
 import dev.naison.crossfin.ui.design.Type
 import dev.naison.crossfin.ui.design.bp
+import dev.naison.crossfin.ui.design.Crossfade
+import dev.naison.crossfin.ui.design.LocalMotion
+import dev.naison.crossfin.ui.design.tabCrossing
 import dev.naison.crossfin.ui.focusMemory
 import dev.naison.crossfin.ui.rememberFocusMemory
 import dev.naison.crossfin.ui.resources.Res
@@ -95,9 +98,12 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, focus: Focu
             }
         }
         Box(Modifier.offset(x = 548.bp, y = 134.bp).size(1.bp, 892.bp).background(Colors.WindowBorder))
-        when (state.page) {
-            SettingsPage.Display -> Display(state, actions, focus)
-            SettingsPage.Account -> Account(state, actions, focus)
+        // The right side follows the category: the old page and the new one cross (AnTab).
+        Crossfade(state.page, { it }, LocalMotion.current.tabCrossing(), Modifier.fillMaxSize()) { page ->
+            when (page) {
+                SettingsPage.Display -> Display(state, actions, focus)
+                SettingsPage.Account -> Account(state, actions, focus)
+            }
         }
         EventToast(state.signOutFailed.takeIf { it }, { toast }, actions::toastShown)
         WindowHost(state.pickAnimations) {

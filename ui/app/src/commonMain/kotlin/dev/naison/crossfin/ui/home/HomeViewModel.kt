@@ -93,12 +93,14 @@ enum class HomeToast { CantPlayEpisode }
 
 /**
  * [content] null: the libraries load (board HoLoad). [unreachable]: board ShErr1. [slide]: the carousel slide
- * shown. [askExit]: the "Leave the app?" window (board ExitAsk).
+ * shown; [carouselMoves]: it changes every [SLIDE_TIME] from now or from its last change (the dot
+ * timer of AnHeroNorm). [askExit]: the "Leave the app?" window (board ExitAsk).
  */
 data class HomeUiState(
     val content: HomeContent? = null,
     val unreachable: Boolean = false,
     val slide: Int = 0,
+    val carouselMoves: Boolean = false,
     val askExit: Boolean = false,
     val toast: HomeToast? = null,
 )
@@ -313,6 +315,7 @@ class HomeViewModel(
 
     private fun updateTimer() {
         val run = visible && !heroFocused && !_state.value.askExit && (_state.value.content?.slides?.size ?: 0) > 1
+        _state.update { it.copy(carouselMoves = run) }
         if (!run) {
             timer?.cancel()
             timer = null

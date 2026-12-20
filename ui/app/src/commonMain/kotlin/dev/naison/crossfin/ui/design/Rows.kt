@@ -9,7 +9,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -70,8 +73,9 @@ fun TitledRowPlaceholder(titleWidth: Int, modifier: Modifier = Modifier, small: 
 }
 
 /**
- * Titled row of cards that scrolls sideways. Items need a stable [key]. Coming back to the row
- * puts the focus on the card that had it.
+ * Titled row of cards that scrolls sideways by one card when the focus would leave the screen
+ * ([RowScroller]). Items need a stable [key]. Coming back to the row puts the focus on the card
+ * that had it. With [arrival], the title and the cards fade in from left to right as they arrive (AnLoadNorm).
  */
 @Composable
 fun <T> TitledRow(
@@ -82,17 +86,27 @@ fun <T> TitledRow(
     count: Int? = null,
     small: Boolean = false,
     state: LazyListState = rememberLazyListState(),
+    arrival: Arrival? = null,
     item: @Composable (T) -> Unit,
 ) {
+    val arrive = { i: Int -> if (arrival != null) Modifier.arrive(arrival, AnLoad.cardDelay(i)) else Modifier }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(if (small) 12.bp else 16.bp)) {
-        RowTitle(title, Modifier.padding(start = ScreenMargin), count, small)
-        LazyRow(
-            Modifier.focusRestorer(),
-            state = state,
-            contentPadding = PaddingValues(horizontal = ScreenMargin),
-            horizontalArrangement = Arrangement.spacedBy(20.bp),
-        ) {
-            items(items, key) { item(it) }
+        RowTitle(title, arrive(0).padding(start = ScreenMargin), count, small)
+        val scroller = rememberRowScroller(state)
+        CompositionLocalProvider(LocalBringIntoViewSpec provides NoScrollToFocus) {
+            LazyRow(
+                Modifier.focusRestorer(),
+                state = state,
+                contentPadding = PaddingValues(horizontal = ScreenMargin),
+                horizontalArrangement = Arrangement.spacedBy(20.bp),
+            ) {
+                itemsIndexed(items, { _, it -> key(it) }) { i, it ->
+                    val stacking = remember { Stacking() }
+                    CompositionLocalProvider(LocalStacking provides stacking) {
+                        Box(Modifier.stacked(stacking).then(arrive(i)).onFocusChanged { focus -> if (focus.hasFocus) scroller.focus(i) }) { item(it) }
+                    }
+                }
+            }
         }
     }
 }

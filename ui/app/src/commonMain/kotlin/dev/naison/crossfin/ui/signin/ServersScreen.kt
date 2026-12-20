@@ -1,5 +1,9 @@
 package dev.naison.crossfin.ui.signin
 
+import dev.naison.crossfin.ui.design.AnFind
+import dev.naison.crossfin.ui.design.arrive
+import dev.naison.crossfin.ui.design.rememberArrival
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -42,14 +46,17 @@ fun ServersScreen(
         none -> stringResource(Res.string.sign_servers_none)
         else -> null
     }
+    // The search ends: at Normal the choices fade in and grow, one after the other (AnFindNorm).
+    val arrival = rememberArrival(state.searched)
+    val choice = { i: Int -> Modifier.arrive(arrival, AnFind.NORMAL_CHOICE_GAP * i, AnFind.NORMAL_CHOICE, AnFind.NORMAL_CHOICE_SCALE, minimal = 0) }
     TileScreen(stringResource(Res.string.sign_connect_title), text, onBack = null, waiting = !state.searched) {
         if (!state.searched) return@TileScreen
-        items(state.servers, key = { it.id }) { server ->
+        itemsIndexed(state.servers, key = { _, it -> it.id }) { i, server ->
             Tile(
                 TileContent.Item(icon = Icons.ServerTile),
                 server.name,
                 { onServer(server) },
-                Modifier.focusMemory(focus, server.id),
+                choice(i).focusMemory(focus, server.id),
                 detail = server.address,
             )
         }
@@ -58,7 +65,7 @@ fun ServersScreen(
                 TileContent.Action(Icons.Plus, 76),
                 stringResource(Res.string.sign_enter_address),
                 onEnterAddress,
-                Modifier.focusMemory(focus, ENTER_ADDRESS),
+                choice(state.servers.size).focusMemory(focus, ENTER_ADDRESS),
             )
         }
         if (none) {
@@ -67,7 +74,7 @@ fun ServersScreen(
                     TileContent.Action(Icons.SearchAgain, 76),
                     stringResource(Res.string.sign_search_again),
                     onSearchAgain,
-                    Modifier.focusMemory(focus, SEARCH_AGAIN),
+                    choice(state.servers.size + 1).focusMemory(focus, SEARCH_AGAIN),
                 )
             }
         }

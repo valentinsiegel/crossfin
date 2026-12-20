@@ -1,5 +1,6 @@
 package dev.naison.crossfin.ui
 
+import dev.naison.crossfin.ui.design.Arrival
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import dev.naison.crossfin.core.ImageUrls
@@ -107,8 +108,9 @@ fun ItemCardRow(
     modifier: Modifier = Modifier,
     cardModifier: Modifier = Modifier,
     subtitle: @Composable (index: Int) -> String? = { null },
+    arrival: Arrival? = null,
 ) {
-    TitledRow(title, cards.withIndex().toList(), { key(it.index, it.value) }, modifier, count = count) { (i, card) ->
+    TitledRow(title, cards.withIndex().toList(), { key(it.index, it.value) }, modifier, count = count, arrival = arrival) { (i, card) ->
         val cardFocus = cardModifier.focusMemory(focus, key(i, card))
         val onClick = { open(card) }
         when (card.kind) {

@@ -1,5 +1,10 @@
 package dev.naison.crossfin.ui.signin
 
+import dev.naison.crossfin.ui.design.AnFind
+import dev.naison.crossfin.ui.design.Crossfade
+import dev.naison.crossfin.ui.design.LocalMotion
+import dev.naison.crossfin.ui.design.normalCrossing
+import dev.naison.crossfin.ui.design.spin
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -108,7 +113,8 @@ fun AvatarIcon(icon: ImageVector) {
 /**
  * Layout of the tile screens (boards SignServer, SignUsers): title and [text] centred at 270 px from
  * the top, then a row of round tiles that scrolls when it does not fit. [waiting]: the text has the
- * wait icon before it (board SignServerSearch).
+ * turning wait icon before it (board SignServerSearch); when the wait ends, at Normal the line
+ * crossfades to the result's (AnFindNorm).
  */
 @Composable
 fun TileScreen(title: String, text: String?, onBack: (() -> Unit)?, waiting: Boolean = false, tiles: LazyListScope.() -> Unit) {
@@ -116,10 +122,16 @@ fun TileScreen(title: String, text: String?, onBack: (() -> Unit)?, waiting: Boo
         if (onBack != null) SignInBack(onBack)
         Column(Modifier.fillMaxWidth().padding(top = 270.bp), horizontalAlignment = Alignment.CenterHorizontally) {
             BasicText(title, style = Type.ErrorTitle)
-            if (text != null) {
-                Row(Modifier.padding(top = 12.bp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.bp)) {
-                    if (waiting) Icon(Icons.FormWaiting, 26.bp, Colors.TextSecondary)
-                    BasicText(text, style = Type.Body.copy(color = Colors.TextSecondary))
+            val line = TileLine(text, waiting)
+            val waited = remember { booleanArrayOf(waiting) }
+            val crossing = if (waited[0] && !waiting) LocalMotion.current.normalCrossing(AnFind.NORMAL_LINE) else null
+            waited[0] = waiting
+            Crossfade(line, { it }, crossing) { shown ->
+                if (shown.text != null) {
+                    Row(Modifier.padding(top = 12.bp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.bp)) {
+                        if (shown.waiting) Icon(Icons.FormWaiting, 26.bp, Colors.TextSecondary, Modifier.spin())
+                        BasicText(shown.text, style = Type.Body.copy(color = Colors.TextSecondary))
+                    }
                 }
             }
             // The room around the tiles keeps the enlarged ring and its glow inside the list.
@@ -132,6 +144,9 @@ fun TileScreen(title: String, text: String?, onBack: (() -> Unit)?, waiting: Boo
         }
     }
 }
+
+/** The line under a tile screen's title. */
+private data class TileLine(val text: String?, val waiting: Boolean)
 
 /** What a tile shows in its circle. */
 sealed interface TileContent {

@@ -1,5 +1,11 @@
 package dev.naison.crossfin.ui.person
 
+import dev.naison.crossfin.ui.design.LocalLeaving
+import androidx.compose.ui.draw.alpha
+import dev.naison.crossfin.ui.design.Arrival
+import dev.naison.crossfin.ui.design.Loadable
+import dev.naison.crossfin.ui.design.arrive
+import dev.naison.crossfin.ui.design.rememberArrival
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,6 +33,7 @@ import dev.naison.crossfin.ui.FocusMemory
 import dev.naison.crossfin.ui.ItemCard
 import dev.naison.crossfin.ui.ItemCardRow
 import dev.naison.crossfin.ui.design.BarTitle
+import dev.naison.crossfin.ui.design.placeholderFill
 import dev.naison.crossfin.ui.design.Colors
 import dev.naison.crossfin.ui.design.Corners
 import dev.naison.crossfin.ui.design.Placeholder
@@ -64,13 +71,22 @@ import org.jetbrains.compose.resources.stringResource
 fun PersonScreen(state: PersonUiState, actions: PersonActions, focus: FocusMemory = rememberFocusMemory()) {
     Box(Modifier.fillMaxSize()) {
         val person = state.person
-        when {
-            state.unreachable -> ServerError(actions::retry, actions::back)
-            person == null -> {
-                Loading(state.name, state.image)
-                TopBar(TimeFormat.System, onBack = actions::back)
+        val arrival = rememberArrival(person != null)
+        // What the opener knew shows at once while the page loads (board CaLoadKnown): it does not fade in again.
+        val known = remember { booleanArrayOf(false, false) }
+        val loading = remember { arrayOf<PersonUiState?>(null) }
+        if (person == null) {
+            known[0] = state.name != null
+            known[1] = state.image != null
+            loading[0] = state
+        }
+        if (state.unreachable) {
+            ServerError(actions::retry, actions::back)
+        } else {
+            Loadable(arrival, person != null, Modifier.fillMaxSize(), placeholder = { Loading(loading[0]?.name, loading[0]?.image) }) {
+                if (person != null) Loaded(person, arrival, known, actions, focus)
             }
-            else -> Loaded(person, actions, focus)
+            if (person == null) TopBar(TimeFormat.System, onBack = actions::back)
         }
     }
     val person = state.person
@@ -82,14 +98,14 @@ fun PersonScreen(state: PersonUiState, actions: PersonActions, focus: FocusMemor
 }
 
 @Composable
-private fun Loaded(person: PersonDetail, actions: PersonActions, focus: FocusMemory) {
+private fun Loaded(person: PersonDetail, arrival: Arrival, known: BooleanArray, actions: PersonActions, focus: FocusMemory) {
     var row by remember { mutableStateOf<Int?>(null) }
     val scrolled = (row ?: 0) > 0
     val rows = remember(person.rows) {
-        person.rows.map { (kind, cards) -> FocusRow(kind) { moves -> CreditRow(kind, cards, moves, actions, focus) } }
+        person.rows.map { (kind, cards) -> FocusRow(kind) { moves -> CreditRow(kind, cards, moves, arrival, actions, focus) } }
     }
     Box(Modifier.fillMaxSize()) {
-        if (!scrolled) Header(person)
+        if (!scrolled) Header(person, arrival, known)
         FocusRows(rows, if (scrolled) 134 else 540, row ?: 0, null) { row = it }
         TopBar(TimeFormat.System, onBack = actions::back)
         if (scrolled) BarTitle(person.name)
@@ -98,21 +114,22 @@ private fun Loaded(person: PersonDetail, actions: PersonActions, focus: FocusMem
 
 /** Photo at the left; name, "Born 22 July 1960 · Bogotá, Colombia" and the biography on 5 lines at most. */
 @Composable
-private fun Header(person: PersonDetail) {
-    Portrait(person.image, Modifier.offset(x = 96.bp, y = 134.bp))
+private fun Header(person: PersonDetail, arrival: Arrival, known: BooleanArray) {
+    val arrive = { known: Boolean -> if (known) Modifier else Modifier.arrive(arrival) }
+    Portrait(person.image, Modifier.offset(x = 96.bp, y = 134.bp).then(arrive(known[1])))
     Column(Modifier.offset(x = 368.bp, y = 134.bp).width(980.bp)) {
         // No rule for a long name: two lines, then "…".
-        BasicText(person.name, style = Type.DetailTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        BasicText(person.name, arrive(known[0]), style = Type.DetailTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
         val facts = listOfNotNull(person.born?.let { stringResource(Res.string.person_born, dateText(it)) }, person.birthPlace).joinToString(" · ")
-        if (facts.isNotEmpty()) BasicText(facts, Modifier.padding(top = 14.bp), style = Type.DetailMeta, maxLines = 1)
+        if (facts.isNotEmpty()) BasicText(facts, Modifier.padding(top = 14.bp).arrive(arrival), style = Type.DetailMeta, maxLines = 1)
         if (person.overview != null) {
-            BasicText(person.overview, Modifier.padding(top = 26.bp), style = Type.DetailSummary, maxLines = 5, overflow = TextOverflow.Ellipsis)
+            BasicText(person.overview, Modifier.padding(top = 26.bp).arrive(arrival), style = Type.DetailSummary, maxLines = 5, overflow = TextOverflow.Ellipsis)
         }
     }
 }
 
 @Composable
-private fun CreditRow(kind: CreditRow, credits: List<CreditCard>, moves: Modifier, actions: PersonActions, focus: FocusMemory) {
+private fun CreditRow(kind: CreditRow, credits: List<CreditCard>, moves: Modifier, arrival: Arrival, actions: PersonActions, focus: FocusMemory) {
     val title = stringResource(
         when (kind) {
             CreditRow.Films -> Res.string.search_films
@@ -129,6 +146,7 @@ private fun CreditRow(kind: CreditRow, credits: List<CreditCard>, moves: Modifie
         actions::open,
         cardModifier = moves,
         subtitle = { secondLine(credits[it]) },
+        arrival = arrival,
     )
 }
 
@@ -163,12 +181,17 @@ private fun dateText(date: Date): String {
  */
 @Composable
 private fun BoxScope.Loading(name: String?, image: String?) {
-    if (image != null) Portrait(image, Modifier.offset(x = 96.bp, y = 134.bp))
-    else Box(Modifier.offset(x = 96.bp, y = 134.bp).size(232.bp, 348.bp).background(Colors.Placeholder, Corners.Card))
+    // Under the page arriving, what was known is drawn by the page itself.
+    val under = LocalLeaving.current
+    if (image != null) {
+        if (!under) Portrait(image, Modifier.offset(x = 96.bp, y = 134.bp))
+    } else {
+        Box(Modifier.offset(x = 96.bp, y = 134.bp).size(232.bp, 348.bp).placeholderFill(Corners.Card))
+    }
     val label = stringResource(Res.string.loading)
     Column(Modifier.offset(x = 368.bp, y = 134.bp).width(980.bp).semantics { contentDescription = label }) {
         if (name != null) {
-            BasicText(name, style = Type.DetailTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            BasicText(name, if (under) Modifier.alpha(0f) else Modifier, style = Type.DetailTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Placeholder(420.bp, 16.bp, Modifier.padding(top = 21.bp))
         } else {
             Placeholder(520.bp, 56.bp, Modifier.padding(top = 12.bp))

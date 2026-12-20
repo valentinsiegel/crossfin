@@ -1,5 +1,9 @@
 package dev.naison.crossfin.ui.film
 
+import dev.naison.crossfin.ui.design.Arrival
+import dev.naison.crossfin.ui.design.Loadable
+import dev.naison.crossfin.ui.design.arrive
+import dev.naison.crossfin.ui.design.rememberArrival
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -69,16 +73,14 @@ import kotlin.time.Duration
 fun FilmScreen(state: FilmUiState, actions: FilmActions, focus: FocusMemory = rememberFocusMemory()) {
     Box(Modifier.fillMaxSize()) {
         val film = state.film
-        when {
-            state.unreachable -> ServerError(actions::retry, actions::back)
-            film == null -> {
-                Loading()
-                TopBar(TimeFormat.System, onBack = actions::back)
+        val arrival = rememberArrival(film != null, film?.complete == true, film?.watchKnown == true)
+        if (state.unreachable) {
+            ServerError(actions::retry, actions::back)
+        } else {
+            Loadable(arrival, film != null, Modifier.fillMaxSize(), placeholder = { Loading() }) {
+                if (film != null) Loaded(film, arrival, actions, focus)
             }
-            else -> {
-                Loaded(film, actions, focus)
-                TopBar(TimeFormat.System, onBack = actions::back)
-            }
+            TopBar(TimeFormat.System, onBack = actions::back)
         }
         WatchToastHost(state.toast, actions::toastShown)
     }
@@ -91,10 +93,10 @@ fun FilmScreen(state: FilmUiState, actions: FilmActions, focus: FocusMemory = re
 }
 
 @Composable
-private fun BoxScope.Loaded(film: FilmDetail, actions: FilmActions, focus: FocusMemory) {
+private fun BoxScope.Loaded(film: FilmDetail, arrival: Arrival, actions: FilmActions, focus: FocusMemory) {
     Backdrop(film.backdrop)
-    Box(Modifier.offset(x = 96.bp, y = FILM_TITLE_TOP.bp)) { FilmTitle(film.name, film.logo) }
-    Facts(film, Modifier.offset(x = 96.bp, y = 436.bp))
+    Box(Modifier.offset(x = 96.bp, y = FILM_TITLE_TOP.bp).arrive(arrival)) { FilmTitle(film.name, film.logo) }
+    Facts(film, arrival, Modifier.offset(x = 96.bp, y = 436.bp).arrive(arrival))
     if (film.overview == null && !film.complete) {
         Column(Modifier.offset(x = 96.bp, y = 505.bp), verticalArrangement = Arrangement.spacedBy(18.bp)) {
             listOf(720, 700, 480).forEach { Placeholder(it.bp, 16.bp) }
@@ -102,7 +104,7 @@ private fun BoxScope.Loaded(film: FilmDetail, actions: FilmActions, focus: Focus
     } else if (film.overview != null) {
         BasicText(
             film.overview,
-            Modifier.offset(x = 96.bp, y = 496.bp).width(760.bp),
+            Modifier.offset(x = 96.bp, y = 496.bp).width(760.bp).arrive(arrival),
             style = Type.DetailSummary,
             maxLines = 3,
             overflow = TextOverflow.Ellipsis,
@@ -117,19 +119,19 @@ private fun BoxScope.Loaded(film: FilmDetail, actions: FilmActions, focus: Focus
                 append("$label ")
                 withStyle(SpanStyle(color = Colors.Text)) { append(film.directors.joinToString(", ")) }
             },
-            Modifier.offset(x = 96.bp, y = 620.bp).width(760.bp),
+            Modifier.offset(x = 96.bp, y = 620.bp).width(760.bp).arrive(arrival),
             style = Type.DetailMeta,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
     }
-    if (film.watchKnown) Buttons(film, actions, focus) else ButtonsPlaceholder(Modifier.offset(x = 96.bp, y = 682.bp))
+    if (film.watchKnown) Buttons(film, arrival, actions, focus) else ButtonsPlaceholder(Modifier.offset(x = 96.bp, y = 682.bp))
     if (!film.complete) {
         CastPlaceholder()
     } else if (film.cast.isNotEmpty()) {
         val title = stringResource(Res.string.detail_cast)
         // A person can appear twice (two roles): the position makes the key.
-        TitledRow(title, film.cast.withIndex().toList(), { it.index }, Modifier.offset(y = 896.bp)) { (i, person) ->
+        TitledRow(title, film.cast.withIndex().toList(), { it.index }, Modifier.offset(y = 896.bp), arrival = arrival) { (i, person) ->
             PersonCard(person.name, person.role, person.image, { actions.openPerson(person) }, Modifier.focusMemory(focus, "cast:$i:${person.personId}"))
         }
     }
@@ -137,9 +139,9 @@ private fun BoxScope.Loaded(film: FilmDetail, actions: FilmActions, focus: Focus
 
 /** In progress: Resume, Start over, Mark as watched; else Play and Mark as (un)watched. */
 @Composable
-private fun Buttons(film: FilmDetail, actions: FilmActions, focus: FocusMemory) {
+private fun Buttons(film: FilmDetail, arrival: Arrival, actions: FilmActions, focus: FocusMemory) {
     // The first button keeps 5 px of room for its ring on the boards: the next one starts 17 px after it.
-    Row(Modifier.offset(x = 96.bp, y = 682.bp), horizontalArrangement = Arrangement.spacedBy(12.bp)) {
+    Row(Modifier.offset(x = 96.bp, y = 682.bp).arrive(arrival), horizontalArrangement = Arrangement.spacedBy(12.bp)) {
         val first = Modifier.padding(end = 5.bp).focusMemory(focus, FIRST)
         if (film.inProgress) {
             Button(stringResource(Res.string.resume_at, positionText(film.position)), actions::resume, first, Icons.Play, ButtonSize.Detail)
@@ -161,7 +163,7 @@ private fun Buttons(film: FilmDetail, actions: FilmActions, focus: FocusMemory) 
 
 /** "2026 · [12] · 2 h 52 min · Ends at 23:45", then the badges, on a line 30 px high (board Film). */
 @Composable
-private fun Facts(film: FilmDetail, modifier: Modifier) {
+private fun Facts(film: FilmDetail, arrival: Arrival, modifier: Modifier) {
     val runtime = film.runtime
     val after = listOfNotNull(
         runtime?.let { durationText(it) },
@@ -182,7 +184,7 @@ private fun Facts(film: FilmDetail, modifier: Modifier) {
                 else -> BasicText(listOfNotNull(year, after.ifEmpty { null }).joinToString(" · "), style = Type.DetailMeta)
             }
         }
-        film.badges.forEach { QualityBadge(it) }
+        film.badges.forEach { QualityBadge(it, Modifier.arrive(arrival)) }
         if (!film.complete) Placeholder(230.bp, 16.bp)
     }
 }

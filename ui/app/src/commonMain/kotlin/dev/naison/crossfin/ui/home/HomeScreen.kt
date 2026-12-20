@@ -1,8 +1,21 @@
 package dev.naison.crossfin.ui.home
 
 import androidx.compose.foundation.background
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import dev.naison.crossfin.ui.design.AnHero
+import dev.naison.crossfin.ui.design.LocalMotion
+import dev.naison.crossfin.ui.design.Motion
+import dev.naison.crossfin.ui.design.ease
+import dev.naison.crossfin.ui.design.rememberLateFade
+import dev.naison.crossfin.ui.design.spec
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,7 +56,6 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onPlaced
-import androidx.compose.foundation.ScrollState
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
@@ -76,6 +88,13 @@ import dev.naison.crossfin.ui.design.ExitWindow
 import dev.naison.crossfin.ui.design.WindowHost
 import dev.naison.crossfin.ui.design.Icons
 import dev.naison.crossfin.ui.design.Placeholder
+import dev.naison.crossfin.ui.design.placeholderFill
+import dev.naison.crossfin.ui.design.Arrival
+import dev.naison.crossfin.ui.design.Loadable
+import dev.naison.crossfin.ui.design.arrive
+import dev.naison.crossfin.ui.design.rememberArrival
+import dev.naison.crossfin.ui.design.NoScrollToFocus
+import dev.naison.crossfin.ui.design.slideY
 import dev.naison.crossfin.ui.design.PosterCard
 import dev.naison.crossfin.ui.design.ServerError
 import dev.naison.crossfin.ui.design.TimeFormat
@@ -113,10 +132,11 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions, focus: FocusMemory = re
     val toast = ToastData(stringResource(Res.string.toast_cant_play_episode), stringResource(Res.string.toast_playback_not_started))
     Box(Modifier.fillMaxSize()) {
         val content = state.content
+        val arrival = rememberArrival(content != null, content?.slides != null, content?.continueWatching != null, *content?.rows.orEmpty().map { it.items != null }.toBooleanArray())
         when {
             state.unreachable -> ServerError(actions::retry, actions::back)
             content == null -> Loading(actions)
-            else -> Loaded(content, state.slide, actions, focus)
+            else -> Loaded(content, state.slide, state.carouselMoves, arrival, actions, focus)
         }
         EventToast(state.toast, { toast }, actions::toastShown)
         WindowHost(state.askExit, byKey = true) { ExitWindow(actions::leave, actions::back) }
@@ -155,11 +175,11 @@ private fun firstFocus(content: HomeContent): String? {
 }
 
 @Composable
-private fun Loaded(content: HomeContent, slideIndex: Int, actions: HomeActions, focus: FocusMemory) {
+private fun Loaded(content: HomeContent, slideIndex: Int, moving: Boolean, arrival: Arrival, actions: HomeActions, focus: FocusMemory) {
     val slide = content.slides?.getOrNull(slideIndex)
     // The carousel's place is kept while it loads.
     val hero = content.slides?.isNotEmpty() ?: true
-    val rows = homeRows(content)
+    val rows = homeRows(content, arrival)
     val loadedRows = rows.filter { it.loaded }
     val scroll = rememberScrollState()
     val density = LocalDensity.current
@@ -174,10 +194,13 @@ private fun Loaded(content: HomeContent, slideIndex: Int, actions: HomeActions, 
             else RowTop(row.key, onScreen = box.localPositionOf(coordinates).y, inContent = coordinates.positionInParent().y)
         }
     }
-    val spec = remember(rows.map { it.key }, hero) {
-        RowScroll(scroll, with(density) { (if (hero) ROWS_TOP_WITH_HERO else ROWS_TOP).toPx() }, rowsTop, rowTops)
+    // With the focus in the hero or the first row, the page is at its top (board Main); in a lower
+    // row, that row's top sits under the top bar (board HomeRows). The page jumps there, and slides at
+    // Normal (AnDown).
+    val scrollTo = { i: Int ->
+        val top = if (i <= 0) 0f else rowCoordinates[rows[i].key]?.takeIf { it.isAttached }?.positionInParent()?.y?.minus(rowsTop)
+        if (top != null) scroll.dispatchRawDelta(top - scroll.value)
     }
-    val nested = LocalBringIntoViewSpec.current
     PreloadSlides(content.slides.orEmpty())
     Box(
         Modifier.fillMaxSize().onPlaced { viewport[0] = it }.drawWithContent {
@@ -185,31 +208,34 @@ private fun Loaded(content: HomeContent, slideIndex: Int, actions: HomeActions, 
             if (scroll.value == 0) drawContent() else clipRect(top = ROWS_TOP.toPx()) { this@drawWithContent.drawContent() }
         },
     ) {
-        CompositionLocalProvider(LocalBringIntoViewSpec provides spec) {
-            Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
-                CompositionLocalProvider(LocalBringIntoViewSpec provides nested) {
-                    when {
-                        slide != null -> Hero(slide, content.slides.size, slideIndex, actions, focus)
-                        hero -> HeroPlaceholder()
-                        else -> Box(Modifier.height(ROWS_TOP))
+        CompositionLocalProvider(LocalBringIntoViewSpec provides NoScrollToFocus) {
+            Column(Modifier.fillMaxSize().slideY { -scroll.value.toFloat() }.verticalScroll(scroll)) {
+                if (hero) {
+                    Loadable(arrival, slide != null, placeholder = { HeroPlaceholder() }) {
+                        if (slide != null) {
+                            Hero(slide, content.slides.size, slideIndex, moving, actions, focus, Modifier.arrive(arrival).onFocusChanged { if (it.hasFocus) scrollTo(-1) })
+                        }
                     }
-                    rows.forEachIndexed { i, row ->
-                        key(row.key) {
-                            // Up goes to the nearest row with cards above, else the dots.
-                            val above = when {
-                                rows.take(i).any { it.loaded } -> focus.requester(rows.take(i).last { it.loaded }.key)
-                                slide != null -> focus.requester(DOTS)
-                                else -> null
-                            }
-                            Box(
-                                Modifier
-                                    .padding(top = if (i == 0) 0.bp else 56.bp)
-                                    .onPlaced { rowCoordinates[row.key] = it }
-                                    .focusRequester(focus.requester(row.key))
-                                    .then(if (above != null) Modifier.focusProperties { up = above } else Modifier),
-                            ) {
-                                row.content(actions, focus)
-                            }
+                } else {
+                    Box(Modifier.height(ROWS_TOP))
+                }
+                rows.forEachIndexed { i, row ->
+                    key(row.key) {
+                        // Up goes to the nearest row with cards above, else the dots.
+                        val above = when {
+                            rows.take(i).any { it.loaded } -> focus.requester(rows.take(i).last { it.loaded }.key)
+                            slide != null -> focus.requester(DOTS)
+                            else -> null
+                        }
+                        Box(
+                            Modifier
+                                .padding(top = if (i == 0) 0.bp else 56.bp)
+                                .onPlaced { rowCoordinates[row.key] = it }
+                                .onFocusChanged { if (it.hasFocus) scrollTo(i) }
+                                .focusRequester(focus.requester(row.key))
+                                .then(if (above != null) Modifier.focusProperties { up = above } else Modifier),
+                        ) {
+                            Loadable(arrival, row.loaded, placeholder = { row.placeholder() }) { row.content(actions, focus) }
                         }
                     }
                 }
@@ -229,7 +255,7 @@ private fun Loaded(content: HomeContent, slideIndex: Int, actions: HomeActions, 
         TimeFormat.System,
         tabs = content.libraries.map { it.name },
         onTab = { actions.openLibrary(content.libraries[it]) },
-        tabModifier = { down.focusMemory(focus, "tab:${content.libraries[it].id}") },
+        tabModifier = { down.focusMemory(focus, "tab:${content.libraries[it].id}").arrive(arrival) },
         onSearch = actions::openSearch,
         onSettings = actions::openSettings,
         searchModifier = down.focusMemory(focus, SEARCH),
@@ -237,26 +263,31 @@ private fun Loaded(content: HomeContent, slideIndex: Int, actions: HomeActions, 
     )
 }
 
-/** A row of Home: its focus key and how it is drawn. [loaded] false: grey blocks, nothing to focus. */
-private class HomeRow(val key: String, val loaded: Boolean = true, val content: @Composable (HomeActions, FocusMemory) -> Unit)
+/** A row of Home: its focus key and how it is drawn. [loaded] false: grey blocks ([placeholder]), nothing to focus. */
+private class HomeRow(
+    val key: String,
+    val loaded: Boolean,
+    val placeholder: @Composable () -> Unit,
+    val content: @Composable (HomeActions, FocusMemory) -> Unit,
+)
 
 /**
  * "Continue watching", then the "Recently added" rows; empty rows are not shown (board HoNoCont). A
  * row still loading keeps its place with grey blocks.
  */
 @Composable
-private fun homeRows(content: HomeContent): List<HomeRow> {
+private fun homeRows(content: HomeContent, arrival: Arrival): List<HomeRow> {
     val continueTitle = stringResource(Res.string.home_continue_watching)
     val rows = mutableListOf<HomeRow>()
     val continueWatching = content.continueWatching
     if (continueWatching == null) {
-        rows += HomeRow(CONTINUE, loaded = false) { _, _ -> ContinueRowPlaceholder(Modifier.padding(start = 92.bp)) }
+        rows += HomeRow(CONTINUE, false, { ContinueRowPlaceholder(Modifier.padding(start = 92.bp)) }) { _, _ -> }
     } else if (continueWatching.isNotEmpty()) {
-        rows += HomeRow(CONTINUE) { actions, focus ->
+        rows += HomeRow(CONTINUE, true, { ContinueRowPlaceholder(Modifier.padding(start = 92.bp)) }) { actions, focus ->
             // The card that has the focus, which pushes the next ones.
             var rowFocus by remember { mutableStateOf(false) }
             val focused = if (rowFocus) continueWatching.indexOfFirst { continueKey(it) == focus.key } else -1
-            TitledRow(continueTitle, continueWatching, { it.id }, Modifier.onFocusChanged { rowFocus = it.hasFocus }) { entry ->
+            TitledRow(continueTitle, continueWatching, { it.id }, Modifier.onFocusChanged { rowFocus = it.hasFocus }, arrival = arrival) { entry ->
                 ContinueCard(
                     entry.title,
                     continueSubtitle(entry),
@@ -273,12 +304,12 @@ private fun homeRows(content: HomeContent): List<HomeRow> {
     content.rows.filter { it.items?.isEmpty() != true }.forEach { row ->
         val items = row.items
         if (items == null) {
-            rows += HomeRow("row:${row.library.id}", loaded = false) { _, _ -> PosterRowPlaceholder() }
+            rows += HomeRow("row:${row.library.id}", false, { PosterRowPlaceholder() }) { _, _ -> }
             return@forEach
         }
         val title = stringResource(Res.string.home_recently_added, row.library.name)
-        rows += HomeRow("row:${row.library.id}") { actions, focus ->
-            TitledRow(title, items, { it.id }) { entry ->
+        rows += HomeRow("row:${row.library.id}", true, { PosterRowPlaceholder() }) { actions, focus ->
+            TitledRow(title, items, { it.id }, arrival = arrival) { entry ->
                 PosterCard(
                     entry.title,
                     entry.image,
@@ -307,21 +338,23 @@ private fun continueSubtitle(entry: ContinueEntry): String = when {
 /**
  * The carousel: picture at the top right, title, film facts, summary, Play, More and the dots. Each
  * part has a fixed box, kept when the slide has nothing for it, so nothing moves between slides
- * (HandNew5, board HoBoxes).
+ * (HandNew5, board HoBoxes). A slide change crossfades ([HeroMotion]); [moving]: the carousel moves
+ * on by itself, and the current dot fills as its timer (AnHeroNorm).
  */
 @Composable
-private fun Hero(slide: Slide, count: Int, index: Int, actions: HomeActions, focus: FocusMemory) {
-    Box(Modifier.fillMaxWidth().height(ROWS_TOP_WITH_HERO).onFocusChanged { actions.onHeroFocus(it.hasFocus) }) {
-        Backdrop(slide.image?.let { backdropRequest(it) }, HERO_FADE)
+private fun Hero(slide: Slide, count: Int, index: Int, moving: Boolean, actions: HomeActions, focus: FocusMemory, modifier: Modifier) {
+    val motion = LocalMotion.current
+    val scope = rememberCoroutineScope()
+    val hero = remember(scope) { HeroMotion(slide, scope, motion) }
+    hero.show(slide, motion)
+    val layered = motion != Motion.None
+    Box(modifier.fillMaxWidth().height(ROWS_TOP_WITH_HERO).onFocusChanged { actions.onHeroFocus(it.hasFocus) }) {
+        Backdrop(HERO_FADE) {
+            hero.pictures.forEach { layer -> key(layer) { HeroPicture(layer, layered) } }
+        }
         Column(Modifier.padding(start = 96.bp, top = 161.bp).width(780.bp)) {
-            Box(Modifier.height(176.bp), contentAlignment = Alignment.BottomStart) { HeroTitle(slide) }
-            Box(Modifier.padding(top = 16.bp).height(36.bp)) {
-                val facts = slide.film?.let { filmFacts(it) } ?: slide.show?.let { showFacts(it) }.orEmpty()
-                BasicText(facts, style = Type.HeroMeta, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-            }
-            // Two lines take 81.2 px: the box is 81 px, as on the board.
-            Box(Modifier.padding(top = 16.bp).height(81.bp).wrapContentHeight(Alignment.Top, unbounded = true)) {
-                if (slide.overview != null) BasicText(slide.overview, style = Type.HeroSummary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Box {
+                hero.texts.forEach { layer -> key(layer) { HeroTexts(layer, layered) } }
             }
             Row(
                 Modifier.padding(top = 28.bp).focusProperties { down = focus.requester(DOTS) },
@@ -342,7 +375,52 @@ private fun Hero(slide: Slide, count: Int, index: Int, actions: HomeActions, foc
                     size = ButtonSize.Hero,
                 )
             }
-            Dots(count, index, actions, Modifier.padding(top = 24.bp).focusMemory(focus, DOTS))
+            Dots(count, index, moving, actions, Modifier.padding(top = 24.bp).focusMemory(focus, DOTS))
+        }
+    }
+}
+
+/** The picture of one slide, as [layer] draws it now. */
+@Composable
+private fun HeroPicture(layer: HeroLayer, layered: Boolean) {
+    val image = layer.slide.image ?: return
+    val fade = rememberLateFade(image)
+    AsyncImage(
+        backdropRequest(image),
+        null,
+        Modifier.fillMaxSize().then(fade.modifier).then(
+            if (layered) Modifier.graphicsLayer {
+                alpha = layer.alpha
+                scaleX = layer.zoom
+                scaleY = layer.zoom
+            } else Modifier,
+        ),
+        contentScale = ContentScale.Crop,
+        onSuccess = fade::arrived,
+    )
+}
+
+/** The title, the facts and the summary of one slide, as [layer] draws them now. */
+@Composable
+private fun HeroTexts(layer: HeroLayer, layered: Boolean) {
+    val slide = layer.slide
+    val title = if (layered) Modifier.graphicsLayer {
+        alpha = layer.alpha
+        translationY = layer.rise * 1.bp.toPx()
+    } else Modifier
+    val meta = if (layered) Modifier.graphicsLayer {
+        alpha = layer.metaAlpha
+        translationY = layer.metaRise * 1.bp.toPx()
+    } else Modifier
+    Column {
+        Box(title.height(176.bp), contentAlignment = Alignment.BottomStart) { HeroTitle(slide) }
+        Box(Modifier.padding(top = 16.bp).then(meta).height(36.bp)) {
+            val facts = slide.film?.let { filmFacts(it) } ?: slide.show?.let { showFacts(it) }.orEmpty()
+            BasicText(facts, style = Type.HeroMeta, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+        }
+        // Two lines take 81.2 px: the box is 81 px, as on the board.
+        Box(Modifier.padding(top = 16.bp).then(meta).height(81.bp).wrapContentHeight(Alignment.Top, unbounded = true)) {
+            if (slide.overview != null) BasicText(slide.overview, style = Type.HeroSummary, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -357,11 +435,13 @@ private fun HeroTitle(slide: Slide) {
     if (slide.logo != null && !logoFailed) {
         // Sized as the boards' <img>: one board px per picture px, fitted into the box.
         var size by remember(slide.logo) { mutableStateOf(DpSize.Zero) }
+        val fade = rememberLateFade(slide.logo)
         AsyncImage(
             logoRequest(slide.logo),
             slide.title,
-            Modifier.padding(bottom = 16.bp).size(size),
+            Modifier.padding(bottom = 16.bp).size(size).then(fade.modifier),
             onSuccess = {
+                fade.arrived(it)
                 val w = it.painter.intrinsicSize.width
                 val h = it.painter.intrinsicSize.height
                 if (!(w > 0f && h > 0f)) {
@@ -433,12 +513,20 @@ private fun showFacts(facts: ShowSlideFacts): String {
 
 /**
  * The carousel dots: one focus stop. Left and Right change the slide (board HoDots1); focused, the
- * current dot takes the ring.
+ * current dot takes the ring. At Normal the dots take their widths in [AnHero.NORMAL_DOT] and, while
+ * the carousel [moving], the current one fills from left to right in the slide's time (AnHeroNorm).
  */
 @Composable
-private fun Dots(count: Int, index: Int, actions: HomeActions, modifier: Modifier) {
+private fun Dots(count: Int, index: Int, moving: Boolean, actions: HomeActions, modifier: Modifier) {
     var focused by remember { mutableStateOf(false) }
+    val motion = LocalMotion.current
     val label = stringResource(Res.string.home_show_slide, index + 1)
+    val fill = remember { Animatable(0f) }
+    val timer = moving && !focused && motion == Motion.Normal
+    LaunchedEffect(index, timer) {
+        fill.snapTo(0f)
+        if (timer) fill.animateTo(1f, tween(SLIDE_TIME.inWholeMilliseconds.toInt(), easing = LinearEasing))
+    }
     Row(
         modifier
             .onFocusChanged { focused = it.isFocused }
@@ -458,12 +546,21 @@ private fun Dots(count: Int, index: Int, actions: HomeActions, modifier: Modifie
         verticalAlignment = Alignment.CenterVertically,
     ) {
         repeat(count) { i ->
+            val width by animateDpAsState(if (i == index) 56.bp else 20.bp, motion.spec(ease(AnHero.NORMAL_DOT)))
             when {
                 i == index && focused -> Box(
                     Modifier.padding(horizontal = 5.bp).size(66.bp, 18.bp).focusRing(true, Corners.Full, ring = 5.bp).background(Colors.Text, Corners.Full),
                 )
-                i == index -> Box(Modifier.size(56.bp, 8.bp).background(Colors.Text, Corners.Full))
-                else -> Box(Modifier.size(20.bp, 8.bp).background(DOT, Corners.Full))
+                i == index && timer -> Box(Modifier.size(width, 8.bp).clip(Corners.Full).background(DOT)) {
+                    Box(
+                        Modifier.fillMaxSize().graphicsLayer {
+                            scaleX = fill.value
+                            transformOrigin = TransformOrigin(0f, 0.5f)
+                        }.background(Colors.Text),
+                    )
+                }
+                i == index -> Box(Modifier.size(width, 8.bp).background(Colors.Text, Corners.Full))
+                else -> Box(Modifier.size(width, 8.bp).background(DOT, Corners.Full))
             }
         }
     }
@@ -514,7 +611,7 @@ private fun PosterRowPlaceholder() {
         Row(horizontalArrangement = Arrangement.spacedBy(20.bp)) {
             POSTER_LINES.forEach { line ->
                 Column(verticalArrangement = Arrangement.spacedBy(4.bp)) {
-                    Box(Modifier.size(208.bp, 312.bp).background(Colors.Placeholder, Corners.Card))
+                    Box(Modifier.size(208.bp, 312.bp).placeholderFill(Corners.Card))
                     Placeholder(line.bp, 14.bp, Modifier.padding(vertical = 8.bp))
                 }
             }
@@ -524,29 +621,6 @@ private fun PosterRowPlaceholder() {
 
 /** Top of the row [key] in px: on screen as last laid out, and in the scrolled content. */
 private class RowTop(val key: String, val onScreen: Float, val inContent: Float)
-
-/**
- * Vertical scrolling of Home: with the focus in the hero or the first row, the page is at its top
- * (board Main); in a lower row, that row's top sits under the top bar (board HomeRows). The rows
- * themselves scroll sideways as the library does by itself.
- *
- * The row is found from the focused element's position on screen, which comes from the last
- * layout; the distance is counted from [scroll]'s own value, which may be newer.
- */
-private class RowScroll(
-    private val scroll: ScrollState,
-    private val firstRowTop: Float,
-    private val rowsTop: Float,
-    private val rowTops: () -> List<RowTop>,
-) : BringIntoViewSpec {
-    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
-        val tops = rowTops()
-        if (tops.isEmpty()) return 0f
-        val row = tops.indexOfLast { it.onScreen <= offset }
-        val target = if (row <= 0) tops.first().inContent - firstRowTop else tops[row].inContent - rowsTop
-        return target - scroll.value
-    }
-}
 
 /** Top of the first row: under the hero (board Main), or under the top bar (boards HoNoCar, HomeRows). */
 private val ROWS_TOP_WITH_HERO = 700.bp

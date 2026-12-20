@@ -70,7 +70,7 @@ fun TopBar(
             Box {
                 when {
                     tabsLoading -> Row(Modifier.background(Colors.TopBarBacking, Corners.Full).padding(horizontal = 6.bp), horizontalArrangement = Arrangement.spacedBy(8.bp)) {
-                        TAB_PLACEHOLDERS.forEach { Placeholder(it.bp, 18.bp, Modifier.padding(horizontal = 26.bp, vertical = 17.bp)) }
+                        TAB_PLACEHOLDERS.forEach { Placeholder(it.bp, 18.bp, Modifier.padding(horizontal = 26.bp, vertical = 17.bp), band = false) }
                     }
                     tabs.isNotEmpty() -> Tabs(tabs, selectedTab, onTab, tabFocus, tabModifier)
                 }

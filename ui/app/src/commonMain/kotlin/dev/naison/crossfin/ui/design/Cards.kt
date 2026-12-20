@@ -19,6 +19,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animate
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.lerp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -112,7 +120,7 @@ fun ContinueCard(
     var focused by remember { mutableStateOf(false) }
     // The push moves the card at once; a translation from its old place to the new one draws the slide.
     val push = if (pushed) 1f else 0f
-    val slide by animateFloatAsState(push, LocalMotion.current.spec(if (HeldKey.held || !Keys.arrowJustPressed()) null else ease(AnFocus.NORMAL)))
+    val slide by animateFloatAsState(push, LocalMotion.current.spec(if (Keys.arrowMove()) ease(Keys.glideMillis()) else null))
     val density = LocalDensity.current
     val shift = with(density) { (widened(CONTINUE_WIDTH.roundToPx(), CONTINUE_ENLARGE) - CONTINUE_WIDTH.roundToPx()).toFloat() }
     Column(
@@ -144,7 +152,7 @@ fun ContinueCard(
 /**
  * Episode card: 320×180 px. [watched]: dimmed picture, grey title, check mark. [progress]: bar for
  * an episode in progress. [selected]: white outline while its action window is open. [onLongClick]:
- * "hold OK".
+ * "hold OK". Marked as watched at Normal, the check grows in and the rest crossfades ([Mark]).
  */
 @Composable
 fun EpisodeCard(
@@ -159,6 +167,11 @@ fun EpisodeCard(
     onLongClick: (() -> Unit)? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val mark = remember(scope) { Mark(scope) }
+    mark.update(watched, progress, LocalMotion.current)
+    // Read while the mark plays only: 150 ms of one card.
+    val rest = if (mark.playing) mark.rest else 1f
     Column(
         modifier
             .focusClick(onClick, { focused = it }, onLongClick = onLongClick, enlarge = 1.06f)
@@ -167,18 +180,89 @@ fun EpisodeCard(
         verticalArrangement = Arrangement.spacedBy(CARD_TEXT_GAP),
     ) {
         CardFrame(320, 180, focused, selected = selected) {
-            ItemImage(image, ImageKind.Episode, Modifier.fillMaxSize().padding(3.bp), alpha = if (watched) 0.55f else 1f, shape = Corners.Picture)
-            if (progress != null) {
+            ItemImage(image, ImageKind.Episode, Modifier.fillMaxSize().padding(3.bp), alpha = when {
+                !watched -> 1f
+                mark.playing -> 1f - (1f - WATCHED_ALPHA) * rest
+                else -> WATCHED_ALPHA
+            }, shape = Corners.Picture)
+            val bar = progress ?: mark.lastProgress.takeIf { mark.playing }
+            if (bar != null) {
                 ProgressBar(
-                    progress,
-                    Modifier.align(Alignment.BottomCenter).padding(start = 17.bp, end = 17.bp, bottom = 15.bp),
+                    bar,
+                    Modifier.align(Alignment.BottomCenter).padding(start = 17.bp, end = 17.bp, bottom = 15.bp).then(
+                        if (progress == null) Modifier.graphicsLayer { alpha = 1f - mark.rest } else Modifier,
+                    ),
                     track = Color(0x59FFFFFF),
                     roundFill = false,
                 )
             }
-            if (watched) WatchedBadge(Modifier.align(Alignment.TopEnd))
+            if (watched) {
+                WatchedBadge(
+                    Modifier.align(Alignment.TopEnd).then(
+                        if (mark.playing) Modifier.graphicsLayer {
+                            alpha = mark.check
+                            val scale = AnMark.NORMAL_CHECK_SCALE + (1f - AnMark.NORMAL_CHECK_SCALE) * mark.check
+                            scaleX = scale
+                            scaleY = scale
+                        } else Modifier,
+                    ),
+                )
+            }
         }
-        CardTexts(title, subtitle, Type.CardTitle.copy(color = if (watched) Colors.TextSecondary else Colors.Text))
+        CardTexts(
+            title,
+            subtitle,
+            Type.CardTitle.copy(
+                color = when {
+                    !watched -> Colors.Text
+                    mark.playing -> lerp(Colors.Text, Colors.TextSecondary, rest)
+                    else -> Colors.TextSecondary
+                },
+            ),
+        )
+    }
+}
+
+/**
+ * Marked as watched (AnMarkNorm): when [update] sees the card become watched at Normal, [check] goes
+ * from 0 to 1 in [AnMark.NORMAL_CHECK] (the check grows from half size and fades in) and [rest] in
+ * [AnMark.NORMAL_REST] (the picture dims, the title turns grey, the progress bar fades out). At
+ * Minimal, and for the other changes, at once.
+ */
+@Stable
+private class Mark(private val scope: CoroutineScope) {
+    var check by mutableFloatStateOf(1f)
+        private set
+    var rest by mutableFloatStateOf(1f)
+        private set
+    var playing by mutableStateOf(false)
+        private set
+
+    /** The progress bar shown before the mark, which fades out. */
+    var lastProgress: Float? = null
+        private set
+    private var watched: Boolean? = null
+    private var job: Job? = null
+
+    fun update(watched: Boolean, progress: Float?, motion: Motion) {
+        val before = this.watched
+        this.watched = watched
+        if (progress != null) lastProgress = progress
+        if (before == null || before == watched) return
+        job?.cancel()
+        if (!watched || motion != Motion.Normal) {
+            playing = false
+            return
+        }
+        check = 0f
+        rest = 0f
+        playing = true
+        job = scope.launch {
+            launch { animate(0f, 1f, animationSpec = ease(AnMark.NORMAL_REST)) { value, _ -> rest = value } }
+            animate(0f, 1f, animationSpec = ease(AnMark.NORMAL_CHECK)) { value, _ -> check = value }
+            playing = false
+            lastProgress = null
+        }
     }
 }
 
@@ -222,7 +306,7 @@ fun PersonCardPlaceholder(modifier: Modifier = Modifier) = CardPlaceholder(168, 
 @Composable
 fun ContinueCardPlaceholder(modifier: Modifier = Modifier) {
     Column(modifier.offset(x = (-4).bp).width(408.bp), verticalArrangement = Arrangement.spacedBy(10.bp)) {
-        Box(Modifier.padding(6.bp).size(396.bp, 225.bp).background(Colors.Placeholder, Corners.Card))
+        Box(Modifier.padding(6.bp).size(396.bp, 225.bp).placeholderFill(Corners.Card))
         Column(Modifier.padding(horizontal = 4.bp)) {
             PlaceholderLine(250, 33)
             PlaceholderLine(120, 27)
@@ -292,7 +376,7 @@ private fun CardTexts(title: String, subtitle: String?, titleStyle: TextStyle, p
 @Composable
 private fun CardPlaceholder(width: Int, height: Int, lines: List<Int>, modifier: Modifier, padded: Boolean = lines.size > 1) {
     Column(modifier.width(width.bp), verticalArrangement = Arrangement.spacedBy(CARD_TEXT_GAP)) {
-        Box(Modifier.size(width.bp, height.bp).background(Colors.Placeholder, Corners.Card))
+        Box(Modifier.size(width.bp, height.bp).placeholderFill(Corners.Card))
         Column(Modifier.padding(horizontal = if (padded) 4.bp else 0.bp)) {
             lines.forEachIndexed { i, w -> PlaceholderLine(w, if (i == 0) 30 else 26) }
         }
@@ -337,6 +421,9 @@ private fun CountBadge(count: Int, modifier: Modifier) {
 
 private fun Modifier.badgeShadow() =
     dropShadow(Corners.Full, Shadow(radius = 8.bp, color = Color(0x99000000), offset = DpOffset(0.bp, 2.bp)))
+
+/** Opacity of a watched episode's picture. */
+private const val WATCHED_ALPHA = 0.55f
 
 private val CONTINUE_WIDTH = 408.bp
 private const val CONTINUE_ENLARGE = 1.08f

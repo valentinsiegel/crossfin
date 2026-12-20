@@ -50,11 +50,13 @@ fun Logo(url: String, title: String, maxWidth: Int, maxHeight: Int, onFailed: ()
         .size(CoilSize.ORIGINAL)
         .transformations(CropTransparentMargins)
         .build()
+    val fade = rememberLateFade(url)
     AsyncImage(
         request,
         title,
-        modifier.size(size),
+        modifier.size(size).then(fade.modifier),
         onSuccess = {
+            fade.arrived(it)
             val w = it.painter.intrinsicSize.width
             val h = it.painter.intrinsicSize.height
             if (!(w > 0f && h > 0f)) return@AsyncImage onFailed()

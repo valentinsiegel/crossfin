@@ -19,7 +19,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -48,6 +47,19 @@ import androidx.compose.ui.semantics.semantics
 import dev.naison.crossfin.ui.FocusMemory
 import dev.naison.crossfin.ui.ItemCard
 import dev.naison.crossfin.ui.design.FocusRoom
+import dev.naison.crossfin.ui.design.AnLoad
+import dev.naison.crossfin.ui.design.Arrival
+import dev.naison.crossfin.ui.design.Crossfade
+import dev.naison.crossfin.ui.design.Loadable
+import dev.naison.crossfin.ui.design.arrive
+import dev.naison.crossfin.ui.design.rememberArrival
+import dev.naison.crossfin.ui.design.tabCrossing
+import dev.naison.crossfin.ui.design.AnDown
+import dev.naison.crossfin.ui.design.Keys
+import dev.naison.crossfin.ui.design.LocalMotion
+import dev.naison.crossfin.ui.design.Motion
+import dev.naison.crossfin.ui.design.ease
+import androidx.compose.foundation.gestures.animateScrollBy
 import dev.naison.crossfin.ui.design.Icons
 import dev.naison.crossfin.ui.design.Letter
 import dev.naison.crossfin.ui.design.Message
@@ -83,7 +95,6 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun LibraryScreen(state: LibraryUiState, actions: LibraryActions, focus: FocusMemory = rememberFocusMemory()) {
     val toast = ToastData(stringResource(Res.string.library_cant_load_more), stringResource(Res.string.toast_server_no_answer))
-    val name = state.libraries.firstOrNull { it.id == state.libraryId }?.name.orEmpty()
     val tab = focus.requester(tabKey(state.libraryId))
     // The poster that had the focus last, or after a jump the letter's first title: Right from the
     // rail and Down from the top bar go there. A new library starts at its first title.
@@ -94,15 +105,23 @@ fun LibraryScreen(state: LibraryUiState, actions: LibraryActions, focus: FocusMe
     val down = Modifier.focusProperties {
         if (current?.getOrNull(poster.intValue) != null) down = focus.requester(posterKey(poster.intValue))
     }
+    val arrival = rememberArrival(posters != null)
     Box(Modifier.fillMaxSize()) {
         if (state.unreachable) {
             ServerError(actions::retry, actions::back)
         } else {
-            when {
-                posters == null -> Loading(name)
-                posters.isEmpty() -> Empty(name)
-                // A new library starts at its top.
-                else -> key(state.libraryId) { Grid(state, posters, actions, focus, tab, poster) }
+            // Another library: the old grid and the new one cross (AnTab). A new library starts at its top.
+            Crossfade(state, { it.libraryId }, LocalMotion.current.tabCrossing(), Modifier.fillMaxSize()) { shown ->
+                val cards = shown.posters
+                val shownName = shown.libraries.firstOrNull { it.id == shown.libraryId }?.name.orEmpty()
+                if (cards?.isEmpty() == true) {
+                    Empty(shownName)
+                } else {
+                    Loadable(arrival, cards != null, Modifier.fillMaxSize(), placeholder = { LoadingPosters(shownName) }) {
+                        if (cards != null) Grid(shown, cards, actions, focus, tab, poster, arrival)
+                    }
+                    if (cards == null) Rail(null, usable = false, marked = { null }, rail = emptyMap(), onLetter = {}, right = { FocusRequester.Default })
+                }
             }
             TopBar(
                 TimeFormat.System,
@@ -144,6 +163,7 @@ private fun Grid(
     focus: FocusMemory,
     tab: FocusRequester,
     focused: MutableIntState,
+    arrival: Arrival,
 ) {
     val gridState = rememberLazyGridState()
     var poster by focused
@@ -155,15 +175,36 @@ private fun Grid(
     val scope = rememberCoroutineScope()
     var jump by remember { mutableStateOf<Job?>(null) }
     val rail = remember { LETTERS.associateWith { FocusRequester() } }
-    // Puts [row] first under the top bar. At the end of the library the grid cannot go that far:
-    // the first row shown, even in part, is then the one to compose as posters.
-    val showRow: suspend (Int) -> Unit = { row ->
+    // Rows above this one are drawn as placeholders: they cannot take the focus from the top bar.
+    // While the grid slides they keep their posters.
+    var blocked by rememberSaveable { mutableIntStateOf(topRow) }
+    var sliding by remember { mutableStateOf(false) }
+    // Puts [row] first under the top bar: it slides there when [animated] (AnDown), else jumps. At the
+    // end of the library the grid cannot go that far: the first row shown, even in part, is then the
+    // one to compose as posters.
+    val showRow: suspend (Int, Boolean) -> Unit = { row, animated ->
         topRow = row
-        gridState.scrollToItem(row * COLUMNS)
+        blocked = minOf(blocked, row)
+        val info = gridState.layoutInfo
+        val item = info.visibleItemsInfo.firstOrNull()
+        if (animated && item != null) {
+            val pitch = item.size.height + info.mainAxisItemSpacing
+            val now = gridState.firstVisibleItemIndex / COLUMNS * pitch + gridState.firstVisibleItemScrollOffset
+            sliding = true
+            try {
+                gridState.animateScrollBy((row * pitch - now).toFloat(), ease(AnDown.NORMAL))
+            } finally {
+                sliding = false
+            }
+        } else {
+            gridState.scrollToItem(row * COLUMNS)
+        }
         gridState.layoutInfo.visibleItemsInfo.firstOrNull { it.offset.y + it.size.height > 0 }?.let { topRow = it.row }
+        blocked = topRow
     }
+    val motion = LocalMotion.current
     // A poster in a row above the grid brings that row to the top; in a row cut at the bottom, it
-    // moves the grid up by as many rows as needed to show it whole. No animation.
+    // moves the grid up by as many rows as needed to show it whole.
     val scrollTo = { index: Int ->
         val info = gridState.layoutInfo
         val item = info.visibleItemsInfo.firstOrNull()
@@ -178,7 +219,8 @@ private fun Grid(
             }
             if (top != topRow) {
                 topRow = top
-                scope.launch { showRow(top) }
+                val animated = motion == Motion.Normal && Keys.arrowMove()
+                scope.launch { showRow(top, animated) }
             }
         }
     }
@@ -192,7 +234,7 @@ private fun Grid(
             jump = scope.launch {
                 val index = actions.indexOfLetter(letter) ?: return@launch
                 poster = index
-                showRow(index / COLUMNS)
+                showRow(index / COLUMNS, false)
             }
         },
         // A poster still loading cannot take the focus: Right then does nothing.
@@ -246,7 +288,7 @@ private fun Grid(
             .drawWithContent {
                 // Once scrolled, the row above does not show behind the top bar (board LiScrolled);
                 // the glow of the first row shown still does.
-                if (topRow == 0) drawContent() else clipRect(top = (FocusRoom - ROW_GAP).toPx()) { this@drawWithContent.drawContent() }
+                if (topRow == 0 && !sliding) drawContent() else clipRect(top = (FocusRoom - ROW_GAP).toPx()) { this@drawWithContent.drawContent() }
             },
     ) {
         CompositionLocalProvider(LocalBringIntoViewSpec provides NoScrollToFocus) {
@@ -260,7 +302,7 @@ private fun Grid(
                 items(posters.size, key = { it }) { i ->
                     val p = posters[i]
                     // A row above the grid, hidden under the top bar, cannot take the focus from it.
-                    if (p == null || i / COLUMNS < topRow) {
+                    if (p == null || i / COLUMNS < blocked) {
                         PosterCardPlaceholder(size = PosterSize.Grid)
                     } else {
                         PosterCard(
@@ -268,7 +310,7 @@ private fun Grid(
                             p.image,
                             p.kind,
                             { actions.open(p) },
-                            Modifier.focusMemory(focus, posterKey(i)).onFocusChanged {
+                            Modifier.arrive(arrival, AnLoad.cardDelay(i % COLUMNS)).focusMemory(focus, posterKey(i)).onFocusChanged {
                                 if (it.hasFocus) {
                                     poster = i
                                     scrollTo(i)
@@ -338,10 +380,9 @@ private fun Rail(
     }
 }
 
-/** Board ShLoad1: dimmed letters and grey posters. Only the top bar can take the focus. */
+/** Board ShLoad1: grey posters, with the dimmed letters of the rail. Only the top bar can take the focus. */
 @Composable
-private fun Loading(name: String) {
-    Rail(null, usable = false, marked = { null }, rail = emptyMap(), onLetter = {}, right = { FocusRequester.Default })
+private fun LoadingPosters(name: String) {
     val label = stringResource(Res.string.library_loading, name)
     Column(
         Modifier.padding(start = 180.bp, top = 134.bp).semantics { contentDescription = label },

@@ -1,5 +1,10 @@
 package dev.naison.crossfin.ui.signin
 
+import androidx.compose.foundation.layout.fillMaxSize
+import dev.naison.crossfin.ui.design.AnConnect
+import dev.naison.crossfin.ui.design.Crossfade
+import dev.naison.crossfin.ui.design.LocalMotion
+import dev.naison.crossfin.ui.design.normalCrossing
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -50,6 +55,28 @@ fun AddressScreen(
     focus: FocusMemory = rememberFocusMemory(),
 ) {
     val cancel = remember { FocusRequester() }
+    // The wait ends: at Normal the waiting form and the result crossfade (AnConnectNorm).
+    val waited = remember { booleanArrayOf(state.connecting) }
+    val crossing = if (waited[0] && !state.connecting) LocalMotion.current.normalCrossing(AnConnect.NORMAL) else null
+    waited[0] = state.connecting
+    Crossfade(state, { it.connecting }, crossing, Modifier.fillMaxSize()) { shown -> Form(shown, onAddressChange, onKeyboardClosed, onConnect, onCancel, onBack, cancel, focus) }
+    WaitFocus(state.connecting, cancel) {
+        // Board SignAddrErr: back on the field. Coming back from "Who's watching?": the focus of before.
+        if (state.message is AddressMessage.NotFound || !focus.focus()) focus.focus(FIELD)
+    }
+}
+
+@Composable
+private fun Form(
+    state: AddressUiState,
+    onAddressChange: (String) -> Unit,
+    onKeyboardClosed: () -> Unit,
+    onConnect: () -> Unit,
+    onCancel: () -> Unit,
+    onBack: () -> Unit,
+    cancel: FocusRequester,
+    focus: FocusMemory,
+) {
     FormScreen(
         title = stringResource(Res.string.sign_connect_title),
         avatar = { AvatarIcon(Icons.ServerLarge) },
@@ -75,7 +102,7 @@ fun AddressScreen(
             }
             val message = state.message
             if (message is AddressMessage.NotFound) AddressesTried(message.tried)
-            if (state.connecting) FormWaiting(stringResource(Res.string.sign_connecting, state.address))
+            if (state.connecting) FormWaiting(stringResource(Res.string.sign_connecting, state.address), spinning = true)
         },
         buttons = {
             if (state.connecting) {
@@ -91,10 +118,6 @@ fun AddressScreen(
             }
         },
     )
-    WaitFocus(state.connecting, cancel) {
-        // Board SignAddrErr: back on the field. Coming back from "Who's watching?": the focus of before.
-        if (state.message is AddressMessage.NotFound || !focus.focus()) focus.focus(FIELD)
-    }
 }
 
 /** Board SignAddrErr: the addresses tried, without a reason for each. */
