@@ -384,8 +384,8 @@ class HomeViewModel(
             season = if (episode) seasonNumber else null,
             episode = if (episode) episodeNumber else null,
             year = if (episode) null else year,
-            // Landscape cards: an episode's own picture is a still; a film's is a poster, so its thumb or backdrop.
-            image = images.url(if (episode) primaryImage ?: thumbImage else thumbImage ?: backdropImage, Picture.Still),
+            // Landscape cards: an episode's own picture is a still; a film's is a poster, so its backdrop or thumb.
+            image = images.url(if (episode) primaryImage ?: thumbImage else backdropImage ?: thumbImage, Picture.Still),
             kind = if (episode) ImageKind.Episode else ImageKind.Film,
             // Without a runtime the share played is unknown: no bar.
             progress = if (position > Duration.ZERO && length != null && length > Duration.ZERO) (position / length).toFloat() else null,
