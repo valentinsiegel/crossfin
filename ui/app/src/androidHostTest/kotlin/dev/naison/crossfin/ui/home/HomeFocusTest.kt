@@ -341,6 +341,45 @@ class HomeFocusTest {
         }
     }
 
+    /**
+     * Back while Home loads, then Back again to stay: the window closes before anything on Home had
+     * the focus. The first card still takes it once it is there, not the tab the TV gave it to.
+     */
+    @Test(timeout = TEST_TIMEOUT)
+    fun leaveWindowClosedWhileHomeLoadsTheFirstCardTakesTheFocus() = leaveWindowClosedWhileLoading(HomeUiState(partsLoading))
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun leaveWindowClosedBeforeHomeIsKnownTheFirstCardTakesTheFocus() = leaveWindowClosedWhileLoading(HomeUiState(null))
+
+    private fun leaveWindowClosedWhileLoading(loading: HomeUiState) {
+        actions.state = loading
+        var home by mutableStateOf(false)
+        Tv(Motion.Normal) {
+            AnimatedContent(home, transitionSpec = { screenChange(Motion.Normal, back = false) }) { shown ->
+                ScreenShown(shown == home) {
+                    FocusRingArea {
+                        if (shown) HomeScreen(actions.state, actions) else Button("Sign in", { home = true }, Modifier.focusedAtStart())
+                    }
+                }
+            }
+        }.use { tv ->
+            tv.wait(500)
+            tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
+            tv.wait(1000)
+            tv.press(KeyEvent.KEYCODE_BACK)
+            tv.wait(1000)
+            assertTrue(actions.state.askExit)
+            tv.press(KeyEvent.KEYCODE_BACK)
+            tv.wait(1000)
+            assertFalse(actions.state.askExit)
+            actions.state = HomeUiState(CONTENT)
+            tv.wait(1000)
+            tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
+            tv.wait(1000)
+            assertEquals(listOf("Blade Runner 2099"), clicks)
+        }
+    }
+
     /** The parts arriving later do not move the focus from the card that has it. */
     @Test(timeout = TEST_TIMEOUT)
     fun partsArrivingLaterDoNotMoveTheFocus() {

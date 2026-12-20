@@ -89,6 +89,7 @@ import dev.naison.crossfin.ui.design.ContinueCardPlaceholder
 import dev.naison.crossfin.ui.design.Corners
 import dev.naison.crossfin.ui.design.ExitWindow
 import dev.naison.crossfin.ui.design.WindowHost
+import dev.naison.crossfin.ui.design.LocalHoldFocus
 import dev.naison.crossfin.ui.design.Icons
 import dev.naison.crossfin.ui.design.Placeholder
 import dev.naison.crossfin.ui.design.placeholderFill
@@ -132,14 +133,18 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun HomeScreen(state: HomeUiState, actions: HomeActions, focus: FocusMemory = rememberFocusMemory()) {
     NavigationBackHandler(rememberNavigationEventState(NavigationEventInfo.None), onBackCompleted = actions::back)
+    // Whether an element of Home, not of its window, has had the focus.
+    val chosen = remember { booleanArrayOf(false) }
     val toast = ToastData(stringResource(Res.string.toast_cant_play_episode), stringResource(Res.string.toast_playback_not_started))
     Box(Modifier.fillMaxSize()) {
         val content = state.content
         val arrival = rememberArrival(content != null, content?.slides != null, content?.continueWatching != null, *content?.rows.orEmpty().map { it.items != null }.toBooleanArray())
-        when {
-            state.unreachable -> ServerError(actions::retry, actions::back)
-            content == null -> Loading(actions)
-            else -> Loaded(content, state.slide, state.carouselMoves, state.slideShown, arrival, actions, focus)
+        Box(Modifier.fillMaxSize().onFocusChanged { if (it.hasFocus) chosen[0] = true }) {
+            when {
+                state.unreachable -> ServerError(actions::retry, actions::back)
+                content == null -> Loading(actions)
+                else -> Loaded(content, state.slide, state.carouselMoves, state.slideShown, arrival, actions, focus)
+            }
         }
         EventToast(state.toast, { toast }, actions::toastShown)
         WindowHost(state.askExit, byKey = true) { ExitWindow(actions::leave, actions::back) }
@@ -148,16 +153,25 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions, focus: FocusMemory = re
     // comes back, the window closes or the focused card goes away in a reload.
     val restore = remember { arrayOf(focus.key) }
     val keyBeforeChange = remember(state.content) { focus.key }
+    val asked = remember { booleanArrayOf(false) }
+    val holdFocus = LocalHoldFocus.current
     LaunchedEffect(state.content, state.askExit) {
         val content = state.content ?: return@LaunchedEffect
         if (state.askExit) {
             restore[0] = focus.key
+            asked[0] = true
             return@LaunchedEffect
         }
+        // The window closed before anything on Home had the focus: the screen keeps it, not the
+        // first tab, until the first card is known.
+        val hold = asked[0] && !chosen[0]
+        asked[0] = false
         val key = restore[0].ifEmpty { keyBeforeChange }
         restore[0] = ""
         // Else the first card (board Main), once it is known.
-        if (!focus.focus(key)) firstFocus(content)?.let { focus.focus(it) }
+        if (focus.focus(key)) return@LaunchedEffect
+        val first = firstFocus(content)
+        if (first != null) focus.focus(first) else if (hold) holdFocus()
     }
 }
 

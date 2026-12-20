@@ -20,8 +20,10 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusEventModifierNode
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.FocusState
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusTarget
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
@@ -102,19 +104,34 @@ import kotlin.math.roundToInt
 @Composable
 fun ScreenShown(shown: Boolean, content: @Composable () -> Unit) {
     var holding by remember { mutableStateOf(true) }
+    val requester = remember { FocusRequester() }
+    val hold = remember {
+        {
+            holding = true
+            requester.requestFocus()
+            Unit
+        }
+    }
     Box(
         Modifier
             .fillMaxSize()
             .onFocusChanged { if (it.hasFocus && !it.isFocused) holding = false }
+            .focusRequester(requester)
             .focusProperties { canFocus = holding }
             .focusTarget(),
     ) {
-        CompositionLocalProvider(LocalScreenShown provides shown, content = content)
+        CompositionLocalProvider(LocalScreenShown provides shown, LocalHoldFocus provides hold, content = content)
     }
 }
 
 /** False while the screen leaves: see [ScreenShown]. */
 val LocalScreenShown = compositionLocalOf { true }
+
+/**
+ * Gives the focus back to the screen itself, as before any of its elements had it (see
+ * [ScreenShown]): for a window that closes before the screen had focused anything.
+ */
+val LocalHoldFocus = staticCompositionLocalOf<() -> Unit> { {} }
 
 /**
  * Focusable and clickable with the remote's OK key (and Enter). [onLongClick] is "hold OK".
