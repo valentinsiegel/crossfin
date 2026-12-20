@@ -275,6 +275,42 @@ class PlayerPart2Test {
         assertNull("shown once: used up", vm.state.value.skip)
     }
 
+    /** Over an open menu the Skip button is on screen (owner's rule): once gone, it is used up. */
+    @Test
+    fun aSkipButtonShownOverAMenuIsUsedUp() {
+        val vm = playing(segments(MediaSegment(SegmentKind.Intro, 11.minutes, 13.minutes)))
+        vm.showControls()
+        vm.openMenu(PlayerMenu.Audio)
+        engine.position = 11.minutes
+        run(500.milliseconds)
+        assertNotNull(vm.state.value.skip)
+        run(8.seconds)
+        assertNull(vm.state.value.skip)
+        assertEquals("the menu stays", PlayerMenu.Audio, vm.state.value.menu)
+        engine.position = 14.minutes
+        run(500.milliseconds)
+        engine.position = 11.minutes + 30.seconds
+        run(500.milliseconds)
+        assertNull("shown once: used up", vm.state.value.skip)
+    }
+
+    /** A Skip button under the controls is on screen once a menu opens. */
+    @Test
+    fun aSkipButtonIsOnScreenOnceAMenuOpens() {
+        val vm = playing(segments(MediaSegment(SegmentKind.Intro, 11.minutes, 13.minutes)))
+        vm.showControls()
+        engine.position = 11.minutes
+        run(500.milliseconds)
+        vm.openMenu(PlayerMenu.Audio)
+        run(8.seconds)
+        assertNull(vm.state.value.skip)
+        engine.position = 14.minutes
+        run(500.milliseconds)
+        engine.position = 11.minutes + 30.seconds
+        run(500.milliseconds)
+        assertNull("shown once: used up", vm.state.value.skip)
+    }
+
     @Test
     fun skipByItselfAndDoNothing() {
         val vm = playing(segments(MediaSegment(SegmentKind.Intro, 11.minutes, 12.minutes), MediaSegment(SegmentKind.Recap, 20.minutes, 21.minutes))) {

@@ -265,7 +265,10 @@ data class PlayerUiState(
     val delayLine: DelayLine = DelayLine.Dimmed,
     val subtitleLoading: Boolean = false,
     val clock: Boolean = PlaybackDefaults.CLOCK_IN_PLAYER,
-)
+) {
+    /** The Skip button and the small "Up next" card show: with the controls hidden, or over an open menu (owner's rule). */
+    val overlayShown: Boolean get() = !controls || menu != null
+}
 
 /** What the user can do in the player. Default bodies do nothing, for screenshots. */
 interface PlayerActions {
@@ -415,7 +418,7 @@ class PlayerViewModel(
 
     /**
      * Segments of the current item whose start was seen, so that each acts once. A Skip button that
-     * goes before it was on screen (hidden by the controls all along) gives its segment back.
+     * goes before it was on screen (under the controls, no menu open, all along) gives its segment back.
      */
     private val seenSegments = mutableSetOf<MediaSegment>()
     private var skipping: MediaSegment? = null
@@ -715,7 +718,7 @@ class PlayerViewModel(
     private fun showSkip(segment: MediaSegment) {
         skipTimer?.cancel()
         skipping = segment
-        skipOnScreen = !_state.value.controls
+        skipOnScreen = _state.value.overlayShown
         _state.update { it.copy(skip = SkipButton(segment.kind, 0f)) }
         skipTimer = countdown(PlaybackDefaults.SkipButtonTime, { fill -> _state.update { it.copy(skip = it.skip?.copy(fill = fill)) } }) { hideSkip() }
     }
@@ -991,6 +994,7 @@ class PlayerViewModel(
 
     private fun setMenu(menu: PlayerMenu?) {
         _state.update { it.copy(menu = menu) }
+        if (skipping != null && _state.value.overlayShown) skipOnScreen = true
         hideLater()
     }
 

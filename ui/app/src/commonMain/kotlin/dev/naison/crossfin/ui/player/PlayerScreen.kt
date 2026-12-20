@@ -285,11 +285,12 @@ fun PlayerScreen(
                             DelayPanel(state.subtitleDelay, state.subtitleLoading, actions, stringResource(Res.string.player_delay, delayText(state.subtitleDelay)), layer)
                     }
                 }
-                // While the controls show, the Skip button and the card wait under them: no board draws both.
-                val skip = rememberOverlayPresence(state.skip.takeIf { !state.controls })
-                skip.value?.let { OverlayBox(skip, root) { SkipButtonView(it, actions::skip, if (skip.leaving) spare else overlay) } }
-                val smallCard = rememberOverlayPresence(card.takeIf { !state.controls && state.skip == null })
-                smallCard.value?.let { OverlayBox(smallCard, root) { UpNextCard(it, actions, if (smallCard.leaving) spare else overlay) } }
+                // While the controls show with no menu, the Skip button and the card wait under them: no board draws both.
+                // Over an open menu they show, drawn after it, so above it (owner's rule); the menu keeps the focus.
+                val skip = rememberOverlayPresence(state.skip.takeIf { state.overlayShown })
+                skip.value?.let { OverlayBox(skip, root, focusable = !state.controls) { SkipButtonView(it, actions::skip, if (skip.leaving) spare else overlay) } }
+                val smallCard = rememberOverlayPresence(card.takeIf { state.overlayShown && state.skip == null })
+                smallCard.value?.let { OverlayBox(smallCard, root, focusable = !state.controls) { UpNextCard(it, actions, if (smallCard.leaving) spare else overlay) } }
             }
         }
         EventToast(state.failedTrack, toastTexts::get, actions::toastShown, ToastPosition.Top)

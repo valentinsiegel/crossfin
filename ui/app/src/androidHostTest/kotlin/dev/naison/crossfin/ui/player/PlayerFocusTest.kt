@@ -12,10 +12,24 @@ import dev.naison.crossfin.ui.design.focusedAtStart
 import dev.naison.crossfin.ui.screenChange
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import android.os.Looper
+import androidx.lifecycle.ViewModelStore
 import androidx.test.core.app.ActivityScenario
+import dev.naison.crossfin.core.MediaSegment
+import dev.naison.crossfin.core.Neighbours
+import dev.naison.crossfin.core.Outcome
+import dev.naison.crossfin.core.SegmentKind
+import dev.naison.crossfin.ui.FakeImages
+import dev.naison.crossfin.ui.cardBounds
+import dev.naison.crossfin.ui.newViewModel
+import dev.naison.crossfin.ui.signin.ACCOUNT
+import dev.naison.crossfin.ui.signin.FakeAccounts
+import org.junit.Assert.assertNotNull
+import org.robolectric.Shadows.shadowOf
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.naison.crossfin.ui.Remote
 import dev.naison.crossfin.ui.TEST_TIMEOUT
@@ -33,6 +47,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 /** Keys in the player (NavKeys, NavWin), with real key events. OK tells what has the focus. */
@@ -465,6 +480,99 @@ class PlayerFocusTest {
         assertEquals(listOf("delay +", "delay released", "delay -", "delay - held", "delay - held", "delay released", "delay 0s"), clicks)
     }
 
+    // The Skip button and the small card over an open menu (owner's rule): the menu keeps the keys.
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun theSmallCardShowsOverAnOpenMenuWhichKeepsOkAndBack() {
+        val state = PLAYING.copy(controls = true, menu = PlayerMenu.Subtitles, upNext = PlayerBoardsScreenshotTest.UP_NEXT)
+        player(state) {
+            draw()
+            assertNotNull("the card shows over the menu", shown("Up next"))
+            press(KeyEvent.KEYCODE_DPAD_DOWN)
+            show(KeyEvent.KEYCODE_DPAD_CENTER)
+        }
+        player(state) {
+            draw()
+            show(KeyEvent.KEYCODE_BACK)
+        }
+        assertEquals("OK and Back act in the menu, not on the card", listOf("subtitle 2", "back"), clicks)
+    }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun theSkipButtonShowsOverAnOpenMenuWhichKeepsOkAndBack() {
+        val state = PLAYING.copy(controls = true, menu = PlayerMenu.Audio, skip = SkipButton(SegmentKind.Intro, 0.4f))
+        player(state) {
+            draw()
+            assertNotNull("the button shows over the menu", shown("Skip intro"))
+            show(KeyEvent.KEYCODE_DPAD_CENTER)
+        }
+        player(PlayerBoardsScreenshotTest.DELAY.copy(skip = SkipButton(SegmentKind.Intro, 0.4f))) {
+            draw()
+            assertNotNull("the button shows over the delay panel", shown("Skip intro"))
+            press(KeyEvent.KEYCODE_DPAD_DOWN)
+            press(KeyEvent.KEYCODE_DPAD_RIGHT)
+            show(KeyEvent.KEYCODE_BACK)
+        }
+        assertEquals("OK, Down and Back act in the menu, not on the button", listOf("audio 1", "delay +", "delay released", "back"), clicks)
+    }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun aMenuOpenWhenTheCreditsStartShowsTheCardWhoseCountdownPlaysTheNext() {
+        val (vm, playback, engine) = playingViewModel(MediaSegment(SegmentKind.Credits, 50.minutes, 55.minutes))
+        Tv(Motion.Normal) { PlayerScreen(vm.state.collectAsState().value, vm, position = { PlayerBoardsScreenshotTest.PLAYING_POSITION }) }.use { tv ->
+            vm.showControls()
+            vm.openMenu(PlayerMenu.Audio)
+            tv.wait(500)
+            engine.position = 50.minutes
+            tv.wait(1000)
+            assertEquals(PlayerMenu.Audio, vm.state.value.menu)
+            assertNotNull("the card shows over the menu", tv.withActivity { it.cardBounds("Up next") })
+            tv.wait(PlaybackDefaults.UpNextTime.inWholeMilliseconds.toInt())
+            assertEquals("prepare e7 0s a=null s=null", playback.calls.last { it.startsWith("prepare") })
+        }
+    }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun aMenuOpenWhenAnIntroStartsShowsTheSkipButtonWithItsCountdown() {
+        val (vm, _, engine) = playingViewModel(MediaSegment(SegmentKind.Intro, 11.minutes, 13.minutes))
+        Tv(Motion.Normal) { PlayerScreen(vm.state.collectAsState().value, vm, position = { PlayerBoardsScreenshotTest.PLAYING_POSITION }) }.use { tv ->
+            vm.showControls()
+            vm.openMenu(PlayerMenu.Audio)
+            tv.wait(500)
+            engine.position = 11.minutes
+            tv.wait(1000)
+            assertNotNull("the button shows over the menu", tv.withActivity { it.cardBounds("Skip intro") })
+            tv.wait(3000)
+            assertEquals(0.5f, vm.state.value.skip?.fill ?: 0f, 0.1f)
+            tv.press(KeyEvent.KEYCODE_BACK)
+            assertEquals("Back closes the menu", null, vm.state.value.menu)
+            assertTrue(vm.state.value.controls)
+        }
+    }
+
+    private val store = ViewModelStore()
+
+    /** e6 plays at [PlayerBoardsScreenshotTest.PLAYING_POSITION] with [segment]; e7 comes next. */
+    private fun playingViewModel(segment: MediaSegment): Triple<PlayerViewModel, FakePlayback, FakeEngine> {
+        val playback = FakePlayback().apply { neighboursAnswer = Outcome.Success(Neighbours(null, neighbour("e7"))) }
+        val engine = FakeEngine()
+        val accounts = FakeAccounts().apply { currentAccount.value = ACCOUNT }
+        val plan = playback.plan()
+        val vm = newViewModel(store) { PlayerViewModel(playback, accounts, FakeImages, engine, "e6", PlayerBoardsScreenshotTest.PLAYING_POSITION, OPENING, {}) {} }
+        shadowOf(Looper.getMainLooper()).idle()
+        plan.complete(Outcome.Success(plan("p1")))
+        playback.item("e6").complete(Outcome.Success(playerItem("e6").copy(segments = listOf(segment))))
+        shadowOf(Looper.getMainLooper()).idle()
+        engine.ready()
+        shadowOf(Looper.getMainLooper()).idle()
+        return Triple(vm, playback, engine)
+    }
+
+    private var activity: ComponentActivity? = null
+
+    /** Where the node whose first text is [text] is laid out, null when it is not on screen. */
+    private fun shown(text: String) = activity!!.cardBounds(text)
+
     /** A key that changes what is on screen: Robolectric lays it out when something draws. */
     private fun Remote.show(code: Int) {
         press(code)
@@ -504,7 +612,10 @@ class PlayerFocusTest {
     private fun player(state: PlayerUiState = PLAYING.copy(controls = false), test: Remote.() -> Unit) {
         actions.state = state
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
-            scenario.onActivity { it.setContent { Board { PlayerScreen(actions.state, actions, position = { PlayerBoardsScreenshotTest.PLAYING_POSITION }) } } }
+            scenario.onActivity {
+                activity = it
+                it.setContent { Board { PlayerScreen(actions.state, actions, position = { PlayerBoardsScreenshotTest.PLAYING_POSITION }) } }
+            }
             idle()
             Remote(scenario).test()
         }
