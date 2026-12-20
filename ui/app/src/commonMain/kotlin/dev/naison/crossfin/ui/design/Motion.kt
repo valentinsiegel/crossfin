@@ -12,6 +12,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
@@ -32,7 +33,9 @@ import kotlin.time.TimeSource
 
 /*
  * Animations (HandNew8 to HandNew12). Rules every animation follows (HandNew10):
- * - only position, scale and opacity move, set in graphicsLayer { } (or a draw transform): no new layout;
+ * - only position, scale and opacity move, set in graphicsLayer { } (or a draw transform): no new
+ *   layout. One exception: rows, the library grid and the Search results slide by animating their
+ *   scroll position, which lays them out at every frame of the slide ([RowScroller]);
  * - two full-screen layers at most at the same time;
  * - 100 to 300 ms for the answer to a key;
  * - a key never waits: the running animation is cut and the new one starts from where things are;
@@ -116,8 +119,11 @@ internal object Keys {
         rowSlidePress = presses
     }
 
-    /** Milliseconds of a focus glide for the key pressed last: [AnRow.NORMAL] when it slides a row, else [AnFocus.NORMAL]. */
-    fun glideMillis() = if (rowSlidePress == presses) AnRow.NORMAL else AnFocus.NORMAL
+    /**
+     * Milliseconds of a focus glide for the key pressed last: [AnRow.NORMAL] when it slides a row, else
+     * [AnFocus.NORMAL]. Read in composition without observing [presses]: a later key does not recompose the reader.
+     */
+    fun glideMillis() = if (rowSlidePress == Snapshot.withoutReadObservation { presses }) AnRow.NORMAL else AnFocus.NORMAL
 
     /** The release of [key] goes nowhere: its press was used to cut an animation. */
     fun swallowRelease(key: Key) {
@@ -155,6 +161,11 @@ suspend fun mainDelay(millis: Long) = withContext(Dispatchers.Main) { delay(mill
 
 /** [mainDelay] for a time that is part of an animation: it follows the TV's animation scale, as Compose's animations do. */
 suspend fun animationDelay(millis: Int) = mainDelay((millis * (coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f)).toLong())
+
+/** Runs an animation on real time, whatever the TV's animation scale (the carousel's slide time). */
+object RealTime : MotionDurationScale {
+    override val scaleFactor = 1f
+}
 
 /** The curve of every animation: cubic-bezier(0.2, 0, 0, 1) (HandNew8). The linear ones use LinearEasing. */
 val Ease: Easing = CubicBezierEasing(0.2f, 0f, 0f, 1f)

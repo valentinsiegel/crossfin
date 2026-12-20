@@ -1,7 +1,6 @@
 package dev.naison.crossfin.ui.design
 
 import androidx.compose.animation.core.animate
-import androidx.compose.foundation.background
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -43,7 +42,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.layout.Layout
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.coroutineScope
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import kotlin.coroutines.coroutineContext
 import kotlin.math.cos
 import kotlin.math.sin
@@ -65,23 +65,28 @@ internal class LoadingBand {
     /** Placeholders on screen. */
     var placeholders by mutableIntStateOf(0)
 
-    /** Left edge of the band in the window, in board px; NaN between two crossings. */
-    var left by mutableFloatStateOf(Float.NaN)
+    /** How far the band is in its crossing, 0 to 1; NaN between two crossings. */
+    var phase by mutableFloatStateOf(Float.NaN)
         private set
 
-    /** Moves the band across a window [width] board px wide while placeholders are on screen; follows the TV's animation scale. */
-    suspend fun run(width: Float) {
-        val scale = coroutineContext[MotionDurationScale]?.scaleFactor?.takeIf { it > 0f } ?: 1f
+    /**
+     * Moves the band while placeholders are on screen: a crossing frame by frame, then a wait with no
+     * frame until the next one. Follows the TV's animation scale, read at each crossing.
+     */
+    suspend fun run() {
         snapshotFlow { placeholders > 0 }.collectLatest { shown ->
-            left = Float.NaN
+            phase = Float.NaN
             if (!shown) return@collectLatest
-            var start = -1L
             while (true) {
-                withFrameMillis { now ->
-                    if (start < 0) start = now
-                    val t = ((now - start) / scale).toLong() % AnLoad.NORMAL_BAND_EVERY
-                    left = if (t < AnLoad.NORMAL_BAND) -AnLoad.NORMAL_BAND_WIDTH + (width + AnLoad.NORMAL_BAND_WIDTH) * t / AnLoad.NORMAL_BAND else Float.NaN
+                val scale = coroutineContext[MotionDurationScale]?.scaleFactor?.takeIf { it > 0f } ?: 1f
+                val start = withFrameMillis { it }
+                var t = 0f
+                while (t < AnLoad.NORMAL_BAND) {
+                    phase = t / AnLoad.NORMAL_BAND
+                    t = withFrameMillis { now -> (now - start) / scale }
                 }
+                phase = Float.NaN
+                animationDelay(AnLoad.NORMAL_BAND_EVERY - AnLoad.NORMAL_BAND)
             }
         }
     }
@@ -93,33 +98,50 @@ internal val LocalLoadingBand = staticCompositionLocalOf<LoadingBand?> { null }
 @Composable
 internal fun ProvideLoadingBand(motion: Motion, content: @Composable () -> Unit) {
     val band = remember { LoadingBand() }
-    LaunchedEffect(band, motion) { if (motion == Motion.Normal) band.run(BOARD_WIDTH) }
+    LaunchedEffect(band, motion) { if (motion == Motion.Normal) band.run() }
     CompositionLocalProvider(LocalLoadingBand provides band.takeIf { motion == Motion.Normal }, content = content)
 }
+
+/** The box the band crosses, in board px: from its left edge minus the band's width to its right edge. */
+class BandBox(val left: Float, val top: Float, val width: Float, val height: Float)
+
+/** The window: the band of AnLoadNorm. */
+private val WINDOW = BandBox(0f, 0f, BOARD_WIDTH, BOARD_HEIGHT)
+
+/** The band of the placeholders in [content] crosses [box] (AnSearchNorm: the results' box). */
+@Composable
+fun InBandBox(box: BandBox, content: @Composable () -> Unit) = CompositionLocalProvider(LocalBandBox provides box, content = content)
+
+private val LocalBandBox = staticCompositionLocalOf { WINDOW }
 
 /**
  * The grey of a placeholder in [shape]; at Normal the loading band lights it as it passes (CSS
  * mix-blend-mode: color-dodge of a #000000–#595959–#000000 gradient at 100°, board AnLoadNorm).
- * [band] false: never lit (the top bar's tabs, which the boards draw above the band).
+ * [band] false: never lit (the top bar's tabs, which the boards draw above the band). Under content
+ * arriving ([Loadable]), it stays until the part at its place has faded in ([LeaveAfter]).
  */
-fun Modifier.placeholderFill(shape: Shape, band: Boolean = true): Modifier =
-    background(Colors.Placeholder, shape).then(if (band) BandElement(shape) else Modifier)
+fun Modifier.placeholderFill(shape: Shape, band: Boolean = true): Modifier = this then FillElement(shape, band)
 
-private data class BandElement(val shape: Shape) : ModifierNodeElement<BandNode>() {
-    override fun create() = BandNode(shape)
+private data class FillElement(val shape: Shape, val band: Boolean) : ModifierNodeElement<FillNode>() {
+    override fun create() = FillNode(shape, band)
 
-    override fun update(node: BandNode) {
+    override fun update(node: FillNode) {
         node.shape = shape
+        node.band = band
     }
 }
 
-private class BandNode(var shape: Shape) : Modifier.Node(), DrawModifierNode, LayoutAwareModifierNode, CompositionLocalConsumerModifierNode {
-    private var band: LoadingBand? = null
+private class FillNode(var shape: Shape, var band: Boolean) :
+    Modifier.Node(), DrawModifierNode, LayoutAwareModifierNode, CompositionLocalConsumerModifierNode {
+    private var counted: LoadingBand? = null
     private var coordinates: LayoutCoordinates? = null
+    private var leave: Leave? = null
+    private var delay = -1
 
     override fun onDetach() {
-        band?.let { it.placeholders-- }
-        band = null
+        counted?.let { it.placeholders-- }
+        counted = null
+        delay = -1
     }
 
     override fun onPlaced(coordinates: LayoutCoordinates) {
@@ -127,25 +149,37 @@ private class BandNode(var shape: Shape) : Modifier.Node(), DrawModifierNode, La
     }
 
     override fun ContentDrawScope.draw() {
+        // Read on its first frame, before its content can arrive: the Loadable then knows when the last placeholder goes.
+        if (delay < 0) {
+            leave = currentValueOf(LocalLeave)
+            delay = currentValueOf(LocalLeaveDelay)
+            leave?.let { it.lastDelay = maxOf(it.lastDelay, delay) }
+        }
+        if (leave?.gone(delay) == true) return drawContent()
+        val outline = shape.createOutline(size, layoutDirection, this)
+        drawOutline(outline, Colors.Placeholder)
         drawContent()
+        if (!band) return
         // Counted from its first frame: the band moves while a placeholder is drawn.
-        if (band == null) band = currentValueOf(LocalLoadingBand)?.also { it.placeholders++ }
-        val left = band?.left ?: return
-        if (left.isNaN()) return
+        if (counted == null) counted = currentValueOf(LocalLoadingBand)?.also { it.placeholders++ }
+        val phase = counted?.phase ?: return
+        if (phase.isNaN()) return
         val where = coordinates?.takeIf { it.isAttached }?.positionInRoot() ?: return
-        // The band's box, in this element's coordinates: BAND_WIDTH board px wide, the window's height.
+        // The band, in this element's coordinates: BAND_WIDTH board px wide, as high as its box.
+        val box = currentValueOf(LocalBandBox)
         val px = 1.bp.toPx()
-        val boxLeft = left * px - where.x
-        val boxTop = -where.y
+        val left = box.left - AnLoad.NORMAL_BAND_WIDTH + (box.width + AnLoad.NORMAL_BAND_WIDTH) * phase
+        val bandLeft = left * px - where.x
+        val bandTop = box.top * px - where.y
         val w = AnLoad.NORMAL_BAND_WIDTH * px
-        val h = BOARD_HEIGHT * px
-        // CSS gradient line at 100°: through the box's centre, as long as the box seen along it.
+        val h = box.height * px
+        // CSS gradient line at 100°: through the band's centre, as long as the band seen along it.
         val dx = sin(ANGLE)
         val dy = -cos(ANGLE)
         val half = (w * dx + h * dy) / 2
-        val centre = Offset(boxLeft + w / 2, boxTop + h / 2)
+        val centre = Offset(bandLeft + w / 2, bandTop + h / 2)
         val brush = Brush.linearGradient(*BAND_STOPS, start = centre - Offset(dx, dy) * half, end = centre + Offset(dx, dy) * half)
-        drawOutline(shape.createOutline(size, layoutDirection, this), brush)
+        drawOutline(outline, brush)
     }
 }
 
@@ -195,6 +229,9 @@ fun rememberArrival(vararg loaded: Boolean): Arrival {
         before[i] = now
     }
     val arrivals = remember { IntArray(1) }
+    // Plain fields written in composition: they must be set before the nodes of that composition
+    // attach (ArriveNode reads them then), which an effect would be too late for. Nothing observes
+    // them, so writing them triggers no recomposition; the effect closes the arrival.
     if (arrived && arrival.motion != Motion.None) {
         arrival.open = true
         arrivals[0]++
@@ -209,11 +246,46 @@ fun rememberArrival(vararg loaded: Boolean): Arrival {
 }
 
 /**
+ * The placeholders of a [Loadable] while its content arrives: each stays until the part at its
+ * place has faded in (AnLoadNorm, AnLoadMin: the boards draw the content covering them).
+ */
+@Stable
+internal class Leave {
+    /** The content is arriving: the placeholder is composed under it. */
+    var leaving by mutableStateOf(false)
+
+    /** Ms since the content arrived, read when drawing. */
+    var elapsed by mutableFloatStateOf(0f)
+    var motion = Motion.None
+
+    /** The latest [LeaveAfter] delay among the placeholders. */
+    var lastDelay = 0
+
+    /** Whether the placeholder of the part arriving [delay] ms after the top part is gone. */
+    fun gone(delay: Int): Boolean {
+        return leaving && elapsed >= if (motion == Motion.Normal) delay + AnLoad.NORMAL_PART else AnLoad.MINIMAL
+    }
+
+    /** Ms from the arrival to the moment the last placeholder goes. */
+    fun end() = if (motion == Motion.Normal) lastDelay + AnLoad.NORMAL_PART else AnLoad.MINIMAL
+}
+
+private val LocalLeave = staticCompositionLocalOf<Leave?> { null }
+private val LocalLeaveDelay = staticCompositionLocalOf { 0 }
+
+/**
+ * The placeholders in [content] stand for a part that arrives [delay] ms after the top part (a card:
+ * [AnLoad.cardDelay] of its place): under the arriving content they stay until that part has faded in.
+ */
+@Composable
+fun LeaveAfter(delay: Int, content: @Composable () -> Unit) = CompositionLocalProvider(LocalLeaveDelay provides delay, content = content)
+
+/**
  * [content] once [loaded], else [placeholder], both laid out in this element's box. When the content
- * arrives at Minimal or Normal, the placeholder fades out under it in the time of the top part
- * ([AnLoad.MINIMAL], [AnLoad.NORMAL_PART]) while the content fades in ([arrive]): the boards draw the
- * content covering the placeholders. A key ends it at once. Meanwhile [LocalLeaving] is true in the
- * placeholder: what it shows that the content shows too (data the opener knew) is left out there.
+ * arrives at Minimal or Normal, the placeholder stays under it while the content fades in ([arrive]),
+ * each grey block until the part at its place has faded in ([LeaveAfter]). A key ends it at once.
+ * Meanwhile [LocalLeaving] is true in the placeholder: what it shows that the content shows too (data
+ * the opener knew) is left out there.
  */
 @Composable
 fun Loadable(
@@ -223,25 +295,30 @@ fun Loadable(
     placeholder: @Composable BoxScope.() -> Unit,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    var under by remember { mutableStateOf(false) }
-    val alpha = remember { mutableFloatStateOf(1f) }
+    val leave = remember { Leave() }
     val before = remember { booleanArrayOf(loaded) }
+    // Written in composition, as rememberUpdatedState does: the frame in which the content arrives
+    // composes the placeholder under it. The fade itself runs in the effect below.
     if (loaded && !before[0] && arrival.motion != Motion.None) {
-        under = true
-        alpha.floatValue = 1f
+        leave.motion = arrival.motion
+        leave.elapsed = 0f
+        leave.leaving = true
+    } else if (!loaded) {
+        leave.leaving = false
     }
     before[0] = loaded
+    val under = loaded && leave.leaving
     if (under) {
-        LaunchedEffect(Unit) {
-            val millis = if (arrival.motion == Motion.Normal) AnLoad.NORMAL_PART else AnLoad.MINIMAL
-            untilKey { animate(1f, 0f, animationSpec = ease(millis)) { value, _ -> alpha.floatValue = value } }
-            under = false
+        LaunchedEffect(leave) {
+            val end = leave.end()
+            untilKey { animate(0f, end.toFloat(), animationSpec = tween(end, easing = LinearEasing)) { value, _ -> leave.elapsed = value } }
+            leave.leaving = false
         }
     }
     Layout(
         {
-            Box(if (under) Modifier.graphicsLayer { this.alpha = alpha.floatValue } else Modifier) {
-                if (!loaded || under) CompositionLocalProvider(LocalLeaving provides under) { placeholder() }
+            Box {
+                if (!loaded || under) CompositionLocalProvider(LocalLeave provides leave, LocalLeaving provides under) { placeholder() }
             }
             Box { if (loaded) content() }
         },

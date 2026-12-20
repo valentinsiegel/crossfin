@@ -2,6 +2,8 @@ package dev.naison.crossfin.ui.film
 
 import dev.naison.crossfin.ui.design.Arrival
 import dev.naison.crossfin.ui.design.Loadable
+import dev.naison.crossfin.ui.design.LeaveAfter
+import dev.naison.crossfin.ui.design.AnLoad
 import dev.naison.crossfin.ui.design.arrive
 import dev.naison.crossfin.ui.design.rememberArrival
 import androidx.compose.foundation.layout.Arrangement
@@ -97,42 +99,47 @@ private fun BoxScope.Loaded(film: FilmDetail, arrival: Arrival, actions: FilmAct
     Backdrop(film.backdrop)
     Box(Modifier.offset(x = 96.bp, y = FILM_TITLE_TOP.bp).arrive(arrival)) { FilmTitle(film.name, film.logo) }
     Facts(film, arrival, Modifier.offset(x = 96.bp, y = 436.bp).arrive(arrival))
-    if (film.overview == null && !film.complete) {
+    // Each part the opener did not know keeps its placeholders until it has faded in.
+    Loadable(arrival, film.overview != null || film.complete, placeholder = {
         Column(Modifier.offset(x = 96.bp, y = 505.bp), verticalArrangement = Arrangement.spacedBy(18.bp)) {
             listOf(720, 700, 480).forEach { Placeholder(it.bp, 16.bp) }
         }
-    } else if (film.overview != null) {
-        BasicText(
-            film.overview,
-            Modifier.offset(x = 96.bp, y = 496.bp).width(760.bp).arrive(arrival),
-            style = Type.DetailSummary,
-            maxLines = 3,
-            overflow = TextOverflow.Ellipsis,
-        )
+    }) {
+        if (film.overview != null) {
+            BasicText(
+                film.overview,
+                Modifier.offset(x = 96.bp, y = 496.bp).width(760.bp).arrive(arrival),
+                style = Type.DetailSummary,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
-    if (!film.complete) {
-        Placeholder(300.bp, 16.bp, Modifier.offset(x = 96.bp, y = 627.bp))
-    } else if (film.directors.isNotEmpty()) {
-        val label = stringResource(Res.string.detail_directed_by)
-        BasicText(
-            buildAnnotatedString {
-                append("$label ")
-                withStyle(SpanStyle(color = Colors.Text)) { append(film.directors.joinToString(", ")) }
-            },
-            Modifier.offset(x = 96.bp, y = 620.bp).width(760.bp).arrive(arrival),
-            style = Type.DetailMeta,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+    Loadable(arrival, film.complete, placeholder = { Placeholder(300.bp, 16.bp, Modifier.offset(x = 96.bp, y = 627.bp)) }) {
+        if (film.directors.isNotEmpty()) {
+            val label = stringResource(Res.string.detail_directed_by)
+            BasicText(
+                buildAnnotatedString {
+                    append("$label ")
+                    withStyle(SpanStyle(color = Colors.Text)) { append(film.directors.joinToString(", ")) }
+                },
+                Modifier.offset(x = 96.bp, y = 620.bp).width(760.bp).arrive(arrival),
+                style = Type.DetailMeta,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
-    if (film.watchKnown) Buttons(film, arrival, actions, focus) else ButtonsPlaceholder(Modifier.offset(x = 96.bp, y = 682.bp))
-    if (!film.complete) {
-        CastPlaceholder()
-    } else if (film.cast.isNotEmpty()) {
-        val title = stringResource(Res.string.detail_cast)
-        // A person can appear twice (two roles): the position makes the key.
-        TitledRow(title, film.cast.withIndex().toList(), { it.index }, Modifier.offset(y = 896.bp), arrival = arrival) { (i, person) ->
-            PersonCard(person.name, person.role, person.image, { actions.openPerson(person) }, Modifier.focusMemory(focus, "cast:$i:${person.personId}"))
+    Loadable(arrival, film.watchKnown, placeholder = { ButtonsPlaceholder(Modifier.offset(x = 96.bp, y = 682.bp)) }) {
+        Buttons(film, arrival, actions, focus)
+    }
+    Loadable(arrival, film.complete, placeholder = { CastPlaceholder() }) {
+        if (film.cast.isNotEmpty()) {
+            val title = stringResource(Res.string.detail_cast)
+            // A person can appear twice (two roles): the position makes the key.
+            TitledRow(title, film.cast.withIndex().toList(), { it.index }, Modifier.offset(y = 896.bp), arrival = arrival) { (i, person) ->
+                PersonCard(person.name, person.role, person.image, { actions.openPerson(person) }, Modifier.focusMemory(focus, "cast:$i:${person.personId}"))
+            }
         }
     }
 }
@@ -184,8 +191,9 @@ private fun Facts(film: FilmDetail, arrival: Arrival, modifier: Modifier) {
                 else -> BasicText(listOfNotNull(year, after.ifEmpty { null }).joinToString(" · "), style = Type.DetailMeta)
             }
         }
-        film.badges.forEach { QualityBadge(it, Modifier.arrive(arrival)) }
-        if (!film.complete) Placeholder(230.bp, 16.bp)
+        Loadable(arrival, film.complete, placeholder = { Placeholder(230.bp, 16.bp) }) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.bp)) { film.badges.forEach { QualityBadge(it, Modifier.arrive(arrival)) } }
+        }
     }
 }
 
@@ -217,8 +225,8 @@ private fun ButtonsPlaceholder(modifier: Modifier) {
 @Composable
 private fun CastPlaceholder() {
     Column(Modifier.offset(x = 96.bp, y = 896.bp), verticalArrangement = Arrangement.spacedBy(16.bp)) {
-        Box(Modifier.height(42.bp), contentAlignment = Alignment.CenterStart) { Placeholder(90.bp, 24.bp) }
-        Row(horizontalArrangement = Arrangement.spacedBy(20.bp)) { repeat(10) { PersonCardPlaceholder() } }
+        LeaveAfter(AnLoad.cardDelay(0)) { Box(Modifier.height(42.bp), contentAlignment = Alignment.CenterStart) { Placeholder(90.bp, 24.bp) } }
+        Row(horizontalArrangement = Arrangement.spacedBy(20.bp)) { repeat(10) { LeaveAfter(AnLoad.cardDelay(it)) { PersonCardPlaceholder() } } }
     }
 }
 

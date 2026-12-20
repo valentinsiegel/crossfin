@@ -34,6 +34,8 @@ import dev.naison.crossfin.ui.player.PlayerStops
 import dev.naison.crossfin.ui.player.PlayerTitle
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 /**
  * A carousel slide. [film] or [show]: the meta line. [start]: where a film stopped. [open]: the
@@ -93,14 +95,16 @@ enum class HomeToast { CantPlayEpisode }
 
 /**
  * [content] null: the libraries load (board HoLoad). [unreachable]: board ShErr1. [slide]: the carousel slide
- * shown; [carouselMoves]: it changes every [SLIDE_TIME] from now or from its last change (the dot
- * timer of AnHeroNorm). [askExit]: the "Leave the app?" window (board ExitAsk).
+ * shown; [carouselMoves]: it changes once it has shown [SLIDE_TIME], counted while it moves (the dot
+ * timer of AnHeroNorm); [slideShown]: the time it has shown so far, when it last started to move or
+ * stopped. [askExit]: the "Leave the app?" window (board ExitAsk).
  */
 data class HomeUiState(
     val content: HomeContent? = null,
     val unreachable: Boolean = false,
     val slide: Int = 0,
     val carouselMoves: Boolean = false,
+    val slideShown: Duration = Duration.ZERO,
     val askExit: Boolean = false,
     val toast: HomeToast? = null,
 )
@@ -127,8 +131,9 @@ interface HomeActions {
  * Home. The libraries first: their failure is the full-screen error. Then the carousel, "Continue
  * watching" and each "Recently added" row, all at once, each shown as it arrives. Coming back to
  * Home ([onShown]) after a watch state changed in the app ([WatchChanges]) asks those parts again,
- * without the loading state; else nothing is asked. The carousel moves on every [SLIDE_TIME] while
- * Home is on screen and the focus is not on the hero.
+ * without the loading state; else nothing is asked. The carousel moves on once a slide has shown
+ * [SLIDE_TIME] while Home is on screen and the focus is not on the hero: a pause keeps the time
+ * shown, measured on [clock].
  */
 class HomeViewModel(
     private val home: HomeRepository,
@@ -138,6 +143,7 @@ class HomeViewModel(
     private val navigate: (Screen) -> Unit,
     private val replace: (List<Screen>) -> Unit,
     private val exit: () -> Unit,
+    private val clock: TimeSource = TimeSource.Monotonic,
 ) : ViewModel(), HomeActions {
     private val _state = MutableStateFlow(HomeUiState())
     val state: StateFlow<HomeUiState> = _state.asStateFlow()
@@ -145,6 +151,10 @@ class HomeViewModel(
     private var loading: Job? = null
     private var playing: Job? = null
     private var timer: Job? = null
+
+    /** Time the current slide has shown while the carousel moved, before [movingSince]. */
+    private var slideShown = Duration.ZERO
+    private var movingSince: TimeMark? = null
     private var visible = false
     private var heroFocused = false
 
@@ -308,25 +318,33 @@ class HomeViewModel(
 
     override fun toastShown() = _state.update { it.copy(toast = null) }
 
-    private fun moveSlide(step: Int) = _state.update {
-        val count = it.content?.slides?.size ?: 0
-        if (count == 0) it else it.copy(slide = (it.slide + step + count) % count)
+    private fun moveSlide(step: Int) {
+        val count = _state.value.content?.slides?.size ?: 0
+        if (count == 0) return
+        timer?.cancel()
+        timer = null
+        movingSince = null
+        slideShown = Duration.ZERO
+        _state.update { it.copy(slide = (it.slide + step + count) % count, slideShown = Duration.ZERO) }
+        updateTimer()
     }
 
     private fun updateTimer() {
         val run = visible && !heroFocused && !_state.value.askExit && (_state.value.content?.slides?.size ?: 0) > 1
-        _state.update { it.copy(carouselMoves = run) }
         if (!run) {
+            movingSince?.let { slideShown += it.elapsedNow() }
+            movingSince = null
             timer?.cancel()
             timer = null
         } else if (timer == null) {
+            movingSince = clock.markNow()
             timer = viewModelScope.launch {
-                while (true) {
-                    delay(SLIDE_TIME)
-                    moveSlide(1)
-                }
+                delay((SLIDE_TIME - slideShown).coerceAtLeast(Duration.ZERO))
+                timer = null
+                moveSlide(1)
             }
         }
+        _state.update { it.copy(carouselMoves = run, slideShown = slideShown) }
     }
 
     private fun failed(error: DataError, showError: Boolean) {

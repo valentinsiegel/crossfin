@@ -15,6 +15,9 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -85,9 +88,23 @@ class FocusRow(val key: Any, val content: @Composable (moves: Modifier) -> Unit)
 fun FocusRows(rows: List<FocusRow>, top: Int, first: Int, above: FocusRequester?, onFocus: (Int?) -> Unit) {
     val requesters = remember { HashMap<Any, FocusRequester>() }
     val requester = { key: Any -> requesters.getOrPut(key) { FocusRequester() } }
-    // Room above the rows for the focus ring of their cards; the glow above is cut.
-    Box(Modifier.fillMaxSize().padding(top = (top - ROWS_CLIP_ROOM).bp).clipToBounds().onFocusChanged { if (!it.hasFocus) onFocus(null) }) {
-        RowStack(first, top, 36.bp, rememberSlide(), Modifier.padding(top = ROWS_CLIP_ROOM.bp)) {
+    // Room above the rows for the focus ring of their cards; the glow above is cut. The cut moves with
+    // the rows when [top] changes (AnDown).
+    val edge = rememberSlide()
+    Box(
+        Modifier
+            .fillMaxSize()
+            .drawWithContent { clipRect(top = (top - ROWS_CLIP_ROOM).bp.toPx() + edge.offset) { this@drawWithContent.drawContent() } }
+            .layout { measurable, constraints ->
+                val placeable = measurable.measure(constraints)
+                layout(placeable.width, placeable.height) {
+                    edge.moveTo((top - ROWS_CLIP_ROOM).bp.toPx())
+                    placeable.place(0, 0)
+                }
+            }
+            .onFocusChanged { if (!it.hasFocus) onFocus(null) },
+    ) {
+        RowStack(first, top, 36.bp, rememberSlide(), Modifier.padding(top = top.bp)) {
             rows.forEachIndexed { i, row ->
                 val up = if (i == 0) above else requester(rows[i - 1].key)
                 val down = rows.getOrNull(i + 1)?.let { requester(it.key) }

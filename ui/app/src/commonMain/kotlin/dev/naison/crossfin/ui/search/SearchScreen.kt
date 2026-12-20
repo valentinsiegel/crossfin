@@ -67,6 +67,8 @@ import dev.naison.crossfin.ui.design.NoScrollToFocus
 import dev.naison.crossfin.ui.design.AnDown
 import dev.naison.crossfin.ui.design.AnSearch
 import dev.naison.crossfin.ui.design.Arrival
+import dev.naison.crossfin.ui.design.BandBox
+import dev.naison.crossfin.ui.design.InBandBox
 import dev.naison.crossfin.ui.design.Crossfade
 import dev.naison.crossfin.ui.design.Loadable
 import dev.naison.crossfin.ui.design.arrive
@@ -263,13 +265,16 @@ private fun Failed(modifier: Modifier) {
 @Composable
 private fun Loading() {
     val label = stringResource(Res.string.search_searching)
+    InBandBox(BAND_BOX) {
     Column(
         Modifier.offset(680.bp, 134.bp).semantics { contentDescription = label },
         verticalArrangement = Arrangement.spacedBy(36.bp),
     ) {
-        TitledRowPlaceholder(130) { repeat(6) { PosterCardPlaceholder(padded = true) } }
-        TitledRowPlaceholder(170) { repeat(6) { PosterCardPlaceholder(padded = true) } }
-        TitledRowPlaceholder(160) { repeat(4) { EpisodeCardPlaceholder() } }
+        // Each row stays until the row of results at its place has faded in (AnSearchNorm).
+        TitledRowPlaceholder(130, 6, delay = { 0 }) { PosterCardPlaceholder(padded = true) }
+        TitledRowPlaceholder(170, 6, delay = { AnSearch.NORMAL_ROW_GAP }) { PosterCardPlaceholder(padded = true) }
+        TitledRowPlaceholder(160, 4, delay = { 2 * AnSearch.NORMAL_ROW_GAP }) { EpisodeCardPlaceholder() }
+    }
     }
 }
 
@@ -337,6 +342,9 @@ private const val DELETE = "delete"
 private const val KEYS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890"
 private val WIDE_KEY = 244.bp
 private val RESULTS_TOP = 134.bp
+
+/** The box the loading band crosses, in board px (AnSearchNorm). */
+private val BAND_BOX = BandBox(640f, 100f, 1280f, 980f)
 
 /** Left edge of what the results draw: between the keys (592 px) and the first card's glow. */
 private val RESULTS_CLIP = 600.bp

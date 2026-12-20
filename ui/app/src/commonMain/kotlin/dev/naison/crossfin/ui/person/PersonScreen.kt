@@ -47,6 +47,9 @@ import dev.naison.crossfin.ui.design.TitledRowPlaceholder
 import dev.naison.crossfin.ui.design.TopBar
 import dev.naison.crossfin.ui.design.Type
 import dev.naison.crossfin.ui.design.bp
+import dev.naison.crossfin.ui.design.rememberSlide
+import dev.naison.crossfin.ui.design.slideTo
+import dev.naison.crossfin.ui.design.slidingPage
 import dev.naison.crossfin.ui.rememberFocusMemory
 import dev.naison.crossfin.ui.resources.Res
 import dev.naison.crossfin.ui.resources.loading
@@ -104,9 +107,14 @@ private fun Loaded(person: PersonDetail, arrival: Arrival, known: BooleanArray, 
     val rows = remember(person.rows) {
         person.rows.map { (kind, cards) -> FocusRow(kind) { moves -> CreditRow(kind, cards, moves, arrival, actions, focus) } }
     }
+    // Scrolled, the header is not drawn; it slides up and down with the page (AnDown).
+    val page = rememberSlide()
+    val rowsTop = if (scrolled) 134 else 540
     Box(Modifier.fillMaxSize()) {
-        if (!scrolled) Header(person, arrival, known)
-        FocusRows(rows, if (scrolled) 134 else 540, row ?: 0, null) { row = it }
+        Box(Modifier.fillMaxSize().slidingPage(page) { if (!scrolled) drawContent() }.slideTo(page) { (rowsTop - 540).bp.toPx() }) {
+            Header(person, arrival, known)
+        }
+        FocusRows(rows, rowsTop, row ?: 0, null) { row = it }
         TopBar(TimeFormat.System, onBack = actions::back)
         if (scrolled) BarTitle(person.name)
     }
@@ -201,7 +209,7 @@ private fun BoxScope.Loading(name: String?, image: String?) {
         listOf(930, 960, 900, 520).forEach { Placeholder(it.bp, 16.bp, Modifier.padding(top = 18.bp)) }
     }
     Column(Modifier.offset(x = 96.bp, y = 540.bp), verticalArrangement = Arrangement.spacedBy(36.bp)) {
-        listOf(130, 170).forEach { titleWidth -> TitledRowPlaceholder(titleWidth) { repeat(8) { PosterCardPlaceholder(lines = 2) } } }
+        listOf(130, 170).forEach { titleWidth -> TitledRowPlaceholder(titleWidth, 8) { PosterCardPlaceholder(lines = 2) } }
     }
 }
 

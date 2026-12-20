@@ -34,6 +34,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.AbstractLongTimeSource
+import kotlin.time.DurationUnit
 import kotlin.time.toJavaDuration
 
 /** Home view model with fake repositories, on the main looper as in the app. */
@@ -49,7 +52,7 @@ class HomeViewModelTest {
 
     private inline fun <reified VM : ViewModel> create(noinline make: () -> VM): VM = newViewModel(store, make)
 
-    private fun homeViewModel() = create { HomeViewModel(home, details, accounts, FakeImages, { opened += it }, { navigated = it }, { exited = true }) }
+    private fun homeViewModel() = create { HomeViewModel(home, details, accounts, FakeImages, { opened += it }, { navigated = it }, { exited = true }, UPTIME) }
 
     private fun wait(time: kotlin.time.Duration) = shadowOf(Looper.getMainLooper()).idleFor(time.toJavaDuration())
 
@@ -153,6 +156,42 @@ class HomeViewModelTest {
         vm.onHeroFocus(false)
         wait(SLIDE_TIME)
         assertEquals(1, vm.state.value.slide)
+    }
+
+    @Test
+    fun aPauseKeepsTheTimeTheSlideHasShown() {
+        val vm = loaded()
+        vm.onShown()
+        runQueued()
+        wait(4.seconds)
+        vm.onHeroFocus(true)
+        assertEquals(4.seconds, vm.state.value.slideShown)
+        assertFalse(vm.state.value.carouselMoves)
+        wait(SLIDE_TIME * 3)
+        assertEquals(0, vm.state.value.slide)
+        vm.onHeroFocus(false)
+        assertTrue(vm.state.value.carouselMoves)
+        wait(SLIDE_TIME - 4.seconds - 1.seconds)
+        assertEquals("the slide goes on from where it was", 0, vm.state.value.slide)
+        wait(1.seconds)
+        assertEquals(1, vm.state.value.slide)
+        assertEquals("the next slide starts from 0", kotlin.time.Duration.ZERO, vm.state.value.slideShown)
+    }
+
+    @Test
+    fun aSlideChosenWhilePausedStartsFromZero() {
+        val vm = loaded()
+        vm.onShown()
+        runQueued()
+        wait(4.seconds)
+        vm.onHeroFocus(true)
+        vm.nextSlide()
+        assertEquals(kotlin.time.Duration.ZERO, vm.state.value.slideShown)
+        vm.onHeroFocus(false)
+        wait(SLIDE_TIME - 1.seconds)
+        assertEquals(1, vm.state.value.slide)
+        wait(1.seconds)
+        assertEquals(2, vm.state.value.slide)
     }
 
     @Test
@@ -364,4 +403,9 @@ class HomeViewModelTest {
         runQueued()
         assertEquals(1, replaced)
     }
+}
+
+/** The test clock: what Robolectric's looper moves. */
+private val UPTIME = object : AbstractLongTimeSource(DurationUnit.MILLISECONDS) {
+    override fun read() = android.os.SystemClock.uptimeMillis()
 }

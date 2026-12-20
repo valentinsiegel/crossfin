@@ -51,6 +51,9 @@ import dev.naison.crossfin.ui.design.AnLoad
 import dev.naison.crossfin.ui.design.Arrival
 import dev.naison.crossfin.ui.design.Crossfade
 import dev.naison.crossfin.ui.design.Loadable
+import dev.naison.crossfin.ui.design.LeaveAfter
+import dev.naison.crossfin.ui.design.LocalLoadingBand
+import androidx.compose.runtime.key
 import dev.naison.crossfin.ui.design.arrive
 import dev.naison.crossfin.ui.design.rememberArrival
 import dev.naison.crossfin.ui.design.tabCrossing
@@ -178,7 +181,8 @@ private fun Grid(
     // Rows above this one are drawn as placeholders: they cannot take the focus from the top bar.
     // While the grid slides they keep their posters.
     var blocked by rememberSaveable { mutableIntStateOf(topRow) }
-    var sliding by remember { mutableStateOf(false) }
+    // Slides running: a cut slide ends after the one that cut it has started.
+    var slides by remember { mutableIntStateOf(0) }
     // Puts [row] first under the top bar: it slides there when [animated] (AnDown), else jumps. At the
     // end of the library the grid cannot go that far: the first row shown, even in part, is then the
     // one to compose as posters.
@@ -190,11 +194,11 @@ private fun Grid(
         if (animated && item != null) {
             val pitch = item.size.height + info.mainAxisItemSpacing
             val now = gridState.firstVisibleItemIndex / COLUMNS * pitch + gridState.firstVisibleItemScrollOffset
-            sliding = true
+            slides++
             try {
                 gridState.animateScrollBy((row * pitch - now).toFloat(), ease(AnDown.NORMAL))
             } finally {
-                sliding = false
+                slides--
             }
         } else {
             gridState.scrollToItem(row * COLUMNS)
@@ -288,7 +292,7 @@ private fun Grid(
             .drawWithContent {
                 // Once scrolled, the row above does not show behind the top bar (board LiScrolled);
                 // the glow of the first row shown still does.
-                if (topRow == 0 && !sliding) drawContent() else clipRect(top = (FocusRoom - ROW_GAP).toPx()) { this@drawWithContent.drawContent() }
+                if (topRow == 0 && slides == 0) drawContent() else clipRect(top = (FocusRoom - ROW_GAP).toPx()) { this@drawWithContent.drawContent() }
             },
     ) {
         CompositionLocalProvider(LocalBringIntoViewSpec provides NoScrollToFocus) {
@@ -302,8 +306,14 @@ private fun Grid(
                 items(posters.size, key = { it }) { i ->
                     val p = posters[i]
                     // A row above the grid, hidden under the top bar, cannot take the focus from it.
-                    if (p == null || i / COLUMNS < blocked) {
-                        PosterCardPlaceholder(size = PosterSize.Grid)
+                    val hidden = i / COLUMNS < blocked
+                    if (p == null || hidden) {
+                        // Hidden, it is drawn but not seen: without the loading band, which would run for it.
+                        key(hidden) {
+                            CompositionLocalProvider(LocalLoadingBand provides LocalLoadingBand.current.takeUnless { hidden }) {
+                                PosterCardPlaceholder(size = PosterSize.Grid)
+                            }
+                        }
                     } else {
                         PosterCard(
                             p.title,
@@ -389,7 +399,9 @@ private fun LoadingPosters(name: String) {
         verticalArrangement = Arrangement.spacedBy(ROW_GAP),
     ) {
         repeat(3) {
-            Row(horizontalArrangement = Arrangement.spacedBy(20.bp)) { repeat(8) { PosterCardPlaceholder(size = PosterSize.Grid) } }
+            Row(horizontalArrangement = Arrangement.spacedBy(20.bp)) {
+                repeat(COLUMNS) { LeaveAfter(AnLoad.cardDelay(it)) { PosterCardPlaceholder(size = PosterSize.Grid) } }
+            }
         }
     }
 }

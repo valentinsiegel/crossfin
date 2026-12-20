@@ -73,6 +73,9 @@ import dev.naison.crossfin.ui.design.edgeFade
 import dev.naison.crossfin.ui.design.NoScrollToFocus
 import dev.naison.crossfin.ui.design.rememberRowScroller
 import dev.naison.crossfin.ui.design.slideY
+import dev.naison.crossfin.ui.design.rememberSlide
+import dev.naison.crossfin.ui.design.slideTo
+import dev.naison.crossfin.ui.design.slidingPage
 import dev.naison.crossfin.ui.design.AnHead
 import dev.naison.crossfin.ui.design.AnLoad
 import dev.naison.crossfin.ui.design.AnMark
@@ -80,6 +83,7 @@ import dev.naison.crossfin.ui.design.Arrival
 import dev.naison.crossfin.ui.design.Crossfade
 import dev.naison.crossfin.ui.design.Keys
 import dev.naison.crossfin.ui.design.Loadable
+import dev.naison.crossfin.ui.design.LeaveAfter
 import dev.naison.crossfin.ui.design.LocalMotion
 import dev.naison.crossfin.ui.design.LocalLeaving
 import dev.naison.crossfin.ui.design.arrive
@@ -168,8 +172,14 @@ private fun Loaded(show: ShowFacts, state: ShowUiState, arrival: Arrival, known:
     // they are there. Forgotten when it fails again or another season opens.
     val retried = remember { intArrayOf(-1) }
     val firstLower = rows.firstOrNull()?.let { focus.requester("row:${it.key}") }
+    // With the focus on a lower row the header is not drawn; it slides up and down with the page (AnDown).
+    val page = rememberSlide()
+    val headerShift = cardsTop - when {
+        pills -> 644
+        else -> 572
+    }
     Box(Modifier.fillMaxSize()) {
-        if (!lower) {
+        Box(Modifier.fillMaxSize().slidingPage(page) { if (!lower) drawContent() }.slideTo(page) { headerShift.bp.toPx() }) {
             Backdrop(show.backdrop)
             Header(show, state.current, state.seasonFailed, arrival, known)
         }
@@ -202,7 +212,9 @@ private fun Loaded(show: ShowFacts, state: ShowUiState, arrival: Arrival, known:
             } else {
                 // The season going away keeps its cards where they were; the new one has the row's state.
                 val row = if (LocalLeaving.current) remember { LazyListState(cards.list.firstVisibleItemIndex, cards.list.firstVisibleItemScrollOffset) } else cards.list
-                Episodes(cards.episodes, state.holding?.id, row, state.rowStart, arrival, actions, focus, Modifier.focusRequester(episodesRow), moves)
+                Loadable(arrival, cards.episodes != null, placeholder = { EpisodePlaceholders(Modifier.focusRequester(episodesRow).padding(start = 96.bp)) }) {
+                    if (cards.episodes != null) Episodes(cards.episodes, state.holding?.id, row, state.rowStart, arrival, actions, focus, Modifier.focusRequester(episodesRow), moves)
+                }
             }
         }
         if (rows.isNotEmpty()) {
@@ -293,7 +305,7 @@ private fun peopleRows(
 
 @Composable
 private fun Episodes(
-    episodes: List<EpisodeEntry>?,
+    episodes: List<EpisodeEntry>,
     holding: String?,
     list: LazyListState,
     start: Int,
@@ -303,12 +315,6 @@ private fun Episodes(
     modifier: Modifier,
     moves: Modifier,
 ) {
-    if (episodes == null) {
-        Row(modifier.padding(start = 96.bp), horizontalArrangement = Arrangement.spacedBy(20.bp)) {
-            repeat(6) { EpisodeCardPlaceholder() }
-        }
-        return
-    }
     val scroller = rememberRowScroller(list)
     CompositionLocalProvider(LocalBringIntoViewSpec provides NoScrollToFocus) {
         LazyRow(
@@ -366,12 +372,15 @@ private fun Header(show: ShowFacts, episode: EpisodeEntry?, seasonFailed: Boolea
         Box(if (known[0]) Modifier else Modifier.arrive(arrival)) { ShowTitle(show.name, show.logo) }
         BasicText(showFacts(show), Modifier.padding(top = 10.bp).then(if (known[1]) Modifier else Modifier.arrive(arrival)), style = Type.DetailMeta, maxLines = 1)
         // The focused episode's text crossfades when an arrow key moves the focus (AnHeadNorm), and
-        // when it is marked as watched (AnMarkNorm).
+        // when it is marked as watched (AnMarkNorm). Any other change (progress, a reload, unmarked)
+        // shows at once.
         val shown = HeaderText(episode, seasonFailed)
         val before = remember { arrayOf(shown) }
         val motion = LocalMotion.current
+        val was = before[0]
         val crossing = when {
-            before[0].episode?.id == episode?.id && before[0].failed == seasonFailed -> motion.normalCrossing(AnMark.NORMAL_REST)
+            was.episode?.id == episode?.id && was.failed == seasonFailed ->
+                if (was.episode?.played == false && episode?.played == true) motion.normalCrossing(AnMark.NORMAL_REST) else null
             Keys.arrowMove() -> motion.normalCrossing(AnHead.NORMAL)
             else -> null
         }
@@ -499,10 +508,16 @@ private fun BoxScope.Loading(known: ShowFacts?, titleKnown: Boolean) {
     ) {
         repeat(5) { Placeholder(104.bp, 18.bp) }
     }
-    Row(Modifier.offset(x = 96.bp, y = 644.bp), horizontalArrangement = Arrangement.spacedBy(20.bp)) {
-        repeat(6) { EpisodeCardPlaceholder() }
+    EpisodePlaceholders(Modifier.offset(x = 96.bp, y = 644.bp))
+    TitledRowPlaceholder(90, 10, Modifier.offset(x = 96.bp, y = 906.bp), small = true) { PersonCardPlaceholder() }
+}
+
+/** Six grey episode cards; under the arriving cards, each stays until the card at its place has faded in. */
+@Composable
+private fun EpisodePlaceholders(modifier: Modifier) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(20.bp)) {
+        repeat(6) { LeaveAfter(AnLoad.cardDelay(it)) { EpisodeCardPlaceholder() } }
     }
-    TitledRowPlaceholder(90, Modifier.offset(x = 96.bp, y = 906.bp), small = true) { repeat(10) { PersonCardPlaceholder() } }
 }
 
 private fun seasonKey(id: String) = "season:$id"

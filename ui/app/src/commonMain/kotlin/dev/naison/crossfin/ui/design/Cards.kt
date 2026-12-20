@@ -22,10 +22,9 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animate
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.lerp
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -167,9 +166,9 @@ fun EpisodeCard(
     onLongClick: (() -> Unit)? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-    val mark = remember(scope) { Mark(scope) }
+    val mark = remember { Mark() }
     mark.update(watched, progress, LocalMotion.current)
+    LaunchedEffect(mark.marks) { mark.play() }
     // Read while the mark plays only: 150 ms of one card.
     val rest = if (mark.playing) mark.rest else 1f
     Column(
@@ -226,11 +225,11 @@ fun EpisodeCard(
 /**
  * Marked as watched (AnMarkNorm): when [update] sees the card become watched at Normal, [check] goes
  * from 0 to 1 in [AnMark.NORMAL_CHECK] (the check grows from half size and fades in) and [rest] in
- * [AnMark.NORMAL_REST] (the picture dims, the title turns grey, the progress bar fades out). At
- * Minimal, and for the other changes, at once.
+ * [AnMark.NORMAL_REST] (the picture dims, the title turns grey, the progress bar fades out), played
+ * by [play]. At Minimal, and for the other changes, at once.
  */
 @Stable
-private class Mark(private val scope: CoroutineScope) {
+private class Mark {
     var check by mutableFloatStateOf(1f)
         private set
     var rest by mutableFloatStateOf(1f)
@@ -242,14 +241,21 @@ private class Mark(private val scope: CoroutineScope) {
     var lastProgress: Float? = null
         private set
     private var watched: Boolean? = null
-    private var job: Job? = null
 
+    /** Changes of the mark so far: each restarts [play]. */
+    var marks = 0
+        private set
+
+    /**
+     * Written in composition, as rememberUpdatedState does: the card is composed with the check
+     * hidden in the frame it becomes watched; [play] then shows it.
+     */
     fun update(watched: Boolean, progress: Float?, motion: Motion) {
         val before = this.watched
         this.watched = watched
         if (progress != null) lastProgress = progress
         if (before == null || before == watched) return
-        job?.cancel()
+        marks++
         if (!watched || motion != Motion.Normal) {
             playing = false
             return
@@ -257,12 +263,16 @@ private class Mark(private val scope: CoroutineScope) {
         check = 0f
         rest = 0f
         playing = true
-        job = scope.launch {
+    }
+
+    suspend fun play() {
+        if (!playing) return
+        coroutineScope {
             launch { animate(0f, 1f, animationSpec = ease(AnMark.NORMAL_REST)) { value, _ -> rest = value } }
             animate(0f, 1f, animationSpec = ease(AnMark.NORMAL_CHECK)) { value, _ -> check = value }
-            playing = false
-            lastProgress = null
         }
+        playing = false
+        lastProgress = null
     }
 }
 

@@ -503,7 +503,8 @@ private val GLOW_BLUR = 36.bp
 
 /**
  * A scrolling list given this does not scroll by itself to show the focused element: the screen
- * moves it with its own rule (library grid by whole rows, Search results row by row).
+ * moves it with its own rule (rows by one card when the focus would leave the screen, [RowScroller];
+ * the library grid by whole rows; the Search results row by row; the player's lists).
  */
 val NoScrollToFocus: BringIntoViewSpec = object : BringIntoViewSpec {
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float) = 0f

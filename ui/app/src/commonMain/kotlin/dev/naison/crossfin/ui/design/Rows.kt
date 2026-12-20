@@ -61,14 +61,28 @@ fun RowTitle(title: String, modifier: Modifier = Modifier, count: Int? = null, s
     }
 }
 
-/** Loading placeholder of a [TitledRow]: a grey title [titleWidth] px wide over [cards]. [small]: as on [TitledRow]. */
+/**
+ * Loading placeholder of a [TitledRow]: a grey title [titleWidth] px wide over [count] [card]s.
+ * [small]: as on [TitledRow]. Under the arriving row, the title and card i stay until the part that
+ * arrives [delay] (of 0, of i) ms after the top part has faded in ([LeaveAfter]); by default, as the
+ * title and the cards of a [TitledRow].
+ */
 @Composable
-fun TitledRowPlaceholder(titleWidth: Int, modifier: Modifier = Modifier, small: Boolean = false, cards: @Composable () -> Unit) {
+fun TitledRowPlaceholder(
+    titleWidth: Int,
+    count: Int,
+    modifier: Modifier = Modifier,
+    small: Boolean = false,
+    delay: (Int) -> Int = AnLoad::cardDelay,
+    card: @Composable () -> Unit,
+) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(if (small) 12.bp else 16.bp)) {
-        Box(Modifier.height(if (small) 36.bp else 42.bp), contentAlignment = Alignment.CenterStart) {
-            Placeholder(titleWidth.bp, if (small) 22.bp else 24.bp)
+        LeaveAfter(delay(0)) {
+            Box(Modifier.height(if (small) 36.bp else 42.bp), contentAlignment = Alignment.CenterStart) {
+                Placeholder(titleWidth.bp, if (small) 22.bp else 24.bp)
+            }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(20.bp)) { cards() }
+        Row(horizontalArrangement = Arrangement.spacedBy(20.bp)) { repeat(count) { LeaveAfter(delay(it), card) } }
     }
 }
 
