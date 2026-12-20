@@ -124,6 +124,9 @@ internal class Tv(motion: Motion?, content: @Composable () -> Unit) : AutoClosea
         activity.window.decorView.draw(canvas)
     }
 
+    /** [block] on the activity, from the test thread. */
+    fun <T> withActivity(block: (ComponentActivity) -> T): T = block(activity)
+
     override fun close() {
         // A loop still running (spinner, loading band) keeps the unpaused idle below from ending for minutes.
         activity.setContent {}

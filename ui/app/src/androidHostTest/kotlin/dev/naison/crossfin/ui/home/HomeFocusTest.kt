@@ -31,6 +31,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import dev.naison.crossfin.ui.Remote
 import dev.naison.crossfin.ui.TEST_TIMEOUT
 import dev.naison.crossfin.ui.TV_1080P
+import dev.naison.crossfin.ui.cardBounds
 import dev.naison.crossfin.ui.idle
 import dev.naison.crossfin.ui.design.Board
 import dev.naison.crossfin.ui.design.registerActivity
@@ -252,6 +253,48 @@ class HomeFocusTest {
         assertTrue("$card", card.left >= ROW_START - FOCUS_GROWTH && card.right <= SCREEN_WIDTH + FOCUS_GROWTH)
         press(KeyEvent.KEYCODE_DPAD_CENTER)
         assertEquals(listOf("Station Eleven"), clicks)
+    }
+
+    /**
+     * Back from the player, Right is pressed before the card played comes first in "Continue
+     * watching": the row does not move, as the focus stays on screen. The card played shows whole at
+     * the row's start, not cut at the left edge of the screen.
+     */
+    @Test(timeout = TEST_TIMEOUT)
+    fun theRowDoesNotMoveWhenTheCardPlayedComesFirstWithTheFocusOnAnother() = home("continue:Dexter: Resurrection") {
+        press(KeyEvent.KEYCODE_DPAD_RIGHT) // "House"
+        val cards = CONTINUE_CARDS
+        val played = cards.first { it.id == "Dexter: Resurrection" }
+        actions.state = actions.state.copy(content = CONTENT.copy(continueWatching = listOf(played) + cards.minus(played)))
+        draw()
+        draw()
+        assertEquals(ROW_START - CARD_OFFSET, cardBounds(played.title)!!.left, 0.5f)
+        val card = focusedBounds()!!
+        assertTrue("$card", card.left >= ROW_START - FOCUS_GROWTH && card.right <= SCREEN_WIDTH + FOCUS_GROWTH)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        assertEquals(listOf("House"), clicks)
+    }
+
+    /**
+     * At Normal, the row slides for the card right of the one played, then the card played comes
+     * first: the row stays where it was, at a whole card, and so does the focused card.
+     */
+    @Test(timeout = TEST_TIMEOUT)
+    fun theRowStaysAtAWholeCardWhenTheCardPlayedComesFirstAfterASlide() {
+        Tv(Motion.Normal) { HomeScreen(actions.state, actions, rememberFocusMemory("continue:New Girl")) }.use { tv ->
+            tv.wait(1000)
+            tv.press(KeyEvent.KEYCODE_DPAD_RIGHT) // "Paprika": the row slides by one card
+            tv.wait(1000)
+            val before = tv.withActivity { it.cardBounds("Paprika") }!!
+            val cards = CONTINUE_CARDS
+            val played = cards.first { it.id == "New Girl" }
+            actions.state = actions.state.copy(content = CONTENT.copy(continueWatching = listOf(played) + cards.minus(played)))
+            tv.wait(1000)
+            assertEquals(before.left, tv.withActivity { it.cardBounds("Paprika") }!!.left, 0.5f)
+            tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
+            tv.wait(500)
+            assertEquals(listOf("Paprika"), clicks)
+        }
     }
 
     /**
@@ -532,5 +575,10 @@ class HomeFocusTest {
         /** How far left a focused "Continue watching" card's enlargement reaches, in px. */
         const val FOCUS_GROWTH = 40f
         const val SCREEN_WIDTH = 1920f
+
+        /** A "Continue watching" card is drawn 4 px left of its place. */
+        const val CARD_OFFSET = 4f
+
+        val CONTINUE_CARDS = CONTENT.continueWatching!!
     }
 }

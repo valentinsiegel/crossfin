@@ -64,10 +64,30 @@ class Remote(private val scenario: ActivityScenario<ComponentActivity>) {
         return bounds
     }
 
+    /** Where the card whose first text is [title] is laid out in the window, as [focusedBounds]. */
+    fun cardBounds(title: String): Rect? {
+        var bounds: Rect? = null
+        scenario.onActivity { bounds = it.cardBounds(title) }
+        return bounds
+    }
+
     private fun send(event: KeyEvent, wait: Duration = Duration.ofSeconds(1)) {
         scenario.onActivity { it.window.decorView.dispatchKeyEvent(event) }
         shadowOf(Looper.getMainLooper()).idleFor(wait)
     }
+}
+
+/** Where the card whose first text is [title] is laid out in the window, in px, as [Remote.focusedBounds]. */
+fun ComponentActivity.cardBounds(title: String): Rect? {
+    fun roots(view: View): List<ViewRootForTest> = when {
+        view is ViewRootForTest -> listOf(view)
+        view is ViewGroup -> (0 until view.childCount).flatMap { roots(view.getChildAt(it)) }
+        else -> emptyList()
+    }
+    fun find(node: SemanticsNode): SemanticsNode? =
+        if (node.config.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text == title) node else node.children.firstNotNullOfOrNull { find(it) }
+    val node = roots(window.decorView).firstNotNullOfOrNull { find(it.semanticsOwner.rootSemanticsNode) }
+    return node?.let { Rect(it.positionInRoot, it.size.toSize()) }
 }
 
 /** Runs what the main thread has to do, for one second of the test clock. */

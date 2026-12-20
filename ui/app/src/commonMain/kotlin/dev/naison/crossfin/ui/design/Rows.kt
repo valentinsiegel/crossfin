@@ -111,7 +111,9 @@ fun <T> TitledRow(
         // The key of the card that has the focus: when the items change under it (the card played
         // comes first in "Continue watching"), the row moves for that card as for a focus move.
         val focused = remember { arrayOf<Any?>(null) }
-        LaunchedEffect(items) { scroller.changed(items.map(key)) { focused[0] } }
+        // Where the row is before it is laid out with the new items.
+        val before = remember(items) { scroller.position() }
+        LaunchedEffect(items) { scroller.changed(items.map(key), before) { focused[0] } }
         CompositionLocalProvider(LocalBringIntoViewSpec provides NoScrollToFocus) {
             LazyRow(
                 Modifier.focusRestorer(),
