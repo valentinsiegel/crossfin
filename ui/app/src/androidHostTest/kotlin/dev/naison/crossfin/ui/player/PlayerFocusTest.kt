@@ -1,6 +1,15 @@
 package dev.naison.crossfin.ui.player
 
 import android.view.KeyEvent
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.ui.Modifier
+import dev.naison.crossfin.ui.design.Button
+import dev.naison.crossfin.ui.design.FocusRingArea
+import dev.naison.crossfin.ui.design.Motion
+import dev.naison.crossfin.ui.design.ScreenShown
+import dev.naison.crossfin.ui.design.Tv
+import dev.naison.crossfin.ui.design.focusedAtStart
+import dev.naison.crossfin.ui.screenChange
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
@@ -460,6 +469,36 @@ class PlayerFocusTest {
     private fun Remote.show(code: Int) {
         press(code)
         draw()
+    }
+
+    /**
+     * The player closes with a menu open (playback ends): the screen below takes the focus, the menu
+     * does not keep it while the player leaves.
+     */
+    @Test(timeout = TEST_TIMEOUT)
+    fun closingWithAMenuOpenLetsTheScreenBelowTakeTheFocus() {
+        actions.state = PLAYING.copy(controls = true, menu = PlayerMenu.Audio)
+        var closed by mutableStateOf(false)
+        Tv(Motion.Normal) {
+            AnimatedContent(closed, transitionSpec = { screenChange(Motion.Normal, back = true) }) { gone ->
+                ScreenShown(gone == closed) {
+                    FocusRingArea {
+                        if (gone) {
+                            Button("Play", { clicks += "below" }, Modifier.focusedAtStart())
+                        } else {
+                            PlayerScreen(actions.state, actions, position = { PlayerBoardsScreenshotTest.PLAYING_POSITION })
+                        }
+                    }
+                }
+            }
+        }.use { tv ->
+            tv.wait(500)
+            closed = true
+            tv.wait(1000)
+            tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
+            tv.wait(500)
+            assertEquals(listOf("below"), clicks)
+        }
     }
 
     private fun player(state: PlayerUiState = PLAYING.copy(controls = false), test: Remote.() -> Unit) {

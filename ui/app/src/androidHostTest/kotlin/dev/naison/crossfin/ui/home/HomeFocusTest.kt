@@ -2,6 +2,14 @@ package dev.naison.crossfin.ui.home
 
 import dev.naison.crossfin.ui.ItemCard
 import android.view.KeyEvent
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.ui.Modifier
+import dev.naison.crossfin.ui.design.Button
+import dev.naison.crossfin.ui.design.Motion
+import dev.naison.crossfin.ui.design.ScreenShown
+import dev.naison.crossfin.ui.design.Tv
+import dev.naison.crossfin.ui.design.focusedAtStart
+import dev.naison.crossfin.ui.screenChange
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.Composable
@@ -301,6 +309,35 @@ class HomeFocusTest {
             draw()
             press(KeyEvent.KEYCODE_DPAD_UP)
             assertEquals("dots", memory.key)
+        }
+    }
+
+    /**
+     * Home opens after a sign in: the focused button of the screen before goes away while Home still
+     * loads, and the TV gives the focus to the first focusable element, a tab. The first card takes
+     * the focus once it is there.
+     */
+    @Test(timeout = TEST_TIMEOUT)
+    fun afterTheScreenBeforeLeavesTheFirstCardTakesTheFocus() {
+        actions.state = HomeUiState(partsLoading)
+        var home by mutableStateOf(false)
+        Tv(Motion.Normal) {
+            AnimatedContent(home, transitionSpec = { screenChange(Motion.Normal, back = false) }) { shown ->
+                ScreenShown(shown == home) {
+                    FocusRingArea {
+                        if (shown) HomeScreen(actions.state, actions) else Button("Sign in", { home = true }, Modifier.focusedAtStart())
+                    }
+                }
+            }
+        }.use { tv ->
+            tv.wait(500)
+            tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
+            tv.wait(1000)
+            actions.state = HomeUiState(CONTENT)
+            tv.wait(1000)
+            tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
+            tv.wait(1000)
+            assertEquals(listOf("Blade Runner 2099"), clicks)
         }
     }
 

@@ -59,6 +59,19 @@ class PersonFocusTest {
         assertEquals(listOf("f0", "s0", "f1"), clicks)
     }
 
+    /** A person without any card: the focus is on Back, the only element (as on the show detail). */
+    @Test(timeout = TEST_TIMEOUT)
+    fun castDetailWithoutCardsFocusesBack() = screen({
+        PersonScreen(PersonUiState(LEGUIZAMO.copy(rows = emptyList())), object : PersonActions {
+            override fun back() {
+                clicks += "back"
+            }
+        }, rememberFocusMemory(""))
+    }) {
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        assertEquals(listOf("back"), clicks)
+    }
+
     @Test(timeout = TEST_TIMEOUT)
     fun filmDetailOpensOnTheFirstButton() = screen({
         FilmScreen(FilmUiState(ODYSSEY), object : FilmActions {

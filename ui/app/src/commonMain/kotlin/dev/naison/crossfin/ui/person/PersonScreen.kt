@@ -24,6 +24,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -96,7 +97,8 @@ fun PersonScreen(state: PersonUiState, actions: PersonActions, focus: FocusMemor
     LaunchedEffect(person != null) {
         if (person == null) return@LaunchedEffect
         val first = person.rows.firstOrNull()?.let { (row, cards) -> cardKey(row, 0, cards.first().card) }
-        if (!focus.focus() && first != null) focus.focus(first)
+        // Without any card: Back, as on the show detail.
+        if (!focus.focus()) focus.focus(first ?: BACK)
     }
 }
 
@@ -115,7 +117,7 @@ private fun Loaded(person: PersonDetail, arrival: Arrival, known: BooleanArray, 
             Header(person, arrival, known)
         }
         FocusRows(rows, rowsTop, row ?: 0, null) { row = it }
-        TopBar(TimeFormat.System, onBack = actions::back)
+        TopBar(TimeFormat.System, Modifier.focusRequester(focus.requester(BACK)), onBack = actions::back)
         if (scrolled) BarTitle(person.name)
     }
 }
@@ -212,5 +214,7 @@ private fun BoxScope.Loading(name: String?, image: String?) {
         listOf(130, 170).forEach { titleWidth -> TitledRowPlaceholder(titleWidth, 8) { PosterCardPlaceholder(lines = 2) } }
     }
 }
+
+private const val BACK = "back"
 
 private fun cardKey(row: CreditRow, index: Int, card: ItemCard) = "${row.name}:$index:${card.id}"

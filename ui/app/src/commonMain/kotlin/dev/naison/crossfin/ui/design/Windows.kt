@@ -71,6 +71,7 @@ fun Window(width: Int, modifier: Modifier = Modifier, content: @Composable Colum
     val trail = LocalRingTrail.current
     val opener = remember { trail?.last.takeIf { animation?.byKey == false } }
     var origin by remember { mutableStateOf(TransformOrigin.Center) }
+    val shown = LocalScreenShown.current
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Box(
             Modifier.matchParentSize()
@@ -80,9 +81,10 @@ fun Window(width: Int, modifier: Modifier = Modifier, content: @Composable Colum
         FocusRingArea {
             Column(
                 Modifier
-                    // While it closes, the focus goes back to the screen and cannot come in.
+                    // While it closes, the focus goes back to the screen and cannot come in. While its
+                    // screen leaves, the focus goes to the new screen.
                     .focusProperties {
-                        onExit = { if (animation?.closing != true) cancelFocusChange() }
+                        onExit = { if (animation?.closing != true && shown) cancelFocusChange() }
                         onEnter = { if (animation?.closing == true) cancelFocusChange() }
                     }
                     .focusGroup()

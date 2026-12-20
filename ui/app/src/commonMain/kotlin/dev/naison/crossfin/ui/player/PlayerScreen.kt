@@ -65,6 +65,7 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import coil3.compose.AsyncImage
+import dev.naison.crossfin.ui.design.LocalScreenShown
 import dev.naison.crossfin.ui.design.withoutRing
 import dev.naison.crossfin.ui.design.Colors
 import dev.naison.crossfin.ui.design.Icon
@@ -782,6 +783,7 @@ private fun BoxScope.TrackMenu(
 ) {
     val first = remember { FocusRequester() }
     val leaving = LocalLeaving.current
+    val screenShown = LocalScreenShown.current
     // Taken when the menu opens: the line Back came from.
     val line = remember { focusLine }
     // Else focus starts on the selected line, else on the first one.
@@ -794,8 +796,8 @@ private fun BoxScope.TrackMenu(
             .align(Alignment.BottomEnd)
             .padding(bottom = 126.bp)
             .then(layer)
-            // Closing, it lets the focus go back to the controls.
-            .focusProperties { onExit = { if (!leaving) cancelFocusChange() } }
+            // Closing, it lets the focus go back to the controls; with the player leaving, to the next screen.
+            .focusProperties { onExit = { if (!leaving && screenShown) cancelFocusChange() } }
             .focusGroup(),
         width,
         count = if (scrolls) stringResource(Res.string.player_count, focusedLine + 1, lines.size) else null,

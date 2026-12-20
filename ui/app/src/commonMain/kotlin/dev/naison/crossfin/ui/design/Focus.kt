@@ -5,11 +5,15 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -18,6 +22,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusEventModifierNode
 import androidx.compose.ui.focus.FocusState
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusTarget
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -84,6 +89,32 @@ import kotlin.math.roundToInt
  * - selected, not focused: 2 px outline white 75 %;
  * - unavailable: 35 % opacity, and focus skips it.
  */
+
+/**
+ * One screen of the back stack. [shown]: it is the one on top. A screen that leaves (another one
+ * opened over it, or it was closed) stays drawn during the screen change: its windows and menus then
+ * let the focus go to the new screen.
+ *
+ * Until an element of the screen has had the focus, the screen itself can take it, without a ring:
+ * when the element focused on the screen before goes away, the TV gives the focus to the screen, not
+ * to its first element (Back, a tab), and the screen puts it on its main element once that is there.
+ */
+@Composable
+fun ScreenShown(shown: Boolean, content: @Composable () -> Unit) {
+    var holding by remember { mutableStateOf(true) }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .onFocusChanged { if (it.hasFocus && !it.isFocused) holding = false }
+            .focusProperties { canFocus = holding }
+            .focusTarget(),
+    ) {
+        CompositionLocalProvider(LocalScreenShown provides shown, content = content)
+    }
+}
+
+/** False while the screen leaves: see [ScreenShown]. */
+val LocalScreenShown = compositionLocalOf { true }
 
 /**
  * Focusable and clickable with the remote's OK key (and Enter). [onLongClick] is "hold OK".
