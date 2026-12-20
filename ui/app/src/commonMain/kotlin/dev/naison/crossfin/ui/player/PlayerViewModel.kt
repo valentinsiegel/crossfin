@@ -822,11 +822,14 @@ class PlayerViewModel(
         hideLater()
     }
 
-    /** The controls hide [CONTROLS_TIME] from now, unless the subtitle delay panel shows: it stays while the user is in it. */
+    /**
+     * The controls hide [CONTROLS_TIME] from now, unless a menu shows: a menu stays until Back or a choice (owner's
+     * rule). [setMenu] calls this after each change of menu, so the time starts again when the menu closes.
+     */
     private fun hideLater() {
         controlsTimer?.cancel()
         val state = _state.value
-        if (!state.controls || state.menu == PlayerMenu.SubtitleDelay) return
+        if (!state.controls || state.menu != null) return
         controlsTimer = viewModelScope.launch {
             delay(CONTROLS_TIME)
             hideControls()

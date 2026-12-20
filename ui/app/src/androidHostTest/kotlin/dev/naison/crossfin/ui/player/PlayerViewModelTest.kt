@@ -129,6 +129,36 @@ class PlayerViewModelTest {
     }
 
     @Test
+    fun aMenuStaysWithoutAKeyUntilBackThenTheControlsHide3SecondsLater() {
+        val vm = playing()
+        for (menu in listOf(PlayerMenu.Audio, PlayerMenu.Subtitles, PlayerMenu.Options, PlayerMenu.Speed, PlayerMenu.Quality)) {
+            vm.showControls()
+            vm.onKey()
+            vm.openMenu(menu)
+            run(5.seconds)
+            assertEquals(menu, vm.state.value.menu)
+            assertTrue(vm.state.value.controls)
+            vm.onKey()
+            vm.back()
+            if (menu == PlayerMenu.Speed || menu == PlayerMenu.Quality) {
+                assertEquals(PlayerMenu.Options, vm.state.value.menu)
+                run(5.seconds)
+                assertEquals(PlayerMenu.Options, vm.state.value.menu)
+                vm.onKey()
+                vm.back()
+            }
+            assertNull("Back closes the menu only", vm.state.value.menu)
+            assertTrue(vm.state.value.controls)
+            run(2.9.seconds)
+            assertTrue(vm.state.value.controls)
+            run(100.milliseconds)
+            assertFalse(vm.state.value.controls)
+            run(2.seconds)
+        }
+        assertTrue(exits.isEmpty())
+    }
+
+    @Test
     fun theControlsStayWhileTheDelayPanelShowsAndBackFromItHidesThemAndKeepsTheDelay() {
         val vm = playing()
         vm.showControls()
