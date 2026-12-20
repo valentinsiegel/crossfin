@@ -65,6 +65,7 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import coil3.compose.AsyncImage
+import dev.naison.crossfin.ui.design.withoutRing
 import dev.naison.crossfin.ui.design.Colors
 import dev.naison.crossfin.ui.design.Icon
 import dev.naison.crossfin.ui.design.IconButton
@@ -215,7 +216,7 @@ fun PlayerScreen(
         // Holds the focus while nothing else takes it. Not a parent of the controls: Compose turns Back into a
         // focus exit to the nearest focusable parent, which took the focus from the buttons and kept Back from
         // reaching the back handler.
-        Box(Modifier.fillMaxSize().focusRequester(root).focusable())
+        Box(Modifier.fillMaxSize().focusRequester(root).withoutRing().focusable())
         video()
         // The video fades in over the loading screen (AnPlayNorm): the loading screen fades out over the video.
         val loading = rememberPresence(state.takeIf { it.loading }, null, ease<Float>(AnPlay.NORMAL).takeIf { motion == Motion.Normal })
@@ -484,6 +485,7 @@ private fun BoxScope.ControlsBottom(
         if (scrubSpec == null) Modifier else Modifier.graphicsLayer { alpha = if (scrub != null) row.progress else buttons.progress },
         Modifier
             .focusRequester(bar)
+            .withoutRing()
             .onFocusChanged { barFocused = it.isFocused }
             .onKeyEvent {
                 val forward = when (it.key) {

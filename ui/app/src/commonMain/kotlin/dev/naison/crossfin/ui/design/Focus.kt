@@ -359,6 +359,11 @@ internal class FocusRingNode(
         this.coordinates = coordinates
     }
 
+    /** A ring added already focused (the carousel dots' ring) is the one the next ring glides from. */
+    override fun onAttach() {
+        if (focused) glide()
+    }
+
     private fun glide() {
         val trail = currentValueOf(LocalRingTrail) ?: return
         val previous = trail.last
@@ -449,6 +454,16 @@ internal class FocusRingNode(
             style = Stroke(stroke),
         )
     }
+}
+
+/**
+ * For an element that shows its focus without the ring (the player's progress bar): the next ring
+ * shows at once, as from no ring, and does not glide from the ring focused before this element.
+ */
+@Composable
+fun Modifier.withoutRing(): Modifier {
+    val trail = LocalRingTrail.current
+    return onFocusChanged { if (it.isFocused) trail?.last = null }
 }
 
 /**

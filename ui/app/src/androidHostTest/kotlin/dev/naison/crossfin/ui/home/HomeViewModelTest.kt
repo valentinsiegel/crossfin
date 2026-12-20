@@ -194,6 +194,25 @@ class HomeViewModelTest {
         assertEquals(2, vm.state.value.slide)
     }
 
+    /** Scrolled off screen, the carousel waits where it is: no frame, no picture for a slide no one sees. */
+    @Test
+    fun carouselWaitsWhileOffScreen() {
+        val vm = loaded()
+        vm.onShown()
+        runQueued()
+        wait(4.seconds)
+        vm.onHeroOnScreen(false)
+        assertFalse(vm.state.value.carouselMoves)
+        assertEquals(4.seconds, vm.state.value.slideShown)
+        wait(SLIDE_TIME * 3)
+        assertEquals(0, vm.state.value.slide)
+        vm.onHeroOnScreen(true)
+        wait(SLIDE_TIME - 4.seconds - 1.seconds)
+        assertEquals(0, vm.state.value.slide)
+        wait(1.seconds)
+        assertEquals(1, vm.state.value.slide)
+    }
+
     @Test
     fun leaveWindowPausesTheCarousel() {
         val vm = loaded()

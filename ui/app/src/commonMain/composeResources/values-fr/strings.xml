@@ -92,7 +92,7 @@
     <string name="settings_animations_window_text">Quantité de mouvement à l’écran pendant la navigation.</string>
     <string name="settings_animations_normal">Normales</string>
     <string name="settings_animations_minimal">Minimales</string>
-    <string name="settings_animations_minimal_choice">Minimales : fondus courts, rien ne glisse ni ne zoome</string>
+    <string name="settings_animations_minimal_choice">Minimales : fondus courts, ni glissement ni zoom</string>
     <string name="settings_account">Compte</string>
     <string name="settings_signed_in">Connecté</string>
     <string name="settings_sign_in">Connexion</string>

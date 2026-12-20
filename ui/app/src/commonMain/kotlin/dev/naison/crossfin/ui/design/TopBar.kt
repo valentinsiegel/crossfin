@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.BlendMode
@@ -65,7 +66,7 @@ fun TopBar(
     Layout(
         content = {
             Box {
-                if (onBack != null) IconButton(Icons.Back, stringResource(Res.string.back), onBack, fill = Colors.TopBarButton)
+                if (onBack != null) IconButton(Icons.Back, stringResource(Res.string.back), onBack, NO_UP, fill = Colors.TopBarButton)
             }
             Box {
                 when {
@@ -76,8 +77,8 @@ fun TopBar(
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.bp), verticalAlignment = Alignment.CenterVertically) {
-                if (onSearch != null) IconButton(Icons.Search, stringResource(Res.string.search), onSearch, searchModifier, Colors.TopBarButton)
-                if (onSettings != null) IconButton(Icons.Settings, stringResource(Res.string.settings), onSettings, settingsModifier, Colors.TopBarButton)
+                if (onSearch != null) IconButton(Icons.Search, stringResource(Res.string.search), onSearch, NO_UP.then(searchModifier), Colors.TopBarButton)
+                if (onSettings != null) IconButton(Icons.Settings, stringResource(Res.string.settings), onSettings, NO_UP.then(settingsModifier), Colors.TopBarButton)
                 if (onSearch != null || onSettings != null) Box(Modifier.width(8.bp))
                 // A fixed width, so that the bar does not move when the digits change (HandNew14).
                 val width = if (uses24Hour(timeFormat)) CLOCK_24H else CLOCK_12H
@@ -139,7 +140,7 @@ private fun Tabs(
             ) {
                 tabs.forEachIndexed { i, name ->
                     val focusHere = focus != null && i == (selected ?: 0)
-                    Tab(name, i == selected, { onTab(i) }, tabModifier(i).then(if (focusHere) Modifier.focusRequester(focus) else Modifier))
+                    Tab(name, i == selected, { onTab(i) }, NO_UP.then(tabModifier(i)).then(if (focusHere) Modifier.focusRequester(focus) else Modifier))
                 }
             }
         }
@@ -162,6 +163,12 @@ fun Modifier.edgeFade(scroll: ScrollState, hiddenAtLeast: Dp = 0.bp): Modifier =
             drawRect(Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), size.width - fade, size.width), blendMode = BlendMode.DstIn)
         }
     }
+
+/**
+ * Nothing is above the top bar. A page that scrolls keeps its rows above the screen laid out, where
+ * the focus search would find them.
+ */
+private val NO_UP = Modifier.focusProperties { up = FocusRequester.Cancel }
 
 /** Width of the clock's pill: 110 px in 24-hour format, 150 px in 12-hour (HandNew14, HandNew5). */
 private val CLOCK_24H = 110.bp

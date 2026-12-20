@@ -5,6 +5,12 @@ import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import dev.naison.crossfin.core.Animations
+import dev.naison.crossfin.ui.design.FocusRingArea
+import dev.naison.crossfin.ui.design.ProvideMotion
+import dev.naison.crossfin.ui.FocusMemory
+import dev.naison.crossfin.ui.rememberFocusMemory
 import androidx.compose.runtime.Composer
 import androidx.compose.runtime.CompositionTracer
 import androidx.compose.runtime.InternalComposeTracingApi
@@ -224,6 +230,29 @@ class HomeFocusTest {
         }
     }
 
+    /** After a fresh start, the slides arriving last: the first Up from the first card reaches the dots. */
+    @Test(timeout = TEST_TIMEOUT)
+    fun firstUpAfterTheSlidesArriveLast() = firstUpAfterTheSlidesArriveLast(Animations.Minimal)
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun firstUpAfterTheSlidesArriveLastAtNormal() = firstUpAfterTheSlidesArriveLast(Animations.Normal)
+
+    private fun firstUpAfterTheSlidesArriveLast(level: Animations) {
+        actions.state = HomeUiState(partsLoading)
+        lateinit var memory: FocusMemory
+        home({
+            memory = rememberFocusMemory()
+            ProvideMotion(level) { FocusRingArea { HomeScreen(actions.state, actions, memory) } }
+        }) {
+            actions.state = HomeUiState(CONTENT.copy(slides = null))
+            draw()
+            actions.state = HomeUiState(CONTENT)
+            draw()
+            press(KeyEvent.KEYCODE_DPAD_UP)
+            assertEquals("dots", memory.key)
+        }
+    }
+
     /** The parts arriving later do not move the focus from the card that has it. */
     @Test(timeout = TEST_TIMEOUT)
     fun partsArrivingLaterDoNotMoveTheFocus() {
@@ -286,6 +315,76 @@ class HomeFocusTest {
         val cards = composed.count { it.endsWith(".PosterCard") }
         assertEquals("Composed: $composed", 2, cards)
         assertTrue("Composed: $composed", composed.none { it.endsWith(".HomeScreen") || it.endsWith(".Loaded") || it.endsWith(".TitledRow") })
+    }
+
+    /** Focus keys of Home's rows, top to bottom: the row's prefix and its cards. */
+    private val rowKeys = listOf("continue:" to CONTENT.continueWatching!!.map { "continue:${it.id}" }) +
+        CONTENT.rows.map { row -> "row:${row.library.id}:" to row.items!!.map { "row:${row.library.id}:${it.id}" } }
+
+    /**
+     * Up from every card of the row under [upper] goes to [upper], and Down from every card of [upper]
+     * to the row under it, in every column both rows show: the row the focus leaves is scrolled under
+     * the top bar, the other one is above the screen or under it (board HomeRows).
+     */
+    private fun upAndDownBetween(upper: Int) {
+        var target by mutableStateOf("")
+        lateinit var memory: FocusMemory
+        home({
+            memory = rememberFocusMemory()
+            HomeScreen(actions.state, actions, memory)
+            LaunchedEffect(target) { if (target.isNotEmpty()) memory.focus(target) }
+        }) {
+            val (above, aboveCards) = rowKeys[upper]
+            val (below, belowCards) = rowKeys[upper + 1]
+            // The columns on screen: the wide "Continue watching" cards show fewer.
+            val columns = if (upper == 0) 4 else 8
+            for (column in 0 until columns) {
+                for ((from, to) in listOf(belowCards to above, aboveCards to below)) {
+                    target = ""
+                    idle()
+                    target = from.first()
+                    draw()
+                    press(KeyEvent.KEYCODE_DPAD_RIGHT, column)
+                    val start = memory.key
+                    assertEquals(from[column], start)
+                    press(if (to == above) KeyEvent.KEYCODE_DPAD_UP else KeyEvent.KEYCODE_DPAD_DOWN)
+                    assertTrue("from $start: ${memory.key}", memory.key.startsWith(to))
+                }
+            }
+        }
+    }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun upAndDownBetweenContinueWatchingAndTheFirstRow() = upAndDownBetween(0)
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun upAndDownBetweenTheFirstAndSecondRows() = upAndDownBetween(1)
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun upAndDownBetweenTheSecondAndThirdRows() = upAndDownBetween(2)
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun upAndDownBetweenTheThirdAndFourthRows() = upAndDownBetween(3)
+
+    /** Nothing is above the top bar: Up from it, the page scrolled, leaves the focus where it is. */
+    @Test(timeout = TEST_TIMEOUT)
+    fun upFromTheTopBarStays() {
+        var target by mutableStateOf("")
+        lateinit var memory: FocusMemory
+        home({
+            memory = rememberFocusMemory()
+            HomeScreen(actions.state, actions, memory)
+            LaunchedEffect(target) { if (target.isNotEmpty()) memory.focus(target) }
+        }) {
+            target = rowKeys[2].second.first()
+            draw()
+            for (key in listOf("tab:films", "tab:series", "search", "settings")) {
+                target = key
+                draw()
+                press(KeyEvent.KEYCODE_DPAD_UP)
+                assertEquals(key, memory.key)
+            }
+        }
     }
 
     private fun home(focus: String = "", test: Remote.() -> Unit) =

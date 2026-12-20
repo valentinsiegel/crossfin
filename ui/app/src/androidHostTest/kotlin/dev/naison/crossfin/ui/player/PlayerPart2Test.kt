@@ -250,6 +250,31 @@ class PlayerPart2Test {
         assertTrue(exits.isEmpty())
     }
 
+    /** A Skip button that the controls hid all along is not used up: it shows when playback comes back to its segment. */
+    @Test
+    fun aSkipButtonNeverOnScreenShowsWhenTheSegmentComesBack() {
+        val vm = playing(segments(MediaSegment(SegmentKind.Intro, 11.minutes, 13.minutes)))
+        vm.showControls()
+        engine.position = 11.minutes
+        run(500.milliseconds)
+        engine.position = 14.minutes // scrubbed past the intro, the controls still on screen
+        run(500.milliseconds)
+        assertNull(vm.state.value.skip)
+        engine.position = 11.minutes + 30.seconds
+        run(500.milliseconds)
+        assertNotNull(vm.state.value.skip)
+        run(PlayerViewModel.CONTROLS_TIME)
+        assertFalse(vm.state.value.controls)
+        assertNotNull("on screen now", vm.state.value.skip)
+        run(8.seconds)
+        assertNull(vm.state.value.skip)
+        engine.position = 14.minutes
+        run(500.milliseconds)
+        engine.position = 11.minutes + 30.seconds
+        run(500.milliseconds)
+        assertNull("shown once: used up", vm.state.value.skip)
+    }
+
     @Test
     fun skipByItselfAndDoNothing() {
         val vm = playing(segments(MediaSegment(SegmentKind.Intro, 11.minutes, 12.minutes), MediaSegment(SegmentKind.Recap, 20.minutes, 21.minutes))) {

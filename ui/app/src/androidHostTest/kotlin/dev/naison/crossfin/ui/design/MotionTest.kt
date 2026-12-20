@@ -9,7 +9,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -126,6 +129,19 @@ class MotionTest {
             secondCard.requestFocus()
             tv.wait(2 * FRAME)
             assertEquals(1, focusedCard)
+            assertTrue(still.sameAs(tv.picture()))
+        }
+    }
+
+    /** The ring of the element after a ringless one shows at once: it does not glide from the ring focused before. */
+    @Test(timeout = TEST_TIMEOUT)
+    fun aRingAfterARinglessElementShowsAtOnce() {
+        val still = picture(null, { ButtonsAroundARinglessElement() }) { repeat(2) { press(KeyEvent.KEYCODE_DPAD_DOWN) } }
+        Tv(Motion.Normal) { ButtonsAroundARinglessElement() }.use { tv ->
+            tv.press(KeyEvent.KEYCODE_DPAD_DOWN)
+            tv.wait(500)
+            tv.press(KeyEvent.KEYCODE_DPAD_DOWN)
+            tv.wait(FRAME)
             assertTrue(still.sameAs(tv.picture()))
         }
     }
@@ -425,6 +441,16 @@ class MotionTest {
 
     @Composable
     private fun Tabs() = TopBar(TimeFormat.Hours24, tabs = listOf("Films", "Séries", "Animés"), tabFocus = focusAtStart())
+
+    /** Two buttons with, between them, an element that shows its focus without the ring (the player's progress bar). */
+    @Composable
+    private fun ButtonsAroundARinglessElement() {
+        Column(Modifier.padding(start = 96.bp, top = 200.bp), verticalArrangement = Arrangement.spacedBy(200.bp)) {
+            Button("Play", { clicks++ }, Modifier.focusedAtStart())
+            Box(Modifier.size(600.bp, 20.bp).withoutRing().focusable())
+            Button("Back", { clicks++ })
+        }
+    }
 
     @Composable
     private fun OneButton() = Button("Play", { clicks++ }, Modifier.focusedAtStart())

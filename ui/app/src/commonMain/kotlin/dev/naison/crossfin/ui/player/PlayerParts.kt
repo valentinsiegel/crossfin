@@ -107,6 +107,7 @@ import dev.naison.crossfin.ui.design.episodeLine
 import dev.naison.crossfin.ui.design.durationText
 import dev.naison.crossfin.ui.design.focusClick
 import dev.naison.crossfin.ui.design.focusRing
+import dev.naison.crossfin.ui.design.withoutRing
 import dev.naison.crossfin.ui.design.isRepeat
 import dev.naison.crossfin.ui.design.unavailable
 import dev.naison.crossfin.ui.design.positionText
@@ -901,6 +902,7 @@ internal fun BoxScope.DelayPanel(delay: Duration, loading: Boolean, actions: Pla
         BoxWithConstraints(
             Modifier.fillMaxWidth().height(36.bp)
                 .focusRequester(slider)
+                .withoutRing()
                 .onFocusChanged { sliderFocused = it.isFocused }
                 .onKeyEvent {
                     val later = when (it.key) {

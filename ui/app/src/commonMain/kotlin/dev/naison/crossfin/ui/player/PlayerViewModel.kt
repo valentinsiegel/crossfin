@@ -413,9 +413,13 @@ class PlayerViewModel(
     /** The Back key now held went down while Back was ignored. */
     private var backDownIgnored = false
 
-    /** Segments of the current item whose start was seen, so that each acts once. */
+    /**
+     * Segments of the current item whose start was seen, so that each acts once. A Skip button that
+     * goes before it was on screen (hidden by the controls all along) gives its segment back.
+     */
     private val seenSegments = mutableSetOf<MediaSegment>()
     private var skipping: MediaSegment? = null
+    private var skipOnScreen = false
 
     /** The "Up next" card showed for the current item (end segment), whatever became of it. */
     private var cardShown = false
@@ -711,12 +715,14 @@ class PlayerViewModel(
     private fun showSkip(segment: MediaSegment) {
         skipTimer?.cancel()
         skipping = segment
+        skipOnScreen = !_state.value.controls
         _state.update { it.copy(skip = SkipButton(segment.kind, 0f)) }
         skipTimer = countdown(PlaybackDefaults.SkipButtonTime, { fill -> _state.update { it.copy(skip = it.skip?.copy(fill = fill)) } }) { hideSkip() }
     }
 
     private fun hideSkip() {
         skipTimer?.cancel()
+        if (!skipOnScreen) skipping?.let { seenSegments -= it }
         skipping = null
         _state.update { it.copy(skip = null) }
     }
@@ -845,6 +851,7 @@ class PlayerViewModel(
         if (!_state.value.controls) return
         controlsTimer?.cancel()
         _state.update { it.copy(controls = false, menu = null, scrub = null) }
+        if (skipping != null) skipOnScreen = true
         backIgnored = true
         backPause?.cancel()
         backPause = viewModelScope.launch {

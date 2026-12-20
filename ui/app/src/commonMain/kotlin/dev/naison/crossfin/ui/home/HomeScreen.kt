@@ -207,8 +207,13 @@ private fun Loaded(content: HomeContent, slideIndex: Int, moving: Boolean, shown
         val top = if (i <= 0) 0f else rowCoordinates[rows[i].key]?.takeIf { it.isAttached }?.positionInParent()?.y?.minus(rowsTop)
         // As far as the page goes: the last rows end at the bottom of the screen.
         val end = (pageHeight[0] - (viewport[0]?.size?.height ?: 0)).coerceAtLeast(0)
-        if (top != null) pageTop = top.roundToInt().coerceIn(0, end)
+        if (top != null) {
+            pageTop = top.roundToInt().coerceIn(0, end)
+            actions.onHeroOnScreen(pageTop == 0)
+        }
     }
+    // The page starts at its top, the carousel on screen, also when Home comes back.
+    LaunchedEffect(Unit) { actions.onHeroOnScreen(true) }
     PreloadSlides(content.slides.orEmpty())
     Box(
         Modifier.fillMaxSize().onPlaced { viewport[0] = it }.slidingPage(page) {
@@ -234,15 +239,17 @@ private fun Loaded(content: HomeContent, slideIndex: Int, moving: Boolean, shown
                         slide != null -> focus.requester(DOTS)
                         else -> null
                     }
+                    // On each card: the row above is often laid out off screen, where the focus search
+                    // would prefer the top bar.
+                    val up = remember(above) { if (above != null) Modifier.focusProperties { up = above } else Modifier }
                     Box(
                         Modifier
                             .padding(top = if (i == 0) 0.bp else 56.bp)
                             .onPlaced { rowCoordinates[row.key] = it }
                             .onFocusChanged { if (it.hasFocus) scrollTo(i) }
-                            .focusRequester(focus.requester(row.key))
-                            .then(if (above != null) Modifier.focusProperties { up = above } else Modifier),
+                            .focusRequester(focus.requester(row.key)),
                     ) {
-                        Loadable(arrival, row.loaded, placeholder = { row.placeholder() }) { row.content(actions, focus) }
+                        Loadable(arrival, row.loaded, placeholder = { row.placeholder() }) { row.content(actions, focus, up) }
                     }
                 }
             }
@@ -269,12 +276,15 @@ private fun Loaded(content: HomeContent, slideIndex: Int, moving: Boolean, shown
     )
 }
 
-/** A row of Home: its focus key and how it is drawn. [loaded] false: grey blocks ([placeholder]), nothing to focus. */
+/**
+ * A row of Home: its focus key and how it is drawn. [loaded] false: grey blocks ([placeholder]),
+ * nothing to focus. [content] puts the modifier it is given on each card.
+ */
 private class HomeRow(
     val key: String,
     val loaded: Boolean,
     val placeholder: @Composable () -> Unit,
-    val content: @Composable (HomeActions, FocusMemory) -> Unit,
+    val content: @Composable (HomeActions, FocusMemory, Modifier) -> Unit,
 )
 
 /**
@@ -287,9 +297,9 @@ private fun homeRows(content: HomeContent, arrival: Arrival): List<HomeRow> {
     val rows = mutableListOf<HomeRow>()
     val continueWatching = content.continueWatching
     if (continueWatching == null) {
-        rows += HomeRow(CONTINUE, false, { ContinueRowPlaceholder(Modifier.padding(start = 92.bp)) }) { _, _ -> }
+        rows += HomeRow(CONTINUE, false, { ContinueRowPlaceholder(Modifier.padding(start = 92.bp)) }) { _, _, _ -> }
     } else if (continueWatching.isNotEmpty()) {
-        rows += HomeRow(CONTINUE, true, { ContinueRowPlaceholder(Modifier.padding(start = 92.bp)) }) { actions, focus ->
+        rows += HomeRow(CONTINUE, true, { ContinueRowPlaceholder(Modifier.padding(start = 92.bp)) }) { actions, focus, moves ->
             // The card that has the focus, which pushes the next ones.
             var rowFocus by remember { mutableStateOf(false) }
             val focused = if (rowFocus) continueWatching.indexOfFirst { continueKey(it) == focus.key } else -1
@@ -301,7 +311,7 @@ private fun homeRows(content: HomeContent, arrival: Arrival): List<HomeRow> {
                     entry.kind,
                     entry.progress,
                     { actions.play(entry) },
-                    Modifier.focusMemory(focus, continueKey(entry)),
+                    moves.focusMemory(focus, continueKey(entry)),
                     pushed = focused in 0 until continueWatching.indexOf(entry),
                 )
             }
@@ -310,18 +320,18 @@ private fun homeRows(content: HomeContent, arrival: Arrival): List<HomeRow> {
     content.rows.filter { it.items?.isEmpty() != true }.forEach { row ->
         val items = row.items
         if (items == null) {
-            rows += HomeRow("row:${row.library.id}", false, { PosterRowPlaceholder() }) { _, _ -> }
+            rows += HomeRow("row:${row.library.id}", false, { PosterRowPlaceholder() }) { _, _, _ -> }
             return@forEach
         }
         val title = stringResource(Res.string.home_recently_added, row.library.name)
-        rows += HomeRow("row:${row.library.id}", true, { PosterRowPlaceholder() }) { actions, focus ->
+        rows += HomeRow("row:${row.library.id}", true, { PosterRowPlaceholder() }) { actions, focus, moves ->
             TitledRow(title, items, { it.id }, arrival = arrival) { entry ->
                 PosterCard(
                     entry.title,
                     entry.image,
                     entry.kind,
                     { actions.open(entry) },
-                    Modifier.focusMemory(focus, posterKey(row, entry)),
+                    moves.focusMemory(focus, posterKey(row, entry)),
                     watched = entry.watched,
                     remaining = entry.remaining,
                 )

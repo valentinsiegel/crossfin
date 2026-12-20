@@ -119,6 +119,7 @@ interface HomeActions {
     fun previousSlide() {}
     fun nextSlide() {}
     fun onHeroFocus(focused: Boolean) {}
+    fun onHeroOnScreen(onScreen: Boolean) {}
     fun play(entry: ContinueEntry) {}
     fun open(entry: ItemCard) {}
     fun retry() {}
@@ -132,8 +133,9 @@ interface HomeActions {
  * watching" and each "Recently added" row, all at once, each shown as it arrives. Coming back to
  * Home ([onShown]) after a watch state changed in the app ([WatchChanges]) asks those parts again,
  * without the loading state; else nothing is asked. The carousel moves on once a slide has shown
- * [SLIDE_TIME] while Home is on screen and the focus is not on the hero: a pause keeps the time
- * shown, measured on [clock].
+ * [SLIDE_TIME] while Home and the carousel are on screen and the focus is not on the hero: a pause
+ * keeps the time shown, measured on [clock]. Off screen (the page scrolled to a lower row) it waits:
+ * a change there would load and crossfade pictures no one sees, and the carousel would draw frames.
  */
 class HomeViewModel(
     private val home: HomeRepository,
@@ -157,6 +159,7 @@ class HomeViewModel(
     private var movingSince: TimeMark? = null
     private var visible = false
     private var heroFocused = false
+    private var heroOnScreen = true
 
     /** [WatchChanges.count] when the parts were last asked. */
     private var watchChanges = 0
@@ -309,6 +312,11 @@ class HomeViewModel(
         updateTimer()
     }
 
+    override fun onHeroOnScreen(onScreen: Boolean) {
+        heroOnScreen = onScreen
+        updateTimer()
+    }
+
     override fun back() {
         _state.update { it.copy(askExit = !it.askExit) }
         updateTimer()
@@ -330,7 +338,7 @@ class HomeViewModel(
     }
 
     private fun updateTimer() {
-        val run = visible && !heroFocused && !_state.value.askExit && (_state.value.content?.slides?.size ?: 0) > 1
+        val run = visible && heroOnScreen && !heroFocused && !_state.value.askExit && (_state.value.content?.slides?.size ?: 0) > 1
         if (!run) {
             movingSince?.let { slideShown += it.elapsedNow() }
             movingSince = null
