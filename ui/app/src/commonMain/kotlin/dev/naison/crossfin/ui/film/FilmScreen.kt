@@ -98,13 +98,14 @@ fun FilmScreen(state: FilmUiState, actions: FilmActions, focus: FocusMemory = re
             Loadable(arrival, film != null, Modifier.fillMaxSize(), placeholder = { Loading() }) {
                 if (film != null) Loaded(film, arrival, actions, focus)
             }
-            if (film == null) TopBar(TimeFormat.System, onBack = actions::back)
+            if (film == null) TopBar(TimeFormat.System, Modifier.focusMemory(focus, BACK), onBack = actions::back)
         }
         WatchToastHost(state.toast, actions::toastShown)
     }
     val film = state.film
     // On opening, coming back, and when the buttons change with the watched mark: the element that
-    // had the focus, else the first button.
+    // had the focus (Back included, if the user moved there while the film loaded), else the first
+    // button.
     LaunchedEffect(film != null, film?.watchKnown, film?.played, film?.inProgress) {
         if (film != null && !focus.focus()) focus.focus(FIRST)
     }
@@ -127,7 +128,7 @@ private fun Loaded(film: FilmDetail, arrival: Arrival, actions: FilmActions, foc
         Loadable(arrival, film.complete, placeholder = { CastPlaceholder() }) {
             if (rows.isNotEmpty()) FocusRows(rows, castTop, 0, buttons) { castFocused = it }
         }
-        TopBar(TimeFormat.System, onBack = actions::back)
+        TopBar(TimeFormat.System, Modifier.focusMemory(focus, BACK), onBack = actions::back)
         if (lower) BarTitle(film.name)
     }
 }
@@ -274,6 +275,7 @@ private fun CastPlaceholder() {
 }
 
 private const val FIRST = "first"
+private const val BACK = "back"
 private const val START_OVER = "startOver"
 private const val MARK = "mark"
 private const val CAST = "cast"

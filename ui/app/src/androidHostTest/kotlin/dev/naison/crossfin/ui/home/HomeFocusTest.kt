@@ -359,6 +359,32 @@ class HomeFocusTest {
         assertEquals(before.top, card.top, 1f)
     }
 
+    /**
+     * Without a carousel, Up from the first row goes to the top bar. "Continue watching" then
+     * arrives above that row: the page does not move, and Down goes to the row under the top bar,
+     * "Continue watching".
+     */
+    @Test(timeout = TEST_TIMEOUT)
+    fun withTheFocusInTheTopBarARowArrivingAboveDoesNotMoveThePage() {
+        val noContinue = CONTENT.copy(slides = emptyList(), continueWatching = emptyList())
+        actions.state = HomeUiState(noContinue)
+        lateinit var memory: FocusMemory
+        home({
+            memory = rememberFocusMemory()
+            HomeScreen(actions.state, actions, memory)
+        }) {
+            draw()
+            press(KeyEvent.KEYCODE_DPAD_UP)
+            assertTrue(memory.key, memory.key.startsWith("tab:") || memory.key == "search")
+            actions.state = HomeUiState(CONTENT.copy(slides = emptyList()))
+            draw()
+            draw()
+            press(KeyEvent.KEYCODE_DPAD_DOWN)
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            assertEquals(listOf("Blade Runner 2099"), clicks)
+        }
+    }
+
     /** The libraries only: every other part loads. */
     private val partsLoading = CONTENT.copy(slides = null, continueWatching = null, rows = CONTENT.rows.map { it.copy(items = null) })
 

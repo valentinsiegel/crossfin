@@ -4,6 +4,10 @@ import dev.naison.crossfin.ui.ItemCard
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.naison.crossfin.ui.Remote
@@ -96,6 +100,33 @@ class PersonFocusTest {
         assertEquals("resume", clicks[0])
         assertEquals("mark", clicks[1])
         assertEquals(true, clicks[2].startsWith("p"))
+    }
+
+    /** The focus moved to Back while the page loads: it stays there when the cards arrive. */
+    @Test(timeout = TEST_TIMEOUT)
+    fun castDetailKeepsTheFocusMovedWhileLoading() {
+        var state by mutableStateOf(PersonUiState(name = LEGUIZAMO.name))
+        var target by mutableStateOf("")
+        screen({
+            val memory = rememberFocusMemory("")
+            LaunchedEffect(target) { if (target.isNotEmpty()) memory.focus(target) }
+            PersonScreen(state, object : PersonActions {
+                override fun open(card: ItemCard) {
+                    clicks += card.id
+                }
+
+                override fun back() {
+                    clicks += "back"
+                }
+            }, memory)
+        }) {
+            target = "back"
+            draw()
+            state = PersonUiState(LEGUIZAMO)
+            draw()
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            assertEquals(listOf("back"), clicks)
+        }
     }
 
     private fun screen(content: @androidx.compose.runtime.Composable () -> Unit, test: Remote.() -> Unit) {

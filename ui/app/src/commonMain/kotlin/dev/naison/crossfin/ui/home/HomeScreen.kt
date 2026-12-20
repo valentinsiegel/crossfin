@@ -215,7 +215,8 @@ private fun Loaded(content: HomeContent, slideIndex: Int, moving: Boolean, shown
         }
     }
     // The row the page last moved for, and its top in the page then: when the rows above it change
-    // under the focus (a part arrives, or goes in a reload), the page moves for it again.
+    // under the focus (a part arrives, or goes in a reload), the page moves for it again. None while
+    // the focus is in the top bar: the page stays where it is.
     val movedFor = remember { arrayOf<String?>(null) }
     val movedAt = remember { floatArrayOf(0f) }
     val rowY = { key: String -> rowCoordinates[key]?.takeIf { it.isAttached }?.positionInParent()?.y }
@@ -295,6 +296,7 @@ private fun Loaded(content: HomeContent, slideIndex: Int, moving: Boolean, shown
     }
     TopBar(
         TimeFormat.System,
+        Modifier.onFocusChanged { if (it.hasFocus) movedFor[0] = null },
         tabs = content.libraries.map { it.name },
         onTab = { actions.openLibrary(content.libraries[it]) },
         tabModifier = { down.focusMemory(focus, "tab:${content.libraries[it].id}").arrive(arrival) },

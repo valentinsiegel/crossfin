@@ -5,6 +5,7 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -41,6 +42,10 @@ import org.robolectric.annotation.GraphicsMode
 class FilmFocusTest {
     private val clicks = mutableListOf<String>()
     private var shown by mutableStateOf(true)
+    private var state by mutableStateOf(FilmUiState(ODYSSEY))
+
+    /** An element to put the focus on, as the user would with the remote. */
+    private var target by mutableStateOf("")
     private lateinit var scenario: ActivityScenario<ComponentActivity>
 
     private val actions = object : FilmActions {
@@ -54,6 +59,10 @@ class FilmFocusTest {
 
         override fun openPerson(person: PersonEntry) {
             clicks += person.personId
+        }
+
+        override fun back() {
+            clicks += "back"
         }
     }
 
@@ -130,6 +139,20 @@ class FilmFocusTest {
         assertEquals(listOf("p1", "p1"), clicks)
     }
 
+    /** The focus moved to Back while the film loads: it stays there when the film arrives. */
+    @Test(timeout = TEST_TIMEOUT)
+    fun theFocusMovedWhileLoadingStays() {
+        state = FilmUiState()
+        film {
+            target = "back"
+            draw()
+            state = FilmUiState(ODYSSEY)
+            draw()
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            assertEquals(listOf("back"), clicks)
+        }
+    }
+
     /** Draws the screen first: Robolectric lays it out again only when something draws it. */
     private fun Remote.assertFocusedWhole() {
         draw()
@@ -145,7 +168,13 @@ class FilmFocusTest {
                     Board {
                         // As the back stack keeps a screen's state while another one is on top.
                         val holder = rememberSaveableStateHolder()
-                        if (shown) holder.SaveableStateProvider("film") { FilmScreen(FilmUiState(ODYSSEY), actions, rememberFocusMemory("")) }
+                        if (shown) {
+                            holder.SaveableStateProvider("film") {
+                                val memory = rememberFocusMemory("")
+                                FilmScreen(state, actions, memory)
+                                LaunchedEffect(target) { if (target.isNotEmpty()) memory.focus(target) }
+                            }
+                        }
                     }
                 }
             }

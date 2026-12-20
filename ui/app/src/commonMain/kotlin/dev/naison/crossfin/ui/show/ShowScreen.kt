@@ -135,7 +135,7 @@ fun ShowScreen(state: ShowUiState, actions: ShowActions, focus: FocusMemory = re
             Loadable(arrival, show != null, Modifier.fillMaxSize(), placeholder = { Loading(loading[0]?.known, loading[0]?.titleKnown == true) }) {
                 if (show != null) Loaded(show, state, arrival, known, actions, focus)
             }
-            if (show == null) TopBar(TimeFormat.System, onBack = actions::back)
+            if (show == null) TopBar(TimeFormat.System, Modifier.focusMemory(focus, BACK), onBack = actions::back)
         }
         WindowHost(state.holding) { holding ->
             EpisodeActionsWindow(
@@ -252,8 +252,8 @@ private fun Loaded(show: ShowFacts, state: ShowUiState, arrival: Arrival, known:
             val first = shownStart.value.isEmpty()
             shownStart.value = start
             list.scrollToItem(state.rowStart)
-            // A key pressed while the episodes load can leave the focus on Back: the opening rule still applies.
-            if (first && (focus.key.isEmpty() || focus.key == BACK)) return@LaunchedEffect openingFocus()
+            // A focus the user moved while the episodes loaded, Back included, stays where it is.
+            if (first && focus.key.isEmpty()) return@LaunchedEffect openingFocus()
         }
         if (focus.key.isNotEmpty() && state.holding == null && !focus.focus()) openingFocus()
     }

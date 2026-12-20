@@ -24,7 +24,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -51,6 +50,7 @@ import dev.naison.crossfin.ui.design.bp
 import dev.naison.crossfin.ui.design.rememberSlide
 import dev.naison.crossfin.ui.design.slideTo
 import dev.naison.crossfin.ui.design.slidingPage
+import dev.naison.crossfin.ui.focusMemory
 import dev.naison.crossfin.ui.rememberFocusMemory
 import dev.naison.crossfin.ui.resources.Res
 import dev.naison.crossfin.ui.resources.loading
@@ -90,14 +90,15 @@ fun PersonScreen(state: PersonUiState, actions: PersonActions, focus: FocusMemor
             Loadable(arrival, person != null, Modifier.fillMaxSize(), placeholder = { Loading(loading[0]?.name, loading[0]?.image) }) {
                 if (person != null) Loaded(person, arrival, known, actions, focus)
             }
-            if (person == null) TopBar(TimeFormat.System, onBack = actions::back)
+            if (person == null) TopBar(TimeFormat.System, Modifier.focusMemory(focus, BACK), onBack = actions::back)
         }
     }
     val person = state.person
     LaunchedEffect(person != null) {
         if (person == null) return@LaunchedEffect
         val first = person.rows.firstOrNull()?.let { (row, cards) -> cardKey(row, 0, cards.first().card) }
-        // Without any card: Back, as on the show detail.
+        // The element that had the focus, Back included if the user moved there while the page loaded;
+        // else the first card; without any card, Back, as on the show detail.
         if (!focus.focus()) focus.focus(first ?: BACK)
     }
 }
@@ -117,7 +118,7 @@ private fun Loaded(person: PersonDetail, arrival: Arrival, known: BooleanArray, 
             Header(person, arrival, known)
         }
         FocusRows(rows, rowsTop, row ?: 0, null) { row = it }
-        TopBar(TimeFormat.System, Modifier.focusRequester(focus.requester(BACK)), onBack = actions::back)
+        TopBar(TimeFormat.System, Modifier.focusMemory(focus, BACK), onBack = actions::back)
         if (scrolled) BarTitle(person.name)
     }
 }

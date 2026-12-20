@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -186,9 +187,15 @@ class ShowFocusTest {
     private val opened = mutableListOf<Screen>()
     private val waiting = mutableMapOf<String, CompletableDeferred<Outcome<List<Episode>>>>()
 
+    /** How many times Back left the show. */
+    private var left = 0
+
+    /** An element to put the focus on, as the user would with the remote. */
+    private var target by mutableStateOf("")
+
     private fun real(test: Keys.(ShowViewModel, (Boolean) -> Unit) -> Unit) {
         details.episodesAnswer = { id -> waiting.getOrPut(id) { CompletableDeferred() }.await() }
-        val vm = newViewModel { ShowViewModel(details, FakeAccounts(), FakeImages, "show", null, null, null, null, true, { opened += it }, {}, {}) }
+        val vm = newViewModel { ShowViewModel(details, FakeAccounts(), FakeImages, "show", null, null, null, null, true, { opened += it }, {}, { left++ }) }
         var shown by mutableStateOf(true)
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
             scenario.onActivity {
@@ -199,7 +206,9 @@ class ShowFocusTest {
                         if (shown) {
                             holder.SaveableStateProvider("show") {
                                 val state by vm.state.collectAsState()
-                                ShowScreen(state, vm, rememberFocusMemory(""))
+                                val memory = rememberFocusMemory("")
+                                ShowScreen(state, vm, memory)
+                                LaunchedEffect(target) { if (target.isNotEmpty()) memory.focus(target) }
                             }
                         }
                     }
@@ -223,6 +232,18 @@ class ShowFocusTest {
         answer("s2", ep(2, 1, played = true), ep(2, 2, played = true), ep(2, 3), ep(2, 4))
         press(KeyEvent.KEYCODE_DPAD_CENTER)
         assertEquals(listOf(("s2e3" to kotlin.time.Duration.ZERO)), opened.played())
+    }
+
+    /** The focus moved to Back while the episodes load: it stays there when they arrive. */
+    @Test(timeout = TEST_TIMEOUT)
+    fun theFocusMovedWhileTheEpisodesLoadStays() = real { _, _ ->
+        details.showAnswer.complete(Outcome.Success(testShow(ep(2, 3))))
+        draw()
+        target = "back"
+        draw()
+        answer("s2", ep(2, 1, played = true), ep(2, 2, played = true), ep(2, 3), ep(2, 4))
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        assertEquals(1, left)
     }
 
     @Test(timeout = TEST_TIMEOUT)
