@@ -56,7 +56,6 @@ import dev.naison.crossfin.ui.design.EpisodeCardPlaceholder
 import dev.naison.crossfin.ui.design.EpisodeState
 import dev.naison.crossfin.ui.design.FocusRow
 import dev.naison.crossfin.ui.design.FocusRows
-import dev.naison.crossfin.ui.design.PersonCard
 import dev.naison.crossfin.ui.design.PersonCardPlaceholder
 import dev.naison.crossfin.ui.design.Pill
 import dev.naison.crossfin.ui.design.Placeholder
@@ -64,7 +63,6 @@ import dev.naison.crossfin.ui.design.SHOW_HEADER_TOP
 import dev.naison.crossfin.ui.design.ServerError
 import dev.naison.crossfin.ui.design.ShowTitle
 import dev.naison.crossfin.ui.design.TimeFormat
-import dev.naison.crossfin.ui.design.TitledRow
 import dev.naison.crossfin.ui.design.TitledRowPlaceholder
 import dev.naison.crossfin.ui.design.TopBar
 import dev.naison.crossfin.ui.design.Type
@@ -95,6 +93,7 @@ import dev.naison.crossfin.ui.design.positionText
 import dev.naison.crossfin.ui.design.roundedMinutes
 import dev.naison.crossfin.ui.detail.PersonEntry
 import dev.naison.crossfin.ui.detail.WatchToastHost
+import dev.naison.crossfin.ui.detail.peopleRow
 import dev.naison.crossfin.ui.focusMemory
 import dev.naison.crossfin.ui.rememberFocusMemory
 import dev.naison.crossfin.ui.resources.Res
@@ -291,16 +290,9 @@ private fun peopleRows(
     focus: FocusMemory,
 ): List<FocusRow> {
     return listOfNotNull(
-        cast.takeIf { it.isNotEmpty() }?.let { "cast" to (castTitle to it) },
-        guests.takeIf { it.isNotEmpty() }?.let { "guest" to (guestsTitle to it) },
-    ).map { (key, row) ->
-        FocusRow(key) { moves ->
-            // A person can appear twice (two roles): the position makes the key.
-            TitledRow(row.first, row.second.withIndex().toList(), { it.index }, Modifier.focusRequester(focus.requester("row:$key")), small = small, arrival = arrival) { (i, person) ->
-                PersonCard(person.name, person.role, person.image, { actions.openPerson(person) }, moves.focusMemory(focus, "$key:$i:${person.personId}"))
-            }
-        }
-    }
+        cast.takeIf { it.isNotEmpty() }?.let { peopleRow("cast", castTitle, it, small, arrival, focus, actions::openPerson) },
+        guests.takeIf { it.isNotEmpty() }?.let { peopleRow("guest", guestsTitle, it, small, arrival, focus, actions::openPerson) },
+    )
 }
 
 @Composable

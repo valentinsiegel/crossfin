@@ -6,6 +6,7 @@ import dev.naison.crossfin.ui.design.LeaveAfter
 import dev.naison.crossfin.ui.design.AnLoad
 import dev.naison.crossfin.ui.design.arrive
 import dev.naison.crossfin.ui.design.rememberArrival
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -16,7 +17,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -29,12 +29,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
-import dev.naison.crossfin.ui.design.BarTitle
-import dev.naison.crossfin.ui.design.FocusRow
-import dev.naison.crossfin.ui.design.FocusRows
-import dev.naison.crossfin.ui.design.rememberSlide
-import dev.naison.crossfin.ui.design.slideTo
-import dev.naison.crossfin.ui.design.slidingPage
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
@@ -48,24 +42,29 @@ import dev.naison.crossfin.ui.design.Button
 import dev.naison.crossfin.ui.design.ButtonSize
 import dev.naison.crossfin.ui.design.Colors
 import dev.naison.crossfin.ui.design.Backdrop
+import dev.naison.crossfin.ui.design.BarTitle
 import dev.naison.crossfin.ui.design.FILM_TITLE_TOP
 import dev.naison.crossfin.ui.design.FilmTitle
+import dev.naison.crossfin.ui.design.FocusRow
+import dev.naison.crossfin.ui.design.FocusRows
 import dev.naison.crossfin.ui.design.Icons
-import dev.naison.crossfin.ui.design.PersonCard
 import dev.naison.crossfin.ui.design.PersonCardPlaceholder
 import dev.naison.crossfin.ui.design.Placeholder
 import dev.naison.crossfin.ui.design.QualityBadge
 import dev.naison.crossfin.ui.design.RatingBadge
 import dev.naison.crossfin.ui.design.ServerError
 import dev.naison.crossfin.ui.design.TimeFormat
-import dev.naison.crossfin.ui.design.TitledRow
 import dev.naison.crossfin.ui.design.TopBar
 import dev.naison.crossfin.ui.design.Type
 import dev.naison.crossfin.ui.design.bp
 import dev.naison.crossfin.ui.design.durationText
 import dev.naison.crossfin.ui.design.positionText
+import dev.naison.crossfin.ui.design.rememberSlide
+import dev.naison.crossfin.ui.design.slideTo
+import dev.naison.crossfin.ui.design.slidingPage
 import dev.naison.crossfin.ui.design.timeAfter
 import dev.naison.crossfin.ui.detail.WatchToastHost
+import dev.naison.crossfin.ui.detail.peopleRow
 import dev.naison.crossfin.ui.focusMemory
 import dev.naison.crossfin.ui.rememberFocusMemory
 import dev.naison.crossfin.ui.resources.Res
@@ -138,17 +137,7 @@ private fun Loaded(film: FilmDetail, arrival: Arrival, actions: FilmActions, foc
 private fun castRows(film: FilmDetail, arrival: Arrival, actions: FilmActions, focus: FocusMemory): List<FocusRow> {
     val title = stringResource(Res.string.detail_cast)
     val cast = film.cast
-    return remember(cast, title) {
-        if (cast.isEmpty()) return@remember emptyList()
-        listOf(
-            FocusRow(CAST) { moves ->
-                // A person can appear twice (two roles): the position makes the key.
-                TitledRow(title, cast.withIndex().toList(), { it.index }, Modifier.focusRequester(focus.requester("row:$CAST")), arrival = arrival) { (i, person) ->
-                    PersonCard(person.name, person.role, person.image, { actions.openPerson(person) }, moves.focusMemory(focus, "$CAST:$i:${person.personId}"))
-                }
-            },
-        )
-    }
+    return remember(cast, title) { if (cast.isEmpty()) emptyList() else listOf(peopleRow(CAST, title, cast, false, arrival, focus, actions::openPerson)) }
 }
 
 /** Backdrop, title, facts, summary, director and buttons. */

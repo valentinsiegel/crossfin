@@ -2,15 +2,22 @@ package dev.naison.crossfin.ui.detail
 
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import dev.naison.crossfin.core.AccountRepository
 import dev.naison.crossfin.core.Credit
 import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.DetailsRepository
 import dev.naison.crossfin.core.ImageUrls
 import dev.naison.crossfin.core.Outcome
+import dev.naison.crossfin.ui.FocusMemory
 import dev.naison.crossfin.ui.Screen
 import dev.naison.crossfin.ui.WatchChanges
+import dev.naison.crossfin.ui.design.Arrival
+import dev.naison.crossfin.ui.design.FocusRow
+import dev.naison.crossfin.ui.design.PersonCard
 import dev.naison.crossfin.ui.design.Picture
+import dev.naison.crossfin.ui.design.TitledRow
 import dev.naison.crossfin.ui.design.EventToast
 import dev.naison.crossfin.ui.design.ToastData
 import dev.naison.crossfin.ui.design.url
@@ -18,6 +25,7 @@ import dev.naison.crossfin.ui.resources.Res
 import dev.naison.crossfin.ui.resources.toast_cant_mark_unwatched
 import dev.naison.crossfin.ui.resources.toast_cant_mark_watched
 import dev.naison.crossfin.ui.resources.toast_server_no_answer
+import dev.naison.crossfin.ui.focusMemory
 import dev.naison.crossfin.ui.signInAgainIfEnded
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -29,6 +37,18 @@ import kotlin.time.Duration
 data class PersonEntry(val personId: String, val name: String, val role: String?, val image: String?)
 
 fun Credit.toEntry(images: ImageUrls) = PersonEntry(personId, name, character, images.url(image, Picture.Person))
+
+/**
+ * A cast or guest row of the show and film details. It answers to the focus requester "row:[key]" of
+ * [focus]; card i has the focus key "[key]:i:<person id>". [small]: as on [TitledRow].
+ */
+fun peopleRow(key: String, title: String, people: List<PersonEntry>, small: Boolean, arrival: Arrival, focus: FocusMemory, open: (PersonEntry) -> Unit) =
+    FocusRow(key) { moves ->
+        // A person can appear twice (two roles): the position makes the key.
+        TitledRow(title, people.withIndex().toList(), { it.index }, Modifier.focusRequester(focus.requester("row:$key")), small = small, arrival = arrival) { (i, person) ->
+            PersonCard(person.name, person.role, person.image, { open(person) }, moves.focusMemory(focus, "$key:$i:${person.personId}"))
+        }
+    }
 
 /** The failure toasts of the watched mark (board ToastErrors). */
 enum class WatchToast { CantMarkWatched, CantMarkUnwatched }

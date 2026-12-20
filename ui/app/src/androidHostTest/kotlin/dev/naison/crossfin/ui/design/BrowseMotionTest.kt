@@ -601,11 +601,11 @@ class BrowseMotionTest {
      * Half-way through a page slide, the top strip shows nothing of the page moving: it is the strip
      * before the key crossfading with the strip after it (each pixel between the two).
      */
-    private fun topStripCrossfades(before: Tv.() -> Unit = {}, change: Tv.() -> Unit) {
-        val start = still({ Home() }, before)
-        val end = still({ Home() }) { before(); change() }
+    private fun topStripCrossfades(content: @Composable () -> Unit = { Home() }, before: Tv.() -> Unit = {}, change: Tv.() -> Unit) {
+        val start = still(content, before)
+        val end = still(content) { before(); change() }
         reset()
-        Tv(Motion.Normal) { Home() }.use { tv ->
+        Tv(Motion.Normal, content).use { tv ->
             tv.before()
             tv.wait(1000)
             tv.change()
@@ -657,6 +657,20 @@ class BrowseMotionTest {
     @Test(timeout = TEST_TIMEOUT)
     fun theFilmHeaderComesBackSlidingAtNormal() =
         plays(Motion.Normal, AnDown.NORMAL, { Film() }, { press(KeyEvent.KEYCODE_DPAD_DOWN) }, region = HEADER) { press(KeyEvent.KEYCODE_DPAD_UP) }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun theFilmHeaderComesBackAtOnceAtMinimal() {
+        val down = still({ Film() }) { press(KeyEvent.KEYCODE_DPAD_DOWN) }
+        val up = still({ Film() }) { press(KeyEvent.KEYCODE_DPAD_DOWN); press(KeyEvent.KEYCODE_DPAD_UP) }
+        assertFalse("The header comes back", down.crop(HEADER).sameAs(up.crop(HEADER)))
+        atOnce(Motion.Minimal, { Film() }, { press(KeyEvent.KEYCODE_DPAD_DOWN) }) { press(KeyEvent.KEYCODE_DPAD_UP) }
+    }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun filmDownKeepsTheTopStrip() = topStripCrossfades({ Film() }) { press(KeyEvent.KEYCODE_DPAD_DOWN) }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun filmUpKeepsTheTopStrip() = topStripCrossfades({ Film() }, before = { press(KeyEvent.KEYCODE_DPAD_DOWN) }) { press(KeyEvent.KEYCODE_DPAD_UP) }
 
     // Continue watching (AnFocusNorm, AnRowNorm)
 
