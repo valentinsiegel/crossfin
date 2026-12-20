@@ -168,4 +168,29 @@ class SignInFocusTest {
             assertEquals(listOf(expected), clicks)
         }
     }
+
+    /**
+     * Board SignAddr: OK on the address opens the keyboard. A keyboard that reports no insets (none
+     * does in this test) closes unseen: Down then still leaves the field, for Connect.
+     */
+    @Test(timeout = TEST_TIMEOUT)
+    fun downLeavesTheAddressFieldAfterTyping() = Tv(Motion.Normal) {
+        AddressScreen(
+            AddressUiState("192.168.1.20"),
+            onAddressChange = {},
+            onKeyboardClosed = { clicks += "closed" },
+            onConnect = { clicks += "connect" },
+            onCancel = {},
+            onBack = { clicks += "back" },
+        )
+    }.use { tv ->
+        tv.wait(500)
+        tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
+        tv.wait(500)
+        tv.press(KeyEvent.KEYCODE_DPAD_DOWN)
+        tv.wait(500)
+        tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
+        tv.wait(500)
+        assertEquals(listOf("closed", "connect"), clicks)
+    }
 }

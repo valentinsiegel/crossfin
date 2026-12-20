@@ -26,6 +26,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -37,8 +38,10 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -167,6 +170,7 @@ private fun Field(
     val text = remember { FocusRequester() }
     val focused = areaFocused || typing
     val currentOnKeyboardClosed by rememberUpdatedState(onKeyboardClosed)
+    val focusManager = LocalFocusManager.current
     LaunchedEffect(typing) { if (typing) text.requestFocus() }
     // Closed with the keyboard's own keys (Back, Done): the focus comes back to the text area.
     KeyboardClosedEffect {
@@ -212,6 +216,17 @@ private fun Field(
                 modifier = Modifier
                     .focusRequester(text)
                     .focusProperties { canFocus = typing }
+                    // A keyboard that reports no insets closes unseen, and the text keeps the focus. Up and Down
+                    // then reach it, which an open keyboard keeps for itself: they leave the field.
+                    .onPreviewKeyEvent {
+                        val direction = when (it.key) {
+                            Key.DirectionUp -> FocusDirection.Up
+                            Key.DirectionDown -> FocusDirection.Down
+                            else -> return@onPreviewKeyEvent false
+                        }
+                        if (it.type == KeyEventType.KeyDown) focusManager.moveFocus(direction)
+                        true
+                    }
                     // The focus moved away while typing, or a keyboard that reports no insets: typing ends here.
                     .onFocusChanged {
                         if (!it.isFocused && typing) {

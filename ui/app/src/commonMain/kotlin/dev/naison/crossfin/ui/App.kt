@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -27,6 +28,9 @@ import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavEntryDecorator
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import dev.naison.crossfin.core.AccountRepository
 import dev.naison.crossfin.core.Animations
 import dev.naison.crossfin.core.DetailsRepository
@@ -41,6 +45,7 @@ import dev.naison.crossfin.ui.design.FocusRingArea
 import dev.naison.crossfin.ui.design.LocalMotion
 import dev.naison.crossfin.ui.design.Motion
 import dev.naison.crossfin.ui.design.ProvideMotion
+import dev.naison.crossfin.ui.design.LocalScreenShown
 import dev.naison.crossfin.ui.design.ScreenShown
 import dev.naison.crossfin.ui.design.ease
 import dev.naison.crossfin.ui.design.Colors
@@ -92,8 +97,8 @@ import dev.naison.crossfin.ui.start.StartViewModel
 
 /**
  * Root of the common UI. Every target calls it from its entry point. [onExit] leaves the app (Back
- * on the first screen is left to the platform). Screens change with the screen change animation of
- * the level in force (AnNavMin, AnNavNorm).
+ * on the first screen is left to the platform, except on the start screen). Screens change with the
+ * screen change animation of the level in force (AnNavMin, AnNavNorm).
  */
 @Composable
 fun App(
@@ -154,6 +159,8 @@ private fun Screens(
             }
         }
     }
+    // Back was pressed on the start screen: Home, if it comes next, opens with "Leave the app?" (ExitAsk).
+    val backOnStart = remember { booleanArrayOf(false) }
     val motion = LocalMotion.current
     Box(Modifier.fillMaxSize()) {
         NavDisplay(
@@ -170,9 +177,25 @@ private fun Screens(
                     ScreenShown(backStack.lastOrNull() == key) {
                         when (key) {
                             Screen.Start -> {
-                                val vm = viewModel { StartViewModel(accounts, replace) }
+                                val vm = viewModel {
+                                    StartViewModel(accounts) { screens ->
+                                        if (screens != listOf(Screen.Home)) backOnStart[0] = false
+                                        replace(screens)
+                                    }
+                                }
                                 val unreachable by vm.unreachable.collectAsState()
-                                if (unreachable) ServerError(vm::restore, onExit) else StartScreen()
+                                if (unreachable) {
+                                    backOnStart[0] = false
+                                    ServerError(vm::restore, onExit)
+                                } else {
+                                    // Back before Home is there does not quit: Home opens with "Leave the app?".
+                                    NavigationBackHandler(
+                                        rememberNavigationEventState(NavigationEventInfo.None),
+                                        isBackEnabled = LocalScreenShown.current,
+                                        onBackCompleted = { backOnStart[0] = true },
+                                    )
+                                    StartScreen()
+                                }
                             }
                             Screen.Servers -> {
                                 val vm = viewModel { ServersViewModel(accounts) }
@@ -230,6 +253,8 @@ private fun Screens(
                                     vm.onShown()
                                     onStopOrDispose { vm.onHidden() }
                                 }
+                                val askExit = remember { backOnStart[0].also { backOnStart[0] = false } }
+                                LaunchedEffect(vm) { if (askExit) vm.back() }
                                 HomeScreen(state, vm)
                             }
                             Screen.Settings -> {
