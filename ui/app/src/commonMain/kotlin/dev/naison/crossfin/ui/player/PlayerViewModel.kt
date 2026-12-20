@@ -272,6 +272,12 @@ interface PlayerActions {
     /** Any key: the controls stay 3 seconds more. */
     fun onKey() {}
     fun showControls() {}
+
+    /**
+     * The Back key goes down. Android calls [back] when it goes up: what counts for the time Back is ignored
+     * after a hide is this press.
+     */
+    fun backDown() {}
     fun back() {}
 
     /** The back caret of the controls: leaves the player. */
@@ -403,6 +409,9 @@ class PlayerViewModel(
     /** A film, as the opener said until the item is known: for the failure toast. */
     private var film = false
     private var backIgnored = false
+
+    /** The Back key now held went down while Back was ignored. */
+    private var backDownIgnored = false
 
     /** Segments of the current item whose start was seen, so that each acts once. */
     private val seenSegments = mutableSetOf<MediaSegment>()
@@ -844,21 +853,28 @@ class PlayerViewModel(
         }
     }
 
+    override fun backDown() {
+        backDownIgnored = backIgnored
+    }
+
     /**
      * Back: from a list of the gear's menu (Speed, Quality) to that menu, from a menu to the controls; else
-     * hides the controls, as from the subtitle delay panel, which keeps the delay (NavWin); else closes the card
-     * or button on screen (NavKeys), else leaves.
+     * hides the controls, as from the subtitle delay panel, which keeps the delay (NavWin); else nothing while
+     * Back is ignored after a hide, whatever is on screen (owner's rule): when the key went down then, or now;
+     * else closes the card or button on screen (NavKeys), else leaves.
      */
     override fun back() {
         val state = _state.value
+        val ignored = backIgnored || backDownIgnored
+        backDownIgnored = false
         when {
             state.menu == PlayerMenu.Speed || state.menu == PlayerMenu.Quality -> openMenu(PlayerMenu.Options)
             state.menu != null && state.menu != PlayerMenu.SubtitleDelay -> closeMenu()
             state.controls -> hideControls(BACK_IGNORED)
+            ignored -> Unit
             state.stillWatching != null -> stopWatching()
             state.upNext != null -> dismissUpNext()
             state.skip != null -> hideSkip()
-            backIgnored -> Unit
             else -> leave(null)
         }
     }

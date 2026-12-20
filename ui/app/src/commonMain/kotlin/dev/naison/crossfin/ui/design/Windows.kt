@@ -150,9 +150,9 @@ fun <T : Any> WindowHost(value: T?, byKey: Boolean = false, content: @Composable
 fun WindowHost(shown: Boolean, byKey: Boolean = false, content: @Composable () -> Unit) =
     WindowHost(shown.takeIf { it }, byKey) { content() }
 
-/** The values a [Window] shown by a [WindowHost] is drawn with; also the player's menus (no dark layer). */
+/** The values a [Window] shown by a [WindowHost] is drawn with; also the player's menus, which have no dark layer ([dims] false). */
 @Stable
-internal class WindowAnimation(val byKey: Boolean) {
+internal class WindowAnimation(val byKey: Boolean, private val dims: Boolean = true) {
     val scrim = Animatable(0f)
     val alpha = Animatable(0f)
     val scale = Animatable(AnWin.NORMAL_IN_SCALE)
@@ -163,10 +163,10 @@ internal class WindowAnimation(val byKey: Boolean) {
         closing = false
         if (motion == Motion.Minimal) {
             scale.snapTo(1f)
-            launch { scrim.animateTo(1f, ease(AnWin.MINIMAL)) }
+            if (dims) launch { scrim.animateTo(1f, ease(AnWin.MINIMAL)) }
             alpha.animateTo(1f, ease(AnWin.MINIMAL))
         } else {
-            launch { scrim.animateTo(1f, ease(AnWin.NORMAL_IN)) }
+            if (dims) launch { scrim.animateTo(1f, ease(AnWin.NORMAL_IN)) }
             launch { alpha.animateTo(1f, ease(AnWin.NORMAL_OPAQUE)) }
             scale.animateTo(1f, tween(AnWin.NORMAL_IN, easing = WINDOW_GROWTH))
         }
@@ -176,7 +176,7 @@ internal class WindowAnimation(val byKey: Boolean) {
         closing = true
         coroutineScope {
             val millis = if (motion == Motion.Minimal) AnWin.MINIMAL else AnWin.NORMAL_OUT
-            launch { scrim.animateTo(0f, ease(millis)) }
+            if (dims) launch { scrim.animateTo(0f, ease(millis)) }
             if (motion == Motion.Normal) launch { scale.animateTo(AnWin.NORMAL_OUT_SCALE, ease(millis)) }
             alpha.animateTo(0f, ease(millis))
         }

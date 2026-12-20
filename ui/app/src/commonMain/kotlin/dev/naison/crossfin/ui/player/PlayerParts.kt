@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -282,22 +283,24 @@ internal fun chapterAt(chapters: List<ChapterOption>, time: Duration): String? =
 @Composable
 internal fun BoxScope.ScrubRow(trickplay: Trickplay, scrub: Scrub, chapter: String?) {
     val motion = LocalMotion.current
+    // The scrub and the step drawn last; the release of a held key changes the step alone.
     val before = remember { arrayOfNulls<Scrub>(1) }
     val running = remember { arrayOfNulls<StepSlide>(1) }
     // A step of one place by a key pressed, not held: the pictures start one place away, or from where a step
     // still running has brought them.
     val slide = remember(scrub.index) {
         val last = before[0]
-        before[0] = scrub
         val moved = last?.let { scrub.index - it.index }
-        val step = if (motion == Motion.Normal && !HeldKey.held && last != null && scrub.step == last.step && (moved == scrub.step || moved == -scrub.step)) {
+        if (motion == Motion.Normal && !HeldKey.held && last != null && scrub.step == last.step && (moved == scrub.step || moved == -scrub.step)) {
             val carried = running[0]?.takeIf { !it.done }?.offset?.value ?: 0f
             StepSlide(((if (moved > 0) 1f else -1f) + carried).coerceIn(-2f, 2f), last.index)
         } else {
             null
         }
-        running[0] = step
-        step
+    }
+    SideEffect {
+        before[0] = scrub
+        running[0] = slide
     }
     if (slide != null) {
         LaunchedEffect(slide) {

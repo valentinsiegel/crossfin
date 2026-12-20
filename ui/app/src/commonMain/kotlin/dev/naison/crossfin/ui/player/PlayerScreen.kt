@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
@@ -167,7 +168,9 @@ fun PlayerScreen(
     )
     val card = state.upNext
     val motion = LocalMotion.current
-    // Each time the controls show: the long title scrolls again from its start.
+    // Each time the controls show: the long title scrolls again from its start. Counted in composition, so that the
+    // title starts from its start in the first frame; a composition thrown away can only skip a number, which does
+    // no harm: any new number is a new showing.
     val shows = remember { intArrayOf(0) }
     val show = remember(state.controls) { if (state.controls) ++shows[0] else shows[0] }
     val spare = remember { FocusRequester() }
@@ -193,6 +196,7 @@ fun PlayerScreen(
                 }
                 if (it.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 if (it.key == heldKey) return@onPreviewKeyEvent true
+                if (it.key == Key.Back && !it.isRepeat()) actions.backDown()
                 actions.onKey()
                 false
             }
@@ -226,26 +230,31 @@ fun PlayerScreen(
             card != null && card.full -> FullUpNext(card, actions, overlay)
             else -> {
                 val controls = rememberControlsPresence(state.takeIf { it.controls })
+                // The controls but the subtitle delay panel and its shade: they go when it opens as when they hide (HandNew9).
+                val main = rememberControlsPresence(state.takeIf { it.controls && it.menu != PlayerMenu.SubtitleDelay })
+                val delayShade = rememberControlsPresence(Unit.takeIf { state.controls && state.menu == PlayerMenu.SubtitleDelay })
                 val shown = controls.value
                 val delayShown = shown?.menu == PlayerMenu.SubtitleDelay
                 // The chapters' place while the controls go.
                 val chaptersAtHide = remember { booleanArrayOf(false) }
                 SideEffect { if (state.controls) chaptersAtHide[0] = chaptersOpen }
                 val chapters = if (state.controls) chaptersOpen else chaptersAtHide[0]
-                if (shown != null) {
-                    if (delayShown) BottomShade(DELAY_SHADE, Modifier.controlsLayer(controls, top = false, cheap = true)) else Shades(controls)
-                }
+                if (main.value != null) Shades(main)
+                if (delayShade.value != null) BottomShade(DELAY_SHADE, Modifier.controlsLayer(delayShade, top = false, cheap = true))
                 if (!state.controls && (state.skip != null || card != null)) BottomShade(CARD_SHADE)
-                // The subtitles are drawn over the shade of the controls (PlControls), hidden by the preview pictures (ScrubB).
-                // At Normal, while the controls move, they stay laid out at their raised place and move with the controls in
-                // their layer: no new layout per frame. At rest they are laid out where they are, with no layer: an Android
-                // view in a moved layer is drawn again at each frame.
+                // The subtitles are drawn over the shade of the controls (PlControls), hidden by the preview pictures (ScrubB)
+                // until these have gone. At Normal, while the controls move, they stay laid out at their raised place and move
+                // with the controls in their layer: no new layout per frame. At rest they are laid out where they are, with no
+                // layer: an Android view in a moved layer is drawn again at each frame. Their place follows the state, not what
+                // is drawn, so that it changes in the frame where the move starts or ends. At Minimal they go up when the
+                // controls appear and down once they have gone (AnOsdMin).
                 val raised = if (chapters && !delayShown) PlaybackDefaults.SUBTITLE_BOTTOM_CHAPTERS else PlaybackDefaults.SUBTITLE_BOTTOM_RAISED
                 val target = if (state.controls) 1f else 0f
                 val moving by remember(target) { derivedStateOf { controls.progress != target } }
                 val slides = motion == Motion.Normal && moving
+                val up = if (motion == Motion.Normal) slides || state.controls else shown != null
                 Box(
-                    Modifier.fillMaxSize().alpha(if (state.scrub != null) 0f else 1f).then(
+                    Modifier.fillMaxSize().alpha(if (shown?.scrub != null) 0f else 1f).then(
                         if (slides) {
                             Modifier.graphicsLayer { translationY = (1 - controls.progress) * (raised - PlaybackDefaults.SUBTITLE_BOTTOM).bp.toPx() }
                         } else {
@@ -253,14 +262,14 @@ fun PlayerScreen(
                         },
                     ),
                 ) {
-                    subtitles(if (slides || shown != null) raised else PlaybackDefaults.SUBTITLE_BOTTOM)
+                    subtitles(if (up) raised else PlaybackDefaults.SUBTITLE_BOTTOM)
                 }
                 if (state.buffering) Buffering()
                 // Under the menus: a tall menu (Speed, Subtitles) reaches the top right.
                 state.stats?.let { StatsPanel(it) }
-                if (shown != null && !delayShown) {
-                    Box(Modifier.fillMaxSize().goingAway(controls.leaving, root)) {
-                        Controls(shown, actions, position, playPause, bar, chapters, menuBefore, show, controls) { chaptersOpen = it }
+                main.value?.let { mainShown ->
+                    Box(Modifier.fillMaxSize().goingAway(main.leaving, root)) {
+                        Controls(mainShown, actions, position, playPause, bar, chapters, menuBefore, show, main) { chaptersOpen = it }
                     }
                 }
                 MenuHost(state.menu.takeIf { state.controls }, root) { menu, layer ->
@@ -408,8 +417,16 @@ private fun BoxScope.Controls(
             }
         }
     }
-    Box(Modifier.fillMaxSize().controlsLayer(presence, top = false)) { ControlsBottom(state, actions, position, playPause, bar, chaptersOpen, audio, subtitles, options, onChapters) }
+    // The bottom part: its layer holds everything below BOTTOM_TOP px (the highest is the chapter name above the preview
+    // pictures); its content is laid out on the whole screen.
+    Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height((1080 - BOTTOM_TOP).bp).controlsLayer(presence, top = false)) {
+        Box(Modifier.wrapContentHeight(Alignment.Bottom, unbounded = true).fillMaxWidth().height(1080.bp)) {
+            ControlsBottom(state, actions, position, playPause, bar, chaptersOpen, audio, subtitles, options, onChapters)
+        }
+    }
 }
+
+private const val BOTTOM_TOP = 500
 
 /** The bottom part of the controls: the bar, the times, the buttons or the preview pictures, the chapters. */
 @Composable
@@ -428,13 +445,17 @@ private fun BoxScope.ControlsBottom(
     val motion = LocalMotion.current
     val scrub = state.scrub
     val shift = if (chaptersOpen) -304 else 0
-    val barTop = if (scrub != null) 976 else 916 + shift
+    val restTop = 916 + shift
+    val barTop = if (scrub != null) SCRUB_BAR_TOP else restTop
     val trickplay = state.trickplay
     val interval = trickplay?.interval ?: PlayerViewModel.SCRUB_STEPS.first()
     val scrubTime = scrub?.let { interval * it.index }
-    // The picture row fades in and rises; the buttons fade out; the end is the reverse (AnScrubNorm).
-    val scrubSpec = ease<Float>(AnScrub.NORMAL).takeIf { motion == Motion.Normal }
+    // AnScrubNorm: the buttons fade out; the picture row fades in and rises; everything below 910 px, the bar and the
+    // times, fades out at its place at rest and in at its place while scrubbing. The end is the reverse. Without preview
+    // pictures (ScrubBNone, no board), everything changes at once.
+    val scrubSpec = ease<Float>(AnScrub.NORMAL).takeIf { motion == Motion.Normal && trickplay != null }
     val row = rememberPresence(scrub.takeIf { trickplay != null }, scrubSpec, scrubSpec)
+    val buttons = rememberPresence(Unit.takeIf { scrub == null }, scrubSpec, scrubSpec)
     val rowShown = row.value
     if (rowShown != null && trickplay != null) {
         val rise = if (scrubSpec == null) Modifier else Modifier.graphicsLayer {
@@ -444,18 +465,24 @@ private fun BoxScope.ControlsBottom(
         Box(Modifier.fillMaxSize().then(rise)) { ScrubRow(trickplay, rowShown, chapterAt(state.chapters, interval * rowShown.index)) }
     }
     if (scrub != null && scrubTime != null && trickplay == null) ScrubTexts(scrubTime, chapterAt(state.chapters, scrubTime))
-    PositionText(position, Modifier.offset(96.bp, (barTop - 42).bp))
-    state.duration?.let {
-        BasicText(
-            positionText(it),
-            Modifier.align(Alignment.TopEnd).offset(x = (-96).bp, y = (barTop - 42).bp),
-            style = Type.PlayerTime.copy(color = Colors.PlayerLine),
-        )
-    }
     var barFocused by remember { mutableStateOf(false) }
     val chapterStarts = remember(state.chapters) { state.chapters.map { it.start } }
-    Box(
-        Modifier.offset(96.bp, barTop.bp).width(1728.bp)
+    // The bar and the times at the place they leave, under the bar that has the focus.
+    if (scrub != null && buttons.leaving) {
+        BarAndTimes(state, position, restTop, chapterStarts, null, barFocused, Modifier.graphicsLayer { alpha = buttons.progress })
+    }
+    if (scrub == null && row.leaving && rowShown != null) {
+        BarAndTimes(state, position, SCRUB_BAR_TOP, chapterStarts, interval * rowShown.index, barFocused, Modifier.graphicsLayer { alpha = row.progress })
+    }
+    BarAndTimes(
+        state,
+        position,
+        barTop,
+        chapterStarts,
+        scrubTime,
+        barFocused,
+        if (scrubSpec == null) Modifier else Modifier.graphicsLayer { alpha = if (scrub != null) row.progress else buttons.progress },
+        Modifier
             .focusRequester(bar)
             .onFocusChanged { barFocused = it.isFocused }
             .onKeyEvent {
@@ -471,10 +498,7 @@ private fun BoxScope.ControlsBottom(
                 true
             }
             .focusable(),
-    ) {
-        PlayingBar(position, state.duration, state.segments, chapterStarts, scrubTime, barFocused)
-    }
-    val buttons = rememberPresence(Unit.takeIf { scrub == null }, scrubSpec, scrubSpec)
+    )
     if (buttons.value != null) Row(
         Modifier.offset(y = (970 + shift).bp).fillMaxWidth()
             .then(if (scrubSpec == null) Modifier else Modifier.graphicsLayer { alpha = buttons.progress })
@@ -538,6 +562,39 @@ private fun BoxScope.ControlsBottom(
         )
     }
 }
+
+/**
+ * The progress bar, its top [top] board px from the top of the screen, and the times above its ends. [layer]: on the
+ * whole, which reaches [KNOB_GLOW] px above and below so that the glow of the focus knob is not cut while it fades.
+ * [bar]: on the bar.
+ */
+@Composable
+private fun BarAndTimes(
+    state: PlayerUiState,
+    position: () -> Duration,
+    top: Int,
+    chapters: List<Duration>,
+    scrubTime: Duration?,
+    focused: Boolean,
+    layer: Modifier,
+    bar: Modifier = Modifier,
+) {
+    Box(Modifier.offset(y = (top - 42 - KNOB_GLOW).bp).fillMaxWidth().then(layer).padding(vertical = KNOB_GLOW.bp)) {
+        PositionText(position, Modifier.offset(x = 96.bp))
+        state.duration?.let {
+            BasicText(positionText(it), Modifier.align(Alignment.TopEnd).offset(x = (-96).bp), style = Type.PlayerTime.copy(color = Colors.PlayerLine))
+        }
+        Box(Modifier.offset(96.bp, 42.bp).width(1728.bp).then(bar)) {
+            PlayingBar(position, state.duration, state.segments, chapters, scrubTime, focused)
+        }
+    }
+}
+
+/** The bar's top while scrubbing (ScrubB). */
+private const val SCRUB_BAR_TOP = 976
+
+/** The focus knob's glow (36 px) and its half height beyond the bar. */
+private const val KNOB_GLOW = 64
 
 /** The playing position as text; only this text redraws as the position moves. */
 @Composable

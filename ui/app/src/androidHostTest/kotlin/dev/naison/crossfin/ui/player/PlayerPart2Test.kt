@@ -231,6 +231,26 @@ class PlayerPart2Test {
     }
 
     @Test
+    fun backIsIgnoredForOneSecondWhenTheControlsHideOverASkipButton() {
+        val vm = playing(segments(MediaSegment(SegmentKind.Intro, 11.minutes, 13.minutes)))
+        vm.showControls()
+        engine.position = 11.minutes
+        run(500.milliseconds)
+        assertNotNull("waits under the controls", vm.state.value.skip)
+        run(PlayerViewModel.CONTROLS_TIME - 500.milliseconds)
+        assertFalse(vm.state.value.controls)
+        run(300.milliseconds)
+        vm.back()
+        run()
+        assertNotNull("0.3 s after the hide: ignored", vm.state.value.skip)
+        run(800.milliseconds)
+        vm.back()
+        run()
+        assertNull("after the second: Back closes the button", vm.state.value.skip)
+        assertTrue(exits.isEmpty())
+    }
+
+    @Test
     fun skipByItselfAndDoNothing() {
         val vm = playing(segments(MediaSegment(SegmentKind.Intro, 11.minutes, 12.minutes), MediaSegment(SegmentKind.Recap, 20.minutes, 21.minutes))) {
             segmentActions = mapOf(
@@ -344,6 +364,26 @@ class PlayerPart2Test {
         val vm = playing()
         engine.ended()
         run()
+        vm.back()
+        run()
+        assertEquals(listOf(PlayerExit(show = Screen.Show("show", "e7", "s1"), following = true)), exits)
+    }
+
+    @Test
+    fun backIsIgnoredForOneSecondWhenTheFullCardHidesTheControls() {
+        withNext()
+        val vm = playing()
+        vm.showControls()
+        engine.ended()
+        run()
+        assertEquals(true, vm.state.value.upNext?.full)
+        assertFalse(vm.state.value.controls)
+        run(300.milliseconds)
+        vm.back()
+        run()
+        assertNotNull("0.3 s after the hide: ignored", vm.state.value.upNext)
+        assertTrue(exits.isEmpty())
+        run(800.milliseconds)
         vm.back()
         run()
         assertEquals(listOf(PlayerExit(show = Screen.Show("show", "e7", "s1"), following = true)), exits)

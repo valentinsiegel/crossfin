@@ -279,6 +279,66 @@ class PlayerViewModelTest {
     }
 
     @Test
+    fun backSixTenthsOfASecondAfterAHideByBackLeaves() {
+        val vm = playing()
+        vm.showControls()
+        vm.back()
+        run(600.milliseconds)
+        vm.back()
+        run()
+        assertEquals(listOf(PlayerExit()), exits)
+    }
+
+    @Test
+    fun aBackPressedWithinTheSecondIsIgnoredWhateverTheTimeOfItsRelease() {
+        val vm = playing()
+        vm.showControls()
+        run(PlayerViewModel.CONTROLS_TIME)
+        run(950.milliseconds)
+        vm.backDown()
+        run(100.milliseconds)
+        vm.back()
+        run()
+        assertTrue("pressed at 0.95 s, released at 1.05 s", exits.isEmpty())
+        vm.showControls()
+        run(PlayerViewModel.CONTROLS_TIME)
+        run(500.milliseconds)
+        vm.backDown()
+        run(1.seconds)
+        vm.back()
+        run()
+        assertTrue("held across the second", exits.isEmpty())
+        vm.backDown()
+        vm.back()
+        run()
+        assertEquals(listOf(PlayerExit()), exits)
+    }
+
+    @Test
+    fun aSpeedTrackOrQualityChoiceIgnoresBackForOneSecond() {
+        val vm = playing()
+        val choices = listOf<Pair<String, () -> Unit>>(
+            "speed" to { vm.chooseSpeed(1.5f) },
+            "audio" to { vm.chooseAudio(1) },
+            "subtitles" to { vm.chooseSubtitle(null) },
+            "quality" to { vm.chooseQuality(null) },
+        )
+        for ((name, choose) in choices) {
+            vm.showControls()
+            choose()
+            assertFalse(name, vm.state.value.controls)
+            run(900.milliseconds)
+            vm.back()
+            run()
+            assertTrue("$name: 0.9 s after, ignored", exits.isEmpty())
+            run(200.milliseconds)
+        }
+        vm.back()
+        run()
+        assertEquals("1.1 s after: leaves", listOf(PlayerExit()), exits)
+    }
+
+    @Test
     fun backIsIgnoredForOneSecondAfterTheScrubJumpHidesTheControls() {
         val vm = playing()
         vm.showControls()

@@ -3,12 +3,19 @@ package dev.naison.crossfin.ui.player
 import android.graphics.Bitmap
 import android.os.Looper
 import android.view.KeyEvent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Recomposer
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.lifecycle.ViewModelStore
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.naison.crossfin.core.Outcome
@@ -31,6 +38,7 @@ import dev.naison.crossfin.ui.design.Motion
 import dev.naison.crossfin.ui.design.SPINNER_TURN
 import dev.naison.crossfin.ui.design.Tv
 import dev.naison.crossfin.ui.design.assertBetween
+import dev.naison.crossfin.ui.design.bp
 import dev.naison.crossfin.ui.design.picture
 import dev.naison.crossfin.ui.design.registerActivity
 import dev.naison.crossfin.ui.newViewModel
@@ -138,6 +146,28 @@ class PlayerMotionTest {
         if (open) PlayerScreen(actions.state, actions, position = { PLAYING_POSITION })
     }
 
+    /** The player with a fake subtitle: a magenta block at the left edge, where nothing else is drawn. */
+    @Composable
+    private fun PlayerWithSubtitle() {
+        PlayerScreen(actions.state, actions, position = { PLAYING_POSITION }) { bottom ->
+            Box(Modifier.fillMaxSize()) {
+                Box(Modifier.align(Alignment.BottomStart).padding(bottom = bottom.bp).size(40.bp).background(androidx.compose.ui.graphics.Color.Magenta))
+            }
+        }
+    }
+
+    /** The bottom edge of the fake subtitle on [picture], px from the top. */
+    private fun subtitleBottom(picture: Bitmap): Int = (picture.height - 1 downTo 0).first { y ->
+        val c = picture.getPixel(10, y)
+        android.graphics.Color.red(c) > 128 && android.graphics.Color.blue(c) > 128 && android.graphics.Color.green(c) < 64
+    }
+
+    /** The bottom edge of the fake subtitle at each frame of [millis]. */
+    private fun Tv.subtitleFrames(millis: Int): List<Int> = (0 until millis / FRAME).map {
+        wait(FRAME)
+        subtitleBottom(picture())
+    }
+
     /** The settled picture with no animation of [state], after [keys]. */
     private fun still(state: PlayerUiState, keys: Tv.() -> Unit = {}): Bitmap {
         actions.state = state
@@ -228,6 +258,26 @@ class PlayerMotionTest {
         }
     }
 
+    @Test(timeout = TEST_TIMEOUT)
+    fun theSubtitleMovesWithTheControlsAndNeverJumpsBack() {
+        val low = 1080 - PlaybackDefaults.SUBTITLE_BOTTOM - 1
+        val high = 1080 - PlaybackDefaults.SUBTITLE_BOTTOM_RAISED - 1
+        for (motion in listOf(Motion.Normal, Motion.Minimal)) {
+            actions.state = PLAYING.copy(controls = false)
+            Tv(motion) { PlayerWithSubtitle() }.use { tv ->
+                assertEquals(low, subtitleBottom(tv.picture()))
+                tv.press(KeyEvent.KEYCODE_DPAD_UP)
+                val show = tv.subtitleFrames(AnOsd.NORMAL_OUT + 6 * FRAME)
+                assertEquals("$motion: up with the controls $show", high, show.last())
+                assertTrue("$motion: show $show", show.zipWithNext().all { (a, b) -> b <= a } && show.all { it in high..low })
+                tv.press(KeyEvent.KEYCODE_BACK)
+                val hide = tv.subtitleFrames(AnOsd.NORMAL_OUT + 6 * FRAME)
+                assertEquals("$motion: down once they have gone $hide", low, hide.last())
+                assertTrue("$motion: hide $hide", hide.zipWithNext().all { (a, b) -> b >= a } && hide.all { it in high..low })
+            }
+        }
+    }
+
     // The 1 s after the controls hide by themselves (owner's rule), at both levels, with the view model.
 
     @Test(timeout = TEST_TIMEOUT)
@@ -261,6 +311,57 @@ class PlayerMotionTest {
                 assertEquals("1.1 s after: Back leaves", 1, exits.size)
             }
             store.clear()
+        }
+    }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun aBackPressedWithinTheSecondIsIgnoredWhateverTheTimeOfItsRelease() {
+        val exits = mutableListOf<PlayerExit>()
+        val vm = playingViewModel(exits)
+        Tv(Motion.Normal) { PlayerScreen(vm.state.collectAsState().value, vm, position = { PLAYING_POSITION }) }.use { tv ->
+            val controlsTime = PlayerViewModel.CONTROLS_TIME.inWholeMilliseconds.toInt()
+            tv.press(KeyEvent.KEYCODE_DPAD_UP)
+            tv.wait(controlsTime)
+            assertFalse("hidden by the timer", vm.state.value.controls)
+            tv.wait(950)
+            tv.key(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK)
+            tv.wait(100)
+            tv.key(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK)
+            tv.wait(FRAME)
+            assertTrue("pressed at 0.95 s, released at 1.05 s: ignored", exits.isEmpty())
+            tv.press(KeyEvent.KEYCODE_DPAD_UP)
+            tv.wait(controlsTime)
+            assertFalse(vm.state.value.controls)
+            tv.wait(500)
+            tv.key(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK)
+            tv.wait(1000)
+            tv.key(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK)
+            tv.wait(FRAME)
+            assertTrue("held across the second: ignored", exits.isEmpty())
+            tv.press(KeyEvent.KEYCODE_BACK)
+            tv.wait(FRAME)
+            assertEquals("pressed after the second: leaves", 1, exits.size)
+        }
+    }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun theHalfSecondAfterAHideByBackCountsFromThePress() {
+        val exits = mutableListOf<PlayerExit>()
+        val vm = playingViewModel(exits)
+        Tv(Motion.Normal) { PlayerScreen(vm.state.collectAsState().value, vm, position = { PLAYING_POSITION }) }.use { tv ->
+            tv.press(KeyEvent.KEYCODE_DPAD_UP)
+            tv.wait(AnOsd.NORMAL_IN)
+            tv.press(KeyEvent.KEYCODE_BACK)
+            assertFalse(vm.state.value.controls)
+            tv.wait(450)
+            tv.key(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK)
+            tv.wait(100)
+            tv.key(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK)
+            tv.wait(FRAME)
+            assertTrue("pressed at 0.45 s, released at 0.55 s: ignored", exits.isEmpty())
+            tv.press(KeyEvent.KEYCODE_BACK)
+            tv.wait(FRAME)
+            assertEquals("pressed at 0.57 s: leaves", 1, exits.size)
         }
     }
 
@@ -353,6 +454,27 @@ class PlayerMotionTest {
         plays(Motion.Normal, AnWin.NORMAL_IN, PLAYING.copy(menu = PlayerMenu.Options)) { actions.openMenu(PlayerMenu.Speed) }
         plays(Motion.Normal, AnWin.NORMAL_IN, PLAYING.copy(menu = PlayerMenu.Speed)) { press(KeyEvent.KEYCODE_BACK) }
     }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun theControlsGoWhenTheDelayPanelOpens() {
+        for ((motion, millis) in listOf(Motion.Normal to AnOsd.NORMAL_OUT, Motion.Minimal to AnOsd.MINIMAL_OUT)) {
+            val from = PLAYING.copy(menu = PlayerMenu.Subtitles, delayLine = DelayLine.Usable)
+            val start = still(from).topPart()
+            val end = still(from) { actions.openMenu(PlayerMenu.SubtitleDelay) }.topPart()
+            actions.state = from
+            Tv(motion) { Player() }.use { tv ->
+                tv.wait(1000)
+                actions.openMenu(PlayerMenu.SubtitleDelay)
+                tv.wait(millis / 2)
+                assertBetween(start, end, tv.picture().topPart())
+                tv.wait(millis / 2 + 6 * FRAME)
+                assertTrue("$motion: ends as with no animation", end.sameAs(tv.picture().topPart()))
+            }
+        }
+    }
+
+    /** The top part of the controls: title, clock, back caret. */
+    private fun Bitmap.topPart() = Bitmap.createBitmap(this, 0, 0, width, 260)
 
     // Skip button and small card (AnSkipMin, AnSkipNorm)
 
@@ -462,6 +584,53 @@ class PlayerMotionTest {
     fun scrubbingStartsAndEndsAtOnceAtMinimal() {
         atOnce(Motion.Minimal, SCRUB, { press(KeyEvent.KEYCODE_DPAD_UP) }) { actions.state = actions.state.copy(scrub = Scrub(130, 1)) }
         atOnce(Motion.Minimal, SCRUB.copy(scrub = Scrub(130, 1))) { actions.state = actions.state.copy(scrub = null) }
+    }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun theBarAndTheTimesFadeToTheirScrubbingPlaceAtNormal() {
+        val start = still(SCRUB) { press(KeyEvent.KEYCODE_DPAD_UP) }.scrubTimes()
+        val end = still(SCRUB) { press(KeyEvent.KEYCODE_DPAD_UP); wait(1000); actions.state = actions.state.copy(scrub = Scrub(130, 1)) }.scrubTimes()
+        actions.state = SCRUB
+        Tv(Motion.Normal) { Player() }.use { tv ->
+            tv.press(KeyEvent.KEYCODE_DPAD_UP)
+            tv.wait(1000)
+            actions.state = actions.state.copy(scrub = Scrub(130, 1))
+            tv.wait(AnScrub.NORMAL / 2)
+            assertBetween(start, end, tv.picture().scrubTimes())
+        }
+    }
+
+    /** Where the playing position shows while scrubbing (ScrubB). */
+    private fun Bitmap.scrubTimes() = Bitmap.createBitmap(this, 96, 934, 200, 30)
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun withoutPicturesScrubbingStartsAndEndsAtOnceAtNormal() {
+        atOnce(Motion.Normal, PLAYING, { press(KeyEvent.KEYCODE_DPAD_UP) }) { actions.state = actions.state.copy(scrub = Scrub(104, 1)) }
+        atOnce(Motion.Normal, PLAYING.copy(scrub = Scrub(104, 1))) { actions.state = actions.state.copy(scrub = null) }
+    }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun theFirstPressAfterAHeldKeySlides() {
+        val start = still(SCRUB.copy(scrub = Scrub(134, 1)))
+        val end = still(SCRUB.copy(scrub = Scrub(135, 1)))
+        actions.state = SCRUB.copy(scrub = Scrub(130, 1))
+        Tv(Motion.Normal) { Player() }.use { tv ->
+            tv.wait(FRAME)
+            tv.key(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT)
+            tv.key(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT, repeat = 1)
+            tv.wait(2 * FRAME)
+            tv.key(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_RIGHT)
+            tv.wait(AnStep.NORMAL + 4 * FRAME)
+            assertEquals(Scrub(134, 1), actions.state.scrub)
+            tv.press(KeyEvent.KEYCODE_DPAD_RIGHT)
+            assertEquals(Scrub(135, 1), actions.state.scrub)
+            tv.wait(FRAME)
+            assertFalse("No jump to the end first", end.sameAs(tv.picture()))
+            tv.wait(AnStep.NORMAL / 2 - FRAME)
+            assertBetween(start, end, tv.picture())
+            tv.wait(AnStep.NORMAL / 2 + 4 * FRAME)
+            assertTrue(end.sameAs(tv.picture()))
+        }
     }
 
     @Test(timeout = TEST_TIMEOUT)

@@ -152,7 +152,7 @@ internal fun Modifier.goingAway(leaving: Boolean, fallback: FocusRequester): Mod
 
 @Stable
 private class MenuEntry(val menu: PlayerMenu, val opener: FocusRingNode?, byKey: Boolean) {
-    val animation = WindowAnimation(byKey)
+    val animation = WindowAnimation(byKey, dims = false)
     var origin by mutableStateOf(TransformOrigin.Center)
     var leaving by mutableStateOf(false)
 }
@@ -173,6 +173,9 @@ internal fun MenuHost(menu: PlayerMenu?, fallback: FocusRequester, content: @Com
     }
     val trail = LocalRingTrail.current
     val entries = remember { mutableStateListOf<MenuEntry>() }
+    // Written in composition, so that a menu shows in the frame its state says so, and a key then acts on it. Safe:
+    // these are snapshot states, written in the composition's snapshot, which is thrown away with it; the write only
+    // makes this run once more, which then changes nothing.
     val live = entries.lastOrNull()?.takeIf { !it.leaving }
     if (live?.menu != menu) {
         live?.leaving = true
