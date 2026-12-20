@@ -39,8 +39,10 @@ import dev.naison.crossfin.ui.design.SPINNER_TURN
 import dev.naison.crossfin.ui.design.Tv
 import dev.naison.crossfin.ui.design.assertBetween
 import dev.naison.crossfin.ui.design.bp
+import dev.naison.crossfin.ui.design.crop
 import dev.naison.crossfin.ui.design.picture
 import dev.naison.crossfin.ui.design.registerActivity
+import dev.naison.crossfin.ui.design.releasePictures
 import dev.naison.crossfin.ui.newViewModel
 import dev.naison.crossfin.ui.player.PlayerBoardsScreenshotTest.Companion.PLAYING
 import dev.naison.crossfin.ui.player.PlayerBoardsScreenshotTest.Companion.PLAYING_POSITION
@@ -139,6 +141,7 @@ class PlayerMotionTest {
     fun tearDown() {
         HeldKey.held = false
         Keys.reset()
+        releasePictures()
     }
 
     @Composable
@@ -156,16 +159,21 @@ class PlayerMotionTest {
         }
     }
 
-    /** The bottom edge of the fake subtitle on [picture], px from the top. */
-    private fun subtitleBottom(picture: Bitmap): Int = (picture.height - 1 downTo 0).first { y ->
-        val c = picture.getPixel(10, y)
-        android.graphics.Color.red(c) > 128 && android.graphics.Color.blue(c) > 128 && android.graphics.Color.green(c) < 64
+    /** The bottom edge of the fake subtitle on screen, px from the top: the column of pixels at x 10 is enough. */
+    private fun Tv.subtitleBottom(): Int {
+        val column = picture(intArrayOf(10, 0, 1, 1080))
+        val bottom = (column.height - 1 downTo 0).first { y ->
+            val c = column.getPixel(0, y)
+            android.graphics.Color.red(c) > 128 && android.graphics.Color.blue(c) > 128 && android.graphics.Color.green(c) < 64
+        }
+        column.recycle()
+        return bottom
     }
 
     /** The bottom edge of the fake subtitle at each frame of [millis]. */
     private fun Tv.subtitleFrames(millis: Int): List<Int> = (0 until millis / FRAME).map {
         wait(FRAME)
-        subtitleBottom(picture())
+        subtitleBottom()
     }
 
     /** The settled picture with no animation of [state], after [keys]. */
@@ -265,7 +273,7 @@ class PlayerMotionTest {
         for (motion in listOf(Motion.Normal, Motion.Minimal)) {
             actions.state = PLAYING.copy(controls = false)
             Tv(motion) { PlayerWithSubtitle() }.use { tv ->
-                assertEquals(low, subtitleBottom(tv.picture()))
+                assertEquals(low, tv.subtitleBottom())
                 tv.press(KeyEvent.KEYCODE_DPAD_UP)
                 val show = tv.subtitleFrames(AnOsd.NORMAL_OUT + 6 * FRAME)
                 assertEquals("$motion: up with the controls $show", high, show.last())
@@ -474,7 +482,7 @@ class PlayerMotionTest {
     }
 
     /** The top part of the controls: title, clock, back caret. */
-    private fun Bitmap.topPart() = Bitmap.createBitmap(this, 0, 0, width, 260)
+    private fun Bitmap.topPart() = crop(intArrayOf(0, 0, width, 260))
 
     // Skip button and small card (AnSkipMin, AnSkipNorm)
 
@@ -564,9 +572,6 @@ class PlayerMotionTest {
                 val one = tv.picture()
                 tv.wait(SPINNER_TURN / 4)
                 assertEquals("Turns at $motion", motion != null, !one.sameAs(tv.picture()))
-                // A loop still running keeps the closing activity's clock busy.
-                open = false
-                tv.wait(2 * FRAME)
             }
         }
     }
@@ -601,7 +606,7 @@ class PlayerMotionTest {
     }
 
     /** Where the playing position shows while scrubbing (ScrubB). */
-    private fun Bitmap.scrubTimes() = Bitmap.createBitmap(this, 96, 934, 200, 30)
+    private fun Bitmap.scrubTimes() = crop(intArrayOf(96, 934, 200, 30))
 
     @Test(timeout = TEST_TIMEOUT)
     fun withoutPicturesScrubbingStartsAndEndsAtOnceAtNormal() {

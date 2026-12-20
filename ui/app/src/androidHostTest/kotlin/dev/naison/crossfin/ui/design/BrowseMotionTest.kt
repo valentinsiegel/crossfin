@@ -130,6 +130,7 @@ class BrowseMotionTest {
     fun tearDown() {
         HeldKey.held = false
         Keys.reset()
+        releasePictures()
     }
 
     private fun reset() {
@@ -973,8 +974,6 @@ class BrowseMotionTest {
     private fun Address() {
         if (started) AddressScreen(address, {}, {}, {}, {}, {})
     }
-
-    private fun Bitmap.crop(r: IntArray): Bitmap = Bitmap.createBitmap(this, r[0], r[1], r[2], r[3])
 
     private companion object {
         const val CARDS = 8

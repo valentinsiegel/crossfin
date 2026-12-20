@@ -12,12 +12,29 @@ import dev.naison.crossfin.core.Animations
 import org.junit.Assert.assertFalse
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowChoreographer
+import org.robolectric.shadows.ShadowTrace
 import java.time.Duration
 
 /* The scene of an animation test: a board at a level, on the test clock (no real time passes). */
 
 /** One frame of the test clock, in ms. */
 internal const val FRAME = 16
+
+/*
+ * Robolectric keeps the pixels of a bitmap outside the Java heap, where the garbage collector does
+ * not count them: the pictures a test takes are freed when it ends ([releasePictures], in @After).
+ */
+private val pictures = mutableListOf<Bitmap>()
+
+private fun Bitmap.kept(): Bitmap = also { pictures += it }
+
+internal fun releasePictures() {
+    pictures.forEach(Bitmap::recycle)
+    pictures.clear()
+}
+
+/** The part [r] of this picture, in screen px: x, y, width, height. */
+internal fun Bitmap.crop(r: IntArray): Bitmap = Bitmap.createBitmap(this, r[0], r[1], r[2], r[3]).kept()
 
 internal fun idle(millis: Int) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(millis.toLong()))
 
@@ -37,6 +54,13 @@ internal fun picture(motion: Motion?, content: @Composable () -> Unit, keys: Tv.
 internal class Tv(motion: Motion?, content: @Composable () -> Unit) : AutoCloseable {
     private val scenario = ActivityScenario.launch(ComponentActivity::class.java)
     private lateinit var activity: ComponentActivity
+
+    /**
+     * What [wait] draws each frame on: one pixel. Drawing lays the screen out; filling 1920×1080
+     * pixels at each frame took most of the time of these tests, for pictures nobody looked at.
+     */
+    private val frame = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+    private val frameCanvas = Canvas(frame)
 
     init {
         // Content that loops (loading band, spinner) must start after this: unpaused, the clock
@@ -74,24 +98,37 @@ internal class Tv(motion: Motion?, content: @Composable () -> Unit) : AutoClosea
     /**
      * Moves the test clock by [millis], one frame at a time (paused, Robolectric gives one frame
      * per move), and draws each frame as the TV does: Robolectric lays a Compose screen out
-     * again only when something draws it.
+     * again only when something draws it. The picture of a frame is taken only by [picture].
      */
     fun wait(millis: Int) {
         var left = millis
         while (left > 0) {
             val step = minOf(left, FRAME)
             idle(step)
-            picture()
+            activity.window.decorView.draw(frameCanvas)
+            // Robolectric keeps every trace section until the test ends, and each frame adds some.
+            ShadowTrace.getPreviousSections().clear()
             left -= step
         }
     }
 
     fun picture(): Bitmap {
         val view = activity.window.decorView
-        return Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also { view.draw(Canvas(it)) }
+        return Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also { view.draw(Canvas(it)) }.kept()
+    }
+
+    /** The part [r] of the screen, in screen px: x, y, width, height. Not kept: recycle it. */
+    fun picture(r: IntArray): Bitmap = Bitmap.createBitmap(r[2], r[3], Bitmap.Config.ARGB_8888).also {
+        val canvas = Canvas(it)
+        canvas.translate(-r[0].toFloat(), -r[1].toFloat())
+        activity.window.decorView.draw(canvas)
     }
 
     override fun close() {
+        // A loop still running (spinner, loading band) keeps the unpaused idle below from ending for minutes.
+        activity.setContent {}
+        wait(2 * FRAME)
+        frame.recycle()
         // Unpaused, with the frame already asked for, so that the next activity can start.
         ShadowChoreographer.setPaused(false)
         idle(FRAME)

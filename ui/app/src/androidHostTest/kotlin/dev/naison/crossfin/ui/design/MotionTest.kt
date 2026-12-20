@@ -81,6 +81,7 @@ class MotionTest {
     fun tearDown() {
         HeldKey.held = false
         Keys.reset()
+        releasePictures()
         Settings.Global.putFloat(RuntimeEnvironment.getApplication().contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
     }
 

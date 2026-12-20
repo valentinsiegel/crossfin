@@ -189,6 +189,7 @@ class FocusNavigationTest {
                 val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
                 view.draw(Canvas(bitmap))
                 color = bitmap.getPixel(x, y)
+                bitmap.recycle()
             }
             return color
         }
