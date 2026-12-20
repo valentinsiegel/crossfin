@@ -269,7 +269,7 @@ data class PlayerUiState(
 
 /** What the user can do in the player. Default bodies do nothing, for screenshots. */
 interface PlayerActions {
-    /** Any key: the controls stay 3 seconds more. */
+    /** Any key: the controls stay [PlayerViewModel.CONTROLS_TIME] more; while a menu shows they stay until it closes. */
     fun onKey() {}
     fun showControls() {}
 
