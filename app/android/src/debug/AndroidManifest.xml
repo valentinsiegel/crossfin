@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The debug build shows a badge on its icon and banner, so it can be told apart from the release build in the launcher. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <application
+        android:banner="@drawable/banner_debug"
+        android:icon="@drawable/ic_launcher_debug"
+        tools:replace="android:banner,android:icon" />
+</manifest>
