@@ -1,6 +1,7 @@
 package dev.naison.crossfin.ui.signin
 
 import android.view.KeyEvent
+import android.view.inputmethod.EditorInfo
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -187,6 +188,31 @@ class SignInFocusTest {
         tv.wait(500)
         tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
         tv.wait(500)
+        tv.press(KeyEvent.KEYCODE_DPAD_DOWN)
+        tv.wait(500)
+        tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
+        tv.wait(500)
+        assertEquals(listOf("closed", "connect"), clicks)
+    }
+
+    /** Board SignAddr: the keyboard's Done closes it, the address is checked and the focus is back on the field. */
+    @Test(timeout = TEST_TIMEOUT)
+    fun doneOnTheKeyboardEndsTyping() = Tv(Motion.Normal) {
+        AddressScreen(
+            AddressUiState("192.168.1.20"),
+            onAddressChange = {},
+            onKeyboardClosed = { clicks += "closed" },
+            onConnect = { clicks += "connect" },
+            onCancel = {},
+            onBack = { clicks += "back" },
+        )
+    }.use { tv ->
+        tv.wait(500)
+        tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
+        tv.wait(500)
+        tv.imeAction(EditorInfo.IME_ACTION_DONE)
+        tv.wait(500)
+        assertEquals(listOf("closed"), clicks)
         tv.press(KeyEvent.KEYCODE_DPAD_DOWN)
         tv.wait(500)
         tv.press(KeyEvent.KEYCODE_DPAD_CENTER)

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -185,7 +186,7 @@ private fun Screens(
                                 }
                                 val unreachable by vm.unreachable.collectAsState()
                                 if (unreachable) {
-                                    backOnStart[0] = false
+                                    SideEffect { backOnStart[0] = false }
                                     ServerError(vm::restore, onExit)
                                 } else {
                                     // Back before Home is there does not quit: Home opens with "Leave the app?".
@@ -253,8 +254,11 @@ private fun Screens(
                                     vm.onShown()
                                     onStopOrDispose { vm.onHidden() }
                                 }
-                                val askExit = remember { backOnStart[0].also { backOnStart[0] = false } }
-                                LaunchedEffect(vm) { if (askExit) vm.back() }
+                                val askExit = remember { backOnStart[0] }
+                                LaunchedEffect(vm) {
+                                    backOnStart[0] = false
+                                    if (askExit) vm.back()
+                                }
                                 HomeScreen(state, vm)
                             }
                             Screen.Settings -> {

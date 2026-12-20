@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -173,13 +174,14 @@ private fun Field(
     val focusManager = LocalFocusManager.current
     LaunchedEffect(typing) { if (typing) text.requestFocus() }
     // Closed with the keyboard's own keys (Back, Done): the focus comes back to the text area.
-    KeyboardClosedEffect {
+    fun keyboardClosed() {
         if (typing) {
             typing = false
             area.requestFocus()
             currentOnKeyboardClosed?.invoke()
         }
     }
+    KeyboardClosedEffect(::keyboardClosed)
     val password = transformation != VisualTransformation.None
     Row(
         Modifier
@@ -238,6 +240,8 @@ private fun Field(
                 singleLine = true,
                 textStyle = if (password) Type.FieldPassword else Type.FieldValue,
                 keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+                // Done reaches the app, Back does not.
+                keyboardActions = KeyboardActions(onDone = { keyboardClosed() }),
                 visualTransformation = transformation,
                 cursorBrush = SolidColor(Colors.RingEnd),
                 decorationBox = { inner ->
@@ -253,9 +257,8 @@ private fun Field(
 }
 
 /**
- * Calls [onClosed] when the keyboard hides. The keyboard is closed with its own keys (Back, Done),
- * which the app does not receive: only the window insets tell. On Android they need an edge-to-edge
- * window.
+ * Calls [onClosed] when the keyboard hides. Back closes the keyboard without the app receiving it:
+ * only the window insets tell. On Android they need an edge-to-edge window.
  */
 @Composable
 private fun KeyboardClosedEffect(onClosed: () -> Unit) {

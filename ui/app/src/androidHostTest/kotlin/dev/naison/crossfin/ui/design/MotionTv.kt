@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Looper
 import android.view.KeyEvent
+import android.view.inputmethod.EditorInfo
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.Composable
@@ -93,6 +94,11 @@ internal class Tv(motion: Motion?, content: @Composable () -> Unit) : AutoClosea
     /** Sends a key. What it changes at once (focus, back stack, clicks) is done on return; the rest waits for [wait]. */
     fun key(action: Int, code: Int, repeat: Int = 0) {
         activity.window.decorView.dispatchKeyEvent(KeyEvent(0, 0, action, code, repeat))
+    }
+
+    /** The keyboard's action key ([EditorInfo.IME_ACTION_DONE], ...) on the view that has the focus. */
+    fun imeAction(action: Int) {
+        activity.window.decorView.findFocus().onCreateInputConnection(EditorInfo())!!.performEditorAction(action)
     }
 
     /**
