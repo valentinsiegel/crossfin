@@ -16,6 +16,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -107,6 +108,10 @@ fun <T> TitledRow(
     Column(modifier, verticalArrangement = Arrangement.spacedBy(if (small) 12.bp else 16.bp)) {
         RowTitle(title, arrive(0).padding(start = ScreenMargin), count, small)
         val scroller = rememberRowScroller(state)
+        // The key of the card that has the focus: when the items change under it (the card played
+        // comes first in "Continue watching"), the row moves for that card as for a focus move.
+        val focused = remember { arrayOf<Any?>(null) }
+        LaunchedEffect(items) { scroller.changed(items.map(key)) { focused[0] } }
         CompositionLocalProvider(LocalBringIntoViewSpec provides NoScrollToFocus) {
             LazyRow(
                 Modifier.focusRestorer(),
@@ -116,13 +121,15 @@ fun <T> TitledRow(
             ) {
                 itemsIndexed(items, { _, it -> key(it) }) { i, it ->
                     val stacking = remember { Stacking() }
-                    val focused = remember { booleanArrayOf(false) }
-                    FollowFocus(scroller, i, key(it)) { focused[0] }
                     CompositionLocalProvider(LocalStacking provides stacking) {
                         Box(
                             Modifier.stacked(stacking).then(arrive(i)).onFocusChanged { focus ->
-                                focused[0] = focus.hasFocus
-                                if (focus.hasFocus) scroller.focus(i)
+                                if (focus.hasFocus) {
+                                    focused[0] = key(it)
+                                    scroller.focus(i)
+                                } else if (focused[0] == key(it)) {
+                                    focused[0] = null
+                                }
                             },
                         ) { item(it) }
                     }

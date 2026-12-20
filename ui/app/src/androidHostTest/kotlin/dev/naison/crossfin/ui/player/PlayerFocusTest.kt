@@ -16,6 +16,7 @@ import dev.naison.crossfin.ui.design.registerActivity
 import dev.naison.crossfin.ui.idle
 import dev.naison.crossfin.ui.player.PlayerBoardsScreenshotTest.Companion.PLAYING
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -353,6 +354,23 @@ class PlayerFocusTest {
         press(KeyEvent.KEYCODE_DPAD_DOWN, times = 5)
         press(KeyEvent.KEYCODE_DPAD_CENTER)
         assertEquals(listOf("controls", "menu Subtitles", "subtitle 3"), clicks)
+    }
+
+    /** A long subtitles menu opens on its selected line near the end: that line shows (board PlSubsLong). */
+    @Test(timeout = TEST_TIMEOUT)
+    fun aLongSubtitlesMenuShowsItsSelectedLineNearTheEnd() = player(
+        PLAYING.copy(
+            controls = true,
+            menu = PlayerMenu.Subtitles,
+            subtitleIndex = 42,
+            subtitles = PlayerBoardsScreenshotTest.LANGUAGES.mapIndexed { i, name -> TrackOption(i, name, null, "SRT") },
+        ),
+    ) {
+        draw()
+        val line = focusedBounds()!!
+        assertTrue("$line", line.top >= 0f && line.bottom <= 1080f)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        assertEquals(listOf("subtitle 42"), clicks)
     }
 
     @Test(timeout = TEST_TIMEOUT)

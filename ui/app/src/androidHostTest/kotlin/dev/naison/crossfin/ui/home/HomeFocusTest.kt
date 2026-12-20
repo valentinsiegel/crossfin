@@ -228,6 +228,25 @@ class HomeFocusTest {
     }
 
     /**
+     * The card played moves left in "Continue watching", and Right is pressed before the row is laid
+     * out again: the card that has the focus then, pushed right by the card played, shows whole.
+     */
+    @Test(timeout = TEST_TIMEOUT)
+    fun aKeyPressedAsTheFocusedCardMovesShowsTheNewFocusedCardWhole() = home {
+        press(KeyEvent.KEYCODE_DPAD_RIGHT, 5) // "Paprika": the row has moved by two cards
+        val cards = CONTENT.continueWatching!!
+        val played = cards.first { it.id == "Paprika" }
+        actions.state = actions.state.copy(content = CONTENT.copy(continueWatching = cards.minus(played).toMutableList().apply { add(2, played) }))
+        press(KeyEvent.KEYCODE_DPAD_RIGHT) // "Station Eleven"
+        draw()
+        draw()
+        val card = focusedBounds()!!
+        assertTrue("$card", card.left >= ROW_START - FOCUS_GROWTH && card.right <= SCREEN_WIDTH + FOCUS_GROWTH)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        assertEquals(listOf("Station Eleven"), clicks)
+    }
+
+    /**
      * A reload takes away "Continue watching" while the focus is in a lower row: the page moves so
      * that the row stays under the top bar (board HomeRows).
      */
@@ -436,5 +455,6 @@ class HomeFocusTest {
 
         /** How far left a focused "Continue watching" card's enlargement reaches, in px. */
         const val FOCUS_GROWTH = 40f
+        const val SCREEN_WIDTH = 1920f
     }
 }

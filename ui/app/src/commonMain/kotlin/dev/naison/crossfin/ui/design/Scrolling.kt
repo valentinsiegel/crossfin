@@ -3,7 +3,6 @@ package dev.naison.crossfin.ui.design
 import androidx.compose.animation.core.animate
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -200,12 +199,13 @@ class RowScroller internal constructor(private val state: LazyListState, private
     }
 
     /**
-     * Card [index], of [key], kept the focus while its place in the row changed: [focus] once the row
-     * is laid out with the card there, or without it on screen.
+     * The row's items changed to the ones of [keys]: once the row is laid out with them, the card that
+     * has the focus then, of key [focused], moves the row as a focus move does ([focus]).
      */
-    internal suspend fun moved(index: Int, key: Any) {
-        snapshotFlow { state.layoutInfo }.first { info -> info.visibleItemsInfo.none { it.key == key && it.index != index } }
-        focus(index)
+    internal suspend fun changed(keys: List<Any>, focused: () -> Any?) {
+        snapshotFlow { state.layoutInfo }.first { info -> info.visibleItemsInfo.all { keys.getOrNull(it.index) == it.key } }
+        val index = focused()?.let { keys.indexOf(it) } ?: return
+        if (index >= 0) focus(index)
     }
 
     /** Where card [index] starts in the row's viewport, in px; counted in cards from the first one shown when it is not laid out. */
@@ -214,22 +214,6 @@ class RowScroller internal constructor(private val state: LazyListState, private
         items.firstOrNull { it.index == index }?.let { return it.offset.toFloat() }
         val first = items.firstOrNull() ?: return 0f
         return first.offset + (index - first.index) * pitch
-    }
-}
-
-/**
- * Card [index], of [key], of the row of [scroller]: when it keeps the focus while its place in the
- * row changes (the row's items changed under it, as a card played that comes first in "Continue
- * watching"), the row moves for it as for a focus move ([RowScroller.focus]), once laid out again.
- * [focused]: whether the card has the focus.
- */
-@Composable
-fun FollowFocus(scroller: RowScroller, index: Int, key: Any, focused: () -> Boolean) {
-    val place = remember { intArrayOf(index) }
-    LaunchedEffect(index) {
-        if (place[0] == index) return@LaunchedEffect
-        place[0] = index
-        if (focused()) scroller.moved(index, key)
     }
 }
 
