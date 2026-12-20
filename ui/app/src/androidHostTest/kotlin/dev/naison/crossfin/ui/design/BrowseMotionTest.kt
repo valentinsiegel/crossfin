@@ -30,6 +30,10 @@ import coil3.request.SuccessResult
 import dev.naison.crossfin.core.Server
 import dev.naison.crossfin.ui.TEST_TIMEOUT
 import dev.naison.crossfin.ui.TV_1080P
+import dev.naison.crossfin.ui.film.FilmActions
+import dev.naison.crossfin.ui.film.FilmBoardsScreenshotTest.Companion.ODYSSEY
+import dev.naison.crossfin.ui.film.FilmScreen
+import dev.naison.crossfin.ui.film.FilmUiState
 import dev.naison.crossfin.ui.home.HomeActions
 import dev.naison.crossfin.ui.home.HomeBoardsScreenshotTest.Companion.CONTENT
 import dev.naison.crossfin.ui.home.HomeScreen
@@ -639,6 +643,21 @@ class BrowseMotionTest {
     fun theShowHeaderComesBackSlidingAtNormal() =
         plays(Motion.Normal, AnDown.NORMAL, { Show() }, { press(KeyEvent.KEYCODE_DPAD_DOWN) }) { press(KeyEvent.KEYCODE_DPAD_UP) }
 
+    @Test(timeout = TEST_TIMEOUT)
+    fun theFilmHeaderSlidesWithThePageAtNormal() = plays(Motion.Normal, AnDown.NORMAL, { Film() }, region = HEADER) { press(KeyEvent.KEYCODE_DPAD_DOWN) }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun theFilmHeaderJumpsAtMinimal() {
+        val start = still({ Film() })
+        val end = still({ Film() }) { press(KeyEvent.KEYCODE_DPAD_DOWN) }
+        assertFalse("The header goes", start.crop(HEADER).sameAs(end.crop(HEADER)))
+        atOnce(Motion.Minimal, { Film() }) { press(KeyEvent.KEYCODE_DPAD_DOWN) }
+    }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun theFilmHeaderComesBackSlidingAtNormal() =
+        plays(Motion.Normal, AnDown.NORMAL, { Film() }, { press(KeyEvent.KEYCODE_DPAD_DOWN) }, region = HEADER) { press(KeyEvent.KEYCODE_DPAD_UP) }
+
     // Continue watching (AnFocusNorm, AnRowNorm)
 
     @Test(timeout = TEST_TIMEOUT)
@@ -960,6 +979,9 @@ class BrowseMotionTest {
     private fun Show() = ShowScreen(show, showActions, rememberFocusMemory(""))
 
     @Composable
+    private fun Film() = FilmScreen(FilmUiState(ODYSSEY), object : FilmActions {}, rememberFocusMemory(""))
+
+    @Composable
     private fun Settings() = SettingsScreen(settings, settingsActions, rememberFocusMemory(""))
 
     @Composable
@@ -983,7 +1005,7 @@ class BrowseMotionTest {
         /** The show detail's title and facts, left of the backdrop, in screen px: x, y, width, height. */
         val TITLE = intArrayOf(96, 150, 520, 140)
 
-        /** The show detail's header with the top of its backdrop. */
+        /** The show detail's header with the top of its backdrop; the film detail's title and facts. */
         val HEADER = intArrayOf(0, 126, 1920, 430)
 
         /** The top strip that stays while a page slides (AnDownNorm), and the band under it. */

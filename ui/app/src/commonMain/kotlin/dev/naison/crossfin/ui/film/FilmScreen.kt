@@ -16,10 +16,25 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
+import dev.naison.crossfin.ui.design.BarTitle
+import dev.naison.crossfin.ui.design.FocusRow
+import dev.naison.crossfin.ui.design.FocusRows
+import dev.naison.crossfin.ui.design.rememberSlide
+import dev.naison.crossfin.ui.design.slideTo
+import dev.naison.crossfin.ui.design.slidingPage
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
@@ -69,7 +84,9 @@ import kotlin.time.Duration
 /**
  * Film detail (boards Film, FiMain1, FiNew, FiLoad, FiLoadKnown, FiLogoBox). Every part has a fixed
  * place (HandNew7); while the film loads, the parts the opener did not know keep their placeholders. Buttons: in progress, Resume, Start over and Mark as watched; not started, Play and
- * Mark as watched; watched, Play and Mark as unwatched. The focus starts on the first button.
+ * Mark as watched; watched, Play and Mark as unwatched. The focus starts on the first button. With
+ * the focus on Cast, the header goes, the title moves beside Back and the row comes under the top bar,
+ * as on the show detail (board DetailCast).
  */
 @Composable
 fun FilmScreen(state: FilmUiState, actions: FilmActions, focus: FocusMemory = rememberFocusMemory()) {
@@ -82,7 +99,7 @@ fun FilmScreen(state: FilmUiState, actions: FilmActions, focus: FocusMemory = re
             Loadable(arrival, film != null, Modifier.fillMaxSize(), placeholder = { Loading() }) {
                 if (film != null) Loaded(film, arrival, actions, focus)
             }
-            TopBar(TimeFormat.System, onBack = actions::back)
+            if (film == null) TopBar(TimeFormat.System, onBack = actions::back)
         }
         WatchToastHost(state.toast, actions::toastShown)
     }
@@ -95,7 +112,48 @@ fun FilmScreen(state: FilmUiState, actions: FilmActions, focus: FocusMemory = re
 }
 
 @Composable
-private fun BoxScope.Loaded(film: FilmDetail, arrival: Arrival, actions: FilmActions, focus: FocusMemory) {
+private fun Loaded(film: FilmDetail, arrival: Arrival, actions: FilmActions, focus: FocusMemory) {
+    var castFocused by remember { mutableStateOf<Int?>(null) }
+    val lower = castFocused != null
+    val castTop = if (lower) 134 else CAST_TOP
+    val buttons = remember { FocusRequester() }
+    val rows = castRows(film, arrival, actions, focus)
+    val down = rows.firstOrNull()?.let { focus.requester("row:${it.key}") }
+    // With the focus on Cast the header is not drawn; it slides up and down with the page (AnDown).
+    val page = rememberSlide()
+    Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().slidingPage(page) { if (!lower) drawContent() }.slideTo(page) { (castTop - CAST_TOP).bp.toPx() }) {
+            Header(film, arrival, actions, focus, Modifier.focusRequester(buttons), down)
+        }
+        Loadable(arrival, film.complete, placeholder = { CastPlaceholder() }) {
+            if (rows.isNotEmpty()) FocusRows(rows, castTop, 0, buttons) { castFocused = it }
+        }
+        TopBar(TimeFormat.System, onBack = actions::back)
+        if (lower) BarTitle(film.name)
+    }
+}
+
+/** The cast row, if anybody plays; it answers to the focus requester "row:cast" of [focus], for Down from the buttons. */
+@Composable
+private fun castRows(film: FilmDetail, arrival: Arrival, actions: FilmActions, focus: FocusMemory): List<FocusRow> {
+    val title = stringResource(Res.string.detail_cast)
+    val cast = film.cast
+    return remember(cast, title) {
+        if (cast.isEmpty()) return@remember emptyList()
+        listOf(
+            FocusRow(CAST) { moves ->
+                // A person can appear twice (two roles): the position makes the key.
+                TitledRow(title, cast.withIndex().toList(), { it.index }, Modifier.focusRequester(focus.requester("row:$CAST")), arrival = arrival) { (i, person) ->
+                    PersonCard(person.name, person.role, person.image, { actions.openPerson(person) }, moves.focusMemory(focus, "$CAST:$i:${person.personId}"))
+                }
+            },
+        )
+    }
+}
+
+/** Backdrop, title, facts, summary, director and buttons. */
+@Composable
+private fun BoxScope.Header(film: FilmDetail, arrival: Arrival, actions: FilmActions, focus: FocusMemory, buttons: Modifier, down: FocusRequester?) {
     Backdrop(film.backdrop)
     Box(Modifier.offset(x = 96.bp, y = FILM_TITLE_TOP.bp).arrive(arrival)) { FilmTitle(film.name, film.logo) }
     Facts(film, arrival, Modifier.offset(x = 96.bp, y = 436.bp).arrive(arrival))
@@ -130,29 +188,25 @@ private fun BoxScope.Loaded(film: FilmDetail, arrival: Arrival, actions: FilmAct
             )
         }
     }
-    Loadable(arrival, film.watchKnown, placeholder = { ButtonsPlaceholder(Modifier.offset(x = 96.bp, y = 682.bp)) }) {
-        Buttons(film, arrival, actions, focus)
-    }
-    Loadable(arrival, film.complete, placeholder = { CastPlaceholder() }) {
-        if (film.cast.isNotEmpty()) {
-            val title = stringResource(Res.string.detail_cast)
-            // A person can appear twice (two roles): the position makes the key.
-            TitledRow(title, film.cast.withIndex().toList(), { it.index }, Modifier.offset(y = 896.bp), arrival = arrival) { (i, person) ->
-                PersonCard(person.name, person.role, person.image, { actions.openPerson(person) }, Modifier.focusMemory(focus, "cast:$i:${person.personId}"))
-            }
-        }
+    Loadable(arrival, film.watchKnown, placeholder = { ButtonsPlaceholder(Modifier.offset(x = 96.bp, y = 682.bp).then(buttons)) }) {
+        Buttons(film, arrival, actions, focus, buttons, down)
     }
 }
 
-/** In progress: Resume, Start over, Mark as watched; else Play and Mark as (un)watched. */
+/**
+ * In progress: Resume, Start over, Mark as watched; else Play and Mark as (un)watched. Up from Cast
+ * comes back to the button that had the focus; Down goes to [down].
+ */
 @Composable
-private fun Buttons(film: FilmDetail, arrival: Arrival, actions: FilmActions, focus: FocusMemory) {
+private fun Buttons(film: FilmDetail, arrival: Arrival, actions: FilmActions, focus: FocusMemory, modifier: Modifier, down: FocusRequester?) {
+    val moves = remember(down) { Modifier.focusProperties { if (down != null) this.down = down } }
     // The first button keeps 5 px of room for its ring on the boards: the next one starts 17 px after it.
-    Row(Modifier.offset(x = 96.bp, y = 682.bp).arrive(arrival), horizontalArrangement = Arrangement.spacedBy(12.bp)) {
-        val first = Modifier.padding(end = 5.bp).focusMemory(focus, FIRST)
+    // focusRestorer needs the focusGroup: without it, Up from Cast goes to the first button.
+    Row(Modifier.offset(x = 96.bp, y = 682.bp).arrive(arrival).then(modifier).focusRestorer().focusGroup(), horizontalArrangement = Arrangement.spacedBy(12.bp)) {
+        val first = moves.padding(end = 5.bp).focusMemory(focus, FIRST)
         if (film.inProgress) {
             Button(stringResource(Res.string.resume_at, positionText(film.position)), actions::resume, first, Icons.Play, ButtonSize.Detail)
-            Button(stringResource(Res.string.start_over), actions::startOver, Modifier.focusMemory(focus, START_OVER), Icons.StartOver, ButtonSize.DetailSecondary)
+            Button(stringResource(Res.string.start_over), actions::startOver, moves.focusMemory(focus, START_OVER), Icons.StartOver, ButtonSize.DetailSecondary)
         } else {
             Button(stringResource(Res.string.play), actions::play, first, Icons.Play, ButtonSize.Detail)
         }
@@ -160,7 +214,7 @@ private fun Buttons(film: FilmDetail, arrival: Arrival, actions: FilmActions, fo
             Button(
                 stringResource(if (film.played) Res.string.mark_unwatched else Res.string.mark_watched),
                 actions::toggleWatched,
-                Modifier.focusMemory(focus, MARK),
+                moves.focusMemory(focus, MARK),
                 Icons.CheckButton,
                 ButtonSize.DetailSecondary,
             )
@@ -224,7 +278,7 @@ private fun ButtonsPlaceholder(modifier: Modifier) {
 
 @Composable
 private fun CastPlaceholder() {
-    Column(Modifier.offset(x = 96.bp, y = 896.bp), verticalArrangement = Arrangement.spacedBy(16.bp)) {
+    Column(Modifier.offset(x = 96.bp, y = CAST_TOP.bp), verticalArrangement = Arrangement.spacedBy(16.bp)) {
         LeaveAfter(AnLoad.cardDelay(0)) { Box(Modifier.height(42.bp), contentAlignment = Alignment.CenterStart) { Placeholder(90.bp, 24.bp) } }
         Row(horizontalArrangement = Arrangement.spacedBy(20.bp)) { repeat(10) { LeaveAfter(AnLoad.cardDelay(it)) { PersonCardPlaceholder() } } }
     }
@@ -233,3 +287,7 @@ private fun CastPlaceholder() {
 private const val FIRST = "first"
 private const val START_OVER = "startOver"
 private const val MARK = "mark"
+private const val CAST = "cast"
+
+/** Where the cast row starts under the header (board Film), in board px. */
+private const val CAST_TOP = 896
