@@ -164,13 +164,23 @@ class RowScroller internal constructor(private val state: LazyListState, private
     /** Where a slide that runs ends, in cards: the card at the row's start. */
     private var aim = 0f
 
+    /**
+     * Where the row goes, in cards, after a reorder stopped its slide ([keep]): the slide's end, moved
+     * with the focused card. Null when none.
+     */
+    private var resume: Float? = null
+
     /** Card [index] took the focus. */
     fun focus(index: Int) {
         val info = state.layoutInfo
         if (info.visibleItemsInfo.isEmpty()) return
         val pitch = pitch(info)
         val now = scrolled(pitch)
-        val first = place(index, if (job?.isActive == true) aim else now / pitch, info, pitch) ?: return
+        val sliding = job?.isActive == true
+        val from = resume ?: if (sliding) aim else now / pitch
+        resume = null
+        val first = place(index, from, info, pitch) ?: from
+        if (first == if (sliding) aim else now / pitch) return
         job?.cancel()
         if (animated()) {
             Keys.rowSlides()
@@ -216,14 +226,18 @@ class RowScroller internal constructor(private val state: LazyListState, private
      * card stays where it is on screen, or as near as the row allows. Without this, the list keeps
      * the card at the row's start in place by key, and the focused card moves when cards before it
      * change places (the card played comes first in "Continue watching"). Called in composition,
-     * before the row is laid out with them, so that no frame shows the row elsewhere. With no focus
-     * in the row, or during a slide (which ends at its card, [focus]), the list's rule stays.
+     * before the row is laid out with them, so that no frame shows the row elsewhere. A slide that
+     * runs stops there; [changed] takes it on to its end, counted from the focused card. With no
+     * focus in the row, the list's rule stays.
      */
     internal fun keep(keys: List<Any>, focused: Any?) = Snapshot.withoutReadObservation {
         val info = state.layoutInfo
         val card = info.visibleItemsInfo.firstOrNull { it.key == focused }
         val index = focused?.let { keys.indexOf(it) } ?: -1
-        if (card != null && index >= 0 && job?.isActive != true) {
+        if (card != null && index >= 0) {
+            // The slide's end is an index: the cards before the focused one change, so it moves with it.
+            if (job?.isActive == true) resume = (aim + index - card.index).coerceAtLeast(0f)
+            job?.cancel()
             val pitch = pitch(info)
             val first = (index - card.offset / pitch).coerceAtLeast(0f)
             val anchor = floor(first).toInt()
@@ -237,8 +251,8 @@ class RowScroller internal constructor(private val state: LazyListState, private
      */
     internal suspend fun changed(keys: List<Any>, focused: () -> Any?) {
         snapshotFlow { state.layoutInfo }.first { info -> info.visibleItemsInfo.all { keys.getOrNull(it.index) == it.key } }
-        val index = focused()?.let { keys.indexOf(it) } ?: return
-        if (index >= 0) focus(index)
+        val index = focused()?.let { keys.indexOf(it) } ?: -1
+        if (index >= 0) focus(index) else resume = null
     }
 
     /** Where card [index] starts in the row's viewport, in px; counted in cards from the first one shown when it is not laid out. */

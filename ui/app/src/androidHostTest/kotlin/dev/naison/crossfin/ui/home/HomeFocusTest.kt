@@ -8,6 +8,9 @@ import dev.naison.crossfin.ui.design.Button
 import dev.naison.crossfin.ui.design.Motion
 import dev.naison.crossfin.ui.design.ScreenShown
 import dev.naison.crossfin.ui.design.Tv
+import dev.naison.crossfin.ui.design.FRAME
+import androidx.compose.ui.geometry.Rect
+import kotlin.math.roundToInt
 import dev.naison.crossfin.ui.design.focusedAtStart
 import dev.naison.crossfin.ui.screenChange
 import androidx.activity.ComponentActivity
@@ -343,6 +346,109 @@ class HomeFocusTest {
         assertEquals(paprika(reorder = false), paprika(reorder = true))
     }
 
+    /** The TV's timing: Back, a key 250 ms later, the reload 1 s after Back. No card is cut. */
+    @Test(timeout = 300_000)
+    fun rightBeforeTheReloadLeavesNoCardCut() = keyBeforeTheReload(KeyEvent.KEYCODE_DPAD_RIGHT)
+
+    @Test(timeout = 300_000)
+    fun leftBeforeTheReloadLeavesNoCardCut() = keyBeforeTheReload(KeyEvent.KEYCODE_DPAD_LEFT)
+
+    @Test(timeout = 300_000)
+    fun noKeyBeforeTheReloadLeavesNoCardCut() = keyBeforeTheReload(null)
+
+    /**
+     * At Normal and Minimal, for the card played at 2 to 5: the focused card is where it is without
+     * the reload; with no key, the card played is at the row's start. At the row's end, the row stops
+     * up to [END] px short of a whole-card place.
+     */
+    private fun keyBeforeTheReload(key: Int?) {
+        for (motion in listOf(Motion.Normal, Motion.Minimal)) {
+            for (played in 2..5) {
+                val moved = backThenReload(motion, played, key, after = 750)
+                if (key == null) assertEquals("$motion, played at $played", ROW_START - CARD_OFFSET, moved.left, 0.5f)
+                else assertEquals("$motion, played at $played", backThenReload(motion, played, key, after = 750, reload = false).left, moved.left, END)
+            }
+        }
+    }
+
+    /**
+     * At Normal, Right slides the row, and the reload comes at any moment of the slide: the row ends
+     * where it does without the reload, not one card further.
+     */
+    @Test(timeout = 300_000)
+    fun theCardPlayedComingFirstAsTheRowSlidesLeavesNoCardCut() {
+        for (played in 3..4) {
+            val still = backThenReload(Motion.Normal, played, KeyEvent.KEYCODE_DPAD_RIGHT, after = 0, reload = false)
+            for (after in 0..320 step FRAME) {
+                assertEquals("played at $played, reload $after ms after Right", still.left, backThenReload(Motion.Normal, played, KeyEvent.KEYCODE_DPAD_RIGHT, after).left, END)
+            }
+        }
+    }
+
+    /**
+     * Home at [motion], the card at [played] opened (reached with Right) and the player left with
+     * Back; [key] (null: none) is pressed 250 ms after Back and, when [reload], the card played comes
+     * first [after] ms after the key. At rest, the cards up to the focused one sit at whole-card
+     * places from the row's start, and the focused one shows whole; OK opens it. Returns where it is.
+     */
+    private fun backThenReload(motion: Motion, played: Int, key: Int?, after: Int, reload: Boolean = true): Rect {
+        val card = CONTINUE_CARDS[played]
+        val focused = when (key) {
+            KeyEvent.KEYCODE_DPAD_RIGHT -> CONTINUE_CARDS[played + 1]
+            KeyEvent.KEYCODE_DPAD_LEFT -> CONTINUE_CARDS[played - 1]
+            else -> card
+        }
+        val cards = if (reload) listOf(card) + CONTINUE_CARDS.minus(card) else CONTINUE_CARDS
+        val where = "$motion, played at $played, key $key, reload $reload $after ms after it"
+        actions.state = HomeUiState(CONTENT)
+        clicks.clear()
+        var player by mutableStateOf(false)
+        val bounds = Tv(motion) {
+            val holder = rememberSaveableStateHolder()
+            AnimatedContent(player, transitionSpec = { screenChange(motion, back = !player) }) { shown ->
+                ScreenShown(shown == player) {
+                    if (shown) Button("Player", {}, Modifier.focusedAtStart())
+                    else holder.SaveableStateProvider("home") { HomeScreen(actions.state, actions) }
+                }
+            }
+        }.use { tv ->
+            repeat(played) {
+                tv.press(KeyEvent.KEYCODE_DPAD_RIGHT)
+                tv.wait(500)
+            }
+            tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
+            tv.wait(500)
+            assertEquals(listOf(card.id), clicks)
+            clicks.clear()
+            player = true
+            tv.wait(2000)
+            player = false
+            tv.wait(250)
+            if (key != null) tv.press(key)
+            tv.wait(after)
+            // As the reload does: the carousel, "Continue watching", then the rows, one by one.
+            actions.state = actions.state.copy(content = actions.state.content!!.copy(slides = CONTENT.slides!!.toList()))
+            tv.wait(FRAME)
+            actions.state = actions.state.copy(content = actions.state.content!!.copy(continueWatching = cards.map { if (it == card) it.copy(progress = 0.5f) else it }))
+            tv.wait(FRAME)
+            actions.state = actions.state.copy(content = actions.state.content!!.copy(rows = CONTENT.rows.map { it.copy(items = it.items?.toList()) }))
+            tv.wait(1500)
+            // Not the cards after the focused one: its enlargement pushes them.
+            for (entry in cards.take(cards.indexOf(focused) + 1)) {
+                val left = tv.withActivity { it.cardBounds(entry.title) }?.left ?: continue
+                val place = (left + CARD_OFFSET - ROW_START) / PITCH
+                assertEquals("$where: ${entry.title} at $left", place.roundToInt().toFloat(), place, 0.01f)
+            }
+            val bounds = tv.withActivity { it.cardBounds(focused.title) }!!
+            assertTrue("$where: ${focused.title} at $bounds", bounds.left >= ROW_START - CARD_OFFSET - 0.5f && bounds.right <= SCREEN_WIDTH)
+            tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
+            tv.wait(500)
+            bounds
+        }
+        assertEquals(where, listOf(focused.id), clicks)
+        return bounds
+    }
+
     /**
      * A reload takes away "Continue watching" while the focus is in a lower row: the page moves so
      * that the row stays under the top bar (board HomeRows).
@@ -674,6 +780,12 @@ class HomeFocusTest {
 
         /** A "Continue watching" card is drawn 4 px left of its place. */
         const val CARD_OFFSET = 4f
+
+        /** A "Continue watching" card and the space after it, in px. */
+        const val PITCH = 428f
+
+        /** How far from a whole-card place the row stops at its end, in px: the space between the margins is not a whole number of cards. */
+        const val END = 4f
 
         val CONTINUE_CARDS = CONTENT.continueWatching!!
     }
