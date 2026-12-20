@@ -374,5 +374,61 @@ object AnConnect {
     const val NORMAL = 200
 }
 
+/** Player controls (AnOsdMin, AnOsdNorm, HandNew9). */
+object AnOsd {
+    /** They fade in and out; the subtitle changes place when they start to show and once they have gone. */
+    const val MINIMAL_IN = 200
+    const val MINIMAL_OUT = 300
+
+    /** The top part slides down and the bottom part up [NORMAL_SLIDE] board px while they fade in; out the reverse way. */
+    const val NORMAL_IN = 250
+    const val NORMAL_OUT = 300
+    const val NORMAL_SLIDE = 24
+}
+
+/** Skip button and small "Up next" card (AnSkipMin, AnSkipNorm, HandNew9). */
+object AnSkip {
+    /** Fade in and out. */
+    const val MINIMAL = 150
+
+    /** Slides in from the right [NORMAL_SLIDE] board px while fading in; out the same way. */
+    const val NORMAL_IN = 250
+    const val NORMAL_OUT = 200
+    const val NORMAL_SLIDE = 48
+}
+
+/** Playback starts (AnPlayMin, AnPlayNorm, HandNew11). Minimal: the video replaces the loading screen at once. */
+object AnPlay {
+    /** The video fades in over the loading screen. */
+    const val NORMAL = 300
+}
+
+/** Scrubbing starts and ends (AnScrubMin, AnScrubNorm, HandNew11). Minimal: the row replaces the buttons at once, and back. */
+object AnScrub {
+    /** The buttons fade out; the picture row fades in and rises [NORMAL_RISE] board px. End: the reverse. */
+    const val NORMAL = 200
+    const val NORMAL_RISE = 24
+}
+
+/** One scrub step (AnStepMin, AnStepNorm, HandNew12). Minimal: the pictures jump one place. */
+object AnStep {
+    /** The pictures slide one place; the middle one grows to 520 × 292 px, the others are at [NORMAL_DIM]. */
+    const val NORMAL = 150
+    const val NORMAL_DIM = 0.55f
+
+    /** The time under the middle picture changes half-way. */
+    const val NORMAL_TIME = 75
+}
+
+/** Long player title (AnTitleMin, AnTitleNorm, HandNew11, HandNew14, PlTitleLong). Minimal: one line ending with "…". */
+object AnTitle {
+    /** After the controls show, it waits, then scrolls linearly to its end in [NORMAL_SCROLL] whatever its length, and stays. */
+    const val NORMAL_DELAY = 500
+    const val NORMAL_SCROLL = 2_000
+
+    /** Both edges fade over this part of the title's 1400 px box. */
+    const val NORMAL_EDGE = 0.06f
+}
+
 /** Spinners, at both levels (SignServerSearch, AnFind*, AnConnect*): one turn, linear. */
 const val SPINNER_TURN = 1_100

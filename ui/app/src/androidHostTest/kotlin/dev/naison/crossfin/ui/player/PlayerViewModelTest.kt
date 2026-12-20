@@ -262,6 +262,51 @@ class PlayerViewModelTest {
     }
 
     @Test
+    fun backIsIgnoredForOneSecondFromTheStartOfAnAutoHide() {
+        val vm = playing()
+        vm.showControls()
+        run(PlayerViewModel.CONTROLS_TIME)
+        assertFalse("hidden by the timer", vm.state.value.controls)
+        run(900.milliseconds)
+        vm.back()
+        run()
+        assertTrue(exits.isEmpty())
+        assertFalse("Back does not bring the controls back", vm.state.value.controls)
+        run(200.milliseconds)
+        vm.back()
+        run()
+        assertEquals(listOf(PlayerExit()), exits)
+    }
+
+    @Test
+    fun backIsIgnoredForOneSecondAfterTheScrubJumpHidesTheControls() {
+        val vm = playing()
+        vm.showControls()
+        vm.scrub(forward = true, repeat = false)
+        vm.scrubReleased()
+        run(PlayerViewModel.SCRUB_COMMIT)
+        assertFalse(vm.state.value.controls)
+        run(900.milliseconds)
+        vm.back()
+        run()
+        assertTrue(exits.isEmpty())
+        run(200.milliseconds)
+        vm.back()
+        run()
+        assertEquals(1, exits.size)
+    }
+
+    @Test
+    fun theControlsShowAgainDuringTheSecondAfterAnAutoHide() {
+        val vm = playing()
+        vm.showControls()
+        run(PlayerViewModel.CONTROLS_TIME)
+        run(300.milliseconds)
+        vm.showControls()
+        assertTrue(vm.state.value.controls)
+    }
+
+    @Test
     fun theEndAndTheBackgroundStopAndClose() {
         val vm = playing()
         engine.position = 55.minutes

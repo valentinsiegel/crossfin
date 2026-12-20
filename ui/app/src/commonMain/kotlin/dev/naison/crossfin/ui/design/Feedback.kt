@@ -33,9 +33,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.draw.dropShadow
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
@@ -68,10 +66,10 @@ fun Placeholder(width: Dp, height: Dp, modifier: Modifier = Modifier, band: Bool
     Box(modifier.size(width, height).placeholderFill(Corners.Full, band))
 }
 
-/** Loading spinner: a 72 px ring with a gradient arc that turns once every 1.1 s. */
+/** Loading spinner: a 72 px ring with a gradient arc that turns once every 1.1 s ([spin]). */
 @Composable
 fun Spinner(modifier: Modifier = Modifier, label: String = stringResource(Res.string.loading)) {
-    Canvas(modifier.size(72.bp).semantics { contentDescription = label }.rotate(spinnerAngle())) {
+    Canvas(modifier.size(72.bp).semantics { contentDescription = label }.spin()) {
         val stroke = 7.bp.toPx()
         val inset = stroke / 2
         val arcSize = Size(size.width - stroke, size.height - stroke)
@@ -86,18 +84,6 @@ fun Spinner(modifier: Modifier = Modifier, label: String = stringResource(Res.st
             style = Stroke(stroke, cap = StrokeCap.Round),
         )
     }
-}
-
-/** The angle of a spinner, one turn every 1.1 s; still in previews and screenshots, where an endless animation would keep the clock busy. */
-@Composable
-internal fun spinnerAngle(): Float = if (LocalInspectionMode.current) {
-    0f
-} else {
-    rememberInfiniteTransition().animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(tween(SPINNER_TURN, easing = LinearEasing), RepeatMode.Restart),
-    ).value
 }
 
 /**

@@ -825,17 +825,21 @@ class PlayerViewModel(
         onKey()
     }
 
-    private fun hideControls() {
+    /**
+     * Hides the controls. Back is then ignored for [backIgnoredFor], from the start of the hide: [BACK_IGNORED]
+     * after Back itself (NavKeys), [AUTO_HIDE_BACK_IGNORED] after a hide the user did not ask for with Back
+     * (owner's rule), so that a Back meant for the controls does not stop the video.
+     */
+    private fun hideControls(backIgnoredFor: Duration = AUTO_HIDE_BACK_IGNORED) {
         scrubCommit?.cancel()
         holdTimer?.cancel()
         if (!_state.value.controls) return
         controlsTimer?.cancel()
         _state.update { it.copy(controls = false, menu = null, scrub = null) }
-        // A second Back right after the controls hide does not stop the video (NavKeys).
         backIgnored = true
         backPause?.cancel()
         backPause = viewModelScope.launch {
-            delay(BACK_IGNORED)
+            delay(backIgnoredFor)
             backIgnored = false
         }
     }
@@ -850,7 +854,7 @@ class PlayerViewModel(
         when {
             state.menu == PlayerMenu.Speed || state.menu == PlayerMenu.Quality -> openMenu(PlayerMenu.Options)
             state.menu != null && state.menu != PlayerMenu.SubtitleDelay -> closeMenu()
-            state.controls -> hideControls()
+            state.controls -> hideControls(BACK_IGNORED)
             state.stillWatching != null -> stopWatching()
             state.upNext != null -> dismissUpNext()
             state.skip != null -> hideSkip()
@@ -1173,6 +1177,9 @@ class PlayerViewModel(
     internal companion object {
         val CONTROLS_TIME = 3.seconds
         val BACK_IGNORED = 500.milliseconds
+
+        /** Back after the controls hid by themselves (timer, scrub jump, a choice): the owner's value. */
+        val AUTO_HIDE_BACK_IGNORED = 1.seconds
         val TICK = 500.milliseconds
 
         /** jellyfin-androidtv's PlaybackController: PROGRESS_REPORTING_INTERVAL and PROGRESS_REPORTING_PAUSE_INTERVAL. */

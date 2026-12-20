@@ -64,13 +64,13 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -109,7 +109,16 @@ import dev.naison.crossfin.ui.design.focusRing
 import dev.naison.crossfin.ui.design.isRepeat
 import dev.naison.crossfin.ui.design.unavailable
 import dev.naison.crossfin.ui.design.positionText
-import dev.naison.crossfin.ui.design.spinnerAngle
+import dev.naison.crossfin.ui.design.spin
+import dev.naison.crossfin.ui.design.AnStep
+import dev.naison.crossfin.ui.design.HeldKey
+import dev.naison.crossfin.ui.design.LocalMotion
+import dev.naison.crossfin.ui.design.Motion
+import dev.naison.crossfin.ui.design.animationDelay
+import dev.naison.crossfin.ui.design.ease
+import androidx.compose.animation.core.Animatable
+import androidx.compose.runtime.Stable
+import kotlinx.coroutines.launch
 import dev.naison.crossfin.ui.resources.Res
 import dev.naison.crossfin.ui.resources.player_chapter_playing
 import dev.naison.crossfin.ui.resources.player_chapters
@@ -267,30 +276,56 @@ internal fun chapterAt(chapters: List<ChapterOption>, time: Duration): String? =
 /**
  * Board ScrubB: the row of preview pictures above the bar, the centre one at [scrub], two on each side
  * [Scrub.step] pictures apart, none before the first or after the last (ScrubBStart, ScrubBEnd); the
- * chapter name above, the time below.
+ * chapter name above, the time below. At Normal one step slides the pictures one place (AnStepNorm), unless
+ * the key is held.
  */
 @Composable
 internal fun BoxScope.ScrubRow(trickplay: Trickplay, scrub: Scrub, chapter: String?) {
-    for (slot in -2..2) {
-        val index = scrub.index + slot * scrub.step
-        if (index !in 0 until trickplay.count) continue
-        val centre = slot == 0
-        val x = when (slot) {
-            -2 -> -172
-            -1 -> 264
-            0 -> 700
-            1 -> 1240
-            else -> 1676
+    val motion = LocalMotion.current
+    val before = remember { arrayOfNulls<Scrub>(1) }
+    val running = remember { arrayOfNulls<StepSlide>(1) }
+    // A step of one place by a key pressed, not held: the pictures start one place away, or from where a step
+    // still running has brought them.
+    val slide = remember(scrub.index) {
+        val last = before[0]
+        before[0] = scrub
+        val moved = last?.let { scrub.index - it.index }
+        val step = if (motion == Motion.Normal && !HeldKey.held && last != null && scrub.step == last.step && (moved == scrub.step || moved == -scrub.step)) {
+            val carried = running[0]?.takeIf { !it.done }?.offset?.value ?: 0f
+            StepSlide(((if (moved > 0) 1f else -1f) + carried).coerceIn(-2f, 2f), last.index)
+        } else {
+            null
         }
-        Box(
-            Modifier.offset(x.bp, if (centre) 570.bp else 599.bp)
-                .size(if (centre) 520.bp else 416.bp, if (centre) 292.bp else 234.bp)
-                .then(if (centre) Modifier.dropShadow(Corners.Card, Shadow(radius = 40.bp, color = Colors.WindowShadow, offset = androidx.compose.ui.unit.DpOffset(0.bp, 12.bp))) else Modifier.alpha(0.55f))
-                .clip(Corners.Card)
-                .background(PICTURE_BOX)
-                .then(if (centre) Modifier.border(3.bp, Color.White, Corners.Card) else Modifier),
-        ) {
-            PreviewPicture(trickplay, index, Modifier.fillMaxSize())
+        running[0] = step
+        step
+    }
+    if (slide != null) {
+        LaunchedEffect(slide) {
+            launch {
+                animationDelay(AnStep.NORMAL_TIME)
+                slide.timeChanged = true
+            }
+            slide.offset.animateTo(0f, ease(AnStep.NORMAL))
+            slide.done = true
+        }
+    }
+    if (slide != null && !slide.done) {
+        SlidingPictures(trickplay, scrub, slide)
+    } else {
+        for (place in -2..2) {
+            val index = scrub.index + place * scrub.step
+            if (index !in 0 until trickplay.count) continue
+            val centre = place == 0
+            Box(
+                Modifier.offset(PLACE_X[place + 2].bp, if (centre) 570.bp else 599.bp)
+                    .size(if (centre) 520.bp else 416.bp, if (centre) 292.bp else 234.bp)
+                    .then(if (centre) Modifier.centreShadow() else Modifier.alpha(AnStep.NORMAL_DIM))
+                    .clip(Corners.Card)
+                    .background(PICTURE_BOX)
+                    .then(if (centre) Modifier.border(3.bp, Color.White, Corners.Card) else Modifier),
+            ) {
+                PreviewPicture(trickplay, index, Modifier.fillMaxSize())
+            }
         }
     }
     if (chapter != null) {
@@ -302,8 +337,65 @@ internal fun BoxScope.ScrubRow(trickplay: Trickplay, scrub: Scrub, chapter: Stri
             overflow = TextOverflow.Ellipsis,
         )
     }
-    BasicText(positionText(trickplay.interval * scrub.index), Modifier.offset(760.bp, 872.bp).width(400.bp), style = Type.ScrubTime.copy(textAlign = TextAlign.Center))
+    val timeIndex = if (slide != null && !slide.timeChanged) slide.fromIndex else scrub.index
+    BasicText(positionText(trickplay.interval * timeIndex), Modifier.offset(760.bp, 872.bp).width(400.bp), style = Type.ScrubTime.copy(textAlign = TextAlign.Center))
 }
+
+/** One step of the preview pictures: [offset] places from where they end, from ±1 to 0. */
+@Stable
+private class StepSlide(from: Float, val fromIndex: Int) {
+    val offset = Animatable(from)
+    var timeChanged by mutableStateOf(false)
+    var done by mutableStateOf(false)
+}
+
+/**
+ * The pictures during a step (AnStepNorm): each laid out once at 416 × 234 px on its place and moved in its
+ * layer; the one at the middle grows to 520 × 292 and is opaque, the others are at 55 %. The white frame and
+ * its shadow stay in the middle.
+ */
+@Composable
+private fun BoxScope.SlidingPictures(trickplay: Trickplay, scrub: Scrub, slide: StepSlide) {
+    Box(Modifier.offset(700.bp, 570.bp).size(520.bp, 292.bp).centreShadow())
+    for (place in -4..4) {
+        val index = scrub.index + place * scrub.step
+        if (index !in 0 until trickplay.count) continue
+        Box(
+            Modifier.offset((placeCentre(place.toFloat()) / 2 - 104).dp, 599.bp)
+                .size(416.bp, 234.bp)
+                .graphicsLayer {
+                    val at = place + slide.offset.value
+                    val nearMiddle = (1 - kotlin.math.abs(at)).coerceAtLeast(0f)
+                    translationX = ((placeCentre(at) - placeCentre(place.toFloat())) / 2).dp.toPx()
+                    val scale = 1 + (CENTRE_SCALE - 1) * nearMiddle
+                    scaleX = scale
+                    scaleY = scale
+                    alpha = AnStep.NORMAL_DIM + (1 - AnStep.NORMAL_DIM) * nearMiddle
+                }
+                .clip(Corners.Card)
+                .background(PICTURE_BOX),
+        ) {
+            PreviewPicture(trickplay, index, Modifier.fillMaxSize())
+        }
+    }
+    Box(Modifier.offset(700.bp, 570.bp).size(520.bp, 292.bp).border(3.bp, Color.White, Corners.Card))
+}
+
+private fun Modifier.centreShadow() = dropShadow(Corners.Card, Shadow(radius = 40.bp, color = Colors.WindowShadow, offset = androidx.compose.ui.unit.DpOffset(0.bp, 12.bp)))
+
+/** Left edge of each place of the row, board px: two pictures, the centre one, two pictures. */
+private val PLACE_X = intArrayOf(-172, 264, 700, 1240, 1676)
+
+/** Centre of the picture at [place] (between places while it slides; off screen beyond ±3), board px. */
+private fun placeCentre(place: Float): Float {
+    val centres = floatArrayOf(-400f, 36f, 472f, 960f, 1448f, 1884f, 2320f)
+    val at = (place + 3).coerceIn(0f, 6f)
+    val i = at.toInt().coerceAtMost(5)
+    return centres[i] + (centres[i + 1] - centres[i]) * (at - i)
+}
+
+/** 520 / 416: the middle picture's size against the others'. */
+private const val CENTRE_SCALE = 1.25f
 
 /** Board ScrubBNone: without preview pictures, the chapter name and the time just above the bar. */
 @Composable
@@ -433,17 +525,17 @@ internal fun skipText(kind: SegmentKind) = stringResource(
 )
 
 /**
- * Board PlayerSkip: bottom right, as wide as its content, 60 px on each side, no smallest width (HandNew6, PlSkipLong).
+ * Board PlayerSkip: bottom right ([OverlayBox]), as wide as its content, 60 px on each side, no smallest width (HandNew6, PlSkipLong).
  * It fills in white as its time goes.
  */
 @Composable
-internal fun BoxScope.SkipButtonView(skip: SkipButton, onClick: () -> Unit, focus: FocusRequester) {
+internal fun SkipButtonView(skip: SkipButton, onClick: () -> Unit, focus: FocusRequester) {
     FillButton(
         skipText(skip.kind),
         Icons.NextEpisode,
         skip.fill,
         onClick,
-        Modifier.align(Alignment.BottomEnd).padding(end = 96.bp, bottom = 54.bp).focusRequester(focus),
+        Modifier.focusRequester(focus),
         height = 64,
         minWidth = 0,
         padding = 60,
@@ -524,11 +616,11 @@ private fun FillButton(
 @Composable
 private fun episodeLine(card: UpNext) = episodeLine(card.episode.seasonNumber, card.episode.number, card.episode.name).orEmpty()
 
-/** Boards PlEnd2a, PlEndDismiss, PlEndNoAuto, PlEndNoAutoDismiss: bottom right, during the end segment. */
+/** Boards PlEnd2a, PlEndDismiss, PlEndNoAuto, PlEndNoAutoDismiss: bottom right ([OverlayBox]), during the end segment. */
 @Composable
-internal fun BoxScope.UpNextCard(card: UpNext, actions: PlayerActions, focus: FocusRequester) {
+internal fun UpNextCard(card: UpNext, actions: PlayerActions, focus: FocusRequester) {
     Column(
-        Modifier.align(Alignment.BottomEnd).padding(end = 96.bp, bottom = 54.bp).width(500.bp)
+        Modifier.width(500.bp)
             .background(Colors.Menu, CARD_SHAPE).border(1.bp, Colors.WindowBorder, CARD_SHAPE).padding(20.bp),
         verticalArrangement = Arrangement.spacedBy(20.bp),
     ) {
@@ -762,14 +854,14 @@ internal fun delayText(delay: Duration): String {
 /**
  * Boards PlayerDelay, PlDelay0, PlDelayNeg: Left and Right on the slider move the delay at once
  * ([PlayerActions.moveSubtitleDelay]); Reset goes back to 0, dimmed at 0 (NavWin). [loading]: "Loading subtitles…"
- * at the left while the separate file of a track in the video file is on its way (PlDelayLoad).
+ * at the left while the separate file of a track in the video file is on its way (PlDelayLoad). [modifier]: on the panel ([MenuHost]).
  */
 @Composable
-internal fun BoxScope.DelayPanel(delay: Duration, loading: Boolean, actions: PlayerActions, delayLabel: String) {
+internal fun BoxScope.DelayPanel(delay: Duration, loading: Boolean, actions: PlayerActions, delayLabel: String, modifier: Modifier) {
     val slider = remember { FocusRequester() }
     var sliderFocused by remember { mutableStateOf(false) }
     Column(
-        Modifier.align(Alignment.BottomCenter).padding(start = 96.bp, end = 96.bp, bottom = 54.bp).fillMaxWidth()
+        Modifier.align(Alignment.BottomCenter).padding(start = 96.bp, end = 96.bp, bottom = 54.bp).fillMaxWidth().then(modifier)
             .background(DELAY_PANEL, Corners.Window).border(1.bp, Colors.WindowBorder, Corners.Window)
             .padding(start = 32.bp, top = 24.bp, end = 32.bp, bottom = 20.bp),
         verticalArrangement = Arrangement.spacedBy(22.bp),
@@ -861,7 +953,7 @@ internal fun BoxScope.DelayPanel(delay: Duration, loading: Boolean, actions: Pla
 /** The small spinner of PlDelayLoad: a grey three-quarter circle, 22 px, one turn in 1.1 s as the other spinners. */
 @Composable
 private fun LoadingArc() {
-    Canvas(Modifier.size(22.bp).rotate(spinnerAngle())) {
+    Canvas(Modifier.size(22.bp).spin()) {
         // The board's 24-unit icon: radius 9, stroke 2.4.
         val stroke = size.width * 2.4f / 24
         val radius = size.width * 9f / 24

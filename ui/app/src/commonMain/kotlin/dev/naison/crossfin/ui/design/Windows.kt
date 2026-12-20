@@ -150,9 +150,9 @@ fun <T : Any> WindowHost(value: T?, byKey: Boolean = false, content: @Composable
 fun WindowHost(shown: Boolean, byKey: Boolean = false, content: @Composable () -> Unit) =
     WindowHost(shown.takeIf { it }, byKey) { content() }
 
-/** The values a [Window] shown by a [WindowHost] is drawn with. */
+/** The values a [Window] shown by a [WindowHost] is drawn with; also the player's menus (no dark layer). */
 @Stable
-private class WindowAnimation(val byKey: Boolean) {
+internal class WindowAnimation(val byKey: Boolean) {
     val scrim = Animatable(0f)
     val alpha = Animatable(0f)
     val scale = Animatable(AnWin.NORMAL_IN_SCALE)
