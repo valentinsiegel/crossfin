@@ -112,7 +112,11 @@ fun <T> TitledRow(
         // comes first in "Continue watching"), that card stays where it is on screen, then the row
         // moves for it as for a focus move.
         val focused = remember { arrayOf<Any?>(null) }
-        remember(items) { scroller.keep(items.map(key), focused[0]) }
+        val shown = remember { arrayOf<List<T>?>(null) }
+        if (shown[0] != items) {
+            scroller.keep(items.map(key), focused[0])
+            shown[0] = items
+        }
         LaunchedEffect(items) { scroller.changed(items.map(key)) { focused[0] } }
         CompositionLocalProvider(LocalBringIntoViewSpec provides NoScrollToFocus) {
             LazyRow(
