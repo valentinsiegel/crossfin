@@ -2,8 +2,11 @@ package dev.naison.crossfin.ui.settings
 
 import dev.naison.crossfin.core.Animations
 import dev.naison.crossfin.core.DataError
+import dev.naison.crossfin.core.Library
+import dev.naison.crossfin.core.LibraryKind
 import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.ui.Screen
+import dev.naison.crossfin.ui.home.FakeHome
 import dev.naison.crossfin.ui.newViewModel
 import dev.naison.crossfin.ui.runQueued
 import dev.naison.crossfin.ui.signin.ACCOUNT
@@ -22,13 +25,15 @@ import org.robolectric.RobolectricTestRunner
 class SettingsViewModelTest {
     private val accounts = FakeAccounts().apply { currentAccount.value = ACCOUNT }
     private val settings = FakeSettings()
+    private val home = FakeHome().apply { librariesAnswer.complete(Outcome.Success(LIBRARIES)) }
+    private val screensaver = FakeScreensaver(agesAnswer = Outcome.Success(listOf(0, 6, 12, 16, 18)))
     private var navigated: List<Screen>? = null
 
     private fun create(make: () -> SettingsViewModel) = newViewModel(make = make)
 
     @Test
     fun signOutOpensWhoIsWatchingOnTheSameServer() {
-        val vm = create { SettingsViewModel(accounts, settings, { navigated = it }, {}) }
+        val vm = create { SettingsViewModel(accounts, settings, home, screensaver, { navigated = it }, {}) }
         assertEquals("Alex", vm.state.value.userName)
         vm.signOut()
         assertTrue(vm.state.value.askSignOut)
@@ -41,7 +46,7 @@ class SettingsViewModelTest {
     @Test
     fun signOutFailureShowsAToast() {
         accounts.signOutAnswer = Outcome.Failure(DataError.Unreachable)
-        val vm = create { SettingsViewModel(accounts, settings, { navigated = it }, {}) }
+        val vm = create { SettingsViewModel(accounts, settings, home, screensaver, { navigated = it }, {}) }
         vm.signOut()
         vm.confirmSignOut()
         runQueued()
@@ -53,7 +58,7 @@ class SettingsViewModelTest {
     @Test
     fun animationsShowTheSavedChoiceAndAChoiceIsSaved() {
         settings.animations.value = Animations.Minimal
-        val vm = create { SettingsViewModel(accounts, settings, {}, {}) }
+        val vm = create { SettingsViewModel(accounts, settings, home, screensaver, {}, {}) }
         runQueued()
         assertEquals(Animations.Minimal, vm.state.value.animations)
         vm.pickAnimations()
@@ -67,9 +72,56 @@ class SettingsViewModelTest {
 
     @Test
     fun switchUserKeepsTheAccount() {
-        val vm = create { SettingsViewModel(accounts, settings, { navigated = it }, {}) }
+        val vm = create { SettingsViewModel(accounts, settings, home, screensaver, { navigated = it }, {}) }
         vm.switchUser()
         assertEquals(0, accounts.signOuts)
         assertEquals(listOf(Screen.Servers, Screen.Users(SERVER)), navigated)
     }
+
+    @Test
+    fun aScreensaverChangeIsSavedAndTheServerListsArrive() {
+        val vm = create { SettingsViewModel(accounts, settings, home, screensaver, {}, {}) }
+        runQueued()
+        assertEquals(LIBRARIES, vm.state.value.libraries)
+        assertEquals(listOf(0, 6, 12, 16, 18), vm.state.value.ages)
+        assertEquals(12, vm.state.value.saver.maxAge)
+        vm.openSaverWindow(SaverWindow.Age)
+        assertEquals(SaverWindow.Age, vm.state.value.saverWindow)
+        vm.changeScreensaver { it.copy(maxAge = null, logo = true) }
+        vm.closeSaverWindow()
+        runQueued()
+        assertNull(vm.state.value.saverWindow)
+        assertNull(settings.screensaver.value.maxAge)
+        assertTrue(settings.screensaver.value.logo)
+    }
+
+    @Test
+    fun aLibraryIsTurnedOffAndOnButTheLastOneUsedStaysOn() {
+        val vm = create { SettingsViewModel(accounts, settings, home, screensaver, {}, {}) }
+        runQueued()
+        vm.toggleLibrary("films")
+        runQueued()
+        assertEquals(setOf("films"), settings.screensaver.value.excludedLibraries)
+        vm.toggleLibrary("shows")
+        runQueued()
+        assertEquals("The last library used stays on", setOf("films"), settings.screensaver.value.excludedLibraries)
+        vm.toggleLibrary("films")
+        runQueued()
+        assertEquals(emptySet<String>(), settings.screensaver.value.excludedLibraries)
+    }
+
+    @Test
+    fun theLibrariesWindowWaitsForTheLibraries() {
+        val waiting = FakeHome()
+        val vm = create { SettingsViewModel(accounts, settings, waiting, screensaver, {}, {}) }
+        runQueued()
+        vm.openSaverWindow(SaverWindow.Libraries)
+        runQueued()
+        assertNull(vm.state.value.saverWindow)
+        waiting.librariesAnswer.complete(Outcome.Success(LIBRARIES))
+        runQueued()
+        assertEquals(SaverWindow.Libraries, vm.state.value.saverWindow)
+    }
 }
+
+private val LIBRARIES = listOf(Library("films", "Films", LibraryKind.Movies), Library("shows", "Séries", LibraryKind.Shows))

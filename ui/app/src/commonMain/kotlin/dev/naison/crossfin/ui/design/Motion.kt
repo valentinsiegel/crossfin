@@ -335,6 +335,19 @@ object AnDown {
     const val NORMAL = 300
 }
 
+/** Screensaver (AnSaverMin, AnSaverNorm). Minimal: it shows, its clock changes corner and it goes at once. */
+object AnSaver {
+    /** Black covers the screen, then the picture and the clock fade in. */
+    const val NORMAL_BLACK = 400
+    const val NORMAL_IN = 600
+
+    /** The clock in its new corner fades in over the old one. */
+    const val NORMAL_CLOCK = 400
+
+    /** A key: the screensaver fades out. */
+    const val NORMAL_OUT = 200
+}
+
 /** Library tab, season, Settings category (AnTabMin, AnTabNorm, HandNew9). */
 object AnTab {
     /** Old and new content crossfade. */

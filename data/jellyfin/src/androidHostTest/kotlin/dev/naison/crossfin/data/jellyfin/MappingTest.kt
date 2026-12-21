@@ -297,13 +297,18 @@ class MappingTest {
     }
 
     @Test
-    fun chapterPictureUrlHasItsIndex() {
+    fun chapterAndBackdropUrlsHaveTheirIndex() {
         val data = testJellyfinData("mapping-test")
         val account = StoredAccount("s", "Server", "http://server.invalid:8096", "00000000000000000000000000000001", "One", "t")
         runBlocking { data.connection.signIn(account) }
         val url = checkNotNull(data.images.url(Image("00000000000000000000000000000002", ImageType.Chapter, "tag", 4), 256, 144))
         assertTrue("/Items/00000000-0000-0000-0000-000000000002/Images/Chapter?" in url, url)
         assertTrue("imageIndex=4" in url, url)
+        // A backdrop after the first has its index too; the first, none.
+        val second = checkNotNull(data.images.url(Image("00000000000000000000000000000002", ImageType.Backdrop, "tag", 1), 1920, 1080))
+        assertTrue("imageIndex=1" in second, second)
+        val first = checkNotNull(data.images.url(Image("00000000000000000000000000000002", ImageType.Backdrop, "tag"), 1920, 1080))
+        assertTrue("imageIndex" !in first, first)
         data.connection.signOut()
     }
 

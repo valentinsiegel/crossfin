@@ -63,20 +63,59 @@ import dev.naison.crossfin.ui.resources.settings_user
 import dev.naison.crossfin.ui.resources.settings_user_text
 import dev.naison.crossfin.ui.resources.toast_cant_sign_out
 import dev.naison.crossfin.ui.resources.toast_server_no_answer
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import dev.naison.crossfin.ui.resources.settings_off
+import dev.naison.crossfin.ui.resources.settings_on
+import dev.naison.crossfin.ui.resources.settings_saver_10m
+import dev.naison.crossfin.ui.resources.settings_saver_15m
+import dev.naison.crossfin.ui.resources.settings_saver_1m
+import dev.naison.crossfin.ui.resources.settings_saver_2m30
+import dev.naison.crossfin.ui.resources.settings_saver_30m
+import dev.naison.crossfin.ui.resources.settings_saver_30s
+import dev.naison.crossfin.ui.resources.settings_saver_5m
+import dev.naison.crossfin.ui.resources.settings_saver_age
+import dev.naison.crossfin.ui.resources.settings_saver_age_text
+import dev.naison.crossfin.ui.resources.settings_saver_all_ages
+import dev.naison.crossfin.ui.resources.settings_saver_all_libraries
+import dev.naison.crossfin.ui.resources.settings_saver_high_resolution
+import dev.naison.crossfin.ui.resources.settings_saver_high_resolution_text
+import dev.naison.crossfin.ui.resources.settings_saver_libraries
+import dev.naison.crossfin.ui.resources.settings_saver_libraries_text
+import dev.naison.crossfin.ui.resources.settings_saver_libraries_window_text
+import dev.naison.crossfin.ui.resources.settings_saver_logo
+import dev.naison.crossfin.ui.resources.settings_saver_logo_text
+import dev.naison.crossfin.ui.resources.settings_saver_move_clock
+import dev.naison.crossfin.ui.resources.settings_saver_move_clock_text
+import dev.naison.crossfin.ui.resources.settings_saver_no_limit
+import dev.naison.crossfin.ui.resources.settings_saver_some_libraries
+import dev.naison.crossfin.ui.resources.settings_saver_start
+import dev.naison.crossfin.ui.resources.settings_saver_start_text
+import dev.naison.crossfin.ui.resources.settings_saver_text
+import dev.naison.crossfin.ui.resources.settings_saver_up_to
+import dev.naison.crossfin.ui.resources.settings_screensaver
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 /**
- * Settings with the categories built so far: Display, with "Animations" only, and Account (boards
- * SetAnim, SetAnimPick, SetAccount, SetSignOutAsk). The right side follows the focused category
+ * Settings with the categories built so far: Display, with "Animations" only, Screensaver and Account
+ * (boards SetAnim, SetAnimPick, SetSaverStart, SetDisplayLibs, SetSaverAge, SetAccount, SetSignOutAsk). The right side follows the focused category
  * (SetNav). Back leaves Settings, or closes the window open. Focus starts on the category shown.
  */
 @Composable
 fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, focus: FocusMemory = rememberFocusMemory()) {
-    val window = state.askSignOut || state.pickAnimations
+    val window = state.askSignOut || state.pickAnimations || state.saverWindow != null
     NavigationBackHandler(
         rememberNavigationEventState(NavigationEventInfo.None),
         isBackEnabled = window,
-        onBackCompleted = { if (state.pickAnimations) actions.closeAnimations() else actions.cancelSignOut() },
+        onBackCompleted = {
+            when {
+                state.pickAnimations -> actions.closeAnimations()
+                state.saverWindow != null -> actions.closeSaverWindow()
+                else -> actions.cancelSignOut()
+            }
+        },
     )
     val toast = ToastData(stringResource(Res.string.toast_cant_sign_out), stringResource(Res.string.toast_server_no_answer))
     Box(Modifier.fillMaxSize()) {
@@ -86,6 +125,7 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, focus: Focu
             SettingsPage.entries.forEach { page ->
                 val (name, icon) = when (page) {
                     SettingsPage.Display -> Res.string.settings_display to Icons.Display
+                    SettingsPage.Screensaver -> Res.string.settings_screensaver to Icons.Display
                     SettingsPage.Account -> Res.string.settings_account to Icons.User
                 }
                 SettingsCategory(
@@ -102,6 +142,7 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, focus: Focu
         Crossfade(state.page, { it }, LocalMotion.current.tabCrossing(), Modifier.fillMaxSize()) { page ->
             when (page) {
                 SettingsPage.Display -> Display(state, actions, focus)
+                SettingsPage.Screensaver -> Screensaver(state, actions, focus)
                 SettingsPage.Account -> Account(state, actions, focus)
             }
         }
@@ -115,6 +156,7 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, focus: Focu
                 { actions.chooseAnimations(Animations.entries[it]) },
             )
         }
+        WindowHost(state.saverWindow) { window -> SaverChoices(window, state, actions) }
         WindowHost(state.askSignOut) {
             ConfirmWindow(
                 stringResource(Res.string.settings_sign_out_title),
@@ -151,6 +193,128 @@ private fun Display(state: SettingsUiState, actions: SettingsActions, focus: Foc
         )
     }
 }
+
+@Composable
+private fun Screensaver(state: SettingsUiState, actions: SettingsActions, focus: FocusMemory) = Page(stringResource(Res.string.settings_screensaver)) {
+    val saver = state.saver
+    SettingsSection(stringResource(Res.string.settings_screensaver)) {
+        Switch(Res.string.settings_screensaver, Res.string.settings_saver_text, saver.inApp, "saver", focus) { actions.changeScreensaver { it.copy(inApp = !it.inApp) } }
+        SettingRow(
+            stringResource(Res.string.settings_saver_start),
+            stringResource(Res.string.settings_saver_start_text),
+            { actions.openSaverWindow(SaverWindow.StartAfter) },
+            Modifier.focusMemory(focus, "saver-start"),
+            value = stringResource(START_AFTER.firstOrNull { it.first == saver.startAfter }?.second ?: Res.string.settings_saver_5m),
+            arrow = true,
+            selected = state.saverWindow == SaverWindow.StartAfter,
+            divider = true,
+        )
+        Switch(Res.string.settings_saver_high_resolution, Res.string.settings_saver_high_resolution_text, saver.highResolution, "saver-resolution", focus) {
+            actions.changeScreensaver { it.copy(highResolution = !it.highResolution) }
+        }
+        Switch(Res.string.settings_saver_logo, Res.string.settings_saver_logo_text, saver.logo, "saver-logo", focus) { actions.changeScreensaver { it.copy(logo = !it.logo) } }
+        Switch(Res.string.settings_saver_move_clock, Res.string.settings_saver_move_clock_text, saver.moveClock, "saver-clock", focus) {
+            actions.changeScreensaver { it.copy(moveClock = !it.moveClock) }
+        }
+        val used = state.libraries?.count { it.id !in saver.excludedLibraries }
+        SettingRow(
+            stringResource(Res.string.settings_saver_libraries),
+            stringResource(Res.string.settings_saver_libraries_text),
+            { actions.openSaverWindow(SaverWindow.Libraries) },
+            Modifier.focusMemory(focus, "saver-libraries"),
+            value = when {
+                saver.excludedLibraries.isEmpty() -> stringResource(Res.string.settings_saver_all_libraries)
+                used == null -> null
+                used == state.libraries?.size -> stringResource(Res.string.settings_saver_all_libraries)
+                else -> pluralStringResource(Res.plurals.settings_saver_some_libraries, used, used)
+            },
+            arrow = true,
+            selected = state.saverWindow == SaverWindow.Libraries,
+            divider = true,
+        )
+        SettingRow(
+            stringResource(Res.string.settings_saver_age),
+            stringResource(Res.string.settings_saver_age_text),
+            { actions.openSaverWindow(SaverWindow.Age) },
+            Modifier.focusMemory(focus, "saver-age"),
+            value = ageText(saver.maxAge),
+            arrow = true,
+            selected = state.saverWindow == SaverWindow.Age,
+        )
+    }
+}
+
+/** An on/off setting: OK switches it on the row, no window (HandSettings). */
+@Composable
+private fun Switch(name: StringResource, description: StringResource, on: Boolean, key: String, focus: FocusMemory, onClick: () -> Unit) = SettingRow(
+    stringResource(name),
+    stringResource(description),
+    onClick,
+    Modifier.focusMemory(focus, key),
+    value = stringResource(if (on) Res.string.settings_on else Res.string.settings_off),
+    divider = true,
+)
+
+@Composable
+private fun SaverChoices(window: SaverWindow, state: SettingsUiState, actions: SettingsActions) {
+    val saver = state.saver
+    when (window) {
+        SaverWindow.StartAfter -> ChoiceWindow(
+            stringResource(Res.string.settings_saver_start),
+            stringResource(Res.string.settings_saver_start_text),
+            START_AFTER.map { stringResource(it.second) },
+            START_AFTER.indexOfFirst { it.first == saver.startAfter },
+            { i ->
+                actions.changeScreensaver { it.copy(startAfter = START_AFTER[i].first) }
+                actions.closeSaverWindow()
+            },
+        )
+        SaverWindow.Libraries -> {
+            val libraries = state.libraries.orEmpty()
+            ChoiceWindow(
+                stringResource(Res.string.settings_saver_libraries),
+                stringResource(Res.string.settings_saver_libraries_window_text),
+                libraries.map { it.name },
+                0,
+                { actions.toggleLibrary(libraries[it].id) },
+                checked = { libraries[it].id !in saver.excludedLibraries },
+            )
+        }
+        SaverWindow.Age -> {
+            // The server's ages, and the one chosen even when the server's list has changed since.
+            val ages = (state.ages + listOfNotNull(saver.maxAge)).distinct().sorted() + null
+            ChoiceWindow(
+                stringResource(Res.string.settings_saver_age),
+                stringResource(Res.string.settings_saver_age_text),
+                ages.map { ageText(it) },
+                ages.indexOf(saver.maxAge),
+                { i ->
+                    actions.changeScreensaver { it.copy(maxAge = ages[i]) }
+                    actions.closeSaverWindow()
+                },
+            )
+        }
+    }
+}
+
+/** "All ages" for 0, "Up to 12", "No limit" for null (HandSettings). */
+@Composable
+private fun ageText(age: Int?): String = when (age) {
+    null -> stringResource(Res.string.settings_saver_no_limit)
+    0 -> stringResource(Res.string.settings_saver_all_ages)
+    else -> stringResource(Res.string.settings_saver_up_to, age)
+}
+
+/** The choices of "Start after" (board SetSaverStart). */
+private val START_AFTER = listOf(
+    30.seconds to Res.string.settings_saver_30s,
+    1.minutes to Res.string.settings_saver_1m,
+    150.seconds to Res.string.settings_saver_2m30,
+    5.minutes to Res.string.settings_saver_5m,
+    10.minutes to Res.string.settings_saver_10m,
+    15.minutes to Res.string.settings_saver_15m,
+    30.minutes to Res.string.settings_saver_30m,
+)
 
 @Composable
 private fun Account(state: SettingsUiState, actions: SettingsActions, focus: FocusMemory) = Page(stringResource(Res.string.settings_account)) {

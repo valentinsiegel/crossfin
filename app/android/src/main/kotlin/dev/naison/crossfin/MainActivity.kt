@@ -1,5 +1,6 @@
 package dev.naison.crossfin
 
+import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -18,14 +19,17 @@ class MainActivity : ComponentActivity() {
         preloadCapabilities(applicationContext)
         // Test switch, debug builds only: "am start ... --ez silent true" plays without sound until the process ends.
         if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0 && intent.getBooleanExtra("silent", false)) silentPlayback = true
-        val jellyfin = data ?: JellyfinData(applicationContext, appVersion()).also { data = it }
-        setContent { App(jellyfin.accounts, jellyfin.home, jellyfin.details, jellyfin.images, jellyfin.search, jellyfin.library, jellyfin.playback, jellyfin.settings, onExit = ::finish) }
-    }
-
-    private fun appVersion(): String = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
-
-    private companion object {
-        /** One per process, not per activity: DataStore allows a single instance per file. */
-        var data: JellyfinData? = null
+        val jellyfin = jellyfinData()
+        setContent {
+            with(jellyfin) { App(accounts, home, details, images, search, library, playback, settings, screensaver, onExit = ::finish) }
+        }
     }
 }
+
+/** One per process, shared by the activity and the screensaver: DataStore allows a single instance per file. */
+private var data: JellyfinData? = null
+
+/** The process's [JellyfinData]. Main thread only. */
+internal fun Context.jellyfinData(): JellyfinData = data ?: JellyfinData(applicationContext, appVersion()).also { data = it }
+
+private fun Context.appVersion(): String = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
