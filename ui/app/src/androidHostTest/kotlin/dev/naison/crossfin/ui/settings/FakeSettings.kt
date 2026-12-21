@@ -1,6 +1,8 @@
 package dev.naison.crossfin.ui.settings
 
 import dev.naison.crossfin.core.Animations
+import dev.naison.crossfin.core.HdrChoice
+import dev.naison.crossfin.core.HdrSetting
 import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.core.SaverPicture
 import dev.naison.crossfin.core.ScreensaverRepository
@@ -12,6 +14,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 class FakeSettings(animations: Animations = Animations.Normal) : SettingsRepository {
     override val animations = MutableStateFlow(animations)
     override val screensaver = MutableStateFlow(ScreensaverSettings())
+    override val hdr = MutableStateFlow(emptyMap<HdrSetting, HdrChoice>())
+
+    override suspend fun setHdr(format: HdrSetting, choice: HdrChoice) {
+        hdr.value = if (choice == HdrChoice.Auto) hdr.value - format else hdr.value + (format to choice)
+    }
 
     override suspend fun setAnimations(animations: Animations) {
         this.animations.value = animations

@@ -13,6 +13,7 @@ import dev.naison.crossfin.core.Neighbours
 import dev.naison.crossfin.core.PlayerItem
 import dev.naison.crossfin.core.PlaybackRepository
 import dev.naison.crossfin.core.PlayerCapabilities
+import dev.naison.crossfin.core.SettingsRepository
 import dev.naison.crossfin.core.SubtitleDelivery
 import dev.naison.crossfin.core.SubtitleTrack
 import dev.naison.crossfin.core.TrackChoice
@@ -20,6 +21,7 @@ import dev.naison.crossfin.core.TranscodeReason
 import dev.naison.crossfin.core.TranscodeReport
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.first
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.model.UUID
 import org.jellyfin.sdk.api.client.extensions.libraryApi
@@ -49,7 +51,7 @@ import kotlin.time.Duration
 /** Jellyfin's subtitle index for "no subtitles". */
 private const val NO_SUBTITLES = -1
 
-internal class JellyfinPlayback(private val connection: Connection) : PlaybackRepository {
+internal class JellyfinPlayback(private val connection: Connection, private val settings: SettingsRepository) : PlaybackRepository {
     override suspend fun playerItem(itemId: String): Outcome<PlayerItem> = connection.withUser {
         val id = itemId.toUUID()
         coroutineScope {
@@ -106,6 +108,7 @@ internal class JellyfinPlayback(private val connection: Connection) : PlaybackRe
         capabilities: PlayerCapabilities,
         convert: Conversion?,
     ): Outcome<PlaybackPlan> {
+        val hdr = settings.hdr.first()
         val result = connection.withUser {
             coroutineScope {
                 // The server's own pick for this user is on the item's media sources; PlaybackInfo replaces it with
@@ -130,7 +133,7 @@ internal class JellyfinPlayback(private val connection: Connection) : PlaybackRe
                         audioStreamIndex = audioIndex,
                         subtitleStreamIndex = subtitleIndex ?: NO_SUBTITLES,
                         maxAudioChannels = capabilities.maxAudioChannels,
-                        deviceProfile = capabilities.toDeviceProfile(),
+                        deviceProfile = capabilities.toDeviceProfile(hdr),
                         // Turning off direct play and direct stream alone still gives a stream that copies what the
                         // transcoding profile names: the copy flags go into the transcoding URL (MediaInfoHelper,
                         // 12.4), where the server reads them before copying a stream.

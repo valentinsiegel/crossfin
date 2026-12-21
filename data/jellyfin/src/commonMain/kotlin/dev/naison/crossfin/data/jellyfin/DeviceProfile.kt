@@ -1,6 +1,8 @@
 package dev.naison.crossfin.data.jellyfin
 
+import dev.naison.crossfin.core.HdrChoice
 import dev.naison.crossfin.core.HdrFormat
+import dev.naison.crossfin.core.HdrSetting
 import dev.naison.crossfin.core.PlayerCapabilities
 import org.jellyfin.sdk.model.api.CodecType
 import org.jellyfin.sdk.model.api.DeviceProfile
@@ -16,25 +18,37 @@ import org.jellyfin.sdk.model.deviceprofile.buildDeviceProfile
 private val hlsVideoCodecs = listOf("hevc", "h264")
 private val hlsAudioCodecs = listOf("aac", "ac3", "eac3", "mp3")
 
-/** HDR10+ is HDR10 with dynamic metadata, which a decoder without HDR10+ ignores: it plays where HDR10 plays. */
-private fun VideoRangeType.isPlayable(hdr: Set<HdrFormat>, dolbyVisionProfile7: Boolean): Boolean {
-    val dolbyVision = HdrFormat.DolbyVision in hdr
-    val hdr10Plus = HdrFormat.Hdr10Plus in hdr || HdrFormat.Hdr10 in hdr
+/**
+ * Whether the TV plays a range type. Each line of "HDR formats" ([hdr]) is what the decoders report on Auto, and
+ * forced on or off otherwise. HDR10+ is HDR10 with dynamic metadata, which a decoder without HDR10+ ignores: on Auto
+ * it plays where HDR10 plays. Dolby Vision 8 has an HDR10 or HDR10+ base: on Auto it plays where that base plays.
+ * Off for a Dolby Vision profile makes the server convert it, so that the TV's Dolby Vision decoder is not used.
+ */
+private fun VideoRangeType.isPlayable(formats: Set<HdrFormat>, dolbyVisionProfile7: Boolean, hdr: Map<HdrSetting, HdrChoice>): Boolean {
+    fun line(setting: HdrSetting, auto: Boolean) = when (hdr[setting]) {
+        HdrChoice.On -> true
+        HdrChoice.Off -> false
+        HdrChoice.Auto, null -> auto
+    }
+    val dolbyVision = HdrFormat.DolbyVision in formats
+    val hdr10 = line(HdrSetting.Hdr10, HdrFormat.Hdr10 in formats)
+    val hdr10Plus = line(HdrSetting.Hdr10Plus, HdrFormat.Hdr10Plus in formats || hdr10)
     return when (this) {
         VideoRangeType.UNKNOWN, VideoRangeType.SDR, VideoRangeType.DOVI_WITH_SDR -> true
-        VideoRangeType.HDR10 -> HdrFormat.Hdr10 in hdr
+        VideoRangeType.HDR10 -> hdr10
         VideoRangeType.HDR10_PLUS -> hdr10Plus
-        VideoRangeType.HLG -> HdrFormat.Hlg in hdr
-        VideoRangeType.DOVI -> dolbyVision
-        VideoRangeType.DOVI_WITH_EL, VideoRangeType.DOVI_WITH_ELHDR10_PLUS -> dolbyVision && dolbyVisionProfile7
-        VideoRangeType.DOVI_WITH_HDR10 -> dolbyVision || HdrFormat.Hdr10 in hdr
-        VideoRangeType.DOVI_WITH_HLG -> dolbyVision || HdrFormat.Hlg in hdr
-        VideoRangeType.DOVI_WITH_HDR10_PLUS -> dolbyVision || hdr10Plus
+        VideoRangeType.HLG -> HdrFormat.Hlg in formats
+        VideoRangeType.DOVI -> line(HdrSetting.DolbyVision5, dolbyVision)
+        VideoRangeType.DOVI_WITH_EL, VideoRangeType.DOVI_WITH_ELHDR10_PLUS -> line(HdrSetting.DolbyVision7, dolbyVision && dolbyVisionProfile7)
+        VideoRangeType.DOVI_WITH_HDR10 -> line(HdrSetting.DolbyVision8, dolbyVision || hdr10)
+        VideoRangeType.DOVI_WITH_HLG -> dolbyVision || HdrFormat.Hlg in formats
+        VideoRangeType.DOVI_WITH_HDR10_PLUS -> line(HdrSetting.DolbyVision8, dolbyVision || hdr10Plus)
         VideoRangeType.DOVI_INVALID -> false
     }
 }
 
-internal fun PlayerCapabilities.toDeviceProfile(): DeviceProfile = buildDeviceProfile {
+/** [hdr]: the lines of "HDR formats" not on Auto. */
+internal fun PlayerCapabilities.toDeviceProfile(hdr: Map<HdrSetting, HdrChoice> = emptyMap()): DeviceProfile = buildDeviceProfile {
     name = "Crossfin"
     maxStaticBitrate = maxBitrate
     maxStreamingBitrate = maxBitrate
@@ -94,7 +108,7 @@ internal fun PlayerCapabilities.toDeviceProfile(): DeviceProfile = buildDevicePr
 
     // Same construction as jellyfin-androidtv: the profile only applies to the unsupported range types, and the
     // server reads the notEquals value to build a transcode that maps them to a supported range.
-    val unsupported = VideoRangeType.entries.filterNot { it.isPlayable(hdrFormats, dolbyVisionProfile7) }
+    val unsupported = VideoRangeType.entries.filterNot { it.isPlayable(hdrFormats, dolbyVisionProfile7, hdr) }
     if (unsupported.isNotEmpty()) {
         for (hdrCodec in listOf("hevc", "av1")) codecProfile {
             type = CodecType.VIDEO

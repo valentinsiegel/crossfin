@@ -49,6 +49,7 @@ import dev.naison.crossfin.ui.rememberFocusMemory
 import dev.naison.crossfin.ui.resources.Res
 import dev.naison.crossfin.ui.resources.settings
 import dev.naison.crossfin.ui.resources.settings_about
+import dev.naison.crossfin.ui.resources.settings_advanced
 import dev.naison.crossfin.ui.resources.settings_account
 import dev.naison.crossfin.ui.resources.settings_server
 import dev.naison.crossfin.ui.resources.settings_server_text
@@ -100,18 +101,21 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * Settings with the categories built so far: Display, with "Animations" only, Screensaver, Account and About
- * (boards SetAnim, SetAnimPick, SetSaverStart, SetDisplayLibs, SetSaverAge, SetAccount, SetSignOutAsk, SetAbout…). The right side follows the focused category
+ * Settings with the categories built so far: Display, with "Animations" only, Screensaver, Advanced, with "HDR
+ * formats" only, Account and About (boards SetAnim, SetAnimPick, SetSaverStart, SetDisplayLibs, SetSaverAge, SetAdvHdr,
+ * SetAdvHdrPick, SetAccount, SetSignOutAsk, SetAbout…). The right side follows the focused category
  * (SetNav). Back leaves Settings, or closes the window open. Focus starts on the category shown.
  */
 @Composable
 fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, focus: FocusMemory = rememberFocusMemory()) {
-    val window = state.askSignOut || state.pickAnimations || state.saverWindow != null || state.whatsNew || state.update?.window != null
+    val window = state.askSignOut || state.pickAnimations || state.saverWindow != null || state.whatsNew || state.update?.window != null || state.hdrWindow
     NavigationBackHandler(
         rememberNavigationEventState(NavigationEventInfo.None),
         isBackEnabled = window,
         onBackCompleted = {
             when {
+                state.hdrPick != null -> actions.closeHdrPick()
+                state.hdrWindow -> actions.closeHdr()
                 state.pickAnimations -> actions.closeAnimations()
                 state.saverWindow != null -> actions.closeSaverWindow()
                 state.whatsNew -> actions.closeWhatsNew()
@@ -129,6 +133,7 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, focus: Focu
                 val (name, icon) = when (page) {
                     SettingsPage.Display -> Res.string.settings_display to Icons.Display
                     SettingsPage.Screensaver -> Res.string.settings_screensaver to Icons.Display
+                    SettingsPage.Advanced -> Res.string.settings_advanced to Icons.Advanced
                     SettingsPage.Account -> Res.string.settings_account to Icons.User
                     SettingsPage.About -> Res.string.settings_about to Icons.About
                 }
@@ -147,6 +152,7 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, focus: Focu
             when (page) {
                 SettingsPage.Display -> Display(state, actions, focus)
                 SettingsPage.Screensaver -> Screensaver(state, actions, focus)
+                SettingsPage.Advanced -> Advanced(state, actions, focus)
                 SettingsPage.Account -> Account(state, actions, focus)
                 SettingsPage.About -> About(state, actions, focus)
             }
@@ -165,6 +171,7 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, focus: Focu
             )
         }
         WindowHost(state.saverWindow) { window -> SaverChoices(window, state, actions) }
+        HdrWindows(state, actions)
         WindowHost(state.askSignOut) {
             ConfirmWindow(
                 stringResource(Res.string.settings_sign_out_title),

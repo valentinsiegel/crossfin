@@ -44,6 +44,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import dev.naison.crossfin.ui.resources.Res
 import dev.naison.crossfin.ui.resources.cancel
@@ -61,11 +62,12 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * Window in the centre of the screen over a dark veil. Focus stays inside it, with its own focus
- * ring ([FocusRingArea]). The caller closes it on Back. Shown through [WindowHost], it opens and
- * closes with the window animation of the level in force.
+ * ring ([FocusRingArea]), unless [covered]: another window is open over it ("HDR formats"). The caller
+ * closes it on Back. Shown through [WindowHost], it opens and closes with the window animation of the
+ * level in force.
  */
 @Composable
-fun Window(width: Int, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+fun Window(width: Int, modifier: Modifier = Modifier, covered: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     val animation = LocalWindowAnimation.current
     // The element that opened the window: the one focused when it appears.
     val trail = LocalRingTrail.current
@@ -84,7 +86,7 @@ fun Window(width: Int, modifier: Modifier = Modifier, content: @Composable Colum
                     // While it closes, the focus goes back to the screen and cannot come in. While its
                     // screen leaves, the focus goes to the new screen.
                     .focusProperties {
-                        onExit = { if (animation?.closing != true && shown) cancelFocusChange() }
+                        onExit = { if (animation?.closing != true && shown && !covered) cancelFocusChange() }
                         onEnter = { if (animation?.closing == true) cancelFocusChange() }
                     }
                     .focusGroup()
@@ -212,9 +214,10 @@ fun ChoiceWindow(
     onChoose: (Int) -> Unit,
     modifier: Modifier = Modifier,
     checked: (Int) -> Boolean = { it == current },
+    width: Int = 680,
 ) {
     val focus = remember { FocusRequester() }
-    Window(680, modifier) {
+    Window(width, modifier) {
         BasicText(title, Modifier.padding(horizontal = 20.bp), style = Type.WindowTitle)
         BasicText(
             text,
@@ -395,6 +398,9 @@ fun MenuPanel(
  * Line of a menu or window. [icon]: check mark of the current choice, or the action's icon; the
  * space stays empty without one. [detail]: grey text at the end. [arrow]: the line opens a list.
  * [enabled] false: dimmed and focus skips it. [enlarge]: 1.03 when focused, as in the player menus.
+ * [iconSpace] false: no icon space, the text starts at the edge (SetAdvHdr). [outlined]: the line whose
+ * window is open over this one, in semibold (SetAdvHdrPick). [arrowSize], [detailStyle]: 24 px and the Settings value
+ * size in the windows of Settings (SetAdvHdr).
  */
 @Composable
 fun MenuRow(
@@ -407,6 +413,10 @@ fun MenuRow(
     selected: Boolean = false,
     enabled: Boolean = true,
     enlarge: Boolean = true,
+    iconSpace: Boolean = true,
+    outlined: Boolean = false,
+    arrowSize: Int = 22,
+    detailStyle: TextStyle = Type.MenuDetail,
 ) {
     var focused by remember { mutableStateOf(false) }
     val content = when {
@@ -425,17 +435,20 @@ fun MenuRow(
             .height(64.bp)
             .focusRing(focused, Corners.Card, ring = 4.bp)
             .background(if (focused) Colors.Text else Color.Transparent, Corners.Card)
+            .selectedOutline(outlined && !focused, Corners.Card)
             .padding(horizontal = 20.bp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.bp),
     ) {
-        Box(Modifier.width(24.bp)) {
-            if (icon != null) Icon(icon, 24.bp, content)
+        if (iconSpace) {
+            Box(Modifier.width(24.bp)) {
+                if (icon != null) Icon(icon, 24.bp, content)
+            }
         }
         BasicText(
             text,
             Modifier.weight(1f),
-            style = (if (focused) Type.MenuRowFocused else Type.MenuRow).copy(color = content),
+            style = (if (focused || outlined) Type.MenuRowFocused else Type.MenuRow).copy(color = content),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -445,9 +458,9 @@ fun MenuRow(
                 enabled -> Colors.TextSecondary
                 else -> MENU_DIMMED
             }
-            BasicText(detail, style = Type.MenuDetail.copy(color = color), maxLines = 1)
+            BasicText(detail, style = detailStyle.copy(color = color), maxLines = 1)
         }
-        if (arrow) Icon(Icons.ChevronRight, 22.bp, content)
+        if (arrow) Icon(Icons.ChevronRight, arrowSize.bp, content)
     }
 }
 

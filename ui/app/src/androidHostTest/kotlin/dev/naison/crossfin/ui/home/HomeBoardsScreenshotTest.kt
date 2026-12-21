@@ -28,6 +28,7 @@ import dev.naison.crossfin.ui.design.ImageKind
 import dev.naison.crossfin.ui.design.PICTURE
 import dev.naison.crossfin.ui.design.registerActivity
 import dev.naison.crossfin.ui.rememberFocusMemory
+import dev.naison.crossfin.core.HdrSetting
 import dev.naison.crossfin.ui.settings.SettingsActions
 import dev.naison.crossfin.ui.settings.SettingsScreen
 import dev.naison.crossfin.ui.settings.SettingsPage
@@ -174,6 +175,13 @@ open class HomeBoardsScreenshotTest {
     @Test(timeout = TEST_TIMEOUT)
     fun setAnimPick() = capture { SettingsScreen(SettingsUiState("Alex", "Home", pickAnimations = true), object : SettingsActions {}, rememberFocusMemory("animations")) }
 
+    /** Only "HDR formats" is built in Advanced: the other rows of the board are not there. */
+    @Test(timeout = TEST_TIMEOUT)
+    fun setAdvHdr() = capture { SettingsScreen(ADVANCED_PAGE.copy(hdrWindow = true), object : SettingsActions {}, rememberFocusMemory("hdr")) }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun setAdvHdrPick() = capture { SettingsScreen(ADVANCED_PAGE.copy(hdrWindow = true, hdrPick = HdrSetting.Hdr10), object : SettingsActions {}, rememberFocusMemory("hdr")) }
+
     @get:Rule
     val test = TestName()
 
@@ -301,3 +309,4 @@ open class HomeBoardsScreenshotTest {
 class HomeBoardsFrenchScreenshotTest : HomeBoardsScreenshotTest()
 
 private val ACCOUNT_PAGE = SettingsUiState("Alex", "Home", page = SettingsPage.Account)
+private val ADVANCED_PAGE = SettingsUiState("Alex", "Home", page = SettingsPage.Advanced)

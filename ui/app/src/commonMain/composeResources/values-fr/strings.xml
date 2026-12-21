@@ -125,6 +125,15 @@
     <string name="settings_saver_no_limit">Sans limite</string>
     <string name="settings_on">Activé</string>
     <string name="settings_off">Désactivé</string>
+    <string name="settings_advanced">Avancé</string>
+    <string name="settings_video_formats">Formats vidéo</string>
+    <string name="settings_hdr">Formats HDR</string>
+    <string name="settings_hdr_text">HDR10, HDR10+ et Dolby Vision : utiliser ce que le téléviseur indique, ou forcer chacun en activé ou désactivé.</string>
+    <string name="settings_hdr_window_text">L’application utilise ce que le téléviseur indique. Ne changez un format que si les vidéos HDR s’affichent mal ou ne se lancent pas.</string>
+    <string name="settings_hdr_choice_text">Auto utilise ce que le téléviseur indique. Activé et Désactivé le forcent.</string>
+    <string name="settings_hdr_dolby_vision">Dolby Vision profil %1$d</string>
+    <string name="settings_auto">Auto</string>
+    <string name="settings_custom">Personnalisé</string>
     <string name="settings_account">Compte</string>
     <string name="settings_signed_in">Connecté</string>
     <string name="settings_sign_in">Connexion</string>

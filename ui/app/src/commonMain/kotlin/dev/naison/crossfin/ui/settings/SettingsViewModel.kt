@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.naison.crossfin.core.AccountRepository
 import dev.naison.crossfin.core.Animations
+import dev.naison.crossfin.core.HdrChoice
+import dev.naison.crossfin.core.HdrSetting
 import dev.naison.crossfin.core.HomeRepository
 import dev.naison.crossfin.core.Library
 import dev.naison.crossfin.core.Outcome
@@ -21,7 +23,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** The categories of Settings built so far, in their order. */
-enum class SettingsPage { Display, Screensaver, Account, About }
+enum class SettingsPage { Display, Screensaver, Advanced, Account, About }
 
 /** The windows of Settings › Screensaver: "Start after" (SetSaverStart), "Libraries" (SetDisplayLibs), "Age rating" (SetSaverAge). */
 enum class SaverWindow { StartAfter, Libraries, Age }
@@ -32,7 +34,8 @@ enum class SaverWindow { StartAfter, Libraries, Age }
  * toast "Can't sign out". [saver]: Settings › Screensaver; [libraries] and [ages] are the server's, null and
  * empty until they arrive; [saverWindow]: its window open. Settings › About: [version] installed, [serverVersion]
  * null until it arrives, [update] null in builds that do not update themselves, [whatsNew]: the "What's new"
- * window (board SetAboutNew).
+ * window (board SetAboutNew). Settings › Advanced: [hdr], the HDR formats not on Auto; [hdrWindow], the "HDR formats"
+ * window (board SetAdvHdr); [hdrPick], the format whose choices are open over it (board SetAdvHdrPick).
  */
 data class SettingsUiState(
     val userName: String,
@@ -50,6 +53,9 @@ data class SettingsUiState(
     val serverVersion: String? = null,
     val update: UpdateState? = null,
     val whatsNew: Boolean = false,
+    val hdr: Map<HdrSetting, HdrChoice> = emptyMap(),
+    val hdrWindow: Boolean = false,
+    val hdrPick: HdrSetting? = null,
 )
 
 /** What the user can do in Settings. Default bodies do nothing, for screenshots. */
@@ -75,6 +81,11 @@ interface SettingsActions {
     fun openWhatsNew() {}
     fun closeWhatsNew() {}
     fun updateToastShown() {}
+    fun openHdr() {}
+    fun closeHdr() {}
+    fun pickHdr(format: HdrSetting) {}
+    fun chooseHdr(format: HdrSetting, choice: HdrChoice) {}
+    fun closeHdrPick() {}
     fun back() {}
 }
 
@@ -83,7 +94,8 @@ interface SettingsActions {
  * SetSaverAge; a library is turned on or off in its window, the last one used stays on) and Settings › Account (boards SetAccount, SetSignOutAsk,
  * HandNew2). A choice applies at once and is kept on this device. "Switch user" and "Sign out" open
  * "Who's watching?" on the same server, through [replace]; after "Switch user" the account stays
- * saved on this TV. Settings › About shows the installed [version] and [updates] (boards SetAbout…).
+ * saved on this TV. Settings › Advanced has "HDR formats" only (boards SetAdvHdr, SetAdvHdrPick). Settings › About
+ * shows the installed [version] and [updates] (boards SetAbout…).
  */
 class SettingsViewModel(
     private val accounts: AccountRepository,
@@ -109,6 +121,7 @@ class SettingsViewModel(
     init {
         viewModelScope.launch { settings.animations.collect { value -> _state.update { it.copy(animations = value) } } }
         viewModelScope.launch { settings.screensaver.collect { value -> _state.update { it.copy(saver = value) } } }
+        viewModelScope.launch { settings.hdr.collect { value -> _state.update { it.copy(hdr = value) } } }
         viewModelScope.launch { loadLibraries() }
         viewModelScope.launch { (screensaver.ages() as? Outcome.Success)?.let { ages -> _state.update { it.copy(ages = ages.value) } } }
         viewModelScope.launch { (accounts.serverVersion() as? Outcome.Success)?.let { version -> _state.update { it.copy(serverVersion = version.value) } } }
@@ -194,6 +207,23 @@ class SettingsViewModel(
     override fun updateToastShown() {
         updates?.failureShown()
     }
+
+    override fun openHdr() = _state.update { it.copy(hdrWindow = true) }
+
+    override fun closeHdr() = _state.update { it.copy(hdrWindow = false, hdrPick = null) }
+
+    override fun pickHdr(format: HdrSetting) = _state.update { it.copy(hdrPick = format) }
+
+    // OK on a choice applies it and closes the top window only (HandKeys, "Window over a window").
+    override fun chooseHdr(format: HdrSetting, choice: HdrChoice) {
+        _state.update { state ->
+            val hdr = if (choice == HdrChoice.Auto) state.hdr - format else state.hdr + (format to choice)
+            state.copy(hdr = hdr, hdrPick = null)
+        }
+        viewModelScope.launch { settings.setHdr(format, choice) }
+    }
+
+    override fun closeHdrPick() = _state.update { it.copy(hdrPick = null) }
 
     override fun back() = leave()
 
