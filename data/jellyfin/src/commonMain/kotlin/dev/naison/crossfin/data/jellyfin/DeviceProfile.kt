@@ -16,18 +16,20 @@ import org.jellyfin.sdk.model.deviceprofile.buildDeviceProfile
 private val hlsVideoCodecs = listOf("hevc", "h264")
 private val hlsAudioCodecs = listOf("aac", "ac3", "eac3", "mp3")
 
+/** HDR10+ is HDR10 with dynamic metadata, which a decoder without HDR10+ ignores: it plays where HDR10 plays. */
 private fun VideoRangeType.isPlayable(hdr: Set<HdrFormat>, dolbyVisionProfile7: Boolean): Boolean {
     val dolbyVision = HdrFormat.DolbyVision in hdr
+    val hdr10Plus = HdrFormat.Hdr10Plus in hdr || HdrFormat.Hdr10 in hdr
     return when (this) {
         VideoRangeType.UNKNOWN, VideoRangeType.SDR, VideoRangeType.DOVI_WITH_SDR -> true
         VideoRangeType.HDR10 -> HdrFormat.Hdr10 in hdr
-        VideoRangeType.HDR10_PLUS -> HdrFormat.Hdr10Plus in hdr
+        VideoRangeType.HDR10_PLUS -> hdr10Plus
         VideoRangeType.HLG -> HdrFormat.Hlg in hdr
         VideoRangeType.DOVI -> dolbyVision
         VideoRangeType.DOVI_WITH_EL, VideoRangeType.DOVI_WITH_ELHDR10_PLUS -> dolbyVision && dolbyVisionProfile7
         VideoRangeType.DOVI_WITH_HDR10 -> dolbyVision || HdrFormat.Hdr10 in hdr
         VideoRangeType.DOVI_WITH_HLG -> dolbyVision || HdrFormat.Hlg in hdr
-        VideoRangeType.DOVI_WITH_HDR10_PLUS -> dolbyVision || HdrFormat.Hdr10Plus in hdr
+        VideoRangeType.DOVI_WITH_HDR10_PLUS -> dolbyVision || hdr10Plus
         VideoRangeType.DOVI_INVALID -> false
     }
 }

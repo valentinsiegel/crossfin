@@ -219,6 +219,16 @@ class MappingTest {
     }
 
     @Test
+    fun hdr10PlusPlaysWhereHdr10Plays() {
+        fun unsupported(hdr: Set<HdrFormat>) = capabilities.copy(hdrFormats = hdr).toDeviceProfile().codecProfiles.orEmpty()
+            .firstOrNull { it.codec == "hevc" }?.applyConditions?.single()?.value.orEmpty().split('|')
+        val hdr10 = unsupported(setOf(HdrFormat.Hdr10))
+        assertTrue("HDR10Plus" !in hdr10 && "DOVIWithHDR10Plus" !in hdr10, "$hdr10")
+        val none = unsupported(emptySet())
+        assertTrue("HDR10Plus" in none && "DOVIWithHDR10Plus" in none, "$none")
+    }
+
+    @Test
     fun serverTrackChoice() {
         val source = MediaSourceInfo(
             protocol = MediaProtocol.FILE,
