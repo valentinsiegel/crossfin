@@ -15,6 +15,9 @@ import dev.naison.crossfin.ui.Screen
 import dev.naison.crossfin.ui.design.EpisodeAction
 import dev.naison.crossfin.ui.detail.WatchToast
 import dev.naison.crossfin.ui.idle
+import dev.naison.crossfin.ui.player.PlayerStops
+import android.os.Looper
+import org.robolectric.Shadows.shadowOf
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -121,6 +124,24 @@ class ShowViewModelTest {
         again.complete(Outcome.Success(season(2)))
         idle()
         assertTrue(vm.state.value.episodes!!.last().played)
+    }
+
+    @Test
+    fun backFromThePlayerShowsWhereItStoppedAtOnceAndAfterAFailedRefresh() {
+        val vm = loaded(ep(2, 3))
+        vm.play(vm.state.value.current!!)
+        // The player went on to the next episode and stopped there.
+        PlayerStops.positions.clear()
+        PlayerStops.send("s2e4", 7.minutes) {}
+        details.showAnswer = CompletableDeferred(Outcome.Failure(DataError.Unreachable))
+        details.episodesAnswer = { Outcome.Failure(DataError.Unreachable) }
+        vm.onShown()
+        assertEquals(7.minutes, vm.state.value.episodes!!.last().position)
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(10))
+        // The load, then three tries.
+        assertEquals(4, details.calls.count { it == "show show" })
+        vm.play(vm.state.value.episodes!!.last())
+        assertEquals("s2e4" to 7.minutes, opened.played().last())
     }
 
     @Test
@@ -332,6 +353,28 @@ class ShowViewModelTest {
         vm.closeWindow()
         assertNull(vm.state.value.holding)
         assertEquals(listOf(("s2e2" to 9.minutes), ("s2e2" to Duration.ZERO)), opened.played())
+    }
+
+    @Test
+    fun aWatchedEpisodeWithAPositionIsInProgress() {
+        // The server keeps a resume position on an episode marked watched (issue #42).
+        details.episodesAnswer = { Outcome.Success(listOf(ep(2, 1, played = true, position = 11.minutes), ep(2, 2), ep(2, 3))) }
+        val vm = loaded(ep(2, 3))
+        val episode = vm.state.value.episodes!![0]
+        assertTrue(episode.inProgress)
+        assertEquals(0.5f, episode.progress)
+        vm.play(episode)
+        assertEquals(listOf("s2e1" to 11.minutes), opened.played())
+        vm.apply(episode, EpisodeAction.MarkWatched)
+        idle()
+        assertTrue(vm.state.value.episodes!![0].played)
+        assertEquals(Duration.ZERO, vm.state.value.episodes!![0].position)
+        assertEquals("watched s2e1 true", details.calls.last())
+        // Refused: back to watched with its position.
+        details.watchedAnswer.complete(Outcome.Failure(DataError.Unreachable))
+        idle()
+        assertTrue(vm.state.value.episodes!![0].played)
+        assertEquals(11.minutes, vm.state.value.episodes!![0].position)
     }
 
     @Test

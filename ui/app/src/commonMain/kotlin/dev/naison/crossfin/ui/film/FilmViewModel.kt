@@ -49,7 +49,11 @@ data class FilmDetail(
     /** False: [played] and [position] may be old; the buttons wait for the film. */
     val watchKnown: Boolean = true,
 ) {
-    val inProgress: Boolean get() = !played && position > Duration.ZERO
+    /** A resume position, played or not: the server keeps it on a film marked watched. */
+    val inProgress: Boolean get() = position > Duration.ZERO
+
+    /** What the mark button does: true marks as watched, which also clears the position. */
+    val marksWatched: Boolean get() = inProgress || !played
 }
 
 /** [film] null: loading with nothing known (board FiLoad); see [FilmDetail.complete]. [unreachable]: board ShErr1. */
@@ -72,8 +76,8 @@ interface FilmActions {
  * included (HandNew13), unless a watch state changed in the app since the opener got them
  * ([knownAt], [WatchChanges]). "Mark as watched" changes the buttons at once and goes back with a
  * toast if the server refuses (HandBehave); an answer asked before the mark, or while it is sent,
- * keeps it. Back from the player ([onShown]), the film is asked again, after the load running if
- * any, without the loading state, for what playback changed.
+ * keeps it. Back from the player ([onShown]), the position it stopped at shows at once, then the film
+ * is asked again, after the load running if any, without the loading state, for what playback changed.
  */
 class FilmViewModel(
     private val details: DetailsRepository,
@@ -125,28 +129,36 @@ class FilmViewModel(
         loading = viewModelScope.launch { ask(first = true) }
     }
 
-    /** The screen is on screen again. Back from the player, the film is asked again. */
+    /**
+     * The screen is on screen again. Back from the player, the position it stopped at shows at once, and again
+     * over the answer of the load running if any; then the film is asked again.
+     */
     fun onShown() {
         if (!calls.backFromPlayer()) return
+        val stop = PlayerStops.positions[filmId]
+        val showStop = { if (stop != null) _state.update { s -> s.copy(film = s.film?.copy(position = stop)) } }
+        showStop()
         val before = loading
         loading = viewModelScope.launch {
             before?.join()
             if (_state.value.film?.complete != true) return@launch
+            showStop()
             PlayerStops.sent()
             ask(first = false)
         }
     }
 
-    /** [first]: a failure is the full-screen error; else the screen stays as it is. */
+    /** [first]: a failure is the full-screen error; else it is tried again, and the screen stays as it is. */
     private suspend fun ask(first: Boolean) {
         val before = marks
-        when (val result = details.film(filmId)) {
+        val result = if (first) details.film(filmId) else calls.refresh("film") { details.film(filmId) }
+        when (result) {
             is Outcome.Success -> _state.update { s ->
                 val film = result.value.toDetail()
                 val shown = s.film?.takeIf { it.watchKnown && (marks != before || calls.marking > 0) }
                 s.copy(film = if (shown == null) film else film.copy(played = shown.played, position = shown.position))
             }
-            is Outcome.Failure -> if (!calls.signInEnded(result.error) && first) _state.update { it.copy(unreachable = true) }
+            is Outcome.Failure -> if (first && !calls.signInEnded(result.error)) _state.update { it.copy(unreachable = true) }
         }
     }
 
@@ -163,7 +175,8 @@ class FilmViewModel(
         marks++
         calls.setWatched(
             film.id,
-            !film.played,
+            film.marksWatched,
+            film.played,
             film.position,
             { watched, position -> _state.update { s -> s.copy(film = s.film?.copy(played = watched, position = position)) } },
             { toast -> _state.update { it.copy(toast = toast) } },

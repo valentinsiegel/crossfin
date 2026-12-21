@@ -26,6 +26,8 @@ import dev.naison.crossfin.ui.signin.ACCOUNT
 import dev.naison.crossfin.ui.signin.FakeAccounts
 import dev.naison.crossfin.ui.FakeImages
 import dev.naison.crossfin.ui.Screen
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -1215,6 +1217,38 @@ class PlayerPart2Test {
         assertEquals(1, exits.size)
         run(3.seconds)
         hanging.complete(Unit)
+        run()
+    }
+
+    @Test
+    fun aStopSlowerThan2SecondsStillReachesTheServerAndTheScreenBelowWaitsAtMost2Seconds() {
+        val vm = playing()
+        playback.stopTime = 5.seconds
+        vm.back()
+        run()
+        var sent = false
+        MainScope().launch { PlayerStops.sent(); sent = true }
+        run(1900.milliseconds)
+        assertFalse(sent)
+        run(200.milliseconds)
+        assertTrue("the screen below waits 2 s at most", sent)
+        assertTrue(playback.reports.none { it.startsWith("stop") })
+        run(3.seconds)
+        assertEquals("not cancelled", "stop p1 10m", playback.reports.last())
+    }
+
+    @Test
+    fun aTrackChangeWaitsAtMost2SecondsForASlowStopThatStillReachesTheServer() {
+        val vm = playing()
+        playback.stopTime = 5.seconds
+        playback.plan()
+        vm.chooseSubtitle(5)
+        run(1900.milliseconds)
+        assertFalse("prepare e6 10m a=1 s=5" in playback.calls)
+        run(200.milliseconds)
+        assertTrue("prepare e6 10m a=1 s=5" in playback.calls)
+        run(3.seconds)
+        assertTrue("not cancelled", "stop p1 10m" in playback.calls)
     }
 
     @Test
