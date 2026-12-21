@@ -1,0 +1,62 @@
+name: Release
+
+# Each merge on main publishes the signed release APK. The release app updates itself from the latest release.
+on:
+  push:
+    branches: [main]
+
+# A release that has started finishes; the next merge waits for it.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # versionCode is the number of commits
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+      - name: Release key
+        env:
+          KEYSTORE: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          echo "$KEYSTORE" | base64 --decode > "$RUNNER_TEMP/release.jks"
+          {
+            echo "crossfin.release.storeFile=$RUNNER_TEMP/release.jks"
+            echo "crossfin.release.storePassword=$STORE_PASSWORD"
+            echo "crossfin.release.keyAlias=$KEY_ALIAS"
+            echo "crossfin.release.keyPassword=$KEY_PASSWORD"
+          } >> local.properties
+      - run: ./gradlew :app:android:assembleRelease
+      - name: Check the signature
+        # The certificate of the app already installed: an APK signed with another key cannot update it.
+        run: |
+          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner"
+          "$apksigner" verify --print-certs app/android/build/outputs/apk/release/android-release.apk \
+            | grep -q "SHA-256 digest: abe06da2562c30d893de795d44a9e897916b2dc3cd21002932f9b66759e5c6c6"
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(grep '^crossfin.version=' gradle.properties | cut -d= -f2).$(git rev-list --count HEAD)"
+          previous="$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)"
+          # One line per merged pull request: its title without the Conventional Commits type.
+          # The first release lists only its own commit.
+          git log --format='- %s' $([ -n "$previous" ] && echo "$previous..HEAD" || echo "-1 HEAD") \
+            | sed -E 's/^- [a-z]+(\([^)]*\))?!?: /- /; s/ \(#[0-9]+\)$//; s/^- (.)/- \u\1/' > notes.md
+          cp app/android/build/outputs/apk/release/android-release.apk "crossfin-$version.apk"
+          gh release create "v$version" "crossfin-$version.apk" --target "$GITHUB_SHA" --title "$version" --notes-file notes.md

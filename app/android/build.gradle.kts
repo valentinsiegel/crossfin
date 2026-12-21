@@ -5,6 +5,14 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+// versionCode: one more for each pull request merged on main (they are squash-merged).
+// A shallow clone would count only its own commits.
+val commitCount: Int = run {
+    fun git(vararg args: String) = providers.exec { commandLine("git", *args) }.standardOutput.asText.get().trim()
+    check(git("rev-parse", "--is-shallow-repository") == "false") { "Shallow clone: versionCode needs the full history (fetch-depth: 0)." }
+    git("rev-list", "--count", "HEAD").toInt()
+}
+
 android {
     namespace = "dev.naison.crossfin"
     compileSdk {
@@ -17,8 +25,8 @@ android {
         applicationId = "dev.naison.crossfin"
         minSdk = libs.versions.androidMinSdk.get().toInt()
         targetSdk = libs.versions.androidTargetSdk.get().toInt()
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = commitCount
+        versionName = "${providers.gradleProperty("crossfin.version").get()}.$commitCount"
     }
 
     // The release key stays on the machine that builds: local.properties gives its file and passwords.
