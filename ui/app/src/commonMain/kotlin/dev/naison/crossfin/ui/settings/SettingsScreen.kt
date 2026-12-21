@@ -48,6 +48,7 @@ import dev.naison.crossfin.ui.focusMemory
 import dev.naison.crossfin.ui.rememberFocusMemory
 import dev.naison.crossfin.ui.resources.Res
 import dev.naison.crossfin.ui.resources.settings
+import dev.naison.crossfin.ui.resources.settings_about
 import dev.naison.crossfin.ui.resources.settings_account
 import dev.naison.crossfin.ui.resources.settings_server
 import dev.naison.crossfin.ui.resources.settings_server_text
@@ -99,13 +100,13 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * Settings with the categories built so far: Display, with "Animations" only, Screensaver and Account
- * (boards SetAnim, SetAnimPick, SetSaverStart, SetDisplayLibs, SetSaverAge, SetAccount, SetSignOutAsk). The right side follows the focused category
+ * Settings with the categories built so far: Display, with "Animations" only, Screensaver, Account and About
+ * (boards SetAnim, SetAnimPick, SetSaverStart, SetDisplayLibs, SetSaverAge, SetAccount, SetSignOutAsk, SetAbout…). The right side follows the focused category
  * (SetNav). Back leaves Settings, or closes the window open. Focus starts on the category shown.
  */
 @Composable
 fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, focus: FocusMemory = rememberFocusMemory()) {
-    val window = state.askSignOut || state.pickAnimations || state.saverWindow != null
+    val window = state.askSignOut || state.pickAnimations || state.saverWindow != null || state.whatsNew || state.update?.window != null
     NavigationBackHandler(
         rememberNavigationEventState(NavigationEventInfo.None),
         isBackEnabled = window,
@@ -113,6 +114,8 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, focus: Focu
             when {
                 state.pickAnimations -> actions.closeAnimations()
                 state.saverWindow != null -> actions.closeSaverWindow()
+                state.whatsNew -> actions.closeWhatsNew()
+                state.update?.window != null -> actions.closeUpdateWindow()
                 else -> actions.cancelSignOut()
             }
         },
@@ -127,6 +130,7 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, focus: Focu
                     SettingsPage.Display -> Res.string.settings_display to Icons.Display
                     SettingsPage.Screensaver -> Res.string.settings_screensaver to Icons.Display
                     SettingsPage.Account -> Res.string.settings_account to Icons.User
+                    SettingsPage.About -> Res.string.settings_about to Icons.About
                 }
                 SettingsCategory(
                     stringResource(name),
@@ -144,9 +148,13 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, focus: Focu
                 SettingsPage.Display -> Display(state, actions, focus)
                 SettingsPage.Screensaver -> Screensaver(state, actions, focus)
                 SettingsPage.Account -> Account(state, actions, focus)
+                SettingsPage.About -> About(state, actions, focus)
             }
         }
         EventToast(state.signOutFailed.takeIf { it }, { toast }, actions::toastShown)
+        val updateToast = updateFailureToast(state)
+        EventToast(state.update?.failure, { updateToast }, actions::updateToastShown)
+        AboutWindows(state, actions)
         WindowHost(state.pickAnimations) {
             ChoiceWindow(
                 stringResource(Res.string.settings_animations),
@@ -356,7 +364,7 @@ private fun Account(state: SettingsUiState, actions: SettingsActions, focus: Foc
 
 /** The right side: the category's name and its sections. */
 @Composable
-private fun Page(title: String, sections: @Composable () -> Unit) {
+internal fun Page(title: String, sections: @Composable () -> Unit) {
     BasicText(title, Modifier.offset(x = 612.bp, y = 134.bp), style = Type.SettingsCategoryTitle)
     Column(Modifier.offset(x = 612.bp, y = 226.bp).width(1212.bp), verticalArrangement = Arrangement.spacedBy(24.bp)) { sections() }
 }

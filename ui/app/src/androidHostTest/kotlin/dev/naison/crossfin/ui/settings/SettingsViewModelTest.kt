@@ -12,6 +12,11 @@ import dev.naison.crossfin.ui.runQueued
 import dev.naison.crossfin.ui.signin.ACCOUNT
 import dev.naison.crossfin.ui.signin.FakeAccounts
 import dev.naison.crossfin.ui.signin.SERVER
+import dev.naison.crossfin.ui.update.FakeUpdater
+import dev.naison.crossfin.ui.update.UpdateCheck
+import dev.naison.crossfin.ui.update.UpdateWindow
+import dev.naison.crossfin.ui.update.Updates
+import dev.naison.crossfin.ui.update.release
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -121,6 +126,40 @@ class SettingsViewModelTest {
         waiting.librariesAnswer.complete(Outcome.Success(LIBRARIES))
         runQueued()
         assertEquals(SaverWindow.Libraries, vm.state.value.saverWindow)
+    }
+
+    private fun about(updater: FakeUpdater?) = create {
+        SettingsViewModel(accounts, settings, home, screensaver, {}, {}, updater?.let { newViewModel { Updates(it) } }, "0.2.50")
+    }.also { runQueued() }
+
+    @Test
+    fun aboutShowsTheVersionsAndTheUpdateFound() {
+        val vm = about(FakeUpdater(latestAnswer = Outcome.Success(release(51))).apply { automatic = false })
+        assertEquals("0.2.50", vm.state.value.version)
+        assertEquals("10.11.5", vm.state.value.serverVersion)
+        assertEquals(UpdateCheck.Available(release(51)), vm.state.value.update?.check)
+        vm.checkForUpdates()
+        runQueued()
+        assertEquals(UpdateWindow.Ask, vm.state.value.update?.window)
+    }
+
+    @Test
+    fun aboutWithoutUpdatesShowsOnlyTheVersions() {
+        val vm = about(null)
+        assertEquals("0.2.50", vm.state.value.version)
+        assertNull(vm.state.value.update)
+    }
+
+    @Test
+    fun whatsNewShowsAtOnceAndItsChangesWhenTheyArrive() {
+        val updater = FakeUpdater().apply { releaseAnswer = Outcome.Success(release(50, listOf("New Settings screen."))) }
+        val vm = about(updater)
+        vm.openWhatsNew()
+        assertTrue(vm.state.value.whatsNew)
+        runQueued()
+        assertEquals(listOf("New Settings screen."), vm.state.value.update?.notes)
+        vm.closeWhatsNew()
+        assertFalse(vm.state.value.whatsNew)
     }
 }
 

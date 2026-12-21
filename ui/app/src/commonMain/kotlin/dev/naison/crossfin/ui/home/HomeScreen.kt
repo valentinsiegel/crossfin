@@ -105,6 +105,8 @@ import dev.naison.crossfin.ui.design.TimeFormat
 import dev.naison.crossfin.ui.design.TitledRow
 import dev.naison.crossfin.ui.design.EventToast
 import dev.naison.crossfin.ui.design.ToastData
+import dev.naison.crossfin.ui.design.ToastKind
+import dev.naison.crossfin.ui.update.UpdateNews
 import dev.naison.crossfin.ui.design.TopBar
 import dev.naison.crossfin.ui.design.Type
 import dev.naison.crossfin.ui.design.bp
@@ -121,6 +123,10 @@ import dev.naison.crossfin.ui.resources.play
 import dev.naison.crossfin.ui.resources.season_episode
 import dev.naison.crossfin.ui.resources.toast_cant_play_episode
 import dev.naison.crossfin.ui.resources.toast_playback_not_started
+import dev.naison.crossfin.ui.resources.toast_update_ready_text
+import dev.naison.crossfin.ui.resources.toast_updated
+import dev.naison.crossfin.ui.resources.toast_updated_text
+import dev.naison.crossfin.ui.resources.update_available_title
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -135,7 +141,21 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions, focus: FocusMemory = re
     NavigationBackHandler(rememberNavigationEventState(NavigationEventInfo.None), onBackCompleted = actions::back)
     // Whether an element of Home, not of its window, has had the focus.
     val chosen = remember { booleanArrayOf(false) }
-    val toast = ToastData(stringResource(Res.string.toast_cant_play_episode), stringResource(Res.string.toast_playback_not_started))
+    val toast = when (val shown = state.toast) {
+        is HomeToast.Update -> when (val news = shown.news) {
+            is UpdateNews.Updated -> ToastData(
+                stringResource(Res.string.toast_updated),
+                stringResource(Res.string.toast_updated_text, news.versionName),
+                ToastKind.Confirmation,
+            )
+            is UpdateNews.Ready -> ToastData(
+                stringResource(Res.string.update_available_title, news.versionName),
+                stringResource(Res.string.toast_update_ready_text),
+                ToastKind.Update,
+            )
+        }
+        else -> ToastData(stringResource(Res.string.toast_cant_play_episode), stringResource(Res.string.toast_playback_not_started))
+    }
     Box(Modifier.fillMaxSize()) {
         val content = state.content
         val arrival = rememberArrival(content != null, content?.slides != null, content?.continueWatching != null, *content?.rows.orEmpty().map { it.items != null }.toBooleanArray())

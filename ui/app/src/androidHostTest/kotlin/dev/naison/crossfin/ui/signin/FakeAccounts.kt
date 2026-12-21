@@ -65,6 +65,10 @@ class FakeAccounts : AccountRepository {
         return openAnswer
     }
 
+    var serverVersionAnswer: Outcome<String> = Outcome.Success("10.11.5")
+
+    override suspend fun serverVersion() = serverVersionAnswer
+
     var signOutAnswer: Outcome<Unit> = Outcome.Success(Unit)
     var signOuts = 0
 
