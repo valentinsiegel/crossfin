@@ -56,6 +56,9 @@ gh issue create --type Task --parent 12 --label needs-triage --title "..." --bod
 `./gradlew check assembleDebug` is what CI runs. It needs JDK 17 or later and the Android SDK
 (`local.properties` with `sdk.dir`, or `ANDROID_HOME`).
 
+When you are done with an Android emulator, shut it down (`adb -s <emulator> emu kill`), even if you did not
+start it.
+
 ## Who merges
 
 | Pull request touches | Merged by |
