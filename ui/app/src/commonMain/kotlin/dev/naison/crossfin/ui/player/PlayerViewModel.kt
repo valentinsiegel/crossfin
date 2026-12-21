@@ -68,18 +68,27 @@ object PlayerStops {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var last: Job? = null
 
-    /** Returns the job of [report], to wait for it: cancelling the wait does not cancel the report. */
+    /**
+     * Returns the job of [report], to [wait] for it. The report runs to its end, however long it takes: the HTTP
+     * client's own timeouts bound it.
+     */
     internal fun send(report: suspend () -> Unit): Job {
         WatchChanges.add()
         val previous = last
         return scope.launch {
             previous?.join()
-            withTimeoutOrNull(STOP_WAIT) { report() }
+            report()
         }.also { last = it }
     }
 
+    /** Waits for the last stop report, at most [STOP_WAIT]. */
     suspend fun sent() {
-        last?.join()
+        wait(last)
+    }
+
+    /** Waits for [job], at most [STOP_WAIT]: the report goes on after that. */
+    internal suspend fun wait(job: Job?) {
+        withTimeoutOrNull(STOP_WAIT) { job?.join() }
     }
 
     /** A stop report is still on its way. */
@@ -1104,7 +1113,7 @@ class PlayerViewModel(
             // Through PlayerStops, as the server's session and transcode stay open without it: a cancel of this
             // change (Back, the end of "Still watching", the next episode) must not cancel the stop.
             val position = engine.position
-            if (wasReported) PlayerStops.send { reports.withLock { playback.reportStop(old, position, failed = menu == null) } }.join()
+            if (wasReported) PlayerStops.wait(PlayerStops.send { reports.withLock { playback.reportStop(old, position, failed = menu == null) } })
             when (val prepared = playback.prepare(itemId, engine.position, audio, subtitle, capabilities(bitrate), convert)) {
                 is Outcome.Success -> {
                     _state.update { it.copy(quality = bitrate) }
