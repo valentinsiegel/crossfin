@@ -32,7 +32,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import dev.naison.crossfin.ui.player.PlayerOpening
-import dev.naison.crossfin.ui.player.PlayerStops
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
@@ -85,7 +84,6 @@ class DetailCalls(
 
     fun play(itemId: String, start: Duration, opening: PlayerOpening) {
         playing = true
-        PlayerStops.positions.clear()
         navigate(Screen.Player(itemId, start, opening))
     }
 

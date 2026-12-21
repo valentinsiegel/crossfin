@@ -131,6 +131,7 @@ class ShowViewModelTest {
         val vm = loaded(ep(2, 3))
         vm.play(vm.state.value.current!!)
         // The player went on to the next episode and stopped there.
+        PlayerStops.positions.clear()
         PlayerStops.send("s2e4", 7.minutes) {}
         details.showAnswer = CompletableDeferred(Outcome.Failure(DataError.Unreachable))
         details.episodesAnswer = { Outcome.Failure(DataError.Unreachable) }

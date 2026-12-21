@@ -69,7 +69,7 @@ object PlayerStops {
     private var last: Job? = null
 
     /**
-     * The position of each item stopped since a detail last opened the player: the detail shows it at once,
+     * The position of each item stopped since the player last opened: the detail below shows it at once,
      * as the server's answer may come late or not at all.
      */
     val positions = mutableMapOf<String, Duration>()
@@ -456,6 +456,7 @@ class PlayerViewModel(
 
     init {
         engine.listener = this
+        PlayerStops.positions.clear()
         load(itemId, resumePoint(start), opening, kept = null)
     }
 
