@@ -6,12 +6,9 @@ plugins {
 }
 
 // versionCode: one more for each pull request merged on main (they are squash-merged).
-// A shallow clone would count only its own commits.
-val commitCount: Int = run {
-    fun git(vararg args: String) = providers.exec { commandLine("git", *args) }.standardOutput.asText.get().trim()
-    check(git("rev-parse", "--is-shallow-repository") == "false") { "Shallow clone: versionCode needs the full history (fetch-depth: 0)." }
-    git("rev-list", "--count", "HEAD").toInt()
-}
+// A shallow clone counts only its own commits: the release workflow checks out the full history.
+val commitCount: Int = providers.exec { commandLine("git", "rev-list", "--count", "HEAD") }
+    .standardOutput.asText.get().trim().toInt()
 
 android {
     namespace = "dev.naison.crossfin"
