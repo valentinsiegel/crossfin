@@ -31,11 +31,11 @@ import dev.naison.crossfin.ui.design.AnSkip
 import dev.naison.crossfin.ui.design.AnStep
 import dev.naison.crossfin.ui.design.AnTitle
 import dev.naison.crossfin.ui.design.AnWin
+import dev.naison.crossfin.ui.design.FLOW_CYCLE
 import dev.naison.crossfin.ui.design.FRAME
 import dev.naison.crossfin.ui.design.HeldKey
 import dev.naison.crossfin.ui.design.Keys
 import dev.naison.crossfin.ui.design.Motion
-import dev.naison.crossfin.ui.design.SPINNER_TURN
 import dev.naison.crossfin.ui.design.Tv
 import dev.naison.crossfin.ui.design.assertBetween
 import dev.naison.crossfin.ui.design.bp
@@ -590,16 +590,33 @@ class PlayerMotionTest {
     }
 
     @Test(timeout = TEST_TIMEOUT)
-    fun theLoadingSpinnerTurnsWithAnimationsAndNotWithout() {
+    fun theLoadingArcGrowsAndShrinksOnlyWithAnimations() {
         for (motion in listOf(Motion.Normal, Motion.Minimal, null)) {
             open = false
-            actions.state = PLAYING.copy(controls = false, loading = true)
+            actions.state = PLAYING.copy(controls = false, loading = true, title = null)
             Tv(motion) { Player() }.use { tv ->
+                fun arcPixels(): Int {
+                    val arc = tv.picture(intArrayOf(924, 504, 72, 72))
+                    val pixels = IntArray(72 * 72)
+                    arc.getPixels(pixels, 0, 72, 0, 0, 72, 72)
+                    arc.recycle()
+                    return pixels.count { android.graphics.Color.blue(it) > 100 }
+                }
                 open = true
                 tv.wait(100)
-                val one = tv.picture()
-                tv.wait(SPINNER_TURN / 4)
-                assertEquals("Turns at $motion", motion != null, !one.sameAs(tv.picture()))
+                val start = arcPixels()
+                tv.wait(FLOW_CYCLE / 2)
+                val middle = arcPixels()
+                tv.wait(FLOW_CYCLE / 2)
+                val end = arcPixels()
+                assertTrue("Visible at $motion", start > 0)
+                if (motion == null) {
+                    assertEquals(start, middle)
+                    assertEquals(start, end)
+                } else {
+                    assertTrue("Grows at $motion", middle > 2 * start)
+                    assertTrue("Shrinks at $motion", middle > 2 * end)
+                }
             }
         }
     }

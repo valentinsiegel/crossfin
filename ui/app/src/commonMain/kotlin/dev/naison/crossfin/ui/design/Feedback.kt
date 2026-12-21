@@ -2,6 +2,7 @@ package dev.naison.crossfin.ui.design
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -66,22 +67,29 @@ fun Placeholder(width: Dp, height: Dp, modifier: Modifier = Modifier, band: Bool
     Box(modifier.size(width, height).placeholderFill(Corners.Full, band))
 }
 
-/** Loading spinner: a 72 px ring with a gradient arc that turns once every 1.1 s ([spin]). */
+/** Flow (PlLoad2, PlBuffer). The gradient turns steadily while the two ends of the arc move. */
 @Composable
 fun Spinner(modifier: Modifier = Modifier, label: String = stringResource(Res.string.loading)) {
-    Canvas(modifier.size(72.bp).semantics { contentDescription = label }.spin()) {
-        val stroke = 7.bp.toPx()
-        val inset = stroke / 2
-        val arcSize = Size(size.width - stroke, size.height - stroke)
-        drawCircle(Colors.MenuDivider, radius = arcSize.width / 2, style = Stroke(stroke))
+    val cycle = if (LocalMotion.current == Motion.None) null else rememberInfiniteTransition().animateFloat(
+        0f, 1f, infiniteRepeatable(tween(FLOW_CYCLE, easing = LinearEasing)),
+    )
+    Canvas(modifier.size(72.bp).semantics { contentDescription = label }.graphicsLayer {
+        rotationZ = 360f * (cycle?.value ?: 0f)
+    }) {
+        val phase = cycle?.value ?: 0.5f
+        val growing = phase < 0.5f
+        val t = FlowEase.transform(if (growing) phase * 2f else (1f - phase) * 2f)
+        // The trailing end moves 50° as the arc grows, then catches up over the remaining 310°.
+        val inset = 4.bp.toPx()
+        val diameter = size.width - 2 * inset
         drawArc(
             Brush.linearGradient(RingColors, start = Offset.Zero, end = Offset(size.width, size.height)),
-            startAngle = 0f,
-            sweepAngle = 360f * SPINNER_ARC,
+            startAngle = if (growing) 50f * t else 360f - 310f * t,
+            sweepAngle = 21f + 242f * t,
             useCenter = false,
             topLeft = Offset(inset, inset),
-            size = arcSize,
-            style = Stroke(stroke, cap = StrokeCap.Round),
+            size = Size(diameter, diameter),
+            style = Stroke(7.bp.toPx(), cap = StrokeCap.Round),
         )
     }
 }
@@ -257,4 +265,4 @@ internal fun Modifier.windowSurface(color: Color = Colors.Window) =
         .background(color, Corners.Window)
         .border(1.bp, Colors.WindowBorder, Corners.Window)
 
-private const val SPINNER_ARC = 0.3f
+private val FlowEase = CubicBezierEasing(0.42f, 0f, 0.58f, 1f)
