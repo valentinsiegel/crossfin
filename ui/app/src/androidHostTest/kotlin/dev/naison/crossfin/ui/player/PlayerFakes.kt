@@ -17,6 +17,7 @@ import dev.naison.crossfin.core.SubtitleTrack
 import dev.naison.crossfin.core.TranscodeReport
 import dev.naison.crossfin.core.WatchState
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.delay
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 
@@ -36,6 +37,9 @@ class FakePlayback : PlaybackRepository {
     val plans = ArrayDeque<CompletableDeferred<Outcome<PlaybackPlan>>>()
     var neighboursAnswer: Outcome<Neighbours> = Outcome.Success(Neighbours(null, null))
     var reportAnswer: Outcome<Unit> = Outcome.Success(Unit)
+
+    /** How long a stop report takes before it reaches the server (and [calls]). */
+    var stopTime: Duration = Duration.ZERO
 
     /** The play session of each [transcodeReport] call, and its answer. */
     val reportReads = mutableListOf<String>()
@@ -82,8 +86,10 @@ class FakePlayback : PlaybackRepository {
 
     override suspend fun reportStop(plan: PlaybackPlan, position: Duration) = report("stop ${plan.playSessionId} $position")
 
-    override suspend fun reportStop(plan: PlaybackPlan, position: Duration, failed: Boolean) =
-        report("stop ${plan.playSessionId} $position${if (failed) " failed" else ""}")
+    override suspend fun reportStop(plan: PlaybackPlan, position: Duration, failed: Boolean): Outcome<Unit> {
+        delay(stopTime)
+        return report("stop ${plan.playSessionId} $position${if (failed) " failed" else ""}")
+    }
 
     private fun report(call: String): Outcome<Unit> {
         calls += call
