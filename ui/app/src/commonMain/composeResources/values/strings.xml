@@ -125,6 +125,15 @@
     <string name="settings_saver_no_limit">No limit</string>
     <string name="settings_on">On</string>
     <string name="settings_off">Off</string>
+    <string name="settings_advanced">Advanced</string>
+    <string name="settings_video_formats">Video formats</string>
+    <string name="settings_hdr">HDR formats</string>
+    <string name="settings_hdr_text">HDR10, HDR10+ and Dolby Vision: use what the TV reports, or force each one on or off.</string>
+    <string name="settings_hdr_window_text">The app uses what the TV reports. Change a format only if HDR videos look wrong or do not play.</string>
+    <string name="settings_hdr_choice_text">Auto uses what the TV reports. On and Off force it.</string>
+    <string name="settings_hdr_dolby_vision">Dolby Vision profile %1$d</string>
+    <string name="settings_auto">Auto</string>
+    <string name="settings_custom">Custom</string>
     <string name="settings_account">Account</string>
     <string name="settings_signed_in">Signed in</string>
     <string name="settings_sign_in">Sign in</string>

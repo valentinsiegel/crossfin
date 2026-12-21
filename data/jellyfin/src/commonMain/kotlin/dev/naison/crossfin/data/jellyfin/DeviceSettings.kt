@@ -8,6 +8,8 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import dev.naison.crossfin.core.Animations
+import dev.naison.crossfin.core.HdrChoice
+import dev.naison.crossfin.core.HdrSetting
 import dev.naison.crossfin.core.ScreensaverSettings
 import dev.naison.crossfin.core.SettingsRepository
 import kotlinx.coroutines.flow.Flow
@@ -55,6 +57,21 @@ internal class DeviceSettings(private val store: DataStore<Preferences>) : Setti
         }
         .catch { if (it is IOException) emit(ScreensaverSettings()) else throw it }
         .distinctUntilChanged()
+
+    override val hdr: Flow<Map<HdrSetting, HdrChoice>> = store.data
+        .map { prefs ->
+            HdrSetting.entries.mapNotNull { format ->
+                HdrChoice.entries.firstOrNull { it.name == prefs[hdrKey(format)] }?.takeIf { it != HdrChoice.Auto }?.let { format to it }
+            }.toMap()
+        }
+        .catch { if (it is IOException) emit(emptyMap()) else throw it }
+        .distinctUntilChanged()
+
+    override suspend fun setHdr(format: HdrSetting, choice: HdrChoice) {
+        store.edit { if (choice == HdrChoice.Auto) it.remove(hdrKey(format)) else it[hdrKey(format)] = choice.name }
+    }
+
+    private fun hdrKey(format: HdrSetting) = stringPreferencesKey("hdr_${format.name}")
 
     override suspend fun setScreensaver(screensaver: ScreensaverSettings) {
         store.edit {

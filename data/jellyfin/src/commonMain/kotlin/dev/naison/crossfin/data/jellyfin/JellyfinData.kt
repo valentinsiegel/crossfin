@@ -23,7 +23,7 @@ class JellyfinData internal constructor(jellyfin: Jellyfin, store: DataStore<Pre
     val details: DetailsRepository = JellyfinDetails(connection)
     val search: SearchRepository = JellyfinSearch(connection)
     val images: ImageUrls = JellyfinImages(connection)
-    val playback: PlaybackRepository = JellyfinPlayback(connection)
     val settings: SettingsRepository = DeviceSettings(store)
+    val playback: PlaybackRepository = JellyfinPlayback(connection, settings)
     val screensaver: ScreensaverRepository = JellyfinScreensaver(connection)
 }

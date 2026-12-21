@@ -23,7 +23,9 @@ import org.jellyfin.sdk.model.api.MediaSourceType
 import org.jellyfin.sdk.model.api.MediaStreamProtocol
 import org.jellyfin.sdk.model.api.TrickplayInfoDto
 import kotlin.test.assertTrue
+import dev.naison.crossfin.core.HdrChoice
 import dev.naison.crossfin.core.HdrFormat
+import dev.naison.crossfin.core.HdrSetting
 import dev.naison.crossfin.core.Image
 import dev.naison.crossfin.core.ImageType
 import dev.naison.crossfin.core.ItemKind
@@ -216,6 +218,36 @@ class MappingTest {
         val without7 = unsupported(capabilities.copy(hdrFormats = setOf(HdrFormat.DolbyVision, HdrFormat.Hdr10Plus), dolbyVisionProfile7 = false))
         assertTrue("DOVIWithEL" in without7 && "DOVIWithELHDR10Plus" in without7, "$without7")
         assertTrue("DOVI" !in without7)
+    }
+
+    /** "HDR formats" (SetAdvHdr): On and Off override what the decoders report, per range type as jellyfin-androidtv. */
+    @Test
+    fun hdrFormatsForcedOnOrOff() {
+        fun unsupported(hdr: Map<HdrSetting, HdrChoice>) = capabilities.copy(hdrFormats = setOf(HdrFormat.Hdr10), dolbyVisionProfile7 = false)
+            .toDeviceProfile(hdr).codecProfiles.orEmpty()
+            .firstOrNull { it.codec == "hevc" }?.applyConditions?.single()?.value.orEmpty().split('|').filter { it.isNotEmpty() }
+        val auto = unsupported(emptyMap())
+        assertTrue("HDR10" !in auto && "DOVI" in auto && "DOVIWithEL" in auto, "$auto")
+        val forced = unsupported(mapOf(HdrSetting.Hdr10 to HdrChoice.Off, HdrSetting.DolbyVision7 to HdrChoice.On, HdrSetting.DolbyVision5 to HdrChoice.On))
+        assertTrue("DOVIWithEL" !in forced && "DOVIWithELHDR10Plus" !in forced && "DOVI" !in forced, "$forced")
+        // HDR10 off: HDR10+ and Dolby Vision 8 on an HDR10 base, which follow it on Auto, go with it.
+        assertTrue("HDR10" in forced && "HDR10Plus" in forced && "DOVIWithHDR10" in forced, "$forced")
+        val hdr10On = capabilities.copy(hdrFormats = setOf(HdrFormat.Hlg)).toDeviceProfile(mapOf(HdrSetting.Hdr10 to HdrChoice.On)).codecProfiles.orEmpty()
+            .firstOrNull { it.codec == "hevc" }?.applyConditions?.single()?.value.orEmpty().split('|')
+        assertTrue("HDR10" !in hdr10On && "HDR10Plus" !in hdr10On && "DOVIWithHDR10" !in hdr10On, "$hdr10On")
+        // Off for HDR10+ or Dolby Vision 8 wins over the HDR10 they would fall back to.
+        val off = unsupported(mapOf(HdrSetting.Hdr10Plus to HdrChoice.Off, HdrSetting.DolbyVision8 to HdrChoice.Off))
+        assertTrue("HDR10" !in off && "HDR10Plus" in off && "DOVIWithHDR10" in off && "DOVIWithHDR10Plus" in off, "$off")
+    }
+
+    @Test
+    fun hdr10PlusPlaysWhereHdr10Plays() {
+        fun unsupported(hdr: Set<HdrFormat>) = capabilities.copy(hdrFormats = hdr).toDeviceProfile().codecProfiles.orEmpty()
+            .firstOrNull { it.codec == "hevc" }?.applyConditions?.single()?.value.orEmpty().split('|')
+        val hdr10 = unsupported(setOf(HdrFormat.Hdr10))
+        assertTrue("HDR10Plus" !in hdr10 && "DOVIWithHDR10Plus" !in hdr10, "$hdr10")
+        val none = unsupported(emptySet())
+        assertTrue("HDR10Plus" in none && "DOVIWithHDR10Plus" in none, "$none")
     }
 
     @Test

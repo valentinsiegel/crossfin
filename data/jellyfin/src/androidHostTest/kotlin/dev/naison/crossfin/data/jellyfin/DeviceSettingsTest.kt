@@ -6,6 +6,8 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import dev.naison.crossfin.core.Animations
+import dev.naison.crossfin.core.HdrChoice
+import dev.naison.crossfin.core.HdrSetting
 import dev.naison.crossfin.core.ScreensaverSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -65,5 +67,18 @@ class DeviceSettingsTest {
         first.coroutineContext[Job]!!.cancelAndJoin()
         val again = DeviceSettings(PreferenceDataStoreFactory.create(scope = CoroutineScope(Dispatchers.IO + SupervisorJob())) { file })
         assertEquals(changed, again.screensaver.first())
+    }
+
+    @Test
+    fun hdrFormatsAreAutoUntilChangedAndKeptAcrossRestarts() = runBlocking {
+        val first = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        val settings = DeviceSettings(PreferenceDataStoreFactory.create(scope = first) { file })
+        assertEquals(emptyMap<HdrSetting, HdrChoice>(), settings.hdr.first())
+        settings.setHdr(HdrSetting.Hdr10Plus, HdrChoice.Off)
+        settings.setHdr(HdrSetting.DolbyVision7, HdrChoice.On)
+        settings.setHdr(HdrSetting.DolbyVision7, HdrChoice.Auto)
+        first.coroutineContext[Job]!!.cancelAndJoin()
+        val again = DeviceSettings(PreferenceDataStoreFactory.create(scope = CoroutineScope(Dispatchers.IO + SupervisorJob())) { file })
+        assertEquals(mapOf(HdrSetting.Hdr10Plus to HdrChoice.Off), again.hdr.first())
     }
 }

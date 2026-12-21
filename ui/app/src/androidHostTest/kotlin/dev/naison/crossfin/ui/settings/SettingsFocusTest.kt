@@ -9,6 +9,8 @@ import androidx.compose.runtime.setValue
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.naison.crossfin.core.Animations
+import dev.naison.crossfin.core.HdrChoice
+import dev.naison.crossfin.core.HdrSetting
 import dev.naison.crossfin.ui.Remote
 import dev.naison.crossfin.ui.TEST_TIMEOUT
 import dev.naison.crossfin.ui.TV_1080P
@@ -108,6 +110,65 @@ class SettingsFocusTest {
             assertFalse(display.state.pickAnimations)
             remote.press(KeyEvent.KEYCODE_DPAD_CENTER)
             assertTrue("The focus is back on Animations", display.state.pickAnimations)
+        }
+    }
+
+    /** Boards SetAdvHdr, SetAdvHdrPick; HandKeys "Window over a window": OK on a choice closes the top window only. */
+    @Test(timeout = TEST_TIMEOUT)
+    fun hdrFormatsOpenOneFormatsChoicesOverTheirWindow() {
+        val chosen = mutableListOf<Pair<HdrSetting, HdrChoice>>()
+        val advanced = object : SettingsActions {
+            var state by mutableStateOf(SettingsUiState("Alex", "Home", page = SettingsPage.Advanced))
+
+            override fun openHdr() {
+                state = state.copy(hdrWindow = true)
+            }
+
+            override fun closeHdr() {
+                state = state.copy(hdrWindow = false, hdrPick = null)
+            }
+
+            override fun pickHdr(format: HdrSetting) {
+                state = state.copy(hdrPick = format)
+            }
+
+            override fun chooseHdr(format: HdrSetting, choice: HdrChoice) {
+                chosen += format to choice
+                state = state.copy(hdr = state.hdr + (format to choice), hdrPick = null)
+            }
+
+            override fun closeHdrPick() {
+                state = state.copy(hdrPick = null)
+            }
+        }
+        ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
+            scenario.onActivity { it.setContent { Board { SettingsScreen(advanced.state, advanced, rememberFocusMemory("hdr")) } } }
+            idle()
+            val remote = Remote(scenario)
+            remote.press(KeyEvent.KEYCODE_DPAD_CENTER)
+            assertTrue(advanced.state.hdrWindow)
+            remote.draw()
+            remote.press(KeyEvent.KEYCODE_DPAD_DOWN)
+            remote.press(KeyEvent.KEYCODE_DPAD_CENTER)
+            assertEquals("Focus starts on HDR10: Down is HDR10+", HdrSetting.Hdr10Plus, advanced.state.hdrPick)
+            remote.draw()
+            remote.press(KeyEvent.KEYCODE_DPAD_DOWN)
+            remote.press(KeyEvent.KEYCODE_DPAD_DOWN)
+            remote.press(KeyEvent.KEYCODE_DPAD_CENTER)
+            assertEquals(listOf(HdrSetting.Hdr10Plus to HdrChoice.Off), chosen)
+            assertTrue("The HDR formats window stays", advanced.state.hdrWindow)
+            remote.draw()
+            remote.press(KeyEvent.KEYCODE_DPAD_CENTER)
+            assertEquals("The focus is back on HDR10+", HdrSetting.Hdr10Plus, advanced.state.hdrPick)
+            remote.press(KeyEvent.KEYCODE_BACK)
+            assertEquals("Back closes the top window only", null, advanced.state.hdrPick)
+            assertTrue(advanced.state.hdrWindow)
+            remote.draw()
+            remote.press(KeyEvent.KEYCODE_BACK)
+            assertFalse(advanced.state.hdrWindow)
+            remote.draw()
+            remote.press(KeyEvent.KEYCODE_DPAD_CENTER)
+            assertTrue("The focus is back on HDR formats", advanced.state.hdrWindow)
         }
     }
 }

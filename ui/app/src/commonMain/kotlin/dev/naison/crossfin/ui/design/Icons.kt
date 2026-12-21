@@ -93,6 +93,9 @@ object Icons {
 
     /** Settings category Display. */
     val Display = stroke(2f, rect(2f, 4f, 20f, 13f, 2f), "M8 21h8M12 17v4")
+
+    /** Settings category Advanced (SetAdv). */
+    val Advanced = stroke(2f, "M4 6h10M18 6h2M4 12h3M11 12h9M4 18h9M17 18h3", circle(16f, 6f, 2f), circle(9f, 12f, 2f), circle(15f, 18f, 2f))
     val User = stroke(2f, circle(12f, 8f, 4f), "M4 21a8 8 0 0 1 16 0")
     val UserLarge = stroke(1.8f, circle(12f, 8f, 4f), "M4 21a8 8 0 0 1 16 0")
 
