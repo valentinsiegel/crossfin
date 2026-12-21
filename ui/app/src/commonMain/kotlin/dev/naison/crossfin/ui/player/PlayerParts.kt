@@ -955,7 +955,7 @@ internal fun BoxScope.DelayPanel(delay: Duration, loading: Boolean, actions: Pla
     }
 }
 
-/** The small spinner of PlDelayLoad: a grey three-quarter circle, 22 px, one turn in 1.1 s as the other spinners. */
+/** The small spinner of PlDelayLoad: a grey three-quarter circle, 22 px, one turn in 1.1 s. */
 @Composable
 private fun LoadingArc() {
     Canvas(Modifier.size(22.bp).spin()) {

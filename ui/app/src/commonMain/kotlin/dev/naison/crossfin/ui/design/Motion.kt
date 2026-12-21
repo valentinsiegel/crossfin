@@ -441,5 +441,8 @@ object AnTitle {
     const val NORMAL_EDGE = 0.06f
 }
 
-/** Spinners, at both levels (SignServerSearch, AnFind*, AnConnect*): one turn, linear. */
+/** Player loading and buffering (PlLoad2, PlBuffer). */
+const val FLOW_CYCLE = 1_500
+
+/** Small spinners, at both levels (SignServerSearch, AnFind*, AnConnect*): one turn, linear. */
 const val SPINNER_TURN = 1_100
