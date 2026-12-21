@@ -364,7 +364,8 @@ private fun Account(state: SettingsUiState, actions: SettingsActions, focus: Foc
 
 /** The right side: the category's name and its sections. */
 @Composable
-internal fun Page(title: String, sections: @Composable () -> Unit) {
+// Include the offsets in the crossfade layer bounds so fading does not clip the page.
+internal fun Page(title: String, sections: @Composable () -> Unit) = Box(Modifier.fillMaxSize()) {
     BasicText(title, Modifier.offset(x = 612.bp, y = 134.bp), style = Type.SettingsCategoryTitle)
     Column(Modifier.offset(x = 612.bp, y = 226.bp).width(1212.bp), verticalArrangement = Arrangement.spacedBy(24.bp)) { sections() }
 }
