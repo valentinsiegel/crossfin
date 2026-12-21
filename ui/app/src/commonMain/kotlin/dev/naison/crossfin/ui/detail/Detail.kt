@@ -28,10 +28,13 @@ import dev.naison.crossfin.ui.resources.toast_server_no_answer
 import dev.naison.crossfin.ui.focusMemory
 import dev.naison.crossfin.ui.signInAgainIfEnded
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import dev.naison.crossfin.ui.player.PlayerOpening
+import dev.naison.crossfin.ui.player.PlayerStops
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /** A cast or guest card of the show and film details. */
 data class PersonEntry(val personId: String, val name: String, val role: String?, val image: String?)
@@ -82,6 +85,7 @@ class DetailCalls(
 
     fun play(itemId: String, start: Duration, opening: PlayerOpening) {
         playing = true
+        PlayerStops.positions.clear()
         navigate(Screen.Player(itemId, start, opening))
     }
 
@@ -90,6 +94,21 @@ class DetailCalls(
 
     /** Opens the password form when the server ended the sign in; true then. */
     fun signInEnded(error: DataError): Boolean = signInAgainIfEnded(error, accounts, replace)
+
+    /**
+     * [ask] again after a failure, [REFRESH_TRIES] times in all, [REFRESH_WAIT] apart; each failure is logged.
+     * The last answer; a failure has already opened the password form if the sign in ended.
+     */
+    suspend fun <T> refresh(what: String, ask: suspend () -> Outcome<T>): Outcome<T> {
+        var tries = 0
+        while (true) {
+            val result = ask()
+            if (result !is Outcome.Failure || signInEnded(result.error)) return result
+            logWarning("$what not refreshed after playback: ${result.error}")
+            if (++tries == REFRESH_TRIES) return result
+            delay(REFRESH_WAIT)
+        }
+    }
 
     /**
      * [mark]s the item at once. If the server refuses, [mark]s it back, on what the screen holds then,
@@ -111,4 +130,12 @@ class DetailCalls(
             }
         }
     }
+
+    private companion object {
+        const val REFRESH_TRIES = 3
+        val REFRESH_WAIT = 2.seconds
+    }
 }
+
+/** A warning in the system log. */
+internal expect fun logWarning(message: String)
