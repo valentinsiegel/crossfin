@@ -24,6 +24,10 @@ import dev.naison.crossfin.ui.home.HomeToast
 import dev.naison.crossfin.ui.home.HomeViewModel
 import dev.naison.crossfin.ui.home.SLIDE_TIME
 import dev.naison.crossfin.ui.home.Slide
+import dev.naison.crossfin.ui.update.FakeUpdater
+import dev.naison.crossfin.ui.update.UpdateNews
+import dev.naison.crossfin.ui.update.Updates
+import dev.naison.crossfin.ui.update.release
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -321,6 +325,30 @@ class HomeViewModelTest {
         assertEquals(HomeToast.CantPlayEpisode, vm.state.value.toast)
         assertTrue(opened.isEmpty())
         vm.toastShown()
+        assertNull(vm.state.value.toast)
+    }
+
+    @Test
+    fun updateNewsShowsOnceAsAToast() {
+        val updates = newViewModel { Updates(FakeUpdater(versionCode = 51).apply { installing = 51 }) }
+        val vm = create { HomeViewModel(home, details, accounts, FakeImages, {}, {}, {}, UPTIME, updates) }
+        runQueued()
+        assertEquals(HomeToast.Update(UpdateNews.Updated("0.2.51")), vm.state.value.toast)
+        vm.toastShown()
+        runQueued()
+        assertNull(vm.state.value.toast)
+        assertNull(updates.state.value.news)
+    }
+
+    @Test
+    fun updateNewsDealtWithInSettingsIsNotShown() {
+        val updates = newViewModel { Updates(FakeUpdater(latestAnswer = Outcome.Success(release(51))).apply { automatic = false }) }
+        val vm = create { HomeViewModel(home, details, accounts, FakeImages, {}, {}, {}, UPTIME, updates) }
+        runQueued()
+        assertEquals(HomeToast.Update(UpdateNews.Ready("0.2.51", 51)), vm.state.value.toast)
+        // Home is not on screen: "Check for updates" in Settings opens the version found.
+        updates.check()
+        runQueued()
         assertNull(vm.state.value.toast)
     }
 

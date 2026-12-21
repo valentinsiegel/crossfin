@@ -230,6 +230,7 @@ class TextStyles(private val quicksand: FontFamily, private val noto: FontFamily
 
     val Body = n(26, FontWeight.Normal, 38f)
     val WindowText = n(22, FontWeight.Normal, 32f)
+    val WindowLine = n(24, FontWeight.Normal, 36f)
     val ToastTitle = n(24, FontWeight.SemiBold, 32f)
     val ToastText = n(20, FontWeight.Normal, 28f)
 

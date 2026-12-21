@@ -24,7 +24,7 @@ class MainActivity : ComponentActivity() {
         // Only the release build updates itself.
         val updater = if (debuggable) null else AndroidUpdater(applicationContext)
         setContent {
-            with(jellyfin) { App(accounts, home, details, images, search, library, playback, settings, screensaver, updater, onExit = ::finish) }
+            with(jellyfin) { App(accounts, home, details, images, search, library, playback, settings, screensaver, updater, appVersion(), onExit = ::finish) }
         }
     }
 }
