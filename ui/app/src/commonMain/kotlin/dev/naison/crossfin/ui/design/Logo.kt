@@ -13,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
@@ -20,6 +21,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.DpSize
+import coil3.Image
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
@@ -38,13 +40,27 @@ import kotlin.math.roundToInt
  */
 internal expect val CropTransparentMargins: Transformation
 
+/** CSS filter: drop-shadow of [shadow] under [image] drawn at the element's size: the shadow has the picture's shape. */
+internal expect fun Modifier.imageShadow(image: Image?, shadow: Shadow): Modifier
+
 /**
  * Logo picture from the server, empty margins cropped, at one board px per picture px, made smaller
  * to fit [maxWidth] × [maxHeight] board px. [onFailed]: no picture to show; the caller shows the text.
+ * [onLoaded]: the picture is there. [shadow]: drawn under the picture, in its shape.
  */
 @Composable
-fun Logo(url: String, title: String, maxWidth: Int, maxHeight: Int, onFailed: () -> Unit, modifier: Modifier = Modifier) {
+fun Logo(
+    url: String,
+    title: String,
+    maxWidth: Int,
+    maxHeight: Int,
+    onFailed: () -> Unit,
+    modifier: Modifier = Modifier,
+    shadow: Shadow? = null,
+    onLoaded: () -> Unit = {},
+) {
     var size by remember(url) { mutableStateOf(DpSize.Zero) }
+    var image by remember(url) { mutableStateOf<Image?>(null) }
     val request = ImageRequest.Builder(LocalPlatformContext.current)
         .data(url)
         .size(CoilSize.ORIGINAL)
@@ -54,7 +70,7 @@ fun Logo(url: String, title: String, maxWidth: Int, maxHeight: Int, onFailed: ()
     AsyncImage(
         request,
         title,
-        modifier.size(size).then(fade.modifier),
+        modifier.size(size).then(fade.modifier).then(if (shadow != null) Modifier.imageShadow(image, shadow) else Modifier),
         onSuccess = {
             fade.arrived(it)
             val w = it.painter.intrinsicSize.width
@@ -62,6 +78,8 @@ fun Logo(url: String, title: String, maxWidth: Int, maxHeight: Int, onFailed: ()
             if (!(w > 0f && h > 0f)) return@AsyncImage onFailed()
             val scale = minOf(1f, maxWidth / w, maxHeight / h)
             size = DpSize((w * scale).roundToInt().bp, (h * scale).roundToInt().bp)
+            image = it.result.image
+            onLoaded()
         },
         onError = { onFailed() },
         contentScale = ContentScale.Fit,

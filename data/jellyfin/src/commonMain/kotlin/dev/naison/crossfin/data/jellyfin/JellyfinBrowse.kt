@@ -161,7 +161,7 @@ internal fun withShowWatch(latest: List<Item>, shows: Map<String, WatchState>): 
     if ((item.kind == ItemKind.Episode || item.kind == ItemKind.Season) && show != null) item.copy(watch = show) else item
 }
 
-private val libraryItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES)
+internal val libraryItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES)
 
 internal class JellyfinLibrary(private val connection: Connection) : LibraryRepository {
     override suspend fun items(libraryId: String, startIndex: Int, limit: Int): Outcome<Page<Item>> =
@@ -272,7 +272,7 @@ internal class JellyfinImages(private val connection: Connection) : ImageUrls {
             maxWidth = maxWidth,
             maxHeight = maxHeight,
             tag = image.tag,
-            imageIndex = image.index.takeIf { image.type == ImageType.Chapter },
+            imageIndex = image.index.takeIf { image.type == ImageType.Chapter || it > 0 },
         ) }.getOrNull()
     }
 }

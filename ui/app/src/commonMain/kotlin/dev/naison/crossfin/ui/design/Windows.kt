@@ -200,10 +200,19 @@ private val WINDOW_GROWTH = Easing { t ->
 /**
  * Window with the choices of a setting (boards SetPick2, SetAnimPick): its name, a text, one line
  * per choice, a check on the [current] one, where the focus starts. OK on a line calls [onChoose]
- * with its index; the caller closes it then, and on Back (NavWin).
+ * with its index; the caller closes it then, and on Back (NavWin). [checked]: the lines with a check,
+ * for a window where OK turns each line on or off (board SetDisplayLibs).
  */
 @Composable
-fun ChoiceWindow(title: String, text: String, choices: List<String>, current: Int, onChoose: (Int) -> Unit, modifier: Modifier = Modifier) {
+fun ChoiceWindow(
+    title: String,
+    text: String,
+    choices: List<String>,
+    current: Int,
+    onChoose: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    checked: (Int) -> Boolean = { it == current },
+) {
     val focus = remember { FocusRequester() }
     Window(680, modifier) {
         BasicText(title, Modifier.padding(horizontal = 20.bp), style = Type.WindowTitle)
@@ -217,8 +226,8 @@ fun ChoiceWindow(title: String, text: String, choices: List<String>, current: In
                 choice,
                 { onChoose(i) },
                 if (i == current) Modifier.focusRequester(focus) else Modifier,
-                icon = Icons.Check.takeIf { i == current },
-                selected = i == current,
+                icon = Icons.Check.takeIf { checked(i) },
+                selected = checked(i),
                 enlarge = false,
             )
         }

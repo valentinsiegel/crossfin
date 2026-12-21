@@ -95,6 +95,9 @@ object Corners {
     val Full = RoundedCornerShape(50)
 }
 
+/** Screensaver texts: CSS text-shadow 0 2px 12px rgba(0,0,0,0.8). */
+private val SAVER_SHADOW = Shadow(Color(0xCC000000), Offset(0f, 2f), 12f)
+
 /** Ascent + descent of the fonts, in font sizes (hhea table of the font files). */
 private const val QUICKSAND_HEIGHT = 1.25f
 private const val NOTO_HEIGHT = 1.362f
@@ -209,6 +212,10 @@ class TextStyles(private val quicksand: FontFamily, private val noto: FontFamily
         letterSpacing = (-0.25).sp,
         lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
     )
+
+    /** Screensaver: the clock, and the title as text when it has no logo (boards Saver1, SaverNoLogo). */
+    val SaverClock = q(48, FontWeight.SemiBold, 56f).copy(shadow = SAVER_SHADOW)
+    val SaverTitle = q(68, FontWeight.Bold, 76f).copy(shadow = SAVER_SHADOW)
 
     /** Sign in: letter of an avatar (SignPass…), of a tile, and a tile's name ("Who's watching?"). */
     val AvatarLetter = q(52, FontWeight.Bold)

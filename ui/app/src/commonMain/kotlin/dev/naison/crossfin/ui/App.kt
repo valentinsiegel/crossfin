@@ -12,17 +12,26 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavEntry
@@ -39,10 +48,15 @@ import dev.naison.crossfin.core.HomeRepository
 import dev.naison.crossfin.core.ImageUrls
 import dev.naison.crossfin.core.LibraryRepository
 import dev.naison.crossfin.core.PlaybackRepository
+import dev.naison.crossfin.core.ScreensaverRepository
 import dev.naison.crossfin.core.SearchRepository
 import dev.naison.crossfin.core.SettingsRepository
 import dev.naison.crossfin.ui.design.AnNav
 import dev.naison.crossfin.ui.design.FocusRingArea
+import dev.naison.crossfin.ui.design.Keys
+import dev.naison.crossfin.ui.design.mainDelay
+import dev.naison.crossfin.ui.screensaver.Screensaver
+import dev.naison.crossfin.ui.screensaver.ScreensaverHost
 import dev.naison.crossfin.ui.design.LocalMotion
 import dev.naison.crossfin.ui.design.Motion
 import dev.naison.crossfin.ui.design.ProvideMotion
@@ -99,7 +113,9 @@ import dev.naison.crossfin.ui.start.StartViewModel
 /**
  * Root of the common UI. Every target calls it from its entry point. [onExit] leaves the app (Back
  * on the first screen is left to the platform, except on the start screen). Screens change with the
- * screen change animation of the level in force (AnNavMin, AnNavNorm).
+ * screen change animation of the level in force (AnNavMin, AnNavNorm). The screensaver starts when
+ * someone is signed in, nothing plays and no key was pressed for "Start after" (Settings › Screensaver)
+ * with the app in front; a key closes it and goes no further.
  */
 @Composable
 fun App(
@@ -111,6 +127,7 @@ fun App(
     library: LibraryRepository,
     playback: PlaybackRepository,
     settings: SettingsRepository,
+    screensaver: ScreensaverRepository,
     onExit: () -> Unit,
 ) {
     val animations by settings.animations.collectAsState(Animations.Normal)
@@ -125,7 +142,7 @@ fun App(
     }
     ProvideTextStyles {
         ProvideMotion(animations) {
-            Screens(Repositories(accounts, home, details, images, search, library, playback, settings), backStack, push, back, replace, onExit)
+            Screens(Repositories(accounts, home, details, images, search, library, playback, settings, screensaver), backStack, push, back, replace, onExit)
         }
     }
 }
@@ -163,7 +180,36 @@ private fun Screens(
     // Back was pressed on the start screen: Home, if it comes next, opens with "Leave the app?" (ExitAsk).
     val backOnStart = remember { booleanArrayOf(false) }
     val motion = LocalMotion.current
-    Box(Modifier.fillMaxSize()) {
+    val saverSettings by repositories.settings.screensaver.collectAsState(null)
+    val signed by accounts.currentAccount.collectAsState()
+    // Only the app in front counts the time without keys: behind another app or Android's screensaver, the
+    // screensaver closes and the count starts again on return.
+    val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
+    val inFront = lifecycle.isAtLeast(Lifecycle.State.RESUMED)
+    val playing = remember { mutableStateOf(false) }
+    var saverShown by remember { mutableStateOf(false) }
+    var keys by remember { mutableIntStateOf(0) }
+    val saver = saverSettings
+    LaunchedEffect(keys, saverShown, saver?.inApp, saver?.startAfter, playing.value, signed, inFront) {
+        if (!inFront) saverShown = false
+        if (saver == null || !saver.inApp || signed == null || playing.value || !inFront || saverShown) return@LaunchedEffect
+        mainDelay(saver.startAfter.inWholeMilliseconds)
+        saverShown = true
+    }
+    Box(
+        Modifier.fillMaxSize().onPreviewKeyEvent { event ->
+            if (!saverShown) {
+                keys++
+                return@onPreviewKeyEvent false
+            }
+            // The release of the key that closes it goes nowhere either.
+            if (event.type == KeyEventType.KeyDown) {
+                Keys.swallowRelease(event.key)
+                saverShown = false
+            }
+            true
+        },
+    ) {
         NavDisplay(
             backStack = backStack,
             modifier = Modifier.fillMaxSize().background(Colors.Background),
@@ -262,7 +308,7 @@ private fun Screens(
                                 HomeScreen(state, vm)
                             }
                             Screen.Settings -> {
-                                val vm = viewModel { SettingsViewModel(accounts, repositories.settings, replace, back) }
+                                val vm = viewModel { with(repositories) { SettingsViewModel(accounts, settings, home, screensaver, replace, back) } }
                                 val state by vm.state.collectAsState()
                                 SettingsScreen(state, vm)
                             }
@@ -306,6 +352,10 @@ private fun Screens(
                                 }
                                 val state by vm.state.collectAsState()
                                 val position = vm.position.collectAsState()
+                                DisposableEffect(state.playing) {
+                                    playing.value = state.playing
+                                    onDispose { playing.value = false }
+                                }
                                 LifecycleStartEffect(vm) { onStopOrDispose { vm.onBackground() } }
                                 PlayerScreen(
                                     state,
@@ -321,6 +371,7 @@ private fun Screens(
             },
         )
         ToastHost(playerToasts)
+        ScreensaverHost(saverShown) { with(repositories) { Screensaver(home, screensaver, settings, images) } }
     }
 }
 
@@ -389,6 +440,7 @@ private class Repositories(
     val library: LibraryRepository,
     val playback: PlaybackRepository,
     val settings: SettingsRepository,
+    val screensaver: ScreensaverRepository,
 )
 
 /** The app's back stack. */

@@ -14,6 +14,7 @@ import dev.naison.crossfin.ui.home.FakeHome
 import dev.naison.crossfin.ui.library.FakeLibrary
 import dev.naison.crossfin.ui.player.FakePlayback
 import dev.naison.crossfin.ui.search.FakeSearch
+import dev.naison.crossfin.ui.settings.FakeScreensaver
 import dev.naison.crossfin.ui.settings.FakeSettings
 import dev.naison.crossfin.ui.show.FakeDetailsRepository
 import dev.naison.crossfin.ui.signin.ACCOUNT
@@ -64,7 +65,7 @@ class StartBackTest {
                 it.setContent {
                     App(
                         accounts, FakeHome(), FakeDetailsRepository(), FakeImages, FakeSearch(), FakeLibrary(emptyList()), FakePlayback(),
-                        FakeSettings(), onExit = { exits += "exit" },
+                        FakeSettings(), FakeScreensaver(), onExit = { exits += "exit" },
                     )
                 }
             }

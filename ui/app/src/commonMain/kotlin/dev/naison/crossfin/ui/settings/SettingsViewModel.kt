@@ -4,7 +4,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.naison.crossfin.core.AccountRepository
 import dev.naison.crossfin.core.Animations
+import dev.naison.crossfin.core.HomeRepository
+import dev.naison.crossfin.core.Library
 import dev.naison.crossfin.core.Outcome
+import dev.naison.crossfin.core.ScreensaverRepository
+import dev.naison.crossfin.core.ScreensaverSettings
 import dev.naison.crossfin.core.SettingsRepository
 import dev.naison.crossfin.ui.Screen
 import kotlinx.coroutines.Job
@@ -15,12 +19,16 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** The categories of Settings built so far, in their order. */
-enum class SettingsPage { Display, Account }
+enum class SettingsPage { Display, Screensaver, Account }
+
+/** The windows of Settings › Screensaver: "Start after" (SetSaverStart), "Libraries" (SetDisplayLibs), "Age rating" (SetSaverAge). */
+enum class SaverWindow { StartAfter, Libraries, Age }
 
 /**
  * [page]: the category shown on the right. [pickAnimations]: the "Animations" window (board
  * SetAnimPick). [askSignOut]: the "Sign out?" window (board SetSignOutAsk). [signOutFailed]: the
- * toast "Can't sign out".
+ * toast "Can't sign out". [saver]: Settings › Screensaver; [libraries] and [ages] are the server's, null and
+ * empty until they arrive; [saverWindow]: its window open.
  */
 data class SettingsUiState(
     val userName: String,
@@ -30,6 +38,10 @@ data class SettingsUiState(
     val pickAnimations: Boolean = false,
     val askSignOut: Boolean = false,
     val signOutFailed: Boolean = false,
+    val saver: ScreensaverSettings = ScreensaverSettings(),
+    val libraries: List<Library>? = null,
+    val ages: List<Int> = emptyList(),
+    val saverWindow: SaverWindow? = null,
 )
 
 /** What the user can do in Settings. Default bodies do nothing, for screenshots. */
@@ -43,11 +55,16 @@ interface SettingsActions {
     fun confirmSignOut() {}
     fun cancelSignOut() {}
     fun toastShown() {}
+    fun changeScreensaver(change: (ScreensaverSettings) -> ScreensaverSettings) {}
+    fun openSaverWindow(window: SaverWindow) {}
+    fun closeSaverWindow() {}
+    fun toggleLibrary(id: String) {}
     fun back() {}
 }
 
 /**
- * Settings › Display (board SetAnim) and Settings › Account (boards SetAccount, SetSignOutAsk,
+ * Settings › Display (board SetAnim), Settings › Screensaver (boards SetSaverStart, SetDisplayLibs,
+ * SetSaverAge; a library is turned on or off in its window, the last one used stays on) and Settings › Account (boards SetAccount, SetSignOutAsk,
  * HandNew2). A choice applies at once and is kept on this device. "Switch user" and "Sign out" open
  * "Who's watching?" on the same server, through [replace]; after "Switch user" the account stays
  * saved on this TV.
@@ -55,6 +72,8 @@ interface SettingsActions {
 class SettingsViewModel(
     private val accounts: AccountRepository,
     private val settings: SettingsRepository,
+    private val home: HomeRepository,
+    private val screensaver: ScreensaverRepository,
     private val replace: (List<Screen>) -> Unit,
     private val leave: () -> Unit,
 ) : ViewModel(), SettingsActions {
@@ -65,6 +84,9 @@ class SettingsViewModel(
 
     init {
         viewModelScope.launch { settings.animations.collect { value -> _state.update { it.copy(animations = value) } } }
+        viewModelScope.launch { settings.screensaver.collect { value -> _state.update { it.copy(saver = value) } } }
+        viewModelScope.launch { loadLibraries() }
+        viewModelScope.launch { (screensaver.ages() as? Outcome.Success)?.let { ages -> _state.update { it.copy(ages = ages.value) } } }
     }
 
     override fun showPage(page: SettingsPage) = _state.update { it.copy(page = page) }
@@ -77,6 +99,25 @@ class SettingsViewModel(
     }
 
     override fun closeAnimations() = _state.update { it.copy(pickAnimations = false) }
+
+    override fun changeScreensaver(change: (ScreensaverSettings) -> ScreensaverSettings) {
+        val changed = change(_state.value.saver)
+        _state.update { it.copy(saver = changed) }
+        viewModelScope.launch { settings.setScreensaver(changed) }
+    }
+
+    // The libraries are needed to show the window: asked again if they had not arrived.
+    override fun openSaverWindow(window: SaverWindow) {
+        if (window != SaverWindow.Libraries || _state.value.libraries != null) return _state.update { it.copy(saverWindow = window) }
+        viewModelScope.launch { if (loadLibraries()) _state.update { it.copy(saverWindow = window) } }
+    }
+
+    override fun closeSaverWindow() = _state.update { it.copy(saverWindow = null) }
+
+    override fun toggleLibrary(id: String) = changeScreensaver { saver ->
+        val excluded = saver.excludedLibraries.let { if (id in it) it - id else it + id }
+        if (_state.value.libraries.orEmpty().none { it.id !in excluded }) saver else saver.copy(excludedLibraries = excluded)
+    }
 
     override fun switchUser() = whoIsWatching()
 
@@ -97,6 +138,12 @@ class SettingsViewModel(
     override fun toastShown() = _state.update { it.copy(signOutFailed = false) }
 
     override fun back() = leave()
+
+    private suspend fun loadLibraries(): Boolean {
+        val libraries = (home.libraries() as? Outcome.Success)?.value ?: return false
+        _state.update { it.copy(libraries = libraries) }
+        return true
+    }
 
     /** "Who's watching?" of the account's server; Back from there goes to the server choice. */
     private fun whoIsWatching() {
