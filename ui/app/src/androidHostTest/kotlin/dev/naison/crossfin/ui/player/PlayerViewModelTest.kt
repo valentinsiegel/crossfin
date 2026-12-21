@@ -552,7 +552,8 @@ class PlayerViewModelTest {
 
     @Test
     fun nextStopsThisEpisodeAndPlaysTheNextWhereItStopped() {
-        playback.neighboursAnswer = Outcome.Success(Neighbours(null, neighbour("e7", 3.minutes)))
+        // Watched, it still plays where it stopped (issue #42).
+        playback.neighboursAnswer = Outcome.Success(Neighbours(null, neighbour("e7", 3.minutes, played = true)))
         val vm = playing()
         assertEquals("e7", vm.state.value.next?.id)
         engine.position = 50.minutes

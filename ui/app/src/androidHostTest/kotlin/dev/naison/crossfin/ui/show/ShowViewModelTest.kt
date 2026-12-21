@@ -335,6 +335,28 @@ class ShowViewModelTest {
     }
 
     @Test
+    fun aWatchedEpisodeWithAPositionIsInProgress() {
+        // The server keeps a resume position on an episode marked watched (issue #42).
+        details.episodesAnswer = { Outcome.Success(listOf(ep(2, 1, played = true, position = 11.minutes), ep(2, 2), ep(2, 3))) }
+        val vm = loaded(ep(2, 3))
+        val episode = vm.state.value.episodes!![0]
+        assertTrue(episode.inProgress)
+        assertEquals(0.5f, episode.progress)
+        vm.play(episode)
+        assertEquals(listOf("s2e1" to 11.minutes), opened.played())
+        vm.apply(episode, EpisodeAction.MarkWatched)
+        idle()
+        assertTrue(vm.state.value.episodes!![0].played)
+        assertEquals(Duration.ZERO, vm.state.value.episodes!![0].position)
+        assertEquals("watched s2e1 true", details.calls.last())
+        // Refused: back to watched with its position.
+        details.watchedAnswer.complete(Outcome.Failure(DataError.Unreachable))
+        idle()
+        assertTrue(vm.state.value.episodes!![0].played)
+        assertEquals(11.minutes, vm.state.value.episodes!![0].position)
+    }
+
+    @Test
     fun markAsWatchedShowsAtOnce() {
         val vm = loaded(ep(2, 3))
         vm.apply(vm.state.value.current!!, EpisodeAction.MarkWatched)

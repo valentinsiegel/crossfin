@@ -972,7 +972,8 @@ class PlayerViewModel(
         stopReporting()
         engine.pause()
         movedTo = episode
-        val start = if (!episode.watch.played) episode.watch.position else Duration.ZERO
+        // A watched episode keeps its resume position on the server: it resumes too.
+        val start = episode.watch.position
         val opening = PlayerOpening(PlayerTitle(series, episode.name, episode.seasonNumber, episode.number), film = false, backdrop = null)
         load(episode.id, resumePoint(start), opening, kept = plan)
     }

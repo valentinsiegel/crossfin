@@ -160,6 +160,28 @@ class FilmViewModelTest {
     }
 
     @Test
+    fun watchedWithAPositionResumesAndMarkAsWatchedClearsThePosition() {
+        // The server keeps a resume position on a film marked watched (issue #42).
+        load(WatchState(true, 60.minutes, null, null))
+        assertTrue(state.film!!.inProgress)
+        assertTrue(state.film!!.marksWatched)
+        vm.resume()
+        assertEquals(listOf("film" to 60.minutes), opened.played())
+        vm.toggleWatched()
+        idle()
+        assertEquals(Duration.ZERO, state.film!!.position)
+        assertTrue(state.film!!.played)
+        assertFalse(state.film!!.marksWatched)
+        assertEquals("watched film true", details.calls.last())
+        // Refused: back to watched with its position.
+        details.watchedAnswer.complete(Outcome.Failure(DataError.Unreachable))
+        idle()
+        assertTrue(state.film!!.played)
+        assertEquals(60.minutes, state.film!!.position)
+        assertEquals(WatchToast.CantMarkWatched, state.toast)
+    }
+
+    @Test
     fun markAsWatchedChangesTheButtonsAtOnce() {
         load(WatchState(false, 60.minutes, null, null))
         vm.toggleWatched()

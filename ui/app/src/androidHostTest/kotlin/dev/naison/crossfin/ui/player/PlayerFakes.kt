@@ -221,9 +221,9 @@ fun plan(session: String, transcoded: Boolean = false, audioIndex: Int? = 1, sub
     audioIndex = audioIndex, subtitleIndex = subtitleIndex, source = SourceFacts("mkv", null, null, null),
 )
 
-fun neighbour(id: String, position: Duration = Duration.ZERO) = Episode(
+fun neighbour(id: String, position: Duration = Duration.ZERO, played: Boolean = false) = Episode(
     id = id, name = "Name $id", seasonId = "s1", seasonNumber = 1, number = 7, runtime = 57.minutes, overview = null,
-    watch = WatchState(false, position, null, null), image = null, guestStars = emptyList(),
+    watch = WatchState(played, position, null, null), image = null, guestStars = emptyList(),
 )
 
 /** The opener knows nothing: the loading board shows the spinner alone until the item answers. */

@@ -126,5 +126,6 @@ interface DetailsRepository {
      */
     suspend fun person(id: String): Outcome<Person>
 
+    /** Marks the item watched or not; the server clears its resume position either way (server 12.4 BaseItem.MarkPlayed and MarkUnplayed). */
     suspend fun setWatched(itemId: String, watched: Boolean): Outcome<Unit>
 }
