@@ -97,8 +97,8 @@ fun Modifier.spin(): Modifier {
     return graphicsLayer { rotationZ = angle.value }
 }
 
-/** Failure: warning sign. Confirmation: check mark (board ToastOk). */
-enum class ToastKind { Failure, Confirmation }
+/** Failure: warning sign. Confirmation: check mark (board ToastOk). Update: arrow down (board HoUpdateReady). */
+enum class ToastKind { Failure, Confirmation, Update }
 
 /** Where a toast shows: bottom centre, or top centre in the player while its controls show. */
 enum class ToastPosition { Bottom, Top }
@@ -196,7 +196,12 @@ fun Toast(toast: ToastData, modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(18.bp),
     ) {
-        Icon(if (toast.kind == ToastKind.Failure) Icons.ToastFailure else Icons.ToastConfirmation, 36.bp, Colors.Text)
+        val icon = when (toast.kind) {
+            ToastKind.Failure -> Icons.ToastFailure
+            ToastKind.Confirmation -> Icons.ToastConfirmation
+            ToastKind.Update -> Icons.ToastUpdate
+        }
+        Icon(icon, 36.bp, Colors.Text)
         Column {
             BasicText(toast.title, style = Type.ToastTitle, maxLines = 1)
             BasicText(toast.message, style = Type.ToastText.copy(color = Colors.TextSecondary), maxLines = 1)

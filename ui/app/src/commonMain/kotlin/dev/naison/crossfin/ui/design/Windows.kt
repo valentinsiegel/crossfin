@@ -260,24 +260,42 @@ fun ConfirmWindow(
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
     width: Int,
+) = TextWindow(title, text, listOf(stringResource(Res.string.cancel) to onCancel, confirm to onConfirm), width, modifier)
+
+/**
+ * Window of [width] px: title, grey text, [content], then [buttons] on the right; focus starts on the last one.
+ * [textBottom], [buttonsTop]: the space under the text and over the buttons.
+ */
+@Composable
+fun TextWindow(
+    title: String,
+    text: String,
+    buttons: List<Pair<String, () -> Unit>>,
+    width: Int,
+    modifier: Modifier = Modifier,
+    textBottom: Int = 18,
+    buttonsTop: Int = 10,
+    content: @Composable ColumnScope.() -> Unit = {},
 ) {
-    val confirmFocus = remember { FocusRequester() }
+    val focus = remember { FocusRequester() }
     Window(width, modifier) {
         BasicText(title, Modifier.padding(horizontal = 20.bp), style = Type.WindowTitle)
         BasicText(
             text,
-            Modifier.padding(start = 20.bp, top = 8.bp, end = 20.bp, bottom = 18.bp),
+            Modifier.padding(start = 20.bp, top = 8.bp, end = 20.bp, bottom = textBottom.bp),
             style = Type.WindowText.copy(color = Colors.TextSecondary),
         )
+        content()
         Row(
-            Modifier.fillMaxWidth().padding(top = 10.bp, end = 8.bp, bottom = 4.bp),
+            Modifier.fillMaxWidth().padding(top = buttonsTop.bp, end = 8.bp, bottom = 4.bp),
             horizontalArrangement = Arrangement.spacedBy(20.bp, Alignment.End),
         ) {
-            Button(stringResource(Res.string.cancel), onCancel, size = ButtonSize.Window, grey = true)
-            Button(confirm, onConfirm, Modifier.focusRequester(confirmFocus), size = ButtonSize.Window, grey = true)
+            buttons.forEachIndexed { i, (label, onClick) ->
+                Button(label, onClick, if (i == buttons.lastIndex) Modifier.focusRequester(focus) else Modifier, size = ButtonSize.Window, grey = true)
+            }
         }
     }
-    LaunchedEffect(Unit) { confirmFocus.requestFocus() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
 }
 
 /** State of an episode, which decides the lines of its action window. */

@@ -118,7 +118,7 @@ import dev.naison.crossfin.ui.update.Updates
  * screen change animation of the level in force (AnNavMin, AnNavNorm). The screensaver starts when
  * someone is signed in, nothing plays and no key was pressed for "Start after" (Settings › Screensaver)
  * with the app in front; a key closes it and goes no further. [updater]: the app's updates, null in builds
- * that do not update themselves.
+ * that do not update themselves; [version]: the installed version.
  */
 @Composable
 fun App(
@@ -132,6 +132,7 @@ fun App(
     settings: SettingsRepository,
     screensaver: ScreensaverRepository,
     updater: Updater? = null,
+    version: String = "",
     onExit: () -> Unit,
 ) {
     val updates = updater?.let { viewModel { Updates(it) } }
@@ -152,7 +153,7 @@ fun App(
     }
     ProvideTextStyles {
         ProvideMotion(animations) {
-            Screens(Repositories(accounts, home, details, images, search, library, playback, settings, screensaver), backStack, push, back, replace, onExit)
+            Screens(Repositories(accounts, home, details, images, search, library, playback, settings, screensaver, updates, version), backStack, push, back, replace, onExit)
         }
     }
 }
@@ -303,7 +304,7 @@ private fun Screens(
                             }
                             Screen.Home -> {
                                 val vm = viewModel {
-                                    with(repositories) { HomeViewModel(home, details, accounts, images, push, replace, onExit) }
+                                    with(repositories) { HomeViewModel(home, details, accounts, images, push, replace, onExit, updates = updates) }
                                 }
                                 val state by vm.state.collectAsState()
                                 LifecycleStartEffect(vm) {
@@ -318,7 +319,7 @@ private fun Screens(
                                 HomeScreen(state, vm)
                             }
                             Screen.Settings -> {
-                                val vm = viewModel { with(repositories) { SettingsViewModel(accounts, settings, home, screensaver, replace, back) } }
+                                val vm = viewModel { with(repositories) { SettingsViewModel(accounts, settings, home, screensaver, replace, back, updates, version) } }
                                 val state by vm.state.collectAsState()
                                 SettingsScreen(state, vm)
                             }
@@ -451,6 +452,8 @@ private class Repositories(
     val playback: PlaybackRepository,
     val settings: SettingsRepository,
     val screensaver: ScreensaverRepository,
+    val updates: Updates?,
+    val version: String,
 )
 
 /** The app's back stack. */

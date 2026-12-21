@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -28,6 +30,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 
 /**
@@ -89,6 +92,9 @@ fun SettingsSection(title: String, modifier: Modifier = Modifier, content: @Comp
  * Line of a settings section: name and description, then the [value] and an [arrow] when the line
  * opens something. [selected]: white outline while its window is open. [divider]: thin line under
  * it, for every line but the last of a section. Focused: ring and white fill, not enlarged.
+ * [waiting]: a turning arc before the value (SetAboutChecking). [strong]: the value in the name's colour and
+ * weight (SetAboutFound). [toggle]: the on/off switch after the value (SetAbout). [enabled] false: dimmed and
+ * focus skips it (SetAboutNoAuto).
  */
 @Composable
 fun SettingRow(
@@ -100,12 +106,25 @@ fun SettingRow(
     arrow: Boolean = false,
     selected: Boolean = false,
     divider: Boolean = false,
+    waiting: Boolean = false,
+    strong: Boolean = false,
+    toggle: Boolean? = null,
+    enabled: Boolean = true,
 ) {
     var focused by remember { mutableStateOf(false) }
-    val secondary = if (focused) SETTING_FOCUSED_SECONDARY else Colors.TextSecondary
+    val primary = when {
+        focused -> Color.Black
+        enabled -> Colors.Text
+        else -> SETTING_DIMMED_NAME
+    }
+    val secondary = when {
+        focused -> SETTING_FOCUSED_SECONDARY
+        enabled -> Colors.TextSecondary
+        else -> SETTING_DIMMED
+    }
     Row(
         modifier
-            .focusClick(onClick, { focused = it })
+            .focusClick(onClick, { focused = it }, enabled)
             .semantics { role = Role.Button }
             .fillMaxWidth()
             .height(96.bp)
@@ -118,7 +137,7 @@ fun SettingRow(
         horizontalArrangement = Arrangement.spacedBy(24.bp),
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.bp)) {
-            BasicText(name, style = Type.SettingName.copy(color = if (focused) Color.Black else Colors.Text), maxLines = 1)
+            BasicText(name, style = Type.SettingName.copy(color = primary), maxLines = 1)
             BasicText(
                 description,
                 style = Type.SettingDescription.copy(color = secondary),
@@ -126,11 +145,32 @@ fun SettingRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        if (value != null) BasicText(value, style = Type.SettingValue.copy(color = secondary), maxLines = 1)
-        if (arrow) Icon(Icons.ChevronRight, 24.bp, if (focused) Color.Black else Colors.Text)
+        if (value != null) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.bp)) {
+                if (waiting) Icon(Icons.FormWaiting, 22.bp, secondary, Modifier.spin())
+                val style = if (strong) Type.SettingValue.copy(color = primary, fontWeight = FontWeight.SemiBold) else Type.SettingValue.copy(color = secondary)
+                BasicText(value, style = style, maxLines = 1)
+            }
+        }
+        if (toggle != null) Toggle(toggle, if (enabled) primary else SETTING_TOGGLE_DIMMED)
+        if (arrow) Icon(Icons.ChevronRight, 24.bp, primary)
+    }
+}
+
+/** The on/off switch of a setting row: a pill with its knob at the end when on. */
+@Composable
+private fun Toggle(on: Boolean, color: Color) {
+    Box(
+        Modifier.size(60.bp, 32.bp).border(2.bp, color, Corners.Full).padding(4.bp),
+        contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart,
+    ) {
+        Box(Modifier.size(20.bp).background(color, CircleShape))
     }
 }
 
 private val SECTION_HEADER = RoundedCornerShape(topStart = 23.bp, topEnd = 23.bp)
 private val SETTING_DIVIDER = Color(0x1AFFFFFF)
 private val SETTING_FOCUSED_SECONDARY = Color(0xFF444444)
+private val SETTING_DIMMED_NAME = Color(0x73FFFFFF)
+private val SETTING_DIMMED = Color(0xFF8A8A8A)
+private val SETTING_TOGGLE_DIMMED = Color(0x33FFFFFF)

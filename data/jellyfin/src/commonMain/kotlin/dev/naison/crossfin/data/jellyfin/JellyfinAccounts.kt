@@ -20,6 +20,7 @@ import org.jellyfin.sdk.api.client.extensions.authenticateUserByName
 import org.jellyfin.sdk.api.client.extensions.authenticateWithQuickConnect
 import org.jellyfin.sdk.api.client.extensions.authenticationApi
 import org.jellyfin.sdk.api.client.extensions.sessionApi
+import org.jellyfin.sdk.api.client.extensions.systemApi
 import org.jellyfin.sdk.api.client.extensions.userApi
 import org.jellyfin.sdk.discovery.RecommendedServerInfoScore
 import org.jellyfin.sdk.model.api.AuthenticationResult
@@ -115,6 +116,10 @@ internal class JellyfinAccounts(
             connection.signIn(stored)
             store.setLast(stored)
         }
+    }
+
+    override suspend fun serverVersion(): Outcome<String> = connection.withUser {
+        api.systemApi.getPublicSystemInfo().content.version ?: unusable("no version")
     }
 
     override suspend fun signOut(): Outcome<Unit> {

@@ -21,12 +21,16 @@ import dev.naison.crossfin.ui.signInAgainIfEnded
 import dev.naison.crossfin.ui.design.ImageKind
 import dev.naison.crossfin.ui.design.Picture
 import dev.naison.crossfin.ui.design.url
+import dev.naison.crossfin.ui.update.UpdateNews
+import dev.naison.crossfin.ui.update.Updates
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import dev.naison.crossfin.ui.player.PlayerOpening
@@ -91,7 +95,12 @@ data class HomeContent(
     val rows: List<LatestRow>,
 )
 
-enum class HomeToast { CantPlayEpisode }
+sealed interface HomeToast {
+    data object CantPlayEpisode : HomeToast
+
+    /** HoUpdated, HoUpdateReady. */
+    data class Update(val news: UpdateNews) : HomeToast
+}
 
 /**
  * [content] null: the libraries load (board HoLoad). [unreachable]: board ShErr1. [slide]: the carousel slide
@@ -146,6 +155,7 @@ class HomeViewModel(
     private val replace: (List<Screen>) -> Unit,
     private val exit: () -> Unit,
     private val clock: TimeSource = TimeSource.Monotonic,
+    private val updates: Updates? = null,
 ) : ViewModel(), HomeActions {
     private val _state = MutableStateFlow(HomeUiState())
     val state: StateFlow<HomeUiState> = _state.asStateFlow()
@@ -166,6 +176,20 @@ class HomeViewModel(
 
     init {
         load()
+        // The app's update news: taken once the toast shows on screen, dropped if Settings dealt with it first.
+        if (updates != null) {
+            viewModelScope.launch {
+                updates.state.map { it.news }.distinctUntilChanged().collect { news ->
+                    _state.update {
+                        when {
+                            news != null -> it.copy(toast = HomeToast.Update(news))
+                            it.toast is HomeToast.Update -> it.copy(toast = null)
+                            else -> it
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private fun load() {
@@ -324,7 +348,10 @@ class HomeViewModel(
 
     override fun leave() = exit()
 
-    override fun toastShown() = _state.update { it.copy(toast = null) }
+    override fun toastShown() {
+        if (_state.value.toast is HomeToast.Update) updates?.newsShown()
+        _state.update { it.copy(toast = null) }
+    }
 
     private fun moveSlide(step: Int) {
         val count = _state.value.content?.slides?.size ?: 0
