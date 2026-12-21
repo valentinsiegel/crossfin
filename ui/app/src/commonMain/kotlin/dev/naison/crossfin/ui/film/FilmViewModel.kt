@@ -49,7 +49,11 @@ data class FilmDetail(
     /** False: [played] and [position] may be old; the buttons wait for the film. */
     val watchKnown: Boolean = true,
 ) {
-    val inProgress: Boolean get() = !played && position > Duration.ZERO
+    /** A resume position, played or not: the server keeps it on a film marked watched. */
+    val inProgress: Boolean get() = position > Duration.ZERO
+
+    /** What the mark button does: true marks as watched, which also clears the position. */
+    val marksWatched: Boolean get() = inProgress || !played
 }
 
 /** [film] null: loading with nothing known (board FiLoad); see [FilmDetail.complete]. [unreachable]: board ShErr1. */
@@ -163,7 +167,8 @@ class FilmViewModel(
         marks++
         calls.setWatched(
             film.id,
-            !film.played,
+            film.marksWatched,
+            film.played,
             film.position,
             { watched, position -> _state.update { s -> s.copy(film = s.film?.copy(played = watched, position = position)) } },
             { toast -> _state.update { it.copy(toast = toast) } },

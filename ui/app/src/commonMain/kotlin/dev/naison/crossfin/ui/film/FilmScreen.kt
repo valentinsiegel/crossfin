@@ -202,7 +202,7 @@ private fun Buttons(film: FilmDetail, arrival: Arrival, actions: FilmActions, fo
         }
         key(MARK) {
             Button(
-                stringResource(if (film.played) Res.string.mark_unwatched else Res.string.mark_watched),
+                stringResource(if (film.marksWatched) Res.string.mark_watched else Res.string.mark_unwatched),
                 actions::toggleWatched,
                 moves.focusMemory(focus, MARK),
                 Icons.CheckButton,

@@ -61,7 +61,8 @@ data class EpisodeEntry(
     val position: Duration,
     val guests: List<PersonEntry>,
 ) {
-    val inProgress: Boolean get() = !played && position > Duration.ZERO
+    /** A resume position, played or not: the server keeps it on an episode marked watched. */
+    val inProgress: Boolean get() = position > Duration.ZERO
 
     /** Share played, for the bar of an episode in progress; null without a runtime. */
     val progress: Float?
@@ -305,6 +306,7 @@ class ShowViewModel(
             EpisodeAction.MarkWatched, EpisodeAction.MarkUnwatched -> calls.setWatched(
                 episode.id,
                 action == EpisodeAction.MarkWatched,
+                episode.played,
                 episode.position,
                 { watched, position ->
                     marked += episode.id

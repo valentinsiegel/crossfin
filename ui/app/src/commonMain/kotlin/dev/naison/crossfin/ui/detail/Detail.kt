@@ -92,10 +92,18 @@ class DetailCalls(
     fun signInEnded(error: DataError): Boolean = signInAgainIfEnded(error, accounts, replace)
 
     /**
-     * [mark]s the item at once. If the server refuses, [mark]s it back, on what the screen holds then,
-     * with the [position] it had, and gives the toast to [failed].
+     * [mark]s the item at once, at position zero (the server clears the position either way). If the
+     * server refuses, [mark]s it back, on what the screen holds then, with the [played] mark and the
+     * [position] it had, and gives the toast to [failed].
      */
-    fun setWatched(itemId: String, watched: Boolean, position: Duration, mark: (watched: Boolean, position: Duration) -> Unit, failed: (WatchToast) -> Unit) {
+    fun setWatched(
+        itemId: String,
+        watched: Boolean,
+        played: Boolean,
+        position: Duration,
+        mark: (watched: Boolean, position: Duration) -> Unit,
+        failed: (WatchToast) -> Unit,
+    ) {
         mark(watched, Duration.ZERO)
         WatchChanges.add()
         marking++
@@ -106,7 +114,7 @@ class DetailCalls(
                 marking--
             }
             if (result is Outcome.Failure && !signInEnded(result.error)) {
-                mark(!watched, position)
+                mark(played, position)
                 failed(if (watched) WatchToast.CantMarkWatched else WatchToast.CantMarkUnwatched)
             }
         }
