@@ -69,11 +69,18 @@ object PlayerStops {
     private var last: Job? = null
 
     /**
+     * The position of each item stopped since the player last opened: the detail below shows it at once,
+     * as the server's answer may come late or not at all.
+     */
+    val positions = mutableMapOf<String, Duration>()
+
+    /**
      * Returns the job of [report], to [wait] for it. The report runs to its end, however long it takes: the HTTP
      * client's own timeouts bound it.
      */
-    internal fun send(report: suspend () -> Unit): Job {
+    internal fun send(itemId: String, position: Duration, report: suspend () -> Unit): Job {
         WatchChanges.add()
+        positions[itemId] = position
         val previous = last
         return scope.launch {
             previous?.join()
@@ -458,6 +465,7 @@ class PlayerViewModel(
 
     init {
         engine.listener = this
+        PlayerStops.positions.clear()
         load(itemId, resumePoint(start), opening, kept = null)
     }
 
@@ -1114,7 +1122,7 @@ class PlayerViewModel(
             // Through PlayerStops, as the server's session and transcode stay open without it: a cancel of this
             // change (Back, the end of "Still watching", the next episode) must not cancel the stop.
             val position = engine.position
-            if (wasReported) PlayerStops.wait(PlayerStops.send { reports.withLock { playback.reportStop(old, position, failed = menu == null) } })
+            if (wasReported) PlayerStops.wait(PlayerStops.send(old.itemId, position) { reports.withLock { playback.reportStop(old, position, failed = menu == null) } })
             when (val prepared = playback.prepare(itemId, engine.position, audio, subtitle, capabilities(bitrate), convert)) {
                 is Outcome.Success -> {
                     _state.update { it.copy(quality = bitrate) }
@@ -1160,7 +1168,7 @@ class PlayerViewModel(
         val position = engine.position
         if (reportedSession == plan.playSessionId) {
             // Through PlayerStops: Back right after Next must not cancel it.
-            PlayerStops.send { reports.withLock { playback.reportStop(plan, position) } }
+            PlayerStops.send(plan.itemId, position) { reports.withLock { playback.reportStop(plan, position) } }
         }
         reportedSession = null
     }
@@ -1189,7 +1197,7 @@ class PlayerViewModel(
         val position = engine.position
         engine.stop()
         val played = show ?: movedTo?.let { episode -> item?.seriesId?.let { Screen.Show(it, episode.id, episode.seasonId) } }
-        if (plan != null) PlayerStops.send { reports.withLock { playback.reportStop(plan, position, failed) } }
+        if (plan != null) PlayerStops.send(plan.itemId, position) { reports.withLock { playback.reportStop(plan, position, failed) } }
         close(PlayerExit(toast, played, following))
     }
 

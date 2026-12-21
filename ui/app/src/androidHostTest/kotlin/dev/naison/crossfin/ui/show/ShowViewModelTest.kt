@@ -15,6 +15,9 @@ import dev.naison.crossfin.ui.Screen
 import dev.naison.crossfin.ui.design.EpisodeAction
 import dev.naison.crossfin.ui.detail.WatchToast
 import dev.naison.crossfin.ui.idle
+import dev.naison.crossfin.ui.player.PlayerStops
+import android.os.Looper
+import org.robolectric.Shadows.shadowOf
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -121,6 +124,24 @@ class ShowViewModelTest {
         again.complete(Outcome.Success(season(2)))
         idle()
         assertTrue(vm.state.value.episodes!!.last().played)
+    }
+
+    @Test
+    fun backFromThePlayerShowsWhereItStoppedAtOnceAndAfterAFailedRefresh() {
+        val vm = loaded(ep(2, 3))
+        vm.play(vm.state.value.current!!)
+        // The player went on to the next episode and stopped there.
+        PlayerStops.positions.clear()
+        PlayerStops.send("s2e4", 7.minutes) {}
+        details.showAnswer = CompletableDeferred(Outcome.Failure(DataError.Unreachable))
+        details.episodesAnswer = { Outcome.Failure(DataError.Unreachable) }
+        vm.onShown()
+        assertEquals(7.minutes, vm.state.value.episodes!!.last().position)
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(10))
+        // The load, then three tries.
+        assertEquals(4, details.calls.count { it == "show show" })
+        vm.play(vm.state.value.episodes!!.last())
+        assertEquals("s2e4" to 7.minutes, opened.played().last())
     }
 
     @Test
