@@ -11,6 +11,8 @@ import dev.naison.crossfin.core.ScreensaverRepository
 import dev.naison.crossfin.core.ScreensaverSettings
 import dev.naison.crossfin.core.SettingsRepository
 import dev.naison.crossfin.ui.Screen
+import dev.naison.crossfin.ui.update.UpdateState
+import dev.naison.crossfin.ui.update.Updates
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -19,7 +21,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** The categories of Settings built so far, in their order. */
-enum class SettingsPage { Display, Screensaver, Account }
+enum class SettingsPage { Display, Screensaver, Account, About }
 
 /** The windows of Settings › Screensaver: "Start after" (SetSaverStart), "Libraries" (SetDisplayLibs), "Age rating" (SetSaverAge). */
 enum class SaverWindow { StartAfter, Libraries, Age }
@@ -28,7 +30,9 @@ enum class SaverWindow { StartAfter, Libraries, Age }
  * [page]: the category shown on the right. [pickAnimations]: the "Animations" window (board
  * SetAnimPick). [askSignOut]: the "Sign out?" window (board SetSignOutAsk). [signOutFailed]: the
  * toast "Can't sign out". [saver]: Settings › Screensaver; [libraries] and [ages] are the server's, null and
- * empty until they arrive; [saverWindow]: its window open.
+ * empty until they arrive; [saverWindow]: its window open. Settings › About: [version] installed, [serverVersion]
+ * null until it arrives, [update] null in builds that do not update themselves, [whatsNew]: the "What's new"
+ * window (board SetAboutNew).
  */
 data class SettingsUiState(
     val userName: String,
@@ -42,6 +46,10 @@ data class SettingsUiState(
     val libraries: List<Library>? = null,
     val ages: List<Int> = emptyList(),
     val saverWindow: SaverWindow? = null,
+    val version: String = "",
+    val serverVersion: String? = null,
+    val update: UpdateState? = null,
+    val whatsNew: Boolean = false,
 )
 
 /** What the user can do in Settings. Default bodies do nothing, for screenshots. */
@@ -59,6 +67,14 @@ interface SettingsActions {
     fun openSaverWindow(window: SaverWindow) {}
     fun closeSaverWindow() {}
     fun toggleLibrary(id: String) {}
+    fun checkForUpdates() {}
+    fun updateNow() {}
+    fun closeUpdateWindow() {}
+    fun openInstallSettings() {}
+    fun toggleAutomaticUpdates() {}
+    fun openWhatsNew() {}
+    fun closeWhatsNew() {}
+    fun updateToastShown() {}
     fun back() {}
 }
 
@@ -67,7 +83,7 @@ interface SettingsActions {
  * SetSaverAge; a library is turned on or off in its window, the last one used stays on) and Settings › Account (boards SetAccount, SetSignOutAsk,
  * HandNew2). A choice applies at once and is kept on this device. "Switch user" and "Sign out" open
  * "Who's watching?" on the same server, through [replace]; after "Switch user" the account stays
- * saved on this TV.
+ * saved on this TV. Settings › About shows the installed [version] and [updates] (boards SetAbout…).
  */
 class SettingsViewModel(
     private val accounts: AccountRepository,
@@ -76,9 +92,17 @@ class SettingsViewModel(
     private val screensaver: ScreensaverRepository,
     private val replace: (List<Screen>) -> Unit,
     private val leave: () -> Unit,
+    private val updates: Updates? = null,
+    version: String = "",
 ) : ViewModel(), SettingsActions {
     private val account = accounts.currentAccount.value
-    private val _state = MutableStateFlow(SettingsUiState(account?.user?.name.orEmpty(), account?.server?.name.orEmpty()))
+    private val _state = MutableStateFlow(
+        SettingsUiState(
+            account?.user?.name.orEmpty(),
+            account?.server?.name.orEmpty(),
+            version = version,
+        ),
+    )
     val state: StateFlow<SettingsUiState> = _state.asStateFlow()
     private var signingOut: Job? = null
 
@@ -87,6 +111,8 @@ class SettingsViewModel(
         viewModelScope.launch { settings.screensaver.collect { value -> _state.update { it.copy(saver = value) } } }
         viewModelScope.launch { loadLibraries() }
         viewModelScope.launch { (screensaver.ages() as? Outcome.Success)?.let { ages -> _state.update { it.copy(ages = ages.value) } } }
+        viewModelScope.launch { (accounts.serverVersion() as? Outcome.Success)?.let { version -> _state.update { it.copy(serverVersion = version.value) } } }
+        if (updates != null) viewModelScope.launch { updates.state.collect { value -> _state.update { it.copy(update = value) } } }
     }
 
     override fun showPage(page: SettingsPage) = _state.update { it.copy(page = page) }
@@ -136,6 +162,38 @@ class SettingsViewModel(
     }
 
     override fun toastShown() = _state.update { it.copy(signOutFailed = false) }
+
+    override fun checkForUpdates() {
+        updates?.check()
+    }
+
+    override fun updateNow() {
+        updates?.updateNow()
+    }
+
+    override fun closeUpdateWindow() {
+        updates?.closeWindow()
+    }
+
+    override fun openInstallSettings() {
+        updates?.openInstallSettings()
+    }
+
+    override fun toggleAutomaticUpdates() {
+        updates?.toggleAutomatic()
+    }
+
+    // The window shows at once; the changes come in when they arrive.
+    override fun openWhatsNew() {
+        updates?.loadNotes()
+        _state.update { it.copy(whatsNew = true) }
+    }
+
+    override fun closeWhatsNew() = _state.update { it.copy(whatsNew = false) }
+
+    override fun updateToastShown() {
+        updates?.failureShown()
+    }
 
     override fun back() = leave()
 

@@ -18,10 +18,13 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         preloadCapabilities(applicationContext)
         // Test switch, debug builds only: "am start ... --ez silent true" plays without sound until the process ends.
-        if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0 && intent.getBooleanExtra("silent", false)) silentPlayback = true
+        val debuggable = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+        if (debuggable && intent.getBooleanExtra("silent", false)) silentPlayback = true
         val jellyfin = jellyfinData()
+        // Only the release build updates itself.
+        val updater = if (debuggable) null else AndroidUpdater(applicationContext)
         setContent {
-            with(jellyfin) { App(accounts, home, details, images, search, library, playback, settings, screensaver, onExit = ::finish) }
+            with(jellyfin) { App(accounts, home, details, images, search, library, playback, settings, screensaver, updater, appVersion(), onExit = ::finish) }
         }
     }
 }

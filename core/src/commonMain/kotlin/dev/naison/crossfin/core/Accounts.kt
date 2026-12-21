@@ -66,6 +66,9 @@ interface AccountRepository {
      */
     suspend fun open(account: Account): Outcome<Unit>
 
+    /** The Jellyfin version of the current account's server. */
+    suspend fun serverVersion(): Outcome<String>
+
     /** Ends the session on the server and removes the current account from this device. */
     suspend fun signOut(): Outcome<Unit>
 }

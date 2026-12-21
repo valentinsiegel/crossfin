@@ -58,11 +58,17 @@ object Icons {
     val Failure = stroke(1.6f, circle(12f, 12f, 10f), "M12 8v4", "M12 16h.01")
     val ToastConfirmation = stroke(1.8f, circle(12f, 12f, 10f), "M7.5 12.5l3 3 6-6.5")
 
+    /** Toast "Version … is available" (board HoUpdateReady). */
+    val ToastUpdate = stroke(1.8f, circle(12f, 12f, 10f), "M12 7v9.5M8 12.5l4 4 4-4")
+
     /** Icon of a form error line. */
     val FormError = stroke(2f, circle(12f, 12f, 9f), "M12 7.5v5.5M12 16.5h.01")
 
     /** Icon of a grey information line under a form ("The server signed you out."). */
     val FormInfo = stroke(2f, circle(12f, 12f, 9f), "M12 11v6M12 7.5v.5")
+
+    /** Settings category About (board SetAbout): the same drawing. */
+    val About = FormInfo
 
     /** Icon of a form status line ("Connecting to …", "Signing in…"). */
     val FormWaiting = stroke(2.4f, "M12 3a9 9 0 1 0 9 9")
