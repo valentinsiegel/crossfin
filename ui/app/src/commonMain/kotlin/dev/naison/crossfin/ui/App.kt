@@ -51,6 +51,7 @@ import dev.naison.crossfin.core.PlaybackRepository
 import dev.naison.crossfin.core.ScreensaverRepository
 import dev.naison.crossfin.core.SearchRepository
 import dev.naison.crossfin.core.SettingsRepository
+import dev.naison.crossfin.core.Updater
 import dev.naison.crossfin.ui.design.AnNav
 import dev.naison.crossfin.ui.design.FocusRingArea
 import dev.naison.crossfin.ui.design.Keys
@@ -109,13 +110,15 @@ import dev.naison.crossfin.ui.signin.UsersScreen
 import dev.naison.crossfin.ui.signin.UsersViewModel
 import dev.naison.crossfin.ui.start.StartScreen
 import dev.naison.crossfin.ui.start.StartViewModel
+import dev.naison.crossfin.ui.update.Updates
 
 /**
  * Root of the common UI. Every target calls it from its entry point. [onExit] leaves the app (Back
  * on the first screen is left to the platform, except on the start screen). Screens change with the
  * screen change animation of the level in force (AnNavMin, AnNavNorm). The screensaver starts when
  * someone is signed in, nothing plays and no key was pressed for "Start after" (Settings › Screensaver)
- * with the app in front; a key closes it and goes no further.
+ * with the app in front; a key closes it and goes no further. [updater]: the app's updates, null in builds
+ * that do not update themselves.
  */
 @Composable
 fun App(
@@ -128,8 +131,15 @@ fun App(
     playback: PlaybackRepository,
     settings: SettingsRepository,
     screensaver: ScreensaverRepository,
+    updater: Updater? = null,
     onExit: () -> Unit,
 ) {
+    val updates = updater?.let { viewModel { Updates(it) } }
+    if (updates != null) {
+        // Resumed, not started: the TV's settings can open as a side panel, which only pauses the app.
+        LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { updates.onForeground() }
+        LifecycleEventEffect(Lifecycle.Event.ON_STOP) { updates.onBackground() }
+    }
     val animations by settings.animations.collectAsState(Animations.Normal)
     // Held by a view model of the activity, so that it survives a recreation (TV language change)
     // together with the screens' view models, whose navigation acts on it.

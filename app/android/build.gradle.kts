@@ -24,7 +24,12 @@ android {
         targetSdk = libs.versions.androidTargetSdk.get().toInt()
         versionCode = commitCount
         versionName = "${providers.gradleProperty("crossfin.version").get()}.$commitCount"
+        // Where updates come from. For local tests only: -Pcrossfin.updateUrl=http://127.0.0.1:8099
+        val updateUrl = providers.gradleProperty("crossfin.updateUrl").getOrElse("https://api.github.com")
+        buildConfigField("String", "UPDATE_URL", "\"$updateUrl\"")
     }
+
+    buildFeatures { buildConfig = true }
 
     // The release key stays on the machine that builds: local.properties gives its file and passwords.
     // Without them the release APK is built unsigned.
