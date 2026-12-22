@@ -27,19 +27,25 @@ class FakeHome : HomeRepository {
     var latestGate = CompletableDeferred(Unit)
     val calls = mutableListOf<String>()
 
+    /** The arguments of the last "Continue watching" and "Recently added" requests. */
+    var keepDays: Int? = null
+    var hideWatched = false
+
     override suspend fun libraries(): Outcome<List<Library>> {
         calls += "libraries"
         return librariesAnswer.await()
     }
 
-    override suspend fun continueWatching(): Outcome<List<Item>> {
+    override suspend fun continueWatching(keepDays: Int?): Outcome<List<Item>> {
         calls += "continue"
+        this.keepDays = keepDays
         continueGate.await()
         return continueAnswer
     }
 
-    override suspend fun latest(libraryId: String): Outcome<List<Item>> {
+    override suspend fun latest(libraryId: String, hideWatched: Boolean): Outcome<List<Item>> {
         calls += "latest $libraryId"
+        this.hideWatched = hideWatched
         latestGate.await()
         return latestAnswer(libraryId)
     }

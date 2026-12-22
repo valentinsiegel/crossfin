@@ -60,7 +60,6 @@ import dev.naison.crossfin.ui.design.Key
 import dev.naison.crossfin.ui.design.Message
 import dev.naison.crossfin.ui.design.PosterCardPlaceholder
 import dev.naison.crossfin.ui.design.ServerError
-import dev.naison.crossfin.ui.design.TimeFormat
 import dev.naison.crossfin.ui.design.TitledRowPlaceholder
 import dev.naison.crossfin.ui.design.TopBar
 import dev.naison.crossfin.ui.design.NoScrollToFocus
@@ -112,7 +111,7 @@ fun SearchScreen(state: SearchUiState, actions: SearchActions, focus: FocusMemor
     } else {
         var keysFocused by remember { mutableStateOf(false) }
         Box(Modifier.fillMaxSize()) {
-            TopBar(TimeFormat.System, onBack = actions::back)
+            TopBar(onBack = actions::back)
             QueryLine(state.query, cursor = keysFocused, Modifier.offset(96.bp, 134.bp))
             Keys(actions, focus, Modifier.offset(96.bp, 230.bp).onFocusChanged { keysFocused = it.hasFocus })
             val rows = state.rows

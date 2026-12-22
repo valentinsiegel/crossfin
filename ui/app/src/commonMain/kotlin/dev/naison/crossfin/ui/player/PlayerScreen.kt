@@ -115,7 +115,6 @@ import dev.naison.crossfin.ui.design.Motion
 import dev.naison.crossfin.ui.design.ease
 import dev.naison.crossfin.core.MediaSegment
 import dev.naison.crossfin.ui.design.Clock
-import dev.naison.crossfin.ui.design.TimeFormat
 import dev.naison.crossfin.ui.design.isRepeat
 import dev.naison.crossfin.ui.resources.player_delay
 import dev.naison.crossfin.ui.resources.player_delay_picture
@@ -416,7 +415,7 @@ private fun BoxScope.Controls(
         }
         if (state.clock) {
             Box(Modifier.align(Alignment.TopEnd).padding(top = 54.bp, end = 96.bp).height(56.bp), contentAlignment = Alignment.Center) {
-                Clock(TimeFormat.System)
+                Clock()
             }
         }
     }

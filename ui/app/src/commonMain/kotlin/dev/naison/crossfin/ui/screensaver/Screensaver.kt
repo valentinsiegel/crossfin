@@ -51,7 +51,8 @@ import dev.naison.crossfin.ui.design.Motion
 import dev.naison.crossfin.ui.design.Picture
 import dev.naison.crossfin.ui.design.ProvideMotion
 import dev.naison.crossfin.ui.design.ProvideTextStyles
-import dev.naison.crossfin.ui.design.TimeFormat
+import dev.naison.crossfin.ui.design.LocalDisplay
+import dev.naison.crossfin.core.DisplaySettings
 import dev.naison.crossfin.ui.design.Type
 import dev.naison.crossfin.ui.design.bp
 import dev.naison.crossfin.ui.design.ease
@@ -189,12 +190,17 @@ fun SystemScreensaver(
     images: ImageUrls,
 ) {
     val animations by settings.animations.collectAsState(Animations.Normal)
+    val display by settings.display.collectAsState(DisplaySettings())
     val account by accounts.currentAccount.collectAsState()
     LaunchedEffect(accounts) {
         if (accounts.currentAccount.value == null) accounts.lastAccount()?.let { accounts.open(it) }
     }
     ProvideTextStyles {
-        ProvideMotion(animations) { ScreensaverHost(true) { key(account) { Screensaver(home, screensaver, settings, images) } } }
+        ProvideMotion(animations) {
+            CompositionLocalProvider(LocalDisplay provides display) {
+                ScreensaverHost(true) { key(account) { Screensaver(home, screensaver, settings, images) } }
+            }
+        }
     }
 }
 
@@ -262,7 +268,7 @@ fun ScreensaverScreen(state: ScreensaverUiState) {
         Crossfade(state.corner, { it }, LocalMotion.current.normalCrossing(AnSaver.NORMAL_CLOCK), Modifier.fillMaxSize()) { corner ->
             Box(Modifier.fillMaxSize().drawBehind { cssGradient(corner.shadeAngle, 0f to CORNER_DARK, 0.22f to Color.Transparent) }) {
                 BasicText(
-                    timeText(minuteOfDay(), TimeFormat.System),
+                    timeText(minuteOfDay()),
                     Modifier.align(corner.alignment).padding(horizontal = 96.bp).padding(top = 60.bp, bottom = 84.bp),
                     style = Type.SaverClock,
                     maxLines = 1,

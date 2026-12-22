@@ -43,11 +43,12 @@ import kotlin.time.Duration.Companion.seconds
 /**
  * Backdrop of the Home carousel and the detail screens: 1280 × 720 px at the top right, faded to
  * black at its left and over its last [bottomFade] px (Home 260, detail screens 300). [model] is
- * what Coil loads; grey while it loads or without one. A late picture fades in ([LateFade]).
+ * what Coil loads; grey while it loads or without one, as with "Background images" off. A late
+ * picture fades in ([LateFade]).
  */
 @Composable
 fun BoxScope.Backdrop(model: Any?, bottomFade: Int = 300) = Backdrop(bottomFade) {
-    if (model != null) {
+    if (model != null && LocalDisplay.current.backgroundImages) {
         val fade = rememberLateFade(model)
         AsyncImage(model, null, Modifier.fillMaxSize().then(fade.modifier), contentScale = ContentScale.Crop, onSuccess = fade::arrived)
     }
@@ -166,12 +167,12 @@ fun positionText(position: Duration): String {
 }
 
 /**
- * The time of day [remaining] from now, as the clock writes it with [format]: "23:45", "11:45 PM".
+ * The time of day [remaining] from now, as the clocks write it: "23:45", "11:45 PM".
  * It moves with the clock.
  */
 @Composable
-fun timeAfter(remaining: Duration, format: TimeFormat): String =
-    timeText(((minuteOfDay() + remaining.roundedMinutes()) % MINUTES_PER_DAY), format)
+fun timeAfter(remaining: Duration): String =
+    timeText(((minuteOfDay() + remaining.roundedMinutes()) % MINUTES_PER_DAY))
 
 private const val MINUTES_PER_DAY = 24 * 60
 

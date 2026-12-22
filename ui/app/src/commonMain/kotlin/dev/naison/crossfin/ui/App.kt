@@ -54,6 +54,10 @@ import dev.naison.crossfin.core.SearchRepository
 import dev.naison.crossfin.core.SettingsRepository
 import dev.naison.crossfin.core.Updater
 import dev.naison.crossfin.ui.design.AnNav
+import dev.naison.crossfin.ui.design.LocalDisplay
+import dev.naison.crossfin.ui.design.duringPlayback
+import dev.naison.crossfin.core.DisplaySettings
+import androidx.compose.runtime.CompositionLocalProvider
 import dev.naison.crossfin.ui.design.FocusRingArea
 import dev.naison.crossfin.ui.design.Keys
 import dev.naison.crossfin.ui.design.mainDelay
@@ -144,6 +148,7 @@ fun App(
         LifecycleEventEffect(Lifecycle.Event.ON_STOP) { updates.onBackground() }
     }
     val animations by settings.animations.collectAsState(Animations.Normal)
+    val display by settings.display.collectAsState(DisplaySettings())
     // Held by a view model of the activity, so that it survives a recreation (TV language change)
     // together with the screens' view models, whose navigation acts on it.
     val backStack = viewModel { BackStack() }.screens
@@ -155,7 +160,9 @@ fun App(
     }
     ProvideTextStyles {
         ProvideMotion(animations) {
-            Screens(Repositories(accounts, home, details, images, search, library, playback, settings, screensaver, updates, version), backStack, push, back, replace, onExit)
+            CompositionLocalProvider(LocalDisplay provides display) {
+                Screens(Repositories(accounts, home, details, images, search, library, playback, settings, screensaver, updates, version), backStack, push, back, replace, onExit)
+            }
         }
     }
 }
@@ -238,7 +245,7 @@ private fun Screens(
                         when (key) {
                             Screen.Start -> {
                                 val vm = viewModel {
-                                    StartViewModel(accounts) { screens ->
+                                    StartViewModel(accounts, repositories.settings) { screens ->
                                         if (screens != listOf(Screen.Home)) backOnStart[0] = false
                                         replace(screens)
                                     }
@@ -269,7 +276,13 @@ private fun Screens(
                             }
                             is Screen.Users -> {
                                 val vm = viewModel {
-                                    UsersViewModel(accounts, key.server, signedIn) { push(Screen.Password(key.server, it.name, expired = true)) }
+                                    UsersViewModel(
+                                        accounts,
+                                        repositories.settings,
+                                        key.server,
+                                        signedIn,
+                                        onPassword = { push(Screen.Password(key.server, it.name)) },
+                                    ) { push(Screen.Password(key.server, it.name, expired = true)) }
                                 }
                                 val state by vm.state.collectAsState()
                                 UsersScreen(
@@ -306,7 +319,7 @@ private fun Screens(
                             }
                             Screen.Home -> {
                                 val vm = viewModel {
-                                    with(repositories) { HomeViewModel(home, details, accounts, images, push, replace, onExit, updates = updates) }
+                                    with(repositories) { HomeViewModel(home, details, accounts, images, settings, push, replace, onExit, updates = updates) }
                                 }
                                 val state by vm.state.collectAsState()
                                 LifecycleStartEffect(vm) {
@@ -374,7 +387,8 @@ private fun Screens(
                                 }
                                 LifecycleStartEffect(vm) { onStopOrDispose { vm.onBackground() } }
                                 PlayerScreen(
-                                    state,
+                                    // Settings › Display › "Clock": During playback or Always (PlClock).
+                                    state.copy(clock = LocalDisplay.current.clock.duringPlayback),
                                     vm,
                                     position = { position.value },
                                     video = { VideoSurface(vm.engine, keepScreenOn = state.playing, fit = state.fit) },

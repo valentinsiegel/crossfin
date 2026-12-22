@@ -7,9 +7,10 @@ interface HomeRepository {
      * "Continue watching": films and episodes in progress plus, for each show being watched, the episode right
      * after its most recently played one (also during a rewatch, whatever the watched marks say). One entry per
      * show, the most recent activity winning; most recently played first. An entry in progress has
-     * [WatchState.position] above zero; a next episode has zero.
+     * [WatchState.position] above zero; a next episode has zero. [keepDays]: a show whose last play is older leaves
+     * the next episodes ("Keep a show in “Continue watching”"); null: no limit.
      */
-    suspend fun continueWatching(): Outcome<List<Item>>
+    suspend fun continueWatching(keepDays: Int? = null): Outcome<List<Item>>
 
     /**
      * Latest added items of a library. In a show library one entry per show, whose kind is Episode, Season
@@ -17,8 +18,9 @@ interface HomeRepository {
      * their show's poster as [Item.primaryImage] (a season keeps its own poster when it has one) and their
      * show's [Item.watch] (episodes left in [WatchState.unplayedCount], all watched in [WatchState.played]).
      * The shows' watch states are a second request, which needs the first; if it fails, entries keep their own.
+     * [hideWatched]: only what the user has not watched ("Hide watched titles in “Recently added”").
      */
-    suspend fun latest(libraryId: String): Outcome<List<Item>>
+    suspend fun latest(libraryId: String, hideWatched: Boolean = false): Outcome<List<Item>>
 
     /**
      * The Home carousel: for each of [libraries], in that order, its film or show with the most recent release

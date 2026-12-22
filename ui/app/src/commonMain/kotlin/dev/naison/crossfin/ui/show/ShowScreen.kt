@@ -62,7 +62,6 @@ import dev.naison.crossfin.ui.design.Placeholder
 import dev.naison.crossfin.ui.design.SHOW_HEADER_TOP
 import dev.naison.crossfin.ui.design.ServerError
 import dev.naison.crossfin.ui.design.ShowTitle
-import dev.naison.crossfin.ui.design.TimeFormat
 import dev.naison.crossfin.ui.design.TitledRowPlaceholder
 import dev.naison.crossfin.ui.design.TopBar
 import dev.naison.crossfin.ui.design.Type
@@ -135,7 +134,7 @@ fun ShowScreen(state: ShowUiState, actions: ShowActions, focus: FocusMemory = re
             Loadable(arrival, show != null, Modifier.fillMaxSize(), placeholder = { Loading(loading[0]?.known, loading[0]?.titleKnown == true) }) {
                 if (show != null) Loaded(show, state, arrival, known, actions, focus)
             }
-            if (show == null) TopBar(TimeFormat.System, Modifier.focusMemory(focus, BACK), onBack = actions::back)
+            if (show == null) TopBar(Modifier.focusMemory(focus, BACK), onBack = actions::back)
         }
         WindowHost(state.holding) { holding ->
             EpisodeActionsWindow(
@@ -219,7 +218,7 @@ private fun Loaded(show: ShowFacts, state: ShowUiState, arrival: Arrival, known:
         if (rows.isNotEmpty()) {
             FocusRows(rows, cardsTop + if (lower) 284 else 262, lowerRow ?: 0, episodesRow) { lowerRow = it }
         }
-        TopBar(TimeFormat.System, Modifier.focusMemory(focus, BACK), onBack = actions::back)
+        TopBar(Modifier.focusMemory(focus, BACK), onBack = actions::back)
         if (lower) BarTitle(show.name)
     }
     // Opening: the episode to open on, its row starting one card before it. Coming back: the element

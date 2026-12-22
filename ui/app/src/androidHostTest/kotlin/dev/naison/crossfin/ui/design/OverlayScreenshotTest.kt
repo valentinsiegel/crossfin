@@ -8,7 +8,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import dev.naison.crossfin.ui.TV_1080P
+import android.provider.Settings
+import org.junit.Before
 import org.junit.Test
+import org.robolectric.RuntimeEnvironment
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -19,10 +22,16 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = TV_1080P)
 class OverlayScreenshotTest {
+    /** The boards' clock reads 21:47; Robolectric's TV is on 12-hour unless told. */
+    @Before
+    fun clock24() {
+        Settings.System.putString(RuntimeEnvironment.getApplication().contentResolver, Settings.System.TIME_12_24, "24")
+    }
+
     /** Board ExitAsk. */
     @Test
     fun exitWindow() = captureBoard {
-        TopBar(TimeFormat.Hours24, tabs = listOf("Films", "Séries", "Animés", "True crime"), onSearch = {}, onSettings = {})
+        TopBar(tabs = listOf("Films", "Séries", "Animés", "True crime"), onSearch = {}, onSettings = {})
         ExitWindow({}, {})
     }
 
