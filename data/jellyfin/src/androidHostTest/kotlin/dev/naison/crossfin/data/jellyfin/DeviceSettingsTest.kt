@@ -5,10 +5,28 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import dev.naison.crossfin.core.AdvancedSettings
 import dev.naison.crossfin.core.Animations
+import dev.naison.crossfin.core.AudioSettings
+import dev.naison.crossfin.core.AutoSignIn
+import dev.naison.crossfin.core.ClockSetting
+import dev.naison.crossfin.core.DisplaySettings
 import dev.naison.crossfin.core.HdrChoice
 import dev.naison.crossfin.core.HdrSetting
+import dev.naison.crossfin.core.HomeRow
+import dev.naison.crossfin.core.HomeSettings
+import dev.naison.crossfin.core.Passthrough
+import dev.naison.crossfin.core.PictureFit
+import dev.naison.crossfin.core.PlaybackSettings
 import dev.naison.crossfin.core.ScreensaverSettings
+import dev.naison.crossfin.core.SegmentAction
+import dev.naison.crossfin.core.SegmentKind
+import dev.naison.crossfin.core.SignInSettings
+import dev.naison.crossfin.core.SoundOutput
+import dev.naison.crossfin.core.SubtitleColour
+import dev.naison.crossfin.core.SubtitleSettings
+import dev.naison.crossfin.core.TimeFormat
+import dev.naison.crossfin.core.homeRows
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -21,6 +39,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.io.IOException
 import java.nio.file.Files
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 class DeviceSettingsTest {
@@ -80,5 +99,69 @@ class DeviceSettingsTest {
         first.coroutineContext[Job]!!.cancelAndJoin()
         val again = DeviceSettings(PreferenceDataStoreFactory.create(scope = CoroutineScope(Dispatchers.IO + SupervisorJob())) { file })
         assertEquals(mapOf(HdrSetting.Hdr10Plus to HdrChoice.Off), again.hdr.first())
+    }
+
+    @Test
+    fun everyGroupIsTheBoardsUntilChangedAndKeptAcrossRestarts() = runBlocking {
+        val first = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        val settings = DeviceSettings(PreferenceDataStoreFactory.create(scope = first) { file })
+        assertEquals(PlaybackSettings(), settings.playback.first())
+        assertEquals(10.seconds, settings.playback.first().skipButtonTime)
+        assertEquals(SubtitleSettings(), settings.subtitles.first())
+        assertEquals(HomeSettings(), settings.home.first())
+        assertEquals(SignInSettings(), settings.signIn.first())
+        val playback = PlaybackSettings(
+            playNextByItself = false,
+            upNextTime = null,
+            stillWatchingAfter = null,
+            segments = PlaybackSettings().segments + (SegmentKind.Intro to SegmentAction.SkipByItself),
+            maxBitrate = 1_500_000,
+            pictureFit = PictureFit.Stretch,
+            resumeEarlier = 2.minutes,
+        )
+        val subtitles = SubtitleSettings(preferExternal = false, colour = SubtitleColour.Yellow)
+        val audio = AudioSettings(SoundOutput.Stereo, nightMode = true)
+        val home = HomeSettings(rows = listOf(HomeRow("recently_added:films"), HomeRow(HomeRow.CONTINUE_WATCHING, shown = false)), keepInContinueWatching = null)
+        val display = DisplaySettings(ClockSetting.Always, TimeFormat.Hours12, episodeCountBadge = false)
+        val signIn = SignInSettings(AutoSignIn.Account("server", "user"), alwaysAskPassword = true)
+        val advanced = AdvancedSettings(assSubtitles = true, h264Level = 51, hevcLevel = 41, passthrough = mapOf(Passthrough.Dts to HdrChoice.Off), imageCacheMegabytes = 1000)
+        settings.setPlayback(playback)
+        settings.setSubtitles(subtitles)
+        settings.setAudio(audio)
+        settings.setHome(home)
+        settings.setDisplay(display)
+        settings.setSignIn(signIn)
+        settings.setAdvanced(advanced)
+        first.coroutineContext[Job]!!.cancelAndJoin()
+        val again = DeviceSettings(PreferenceDataStoreFactory.create(scope = CoroutineScope(Dispatchers.IO + SupervisorJob())) { file })
+        assertEquals(playback, again.playback.first())
+        assertEquals(subtitles, again.subtitles.first())
+        assertEquals(audio, again.audio.first())
+        assertEquals(home, again.home.first())
+        assertEquals(display, again.display.first())
+        assertEquals(signIn, again.signIn.first())
+        assertEquals(advanced, again.advanced.first())
+    }
+
+    @Test
+    fun anUnknownValueOfASettingCountsAsItsDefaultAndUnreadableGroupAsItsDefaults() = runBlocking {
+        val prefs = PreferenceDataStoreFactory.create { file }
+        prefs.edit {
+            it[stringPreferencesKey("settings_playback")] = """{"pictureFit":"Zoom","jumpLength":"PT30S","newSetting":1}"""
+            it[stringPreferencesKey("settings_display")] = "not json"
+        }
+        val settings = DeviceSettings(prefs)
+        assertEquals(PlaybackSettings(jumpLength = 30.seconds), settings.playback.first())
+        assertEquals(DisplaySettings(), settings.display.first())
+    }
+
+    @Test
+    fun homeRowsKeepTheUsersOrderAndNewLibrariesComeShownAtTheEnd() {
+        val home = HomeSettings(rows = listOf(HomeRow("recently_added:shows"), HomeRow(HomeRow.CONTINUE_WATCHING, shown = false), HomeRow("recently_added:gone")))
+        val available = listOf(HomeRow.CONTINUE_WATCHING, "recently_added:films", "recently_added:shows")
+        assertEquals(
+            listOf(HomeRow("recently_added:shows"), HomeRow(HomeRow.CONTINUE_WATCHING, shown = false), HomeRow("recently_added:films")),
+            home.homeRows(available),
+        )
     }
 }

@@ -14,6 +14,7 @@ import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.core.PlayMethod
 import dev.naison.crossfin.core.PlaybackPlan
 import dev.naison.crossfin.core.PlayerItem
+import dev.naison.crossfin.core.SegmentAction
 import dev.naison.crossfin.core.SegmentKind
 import dev.naison.crossfin.core.SourceFacts
 import dev.naison.crossfin.core.SubtitleDelivery

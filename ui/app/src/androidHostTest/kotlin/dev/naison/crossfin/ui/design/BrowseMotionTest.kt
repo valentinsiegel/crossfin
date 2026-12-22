@@ -312,7 +312,7 @@ class BrowseMotionTest {
             tv.press(KeyEvent.KEYCODE_DPAD_DOWN)
             tv.wait(100)
             tv.press(KeyEvent.KEYCODE_DPAD_UP)
-            assertEquals(SettingsPage.Display, settings.page)
+            assertEquals(SettingsPage.Playback, settings.page)
             tv.wait(AnTab.NORMAL_IN_DELAY + AnTab.NORMAL_IN + 3 * FRAME)
             assertTrue(end.sameAs(tv.picture()))
         }

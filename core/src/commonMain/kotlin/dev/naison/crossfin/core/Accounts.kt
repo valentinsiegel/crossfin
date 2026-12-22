@@ -33,6 +33,18 @@ sealed interface QuickConnectState {
     data class Failed(val code: String?, val error: DataError) : QuickConnectState
 }
 
+/**
+ * The signed-in user's language settings, kept on the server (Settings › Subtitles and Audio, boards SetSubs,
+ * SetAudio): ISO 639-2 codes as Jellyfin keeps them. [audio] null: the video's default track ("Original
+ * language"); [subtitles] null: "None". [keepAudio], [keepSubtitles]: "Keep my choice for the next episode".
+ */
+data class LanguageSettings(
+    val audio: String? = null,
+    val subtitles: String? = null,
+    val keepAudio: Boolean = true,
+    val keepSubtitles: Boolean = true,
+)
+
 interface AccountRepository {
     /** The account every other repository uses, or null when nobody is signed in. */
     val currentAccount: StateFlow<Account?>
@@ -68,6 +80,12 @@ interface AccountRepository {
 
     /** The Jellyfin version of the current account's server. */
     suspend fun serverVersion(): Outcome<String>
+
+    /** The current user's [LanguageSettings], read from the server. */
+    suspend fun languages(): Outcome<LanguageSettings>
+
+    /** Saves [languages] on the server; the user's other settings there stay as they are. */
+    suspend fun setLanguages(languages: LanguageSettings): Outcome<Unit>
 
     /** Ends the session on the server and removes the current account from this device. */
     suspend fun signOut(): Outcome<Unit>

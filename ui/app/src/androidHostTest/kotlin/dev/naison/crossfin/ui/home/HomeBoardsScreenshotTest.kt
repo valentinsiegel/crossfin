@@ -170,10 +170,10 @@ open class HomeBoardsScreenshotTest {
 
     /** Only "Animations" is built in Display: the other rows of the board are not there. */
     @Test(timeout = TEST_TIMEOUT)
-    fun setAnim() = capture { SettingsScreen(SettingsUiState("Alex", "Home"), object : SettingsActions {}, rememberFocusMemory("animations")) }
+    fun setAnim() = capture { SettingsScreen(SettingsUiState("Alex", "Home", page = SettingsPage.Display), object : SettingsActions {}, rememberFocusMemory("animations")) }
 
     @Test(timeout = TEST_TIMEOUT)
-    fun setAnimPick() = capture { SettingsScreen(SettingsUiState("Alex", "Home", pickAnimations = true), object : SettingsActions {}, rememberFocusMemory("animations")) }
+    fun setAnimPick() = capture { SettingsScreen(SettingsUiState("Alex", "Home", page = SettingsPage.Display, pickAnimations = true), object : SettingsActions {}, rememberFocusMemory("animations")) }
 
     /** Only "HDR formats" is built in Advanced: the other rows of the board are not there. */
     @Test(timeout = TEST_TIMEOUT)

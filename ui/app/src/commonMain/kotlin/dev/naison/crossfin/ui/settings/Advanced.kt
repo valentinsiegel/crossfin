@@ -37,12 +37,59 @@ import dev.naison.crossfin.ui.resources.settings_hdr_window_text
 import dev.naison.crossfin.ui.resources.settings_off
 import dev.naison.crossfin.ui.resources.settings_on
 import dev.naison.crossfin.ui.resources.settings_video_formats
+import dev.naison.crossfin.ui.resources.settings_ass
+import dev.naison.crossfin.ui.resources.settings_ass_text
+import dev.naison.crossfin.ui.resources.settings_audio_formats
+import dev.naison.crossfin.ui.resources.settings_burn
+import dev.naison.crossfin.ui.resources.settings_burn_text
+import dev.naison.crossfin.ui.resources.settings_cache_size
+import dev.naison.crossfin.ui.resources.settings_cache_size_text
+import dev.naison.crossfin.ui.resources.settings_cache_used
+import dev.naison.crossfin.ui.resources.settings_clear
+import dev.naison.crossfin.ui.resources.settings_clear_cache
+import dev.naison.crossfin.ui.resources.settings_clear_cache_ask
+import dev.naison.crossfin.ui.resources.settings_clear_cache_text
+import dev.naison.crossfin.ui.resources.settings_clear_cache_title
+import dev.naison.crossfin.ui.resources.settings_dd
+import dev.naison.crossfin.ui.resources.settings_dd_text
+import dev.naison.crossfin.ui.resources.settings_ddp
+import dev.naison.crossfin.ui.resources.settings_ddp_text
+import dev.naison.crossfin.ui.resources.settings_dts
+import dev.naison.crossfin.ui.resources.settings_dts_text
+import dev.naison.crossfin.ui.resources.settings_h264
+import dev.naison.crossfin.ui.resources.settings_h264_text
+import dev.naison.crossfin.ui.resources.settings_hevc
+import dev.naison.crossfin.ui.resources.settings_hevc_text
+import dev.naison.crossfin.ui.resources.settings_level
+import dev.naison.crossfin.ui.resources.settings_megabytes
+import dev.naison.crossfin.ui.resources.settings_one_gigabyte
+import dev.naison.crossfin.ui.resources.settings_pgs
+import dev.naison.crossfin.ui.resources.settings_pgs_text
+import dev.naison.crossfin.ui.resources.settings_software_decoding
+import dev.naison.crossfin.ui.resources.settings_software_decoding_text
+import dev.naison.crossfin.ui.resources.settings_storage
+import dev.naison.crossfin.ui.resources.settings_subtitle_formats
+import dev.naison.crossfin.ui.resources.settings_truehd
+import dev.naison.crossfin.ui.resources.settings_truehd_text
+import dev.naison.crossfin.core.Passthrough
+import dev.naison.crossfin.ui.design.ConfirmWindow
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
-/** Settings › Advanced, with "HDR formats" only (board SetAdvMid). */
+/** Settings › Advanced (boards SetAdv, SetAdvMid, SetAdvEnd). "Clear image cache" has no value until the space used is known. */
 @Composable
 internal fun Advanced(state: SettingsUiState, actions: SettingsActions, focus: FocusMemory) = Page(stringResource(Res.string.settings_advanced)) {
+    val advanced = state.advanced
+    SettingsSection(stringResource(Res.string.settings_subtitle_formats)) {
+        Switch(Res.string.settings_ass, Res.string.settings_ass_text, advanced.assSubtitles, "ass", focus) { actions.changeAdvanced { it.copy(assSubtitles = !it.assSubtitles) } }
+        Switch(Res.string.settings_pgs, Res.string.settings_pgs_text, advanced.pgsSubtitles, "pgs", focus) { actions.changeAdvanced { it.copy(pgsSubtitles = !it.pgsSubtitles) } }
+        Switch(Res.string.settings_burn, Res.string.settings_burn_text, advanced.burnSubtitles, "burn", focus, divider = false) {
+            actions.changeAdvanced { it.copy(burnSubtitles = !it.burnSubtitles) }
+        }
+    }
     SettingsSection(stringResource(Res.string.settings_video_formats)) {
+        ChoiceRow(Res.string.settings_h264, Res.string.settings_h264_text, levelText(advanced.h264Level), SettingWindow.H264Level, "h264", state, actions, focus)
+        ChoiceRow(Res.string.settings_hevc, Res.string.settings_hevc_text, levelText(advanced.hevcLevel), SettingWindow.HevcLevel, "hevc", state, actions, focus)
         SettingRow(
             stringResource(Res.string.settings_hdr),
             stringResource(Res.string.settings_hdr_text),
@@ -52,9 +99,100 @@ internal fun Advanced(state: SettingsUiState, actions: SettingsActions, focus: F
             value = stringResource(if (state.hdr.isEmpty()) Res.string.settings_auto else Res.string.settings_custom),
             arrow = true,
             selected = state.hdrWindow,
+            divider = true,
+        )
+        Switch(Res.string.settings_software_decoding, Res.string.settings_software_decoding_text, advanced.softwareDecoding, "software-decoding", focus, divider = false) {
+            actions.changeAdvanced { it.copy(softwareDecoding = !it.softwareDecoding) }
+        }
+    }
+    SettingsSection(stringResource(Res.string.settings_audio_formats)) {
+        Passthrough.entries.forEach { format ->
+            val (name, description) = passthroughTexts(format)
+            ChoiceRow(
+                name,
+                description,
+                choiceText(advanced.passthrough[format] ?: HdrChoice.Auto),
+                SettingWindow.PassthroughChoice(format),
+                "passthrough-${format.name}",
+                state,
+                actions,
+                focus,
+                divider = format != Passthrough.entries.last(),
+            )
+        }
+    }
+    SettingsSection(stringResource(Res.string.settings_storage)) {
+        ChoiceRow(Res.string.settings_cache_size, Res.string.settings_cache_size_text, cacheSizeText(advanced.imageCacheMegabytes), SettingWindow.ImageCacheSize, "cache-size", state, actions, focus)
+        ChoiceRow(
+            Res.string.settings_clear_cache,
+            Res.string.settings_clear_cache_text,
+            state.imageCacheUsed?.let { stringResource(Res.string.settings_cache_used, megabytes(it)) },
+            SettingWindow.ClearImageCache,
+            "clear-cache",
+            state,
+            actions,
+            focus,
+            divider = false,
         )
     }
 }
+
+/** The windows of Settings › Advanced: levels (SetAdvLevel), passthrough (SetAdvPass), image cache (SetAdvCache, SetAdvClear). */
+@Composable
+internal fun AdvancedWindow(window: SettingWindow, state: SettingsUiState, actions: SettingsActions) {
+    val advanced = state.advanced
+    when (window) {
+        SettingWindow.H264Level -> Choices(Res.string.settings_h264, Res.string.settings_h264_text, H264_LEVELS, advanced.h264Level, actions, { levelText(it) }) { level ->
+            actions.changeAdvanced { it.copy(h264Level = level) }
+        }
+        SettingWindow.HevcLevel -> Choices(Res.string.settings_hevc, Res.string.settings_hevc_text, HEVC_LEVELS, advanced.hevcLevel, actions, { levelText(it) }) { level ->
+            actions.changeAdvanced { it.copy(hevcLevel = level) }
+        }
+        is SettingWindow.PassthroughChoice -> {
+            val (name, description) = passthroughTexts(window.format)
+            Choices(name, description, HdrChoice.entries, advanced.passthrough[window.format] ?: HdrChoice.Auto, actions, { choiceText(it) }) { choice ->
+                actions.changeAdvanced { it.copy(passthrough = if (choice == HdrChoice.Auto) it.passthrough - window.format else it.passthrough + (window.format to choice)) }
+            }
+        }
+        SettingWindow.ImageCacheSize -> Choices(Res.string.settings_cache_size, Res.string.settings_cache_size_text, CACHE_SIZES, advanced.imageCacheMegabytes, actions, { cacheSizeText(it) }) { size ->
+            actions.changeAdvanced { it.copy(imageCacheMegabytes = size) }
+        }
+        else -> ConfirmWindow(
+            stringResource(Res.string.settings_clear_cache_title),
+            stringResource(Res.string.settings_clear_cache_ask, megabytes(state.imageCacheUsed ?: 0)),
+            stringResource(Res.string.settings_clear),
+            actions::clearImageCache,
+            actions::closeWindow,
+            width = 680,
+        )
+    }
+}
+
+private fun passthroughTexts(format: Passthrough): Pair<StringResource, StringResource> = when (format) {
+    Passthrough.DolbyDigital -> Res.string.settings_dd to Res.string.settings_dd_text
+    Passthrough.DolbyDigitalPlus -> Res.string.settings_ddp to Res.string.settings_ddp_text
+    Passthrough.Dts -> Res.string.settings_dts to Res.string.settings_dts_text
+    Passthrough.TrueHd -> Res.string.settings_truehd to Res.string.settings_truehd_text
+}
+
+/** "Auto", "Level 4.1" (SetAdvLevel). */
+@Composable
+private fun levelText(level: Int?) = if (level == null) stringResource(Res.string.settings_auto) else stringResource(Res.string.settings_level, "${level / 10}.${level % 10}")
+
+/** "500 MB", "1 GB" (SetAdvCache). */
+@Composable
+private fun cacheSizeText(megabytes: Int) =
+    if (megabytes >= 1000) stringResource(Res.string.settings_one_gigabyte) else stringResource(Res.string.settings_megabytes, megabytes)
+
+/** Bytes in whole megabytes of 1 000 000 bytes, as the TV's own storage settings count them. */
+private fun megabytes(bytes: Long) = ((bytes + 500_000) / 1_000_000).toInt()
+
+/** The levels of SetAdvLevel, × 10; HEVC has the same list without 4.2 (HandSettings). */
+private val H264_LEVELS = listOf(null, 40, 41, 42, 50, 51, 52, 60, 61, 62)
+private val HEVC_LEVELS = H264_LEVELS - 42
+
+/** The choices of SetAdvCache, in megabytes. */
+private val CACHE_SIZES = listOf(100, 250, 500, 1000)
 
 /**
  * The "HDR formats" window (SetAdvHdr) and, over it, the choices of one format (SetAdvHdrPick). Focus starts on
@@ -121,7 +259,7 @@ private fun hdrName(format: HdrSetting): String = when (format) {
 }
 
 @Composable
-private fun choiceText(choice: HdrChoice): String = stringResource(
+internal fun choiceText(choice: HdrChoice): String = stringResource(
     when (choice) {
         HdrChoice.Auto -> Res.string.settings_auto
         HdrChoice.On -> Res.string.settings_on

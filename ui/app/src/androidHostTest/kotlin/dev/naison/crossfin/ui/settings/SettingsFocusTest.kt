@@ -11,6 +11,12 @@ import androidx.test.platform.app.InstrumentationRegistry
 import dev.naison.crossfin.core.Animations
 import dev.naison.crossfin.core.HdrChoice
 import dev.naison.crossfin.core.HdrSetting
+import dev.naison.crossfin.core.HomeRow
+import dev.naison.crossfin.core.HomeSettings
+import dev.naison.crossfin.core.Library
+import dev.naison.crossfin.core.LibraryKind
+import dev.naison.crossfin.core.PictureFit
+import dev.naison.crossfin.core.PlaybackSettings
 import dev.naison.crossfin.ui.Remote
 import dev.naison.crossfin.ui.TEST_TIMEOUT
 import dev.naison.crossfin.ui.TV_1080P
@@ -78,7 +84,7 @@ class SettingsFocusTest {
     fun okOnAnimationsOpensItsChoicesAndOkOnOneAppliesIt() {
         val chosen = mutableListOf<Animations>()
         val display = object : SettingsActions {
-            var state by mutableStateOf(SettingsUiState("Alex", "Home"))
+            var state by mutableStateOf(SettingsUiState("Alex", "Home", page = SettingsPage.Display))
 
             override fun pickAnimations() {
                 state = state.copy(pickAnimations = true)
@@ -171,4 +177,116 @@ class SettingsFocusTest {
             assertTrue("The focus is back on HDR formats", advanced.state.hdrWindow)
         }
     }
+
+    /** Settings › Playback › Picture fit; NavWin: OK opens the choices, Back closes them, OK on a choice applies it and closes. */
+    @Test(timeout = TEST_TIMEOUT)
+    fun okOnAChoiceRowOpensItsWindowAndOkOnAChoiceAppliesIt() {
+        val playback = object : SettingsActions {
+            var state by mutableStateOf(SettingsUiState("Alex", "Home", page = SettingsPage.Playback))
+
+            override fun openWindow(window: SettingWindow) {
+                state = state.copy(window = window)
+            }
+
+            override fun closeWindow() {
+                state = state.copy(window = null)
+            }
+
+            override fun changePlayback(change: (PlaybackSettings) -> PlaybackSettings) {
+                state = state.copy(playback = change(state.playback))
+            }
+        }
+        ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
+            scenario.onActivity { it.setContent { Board { SettingsScreen(playback.state, playback, rememberFocusMemory("fit")) } } }
+            idle()
+            val remote = Remote(scenario)
+            remote.press(KeyEvent.KEYCODE_DPAD_CENTER)
+            assertEquals(SettingWindow.PictureFit, playback.state.window)
+            remote.press(KeyEvent.KEYCODE_BACK)
+            assertEquals("Back closes the window", null, playback.state.window)
+            assertEquals(PictureFit.Fit, playback.state.playback.pictureFit)
+            remote.press(KeyEvent.KEYCODE_DPAD_CENTER)
+            remote.draw()
+            remote.press(KeyEvent.KEYCODE_DPAD_DOWN)
+            remote.press(KeyEvent.KEYCODE_DPAD_CENTER)
+            assertEquals("The focus starts on the current choice", PictureFit.AutoCrop, playback.state.playback.pictureFit)
+            assertEquals(null, playback.state.window)
+            remote.press(KeyEvent.KEYCODE_DPAD_CENTER)
+            assertEquals("The focus is back on Picture fit", SettingWindow.PictureFit, playback.state.window)
+        }
+    }
+
+    /** Settings › Playback; board SetPlay: OK on an on/off row turns it over on the row. */
+    @Test(timeout = TEST_TIMEOUT)
+    fun okOnASwitchTurnsItOver() {
+        val playback = object : SettingsActions {
+            var state by mutableStateOf(SettingsUiState("Alex", "Home", page = SettingsPage.Playback))
+
+            override fun changePlayback(change: (PlaybackSettings) -> PlaybackSettings) {
+                state = state.copy(playback = change(state.playback))
+            }
+        }
+        ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
+            scenario.onActivity { it.setContent { Board { SettingsScreen(playback.state, playback, rememberFocusMemory("play-next")) } } }
+            idle()
+            val remote = Remote(scenario)
+            remote.press(KeyEvent.KEYCODE_DPAD_CENTER)
+            assertFalse(playback.state.playback.playNextByItself)
+            remote.press(KeyEvent.KEYCODE_DPAD_CENTER)
+            assertTrue(playback.state.playback.playNextByItself)
+        }
+    }
+
+    /** Boards SetRows1, SetRowsSwitch: the arrows move a row, the switch hides it, at once; Back closes the window. */
+    @Test(timeout = TEST_TIMEOUT)
+    fun theRowsWindowMovesAndHidesRowsAndBackClosesIt() {
+        val moves = mutableListOf<Pair<String, Int>>()
+        val home = object : SettingsActions {
+            var state by mutableStateOf(
+                SettingsUiState("Alex", "Home", page = SettingsPage.Home, libraries = LIBRARIES, window = SettingWindow.Rows),
+            )
+
+            fun rows() = state.homeRows!!
+
+            override fun moveRow(id: String, by: Int) {
+                moves += id to by
+                val rows = rows().toMutableList()
+                val from = rows.indexOfFirst { it.id == id }
+                rows.add(from + by, rows.removeAt(from))
+                state = state.copy(home = HomeSettings(rows = rows))
+            }
+
+            override fun toggleRow(id: String) {
+                state = state.copy(home = HomeSettings(rows = rows().map { if (it.id == id) it.copy(shown = !it.shown) else it }))
+            }
+
+            override fun closeWindow() {
+                state = state.copy(window = null)
+            }
+        }
+        ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
+            scenario.onActivity { it.setContent { Board { SettingsScreen(home.state, home, rememberFocusMemory("rows")) } } }
+            idle()
+            val remote = Remote(scenario)
+            remote.draw()
+            remote.press(KeyEvent.KEYCODE_DPAD_CENTER)
+            assertEquals("The focus starts on the first line's down arrow", listOf(HomeRow.CONTINUE_WATCHING to 1), moves)
+            remote.draw()
+            remote.press(KeyEvent.KEYCODE_DPAD_CENTER)
+            assertEquals("The focus follows the row", HomeRow.CONTINUE_WATCHING, home.rows().last().id)
+            remote.draw()
+            remote.press(KeyEvent.KEYCODE_DPAD_CENTER)
+            assertEquals("On the last line, the focus went to the up arrow", HomeRow.CONTINUE_WATCHING to -1, moves.last())
+            remote.draw()
+            remote.press(KeyEvent.KEYCODE_DPAD_RIGHT)
+            remote.press(KeyEvent.KEYCODE_DPAD_RIGHT)
+            remote.press(KeyEvent.KEYCODE_DPAD_CENTER)
+            assertFalse(home.rows().first { it.id == HomeRow.CONTINUE_WATCHING }.shown)
+            assertEquals(SettingWindow.Rows, home.state.window)
+            remote.press(KeyEvent.KEYCODE_BACK)
+            assertEquals(null, home.state.window)
+        }
+    }
 }
+
+private val LIBRARIES = listOf(Library("films", "Films", LibraryKind.Movies), Library("shows", "Séries", LibraryKind.Shows))

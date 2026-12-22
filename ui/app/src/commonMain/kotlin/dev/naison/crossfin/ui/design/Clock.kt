@@ -16,8 +16,8 @@ import dev.naison.crossfin.ui.resources.clock_pm
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 
-/** Setting "Time format": Same as the TV (default), 24-hour, 12-hour. */
-enum class TimeFormat { System, Hours24, Hours12 }
+/** Setting "Time format", kept in core with the other settings. */
+typealias TimeFormat = dev.naison.crossfin.core.TimeFormat
 
 /** Whether the TV's own setting is 24-hour. */
 @Composable

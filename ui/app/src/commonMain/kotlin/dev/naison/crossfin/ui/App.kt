@@ -1,5 +1,6 @@
 package dev.naison.crossfin.ui
 
+import coil3.compose.LocalPlatformContext
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -95,6 +96,7 @@ import dev.naison.crossfin.ui.person.PersonViewModel
 import dev.naison.crossfin.ui.search.SearchScreen
 import dev.naison.crossfin.ui.search.SearchViewModel
 import dev.naison.crossfin.ui.settings.SettingsScreen
+import dev.naison.crossfin.ui.settings.CoilImageCache
 import dev.naison.crossfin.ui.settings.SettingsViewModel
 import dev.naison.crossfin.ui.show.ShowScreen
 import dev.naison.crossfin.ui.show.ShowViewModel
@@ -319,7 +321,10 @@ private fun Screens(
                                 HomeScreen(state, vm)
                             }
                             Screen.Settings -> {
-                                val vm = viewModel { with(repositories) { SettingsViewModel(accounts, settings, home, screensaver, replace, back, updates, version) } }
+                                val context = LocalPlatformContext.current
+                                val vm = viewModel {
+                                    with(repositories) { SettingsViewModel(accounts, settings, home, screensaver, replace, back, updates, version, CoilImageCache(context)) }
+                                }
                                 val state by vm.state.collectAsState()
                                 SettingsScreen(state, vm)
                             }

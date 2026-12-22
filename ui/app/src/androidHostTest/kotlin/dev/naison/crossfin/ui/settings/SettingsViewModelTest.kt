@@ -1,6 +1,10 @@
 package dev.naison.crossfin.ui.settings
 
 import dev.naison.crossfin.core.Animations
+import dev.naison.crossfin.core.HomeRow
+import dev.naison.crossfin.core.LanguageSettings
+import dev.naison.crossfin.core.PictureFit
+import dev.naison.crossfin.core.PlaybackSettings
 import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.Library
 import dev.naison.crossfin.core.LibraryKind
@@ -160,6 +164,116 @@ class SettingsViewModelTest {
         assertEquals(listOf("New Settings screen."), vm.state.value.update?.notes)
         vm.closeWhatsNew()
         assertFalse(vm.state.value.whatsNew)
+    }
+    // Every other category (issue #53)
+
+    private fun settings() = create { SettingsViewModel(accounts, settings, home, screensaver, {}, {}) }.also { runQueued() }
+
+    @Test
+    fun aChoiceShowsTheSavedValueAndANewOneIsSaved() {
+        settings.playback.value = PlaybackSettings(pictureFit = PictureFit.Stretch)
+        val vm = settings()
+        assertEquals(PictureFit.Stretch, vm.state.value.playback.pictureFit)
+        vm.openWindow(SettingWindow.PictureFit)
+        assertEquals(SettingWindow.PictureFit, vm.state.value.window)
+        vm.changePlayback { it.copy(pictureFit = PictureFit.AutoCrop) }
+        vm.closeWindow()
+        runQueued()
+        assertNull(vm.state.value.window)
+        assertEquals(PictureFit.AutoCrop, vm.state.value.playback.pictureFit)
+        assertEquals(PlaybackSettings(pictureFit = PictureFit.AutoCrop), settings.playback.value)
+    }
+
+    @Test
+    fun theLanguagesComeFromTheServerAndAChangeGoesBack() {
+        accounts.languagesAnswer = Outcome.Success(LanguageSettings(audio = "fre"))
+        val vm = settings()
+        assertEquals(LanguageSettings(audio = "fre"), vm.state.value.languages)
+        vm.changeLanguages { it.copy(subtitles = "eng", keepAudio = false) }
+        runQueued()
+        val changed = LanguageSettings(audio = "fre", subtitles = "eng", keepAudio = false)
+        assertEquals(changed, vm.state.value.languages)
+        assertEquals(listOf(changed), accounts.languageChanges)
+    }
+
+    @Test
+    fun aLanguageTheServerDoesNotTakeGoesBackToWhatItWas() {
+        accounts.setLanguagesAnswer = Outcome.Failure(DataError.Unreachable)
+        val vm = settings()
+        vm.changeLanguages { it.copy(audio = "jpn") }
+        runQueued()
+        assertEquals(listOf(LanguageSettings(audio = "jpn")), accounts.languageChanges)
+        assertEquals(LanguageSettings(), vm.state.value.languages)
+    }
+
+    @Test
+    fun aLanguageWindowWaitsForTheLanguages() {
+        accounts.languagesAnswer = Outcome.Failure(DataError.Unreachable)
+        val vm = settings()
+        assertNull(vm.state.value.languages)
+        vm.openWindow(SettingWindow.SubtitleLanguage)
+        runQueued()
+        assertNull("Without the languages, no window", vm.state.value.window)
+        accounts.languagesAnswer = Outcome.Success(LanguageSettings(subtitles = "spa"))
+        vm.openWindow(SettingWindow.SubtitleLanguage)
+        runQueued()
+        assertEquals(SettingWindow.SubtitleLanguage, vm.state.value.window)
+        assertEquals("spa", vm.state.value.languages?.subtitles)
+    }
+
+    @Test
+    fun theRowsWindowWaitsForTheLibraries() {
+        val waiting = FakeHome()
+        val vm = create { SettingsViewModel(accounts, settings, waiting, screensaver, {}, {}) }.also { runQueued() }
+        assertNull(vm.state.value.homeRows)
+        vm.openWindow(SettingWindow.Rows)
+        runQueued()
+        assertNull(vm.state.value.window)
+        waiting.librariesAnswer.complete(Outcome.Success(LIBRARIES))
+        runQueued()
+        assertEquals(SettingWindow.Rows, vm.state.value.window)
+    }
+
+    @Test
+    fun aRowMovedOrHiddenKeepsTheWholeOrder() {
+        val vm = settings()
+        val continueWatching = HomeRow.CONTINUE_WATCHING
+        val films = HomeRow.recentlyAdded("films")
+        val shows = HomeRow.recentlyAdded("shows")
+        assertEquals(listOf(HomeRow(continueWatching), HomeRow(films), HomeRow(shows)), vm.state.value.homeRows)
+        vm.moveRow(shows, -1)
+        runQueued()
+        assertEquals(listOf(HomeRow(continueWatching), HomeRow(shows), HomeRow(films)), settings.home.value.rows)
+        vm.moveRow(continueWatching, -1)
+        vm.toggleRow(films)
+        runQueued()
+        assertEquals("The first row stays first", listOf(HomeRow(continueWatching), HomeRow(shows), HomeRow(films, shown = false)), settings.home.value.rows)
+        assertEquals(settings.home.value.rows, vm.state.value.homeRows)
+    }
+
+    @Test
+    fun clearImageCacheAsksFirstThenShowsTheSpaceLeft() {
+        val cache = FakeImageCache(312_000_000)
+        val vm = create { SettingsViewModel(accounts, settings, home, screensaver, {}, {}, imageCache = cache) }.also { runQueued() }
+        assertEquals(312_000_000L, vm.state.value.imageCacheUsed)
+        vm.openWindow(SettingWindow.ClearImageCache)
+        assertEquals(SettingWindow.ClearImageCache, vm.state.value.window)
+        vm.clearImageCache()
+        assertNull(vm.state.value.window)
+        runQueued()
+        assertEquals(1, cache.clears)
+        assertEquals(0L, vm.state.value.imageCacheUsed)
+    }
+}
+
+private class FakeImageCache(var size: Long) : ImageCache {
+    var clears = 0
+
+    override suspend fun used() = size
+
+    override suspend fun clear() {
+        clears++
+        size = 0
     }
 }
 

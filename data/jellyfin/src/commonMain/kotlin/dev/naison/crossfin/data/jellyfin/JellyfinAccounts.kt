@@ -4,6 +4,7 @@ import dev.naison.crossfin.core.Account
 import dev.naison.crossfin.core.AccountRepository
 import dev.naison.crossfin.core.ConnectResult
 import dev.naison.crossfin.core.DataError
+import dev.naison.crossfin.core.LanguageSettings
 import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.core.QuickConnectState
 import dev.naison.crossfin.core.Server
@@ -15,6 +16,8 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.jellyfin.sdk.Jellyfin
 import org.jellyfin.sdk.api.client.extensions.authenticateUserByName
 import org.jellyfin.sdk.api.client.extensions.authenticateWithQuickConnect
@@ -121,6 +124,36 @@ internal class JellyfinAccounts(
     override suspend fun serverVersion(): Outcome<String> = connection.withUser {
         api.systemApi.getPublicSystemInfo().content.version ?: unusable("no version")
     }
+
+    override suspend fun languages(): Outcome<LanguageSettings> = connection.withUser {
+        val config = api.userApi.getCurrentUser().content.configuration ?: unusable("no configuration")
+        LanguageSettings(
+            audio = config.audioLanguagePreference?.takeIf { it.isNotBlank() },
+            subtitles = config.subtitleLanguagePreference?.takeIf { it.isNotBlank() },
+            keepAudio = config.rememberAudioSelections,
+            keepSubtitles = config.rememberSubtitleSelections,
+        )
+    }
+
+    // The server takes the whole configuration: the one it has now, with these four fields changed. One change at a
+    // time, so that a change does not send back a configuration read before the previous one was saved.
+    override suspend fun setLanguages(languages: LanguageSettings): Outcome<Unit> = languageChanges.withLock {
+        connection.withUser {
+            val config = api.userApi.getCurrentUser().content.configuration ?: unusable("no configuration")
+            api.userApi.updateUserConfiguration(
+                userId,
+                config.copy(
+                    audioLanguagePreference = languages.audio.orEmpty(),
+                    subtitleLanguagePreference = languages.subtitles.orEmpty(),
+                    rememberAudioSelections = languages.keepAudio,
+                    rememberSubtitleSelections = languages.keepSubtitles,
+                ),
+            )
+            Unit
+        }
+    }
+
+    private val languageChanges = Mutex()
 
     override suspend fun signOut(): Outcome<Unit> {
         val current = connection.current.value ?: return Outcome.Success(Unit)

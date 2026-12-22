@@ -365,6 +365,12 @@ object AnImg {
     const val NORMAL = 200
 }
 
+/** On/off switch (AnSwitchMin, AnSwitchNorm, HandNew11). Minimal: it changes at once. */
+object AnSwitch {
+    /** The knob slides and its colour changes with it; "On" / "Off" changes at once. */
+    const val NORMAL = 150
+}
+
 /** Show detail, header of the focused episode (AnHeadMin, AnHeadNorm, HandNew11). Minimal: at once. */
 object AnHead {
     /** The text crossfades. */

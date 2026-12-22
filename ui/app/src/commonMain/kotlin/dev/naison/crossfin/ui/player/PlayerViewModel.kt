@@ -17,6 +17,7 @@ import dev.naison.crossfin.core.PlayMethod
 import dev.naison.crossfin.core.PlaybackPlan
 import dev.naison.crossfin.core.PlaybackRepository
 import dev.naison.crossfin.core.PlayerCapabilities
+import dev.naison.crossfin.core.SegmentAction
 import dev.naison.crossfin.core.SegmentKind
 import dev.naison.crossfin.core.TrackChoice
 import dev.naison.crossfin.core.TranscodeReason

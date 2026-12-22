@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.BasicText
@@ -35,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -203,7 +206,9 @@ private val WINDOW_GROWTH = Easing { t ->
  * Window with the choices of a setting (boards SetPick2, SetAnimPick): its name, a text, one line
  * per choice, a check on the [current] one, where the focus starts. OK on a line calls [onChoose]
  * with its index; the caller closes it then, and on Back (NavWin). [checked]: the lines with a check,
- * for a window where OK turns each line on or off (board SetDisplayLibs).
+ * for a window where OK turns each line on or off (board SetDisplayLibs). [details]: grey text at the end of
+ * a line (SetAudioLang). [swatches]: a colour dot before each line's text (SetSubsColour). [preview]: drawn
+ * between the text and the lines, with the index of the line focused (SetSubsSize, SetSubsColour).
  */
 @Composable
 fun ChoiceWindow(
@@ -215,8 +220,12 @@ fun ChoiceWindow(
     modifier: Modifier = Modifier,
     checked: (Int) -> Boolean = { it == current },
     width: Int = 680,
+    details: List<String?> = emptyList(),
+    swatches: List<Color> = emptyList(),
+    preview: (@Composable (focused: Int) -> Unit)? = null,
 ) {
     val focus = remember { FocusRequester() }
+    var focused by remember { mutableStateOf(current) }
     Window(width, modifier) {
         BasicText(title, Modifier.padding(horizontal = 20.bp), style = Type.WindowTitle)
         BasicText(
@@ -224,14 +233,17 @@ fun ChoiceWindow(
             Modifier.padding(start = 20.bp, top = 8.bp, end = 20.bp, bottom = 18.bp),
             style = Type.WindowText.copy(color = Colors.TextSecondary),
         )
+        preview?.invoke(focused)
         choices.forEachIndexed { i, choice ->
             MenuRow(
                 choice,
                 { onChoose(i) },
-                if (i == current) Modifier.focusRequester(focus) else Modifier,
+                (if (i == current) Modifier.focusRequester(focus) else Modifier).onFocusChanged { if (it.isFocused) focused = i },
                 icon = Icons.Check.takeIf { checked(i) },
+                detail = details.getOrNull(i),
                 selected = checked(i),
                 enlarge = false,
+                swatch = swatches.getOrNull(i),
             )
         }
     }
@@ -400,7 +412,7 @@ fun MenuPanel(
  * [enabled] false: dimmed and focus skips it. [enlarge]: 1.03 when focused, as in the player menus.
  * [iconSpace] false: no icon space, the text starts at the edge (SetAdvHdr). [outlined]: the line whose
  * window is open over this one, in semibold (SetAdvHdrPick). [arrowSize], [detailStyle]: 24 px and the Settings value
- * size in the windows of Settings (SetAdvHdr).
+ * size in the windows of Settings (SetAdvHdr). [swatch]: a colour dot before the text (SetSubsColour).
  */
 @Composable
 fun MenuRow(
@@ -417,6 +429,7 @@ fun MenuRow(
     outlined: Boolean = false,
     arrowSize: Int = 22,
     detailStyle: TextStyle = Type.MenuDetail,
+    swatch: Color? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
     val content = when {
@@ -445,6 +458,7 @@ fun MenuRow(
                 if (icon != null) Icon(icon, 24.bp, content)
             }
         }
+        if (swatch != null) Box(Modifier.size(28.bp).background(swatch, CircleShape).border(2.bp, SWATCH_BORDER, CircleShape))
         BasicText(
             text,
             Modifier.weight(1f),
@@ -476,3 +490,4 @@ private const val MENU_WIDE = 820
 /** Text of a menu line that cannot be used (HandSystem). */
 internal val MENU_DIMMED = Color(0xFF6E6E6E)
 private val MENU_DETAIL_FOCUSED = Color(0xFF444444)
+private val SWATCH_BORDER = Color(0x99808080)
