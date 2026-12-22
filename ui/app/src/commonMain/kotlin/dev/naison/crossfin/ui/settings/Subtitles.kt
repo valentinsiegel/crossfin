@@ -33,6 +33,7 @@ import dev.naison.crossfin.ui.design.SettingsSection
 import dev.naison.crossfin.ui.design.Type
 import dev.naison.crossfin.ui.design.bp
 import dev.naison.crossfin.ui.design.bsp
+import dev.naison.crossfin.ui.player.subtitleColour
 import dev.naison.crossfin.ui.focusMemory
 import dev.naison.crossfin.ui.player.languageName
 import dev.naison.crossfin.ui.resources.Res
@@ -257,7 +258,7 @@ internal fun LanguageWindow(window: SettingWindow, state: SettingsUiState, actio
             subtitles.colour,
             actions,
             { stringResource(colourName(it)) },
-            swatches = SubtitleColour.entries.map { colourOf(it) },
+            swatches = SubtitleColour.entries.map { subtitleColour(it) },
             preview = { focused -> SubtitlePreview(SubtitleColour.entries[focused], 150, 28, preview) },
         ) { colour -> actions.changeSubtitles { it.copy(colour = colour) } }
         SettingWindow.Background -> Choices(
@@ -302,7 +303,7 @@ private fun SubtitlePreview(colour: SubtitleColour, height: Int, textSize: Int, 
             stringResource(Res.string.settings_subtitle_sample),
             Modifier.align(Alignment.BottomCenter).padding(bottom = 18.bp),
             style = Type.SettingName.copy(
-                color = colourOf(colour),
+                color = subtitleColour(colour),
                 fontSize = textSize.bsp,
                 lineHeight = (textSize * 13 / 10).bsp,
                 fontWeight = FontWeight.Medium,
@@ -341,7 +342,7 @@ private fun languageText(code: String?, none: StringResource): String = when (co
 }
 
 /** The code Jellyfin's language list gives (ISO 639-2/B) for the other code of French and German (ISO 639-2/T). */
-private fun bibliographic(code: String) = when (code.lowercase()) {
+internal fun bibliographic(code: String) = when (code.lowercase()) {
     "fra" -> "fre"
     "deu" -> "ger"
     else -> code.lowercase()
@@ -364,16 +365,6 @@ private fun colourName(colour: SubtitleColour): StringResource = when (colour) {
     SubtitleColour.Green -> Res.string.settings_colour_green
     SubtitleColour.Cyan -> Res.string.settings_colour_cyan
     SubtitleColour.Pink -> Res.string.settings_colour_pink
-}
-
-/** The colours of SetSubsColour. */
-internal fun colourOf(colour: SubtitleColour): Color = when (colour) {
-    SubtitleColour.White -> Color(0xFFFFFFFF)
-    SubtitleColour.LightGrey -> Color(0xFFC8C8C8)
-    SubtitleColour.Yellow -> Color(0xFFFFE14D)
-    SubtitleColour.Green -> Color(0xFF5CE08A)
-    SubtitleColour.Cyan -> Color(0xFF5CD6F0)
-    SubtitleColour.Pink -> Color(0xFFFF8FC7)
 }
 
 private fun backgroundName(background: SubtitleBackground): StringResource = when (background) {

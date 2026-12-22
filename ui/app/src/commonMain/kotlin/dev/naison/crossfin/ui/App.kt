@@ -363,7 +363,7 @@ private fun Screens(
                                 val newEngine = rememberEngineFactory()
                                 val vm = viewModel {
                                     with(repositories) {
-                                        PlayerViewModel(playback, accounts, images, newEngine(), key.itemId, key.start, key.opening, replace) { closePlayer(key, it) }
+                                        PlayerViewModel(playback, accounts, settings, images, newEngine(), key.itemId, key.start, key.opening, replace) { closePlayer(key, it) }
                                     }
                                 }
                                 val state by vm.state.collectAsState()
@@ -377,8 +377,8 @@ private fun Screens(
                                     state,
                                     vm,
                                     position = { position.value },
-                                    video = { VideoSurface(vm.engine, keepScreenOn = state.playing) },
-                                    subtitles = { bottom -> Subtitles(vm.engine, bottom) },
+                                    video = { VideoSurface(vm.engine, keepScreenOn = state.playing, fit = state.fit) },
+                                    subtitles = { bottom -> Subtitles(vm.engine, bottom, state.subtitleLook) },
                                 )
                             }
                         }
