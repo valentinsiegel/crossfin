@@ -62,7 +62,7 @@ internal class ExoPlayerEngine(private val context: Context, private val silent:
         // As jellyfin-androidtv 0.20.2 with its default "Prefer FFmpeg" off: the FFmpeg sound decoder comes after the
         // TV's decoders and passthrough, for what they cannot play (DTS, TrueHD).
         .setRenderersFactory(
-            DefaultRenderersFactory(context).setEnableDecoderFallback(true).setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON),
+            WaitingRenderersFactory(context).setEnableDecoderFallback(true).setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON),
         )
         .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
         .setHandleAudioBecomingNoisy(true)
