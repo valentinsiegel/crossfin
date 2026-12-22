@@ -28,9 +28,12 @@ import dev.naison.crossfin.ui.Screen
 import dev.naison.crossfin.ui.WatchChanges
 import dev.naison.crossfin.ui.toCard
 import dev.naison.crossfin.ui.signInAgainIfEnded
+import dev.naison.crossfin.ui.design.EpisodeAction
 import dev.naison.crossfin.ui.design.ImageKind
 import dev.naison.crossfin.ui.design.Picture
 import dev.naison.crossfin.ui.design.url
+import dev.naison.crossfin.ui.detail.DetailCalls
+import dev.naison.crossfin.ui.detail.WatchToast
 import dev.naison.crossfin.ui.update.UpdateNews
 import dev.naison.crossfin.ui.update.Updates
 import kotlinx.coroutines.Job
@@ -81,6 +84,7 @@ data class ShowSlideFacts(val startYear: Int?, val endYear: Int?, val running: B
 /**
  * A "Continue watching" card: an episode ("S1 E2") or a film (its year). [progress]: null for a next episode.
  * [open]: its detail screen, which OK opens when "Play “Continue watching” titles directly" is off.
+ * [episodeName]: for the title of its action window. [played]: marked watched, as an episode of a rewatch is.
  */
 data class ContinueEntry(
     val id: String,
@@ -93,6 +97,8 @@ data class ContinueEntry(
     val progress: Float?,
     val start: Duration,
     val open: Screen? = null,
+    val episodeName: String? = null,
+    val played: Boolean = false,
 )
 
 /** A "Recently added" row: posters, a season or an episode being drawn as its show. [items] null: loading. */
@@ -114,6 +120,8 @@ data class HomeContent(
 sealed interface HomeToast {
     data object CantPlayEpisode : HomeToast
 
+    data class Watch(val toast: WatchToast) : HomeToast
+
     /** HoUpdated, HoUpdateReady. */
     data class Update(val news: UpdateNews) : HomeToast
 }
@@ -122,7 +130,8 @@ sealed interface HomeToast {
  * [content] null: the libraries load (board HoLoad). [unreachable]: board ShErr1. [slide]: the carousel slide
  * shown; [carouselMoves]: it changes once it has shown [SLIDE_TIME], counted while it moves (the dot
  * timer of AnHeroNorm); [slideShown]: the time it has shown so far, when it last started to move or
- * stopped. [askExit]: the "Leave the app?" window (board ExitAsk). [carousel]: the setting "Carousel", for the
+ * stopped. [askExit]: the "Leave the app?" window (board ExitAsk). [holding]: the "Continue watching"
+ * entry whose action window is open. [carousel]: the setting "Carousel", for the
  * loading state.
  */
 data class HomeUiState(
@@ -133,6 +142,7 @@ data class HomeUiState(
     val carouselMoves: Boolean = false,
     val slideShown: Duration = Duration.ZERO,
     val askExit: Boolean = false,
+    val holding: ContinueEntry? = null,
     val toast: HomeToast? = null,
 )
 
@@ -148,6 +158,8 @@ interface HomeActions {
     fun onHeroFocus(focused: Boolean) {}
     fun onHeroOnScreen(onScreen: Boolean) {}
     fun play(entry: ContinueEntry) {}
+    fun hold(entry: ContinueEntry) {}
+    fun apply(entry: ContinueEntry, action: EpisodeAction) {}
     fun open(entry: ItemCard) {}
     fun retry() {}
     fun back() {}
@@ -189,6 +201,7 @@ class HomeViewModel(
     private val _state = MutableStateFlow(HomeUiState(carousel = known?.carousel ?: true))
     val state: StateFlow<HomeUiState> = _state.asStateFlow()
 
+    private val calls = DetailCalls(viewModelScope, details, accounts, navigate, replace)
     private var loading: Job? = null
     private var playing: Job? = null
     private var timer: Job? = null
@@ -400,9 +413,49 @@ class HomeViewModel(
     /** OK on a "Continue watching" card: plays it, or opens its detail screen ("Play “Continue watching” titles directly"). */
     override fun play(entry: ContinueEntry) {
         if (layout?.playContinueWatchingDirectly == false && entry.open != null) return navigate(entry.open)
+        play(entry, entry.start)
+    }
+
+    private fun play(entry: ContinueEntry, start: Duration) {
         val film = entry.kind == ImageKind.Film
         val title = PlayerTitle(entry.title, season = entry.season, number = entry.episode, year = entry.year.takeIf { film })
-        navigate(Screen.Player(entry.id, entry.start, PlayerOpening(title, film, backdrop = entry.image)))
+        navigate(Screen.Player(entry.id, start, PlayerOpening(title, film, backdrop = entry.image)))
+    }
+
+    override fun hold(entry: ContinueEntry) = showWindow(entry)
+
+    private fun showWindow(entry: ContinueEntry?) {
+        _state.update { it.copy(holding = entry) }
+        updateTimer()
+    }
+
+    /**
+     * A line of the action window. A watched mark shows on the card at once; once the server has it, Home is asked
+     * again: the entry leaves the row or gives its place to the show's next episode.
+     */
+    override fun apply(entry: ContinueEntry, action: EpisodeAction) {
+        showWindow(null)
+        when (action) {
+            EpisodeAction.Resume, EpisodeAction.Play -> play(entry, entry.start)
+            EpisodeAction.StartOver -> play(entry, Duration.ZERO)
+            EpisodeAction.MarkWatched, EpisodeAction.MarkUnwatched -> calls.setWatched(
+                entry.id,
+                action == EpisodeAction.MarkWatched,
+                entry.played,
+                entry.start,
+                { watched, position ->
+                    val progress = entry.progress.takeIf { position > Duration.ZERO }
+                    changeEntry(entry.id) { it.copy(played = watched, start = position, progress = progress) }
+                },
+                { toast -> _state.update { it.copy(toast = HomeToast.Watch(toast)) } },
+                ::refresh,
+            )
+        }
+    }
+
+    private fun changeEntry(id: String, change: (ContinueEntry) -> ContinueEntry) = _state.update { state ->
+        val content = state.content ?: return@update state
+        state.copy(content = content.copy(continueWatching = content.continueWatching?.map { if (it.id == id) change(it) else it }))
     }
 
     override fun open(entry: ItemCard) {
@@ -443,8 +496,9 @@ class HomeViewModel(
         updateTimer()
     }
 
-    /** Back: "Leave the app?", or leaves at once with "Ask before leaving the app" off. Back again closes the window. */
+    /** Back: "Leave the app?", or leaves at once with "Ask before leaving the app" off. Back again closes the window, as it does the action window. */
     override fun back() {
+        if (_state.value.holding != null) return showWindow(null)
         if (!_state.value.askExit && layout?.askBeforeLeaving == false) return exit()
         _state.update { it.copy(askExit = !it.askExit) }
         updateTimer()
@@ -469,7 +523,7 @@ class HomeViewModel(
     }
 
     private fun updateTimer() {
-        val run = visible && heroOnScreen && !heroFocused && !_state.value.askExit && (_state.value.content?.slides?.size ?: 0) > 1
+        val run = visible && heroOnScreen && !heroFocused && !_state.value.askExit && _state.value.holding == null && (_state.value.content?.slides?.size ?: 0) > 1
         if (!run) {
             movingSince?.let { slideShown += it.elapsedNow() }
             movingSince = null
@@ -522,6 +576,8 @@ class HomeViewModel(
             progress = if (position > Duration.ZERO && length != null && length > Duration.ZERO) (position / length).toFloat() else null,
             start = position,
             open = toCard(images).open,
+            episodeName = if (episode) name else null,
+            played = watch.played,
         )
     }
 

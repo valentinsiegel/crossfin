@@ -319,7 +319,8 @@ enum class EpisodeState { InProgress, NotWatched, Watched }
 enum class EpisodeAction { Resume, StartOver, Play, MarkWatched, MarkUnwatched }
 
 /**
- * Window opened by holding OK on an episode card (boards SdHoldProg, SdHoldNew, SdHoldSeen).
+ * Window opened by holding OK on an episode card (boards SdHoldProg, SdHoldNew, SdHoldSeen), or on a
+ * "Continue watching" card, films included.
  * [resumeAt]: the position text of an episode in progress ("9:14"). Focus starts on the first line.
  */
 @Composable

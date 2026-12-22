@@ -24,6 +24,7 @@ import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.PersonKind
 import org.jellyfin.sdk.model.api.SortOrder
 import org.jellyfin.sdk.model.serializer.toUUID
+import java.time.LocalDateTime
 
 internal val episodeFields = listOf(ItemFields.OVERVIEW, ItemFields.PEOPLE)
 
@@ -178,7 +179,9 @@ internal class JellyfinDetails(private val connection: Connection) : DetailsRepo
     }
 
     override suspend fun setWatched(itemId: String, watched: Boolean): Outcome<Unit> = connection.withUser {
-        if (watched) api.userDataApi.markPlayedItem(itemId.toUUID(), userId).content
+        // With no date the server keeps the item's old one (12.4 BaseItem.MarkPlayed): the episode would not count as the
+        // show's last played, and "Continue watching" would keep it. jellyfin-web sends the date too.
+        if (watched) api.userDataApi.markPlayedItem(itemId.toUUID(), userId, datePlayed = LocalDateTime.now()).content
         else api.userDataApi.markUnplayedItem(itemId.toUUID(), userId).content
     }.map { }
 }

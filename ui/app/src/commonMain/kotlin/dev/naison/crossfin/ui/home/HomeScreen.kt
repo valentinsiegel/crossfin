@@ -88,7 +88,12 @@ import dev.naison.crossfin.ui.design.Colors
 import dev.naison.crossfin.ui.design.ContinueCard
 import dev.naison.crossfin.ui.design.ContinueCardPlaceholder
 import dev.naison.crossfin.ui.design.Corners
+import dev.naison.crossfin.ui.design.EpisodeActionsWindow
+import dev.naison.crossfin.ui.design.EpisodeState
 import dev.naison.crossfin.ui.design.ExitWindow
+import dev.naison.crossfin.ui.design.episodeLine
+import dev.naison.crossfin.ui.design.positionText
+import dev.naison.crossfin.ui.detail.watchToastData
 import dev.naison.crossfin.ui.design.WindowHost
 import dev.naison.crossfin.ui.design.LocalHoldFocus
 import dev.naison.crossfin.ui.design.Icons
@@ -134,7 +139,8 @@ import org.jetbrains.compose.resources.stringResource
  * Home (boards Main, HomeRows, HoHero, HoDots1, HoTab, ShFocusSearch, HoNoCont, HoNoCar, HoLoad,
  * HoNoCarLoad, ExitAsk, HoTabsMany, HoTabsManyEnd, HoClock12). Back opens "Leave the app?". Without
  * any carousel slide, the rows start under the top bar (board HoNoCar). A part still loading keeps
- * its place with grey blocks (HoLoad, HoNoCarLoad).
+ * its place with grey blocks (HoLoad, HoNoCarLoad). Holding OK on a "Continue watching" card opens the
+ * same action window as on an episode of the show detail.
  */
 @Composable
 fun HomeScreen(state: HomeUiState, actions: HomeActions, focus: FocusMemory = rememberFocusMemory()) {
@@ -154,6 +160,7 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions, focus: FocusMemory = re
                 ToastKind.Update,
             )
         }
+        is HomeToast.Watch -> watchToastData(shown.toast)
         else -> ToastData(stringResource(Res.string.toast_cant_play_episode), stringResource(Res.string.toast_playback_not_started))
     }
     Box(Modifier.fillMaxSize()) {
@@ -163,11 +170,23 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions, focus: FocusMemory = re
             when {
                 state.unreachable -> ServerError(actions::retry, actions::back)
                 content == null -> Loading(state.carousel, actions)
-                else -> Loaded(content, state.slide, state.carouselMoves, state.slideShown, arrival, actions, focus)
+                else -> Loaded(content, state.slide, state.carouselMoves, state.slideShown, state.holding?.id, arrival, actions, focus)
             }
         }
         EventToast(state.toast, { toast }, actions::toastShown)
         WindowHost(state.askExit, byKey = true) { ExitWindow(actions::leave, actions::back) }
+        WindowHost(state.holding) { entry ->
+            EpisodeActionsWindow(
+                episodeLine(entry.season, entry.episode, entry.episodeName) ?: entry.title,
+                when {
+                    entry.start > Duration.ZERO -> EpisodeState.InProgress
+                    entry.played -> EpisodeState.Watched
+                    else -> EpisodeState.NotWatched
+                },
+                { actions.apply(entry, it) },
+                resumeAt = positionText(entry.start),
+            )
+        }
     }
     // The element to focus again: read before the TV can give the focus to the first tab, when Home
     // comes back, the window closes or the focused card goes away in a reload.
@@ -175,9 +194,10 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions, focus: FocusMemory = re
     val keyBeforeChange = remember(state.content) { focus.key }
     val asked = remember { booleanArrayOf(false) }
     val holdFocus = LocalHoldFocus.current
-    LaunchedEffect(state.content, state.askExit) {
+    val window = state.askExit || state.holding != null
+    LaunchedEffect(state.content, window) {
         val content = state.content ?: return@LaunchedEffect
-        if (state.askExit) {
+        if (window) {
             restore[0] = focus.key
             asked[0] = true
             return@LaunchedEffect
@@ -187,11 +207,15 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions, focus: FocusMemory = re
         val hold = asked[0] && !chosen[0]
         asked[0] = false
         val key = restore[0].ifEmpty { keyBeforeChange }
-        restore[0] = ""
+        // Kept until the focus has moved: another part of a reload can arrive meanwhile and start this again,
+        // when the TV has already given the focus of a card that went away to the first tab.
+        restore[0] = key
         // Else the first card (board Main), once it is known.
-        if (focus.focus(key)) return@LaunchedEffect
-        val first = firstFocus(content)
-        if (first != null) focus.focus(first) else if (hold) holdFocus()
+        if (!focus.focus(key)) {
+            val first = firstFocus(content)
+            if (first != null) focus.focus(first) else if (hold) holdFocus()
+        }
+        restore[0] = ""
     }
 }
 
@@ -216,11 +240,11 @@ private fun firstFocus(content: HomeContent): String? {
 }
 
 @Composable
-private fun Loaded(content: HomeContent, slideIndex: Int, moving: Boolean, shown: Duration, arrival: Arrival, actions: HomeActions, focus: FocusMemory) {
+private fun Loaded(content: HomeContent, slideIndex: Int, moving: Boolean, shown: Duration, holding: String?, arrival: Arrival, actions: HomeActions, focus: FocusMemory) {
     val slide = content.slides?.getOrNull(slideIndex)
     // The carousel's place is kept while it loads.
     val hero = content.slides?.isNotEmpty() ?: true
-    val rows = homeRows(content, arrival)
+    val rows = homeRows(content, holding, arrival)
     val loadedRows = rows.filter { it.loaded }
     // How far the page is scrolled, in px.
     var pageTop by remember { mutableIntStateOf(0) }
@@ -342,19 +366,20 @@ private class RowOfHome(
 
 /**
  * "Continue watching" and the "Recently added" rows that Settings › Home screen shows, in its order; empty rows
- * are not shown (board HoNoCont). A row still loading keeps its place with grey blocks.
+ * are not shown (board HoNoCont). A row still loading keeps its place with grey blocks. [holding]: the id of the
+ * "Continue watching" entry whose action window is open.
  */
 @Composable
-private fun homeRows(content: HomeContent, arrival: Arrival): List<RowOfHome> {
+private fun homeRows(content: HomeContent, holding: String?, arrival: Arrival): List<RowOfHome> {
     val latest = content.rows.associateBy { HomeRow.recentlyAdded(it.library.id) }
     return content.order.mapNotNull { id ->
-        if (id == HomeRow.CONTINUE_WATCHING) continueRow(content.continueWatching, arrival) else latest[id]?.let { latestRow(it, arrival) }
+        if (id == HomeRow.CONTINUE_WATCHING) continueRow(content.continueWatching, holding, arrival) else latest[id]?.let { latestRow(it, arrival) }
     }
 }
 
 /** "Continue watching"; null when it is empty. */
 @Composable
-private fun continueRow(continueWatching: List<ContinueEntry>?, arrival: Arrival): RowOfHome? {
+private fun continueRow(continueWatching: List<ContinueEntry>?, holding: String?, arrival: Arrival): RowOfHome? {
     if (continueWatching == null) return RowOfHome(CONTINUE, false, { ContinueRowPlaceholder(Modifier.padding(start = 92.bp)) }) { _, _, _ -> }
     if (continueWatching.isEmpty()) return null
     val continueTitle = stringResource(Res.string.home_continue_watching)
@@ -372,6 +397,8 @@ private fun continueRow(continueWatching: List<ContinueEntry>?, arrival: Arrival
                 { actions.play(entry) },
                 moves.focusMemory(focus, continueKey(entry)),
                 pushed = focused in 0 until continueWatching.indexOf(entry),
+                selected = entry.id == holding,
+                onLongClick = { actions.hold(entry) },
             )
         }
     }

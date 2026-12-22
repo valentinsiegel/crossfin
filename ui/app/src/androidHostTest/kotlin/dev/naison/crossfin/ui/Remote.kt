@@ -32,6 +32,16 @@ class Remote(private val scenario: ActivityScenario<ComponentActivity>) {
         send(KeyEvent(down, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, code, 0))
     }
 
+    /** "Hold OK": long enough for the long press, whose timer runs on the real clock, then the repeats and the release. */
+    fun holdOk() {
+        send(KeyEvent(0, 0, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER, 0))
+        Thread.sleep(700)
+        idle()
+        (1..5).forEach { send(KeyEvent(0, 0, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER, it)) }
+        send(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_CENTER))
+        draw()
+    }
+
     /**
      * Draws the window once. Robolectric does not lay out a Compose screen again after a state
      * change until something draws it; on a TV the next frame does.

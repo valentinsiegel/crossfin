@@ -5,6 +5,7 @@ import android.view.KeyEvent
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.ui.Modifier
 import dev.naison.crossfin.ui.design.Button
+import dev.naison.crossfin.ui.design.EpisodeAction
 import dev.naison.crossfin.ui.design.Motion
 import dev.naison.crossfin.ui.design.ScreenShown
 import dev.naison.crossfin.ui.design.Tv
@@ -72,6 +73,15 @@ class HomeFocusTest {
             clicks += entry.id
         }
 
+        override fun hold(entry: ContinueEntry) {
+            state = state.copy(holding = entry)
+        }
+
+        override fun apply(entry: ContinueEntry, action: EpisodeAction) {
+            state = state.copy(holding = null)
+            clicks += "$action ${entry.id}"
+        }
+
         override fun open(entry: ItemCard) {
             clicks += entry.id
         }
@@ -97,7 +107,7 @@ class HomeFocusTest {
         }
 
         override fun back() {
-            state = state.copy(askExit = !state.askExit)
+            state = if (state.holding != null) state.copy(holding = null) else state.copy(askExit = !state.askExit)
         }
 
         override fun leave() {
@@ -115,6 +125,22 @@ class HomeFocusTest {
     fun opensOnTheFirstContinueCard() = home {
         press(KeyEvent.KEYCODE_DPAD_CENTER)
         assertEquals(listOf("Blade Runner 2099"), clicks)
+    }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun holdOkOpensTheWindowAndTheFocusComesBackToTheCard() = home {
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        val card = CONTINUE_CARDS[1].id
+        holdOk()
+        assertEquals(card, actions.state.holding?.id)
+        assertEquals("the release of the hold clicks nothing", emptyList<String>(), clicks)
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        press(KeyEvent.KEYCODE_DPAD_CENTER) // the card again
+        holdOk()
+        press(KeyEvent.KEYCODE_BACK)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        assertEquals(listOf("MarkWatched $card", card, card), clicks)
     }
 
     @Test(timeout = TEST_TIMEOUT)
@@ -748,6 +774,24 @@ class HomeFocusTest {
                 assertEquals(key, memory.key)
             }
         }
+    }
+
+    /** Marked as watched: the card goes, and the other parts of the reload arrive in the next frames. */
+    @Test(timeout = TEST_TIMEOUT)
+    fun theFocusedCardGoesWhileOtherPartsArrive() {
+        Tv(null) { HomeScreen(actions.state, actions, rememberFocusMemory()) }.use { tv ->
+            tv.wait(1000)
+            var content = CONTENT.copy(continueWatching = CONTINUE_CARDS.drop(1))
+            for (i in 0..3) {
+                actions.state = actions.state.copy(content = content)
+                tv.wait(FRAME)
+                content = content.copy(rows = content.rows.mapIndexed { row, it -> if (row == i) it.copy(items = it.items!!.drop(1)) else it })
+            }
+            tv.wait(1000)
+            tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
+            tv.wait(500)
+        }
+        assertEquals("the new first card", listOf(CONTINUE_CARDS[1].id), clicks)
     }
 
     /**

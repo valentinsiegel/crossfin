@@ -14,7 +14,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** The Home screen settings reach the server's requests: next up cutoff and played filter. */
+/** What Home sends to the server: next up cutoff and played filter of its settings, date of a watched mark. */
 class HomeSettingsRequestsTest {
     init {
         useAndroidLog()
@@ -70,5 +70,14 @@ class HomeSettingsRequestsTest {
         data.home.latest(library, hideWatched = false)
         assertFalse("isPlayed" in query("/Items/Latest"))
         assertEquals(1, requests.size)
+    }
+
+    /** Else the server keeps the old date of an episode played before, which then stays in "Continue watching". */
+    @Test
+    fun aWatchedMarkHasTheDate() = runBlocking {
+        data.details.setWatched("00000000000000000000000000000020", watched = true)
+        val (path, query) = requests.single()
+        assertTrue("PlayedItems" in path, path)
+        assertTrue("datePlayed=${LocalDate.now()}T" in query, query)
     }
 }

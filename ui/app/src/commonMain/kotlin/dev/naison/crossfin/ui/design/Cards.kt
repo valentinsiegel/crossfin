@@ -105,7 +105,8 @@ fun PosterCard(
 /**
  * "Continue watching" card of Home: 408 px wide, progress bar on the picture. Focused: ring and
  * 1.08 enlargement from its left edge, which pushes the next cards. [pushed]: a card before it in
- * its row has the focus; at Normal it slides to its new place (AnFocusNorm).
+ * its row has the focus; at Normal it slides to its new place (AnFocusNorm). [selected] and
+ * [onLongClick]: as on [EpisodeCard].
  */
 @Composable
 fun ContinueCard(
@@ -117,6 +118,8 @@ fun ContinueCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     pushed: Boolean = false,
+    selected: Boolean = false,
+    onLongClick: (() -> Unit)? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
     // The push moves the card at once; a translation from its old place to the new one draws the slide.
@@ -129,12 +132,12 @@ fun ContinueCard(
             .offset(x = (-4).bp)
             .graphicsLayer { translationX = (slide - push) * shift }
             .widenWhenFocused(focused, CONTINUE_ENLARGE)
-            .focusClick(onClick, { focused = it }, enlarge = CONTINUE_ENLARGE, enlargeFrom = TransformOrigin(0f, 0.5f))
+            .focusClick(onClick, { focused = it }, onLongClick = onLongClick, enlarge = CONTINUE_ENLARGE, enlargeFrom = TransformOrigin(0f, 0.5f))
             .semantics(mergeDescendants = true) { role = Role.Button }
             .width(CONTINUE_WIDTH),
         verticalArrangement = Arrangement.spacedBy(10.bp),
     ) {
-        CardFrame(396, 225, focused, modifier = Modifier.padding(6.bp)) {
+        CardFrame(396, 225, focused, modifier = Modifier.padding(6.bp), selected = selected) {
             ItemImage(image, kind, Modifier.fillMaxSize().padding(3.bp), shape = Corners.Picture)
             if (progress != null) {
                 Box(Modifier.align(Alignment.BottomCenter).padding(3.bp).fillMaxWidth().height(72.bp).background(PROGRESS_SHADE))
