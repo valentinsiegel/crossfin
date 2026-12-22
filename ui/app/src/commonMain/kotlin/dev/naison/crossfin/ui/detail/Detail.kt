@@ -58,14 +58,18 @@ enum class WatchToast { CantMarkWatched, CantMarkUnwatched }
 /** Shows [toast] at the bottom centre for 3 seconds, then tells [onShown]. */
 @Composable
 fun BoxScope.WatchToastHost(toast: WatchToast?, onShown: () -> Unit) {
-    val watched = stringResource(Res.string.toast_cant_mark_watched)
-    val unwatched = stringResource(Res.string.toast_cant_mark_unwatched)
-    val text = stringResource(Res.string.toast_server_no_answer)
-    EventToast(toast, { ToastData(if (it == WatchToast.CantMarkWatched) watched else unwatched, text) }, onShown)
+    val data = toast?.let { watchToastData(it) }
+    EventToast(toast, { data }, onShown)
 }
 
+@Composable
+fun watchToastData(toast: WatchToast) = ToastData(
+    stringResource(if (toast == WatchToast.CantMarkWatched) Res.string.toast_cant_mark_watched else Res.string.toast_cant_mark_unwatched),
+    stringResource(Res.string.toast_server_no_answer),
+)
+
 /**
- * What the show and film details do alike: open the player and know when the screen is back from it,
+ * What the show and film details, and Home's "Continue watching" for the watched mark, do alike: open the player and know when the screen is back from it,
  * the watched mark that shows at once and goes back with a toast (HandBehave), and a sign in the
  * server ended.
  */
@@ -111,7 +115,7 @@ class DetailCalls(
     /**
      * [mark]s the item at once, at position zero (the server clears the position either way). If the
      * server refuses, [mark]s it back, on what the screen holds then, with the [played] mark and the
-     * [position] it had, and gives the toast to [failed].
+     * [position] it had, and gives the toast to [failed]. [sent]: the server has the mark.
      */
     fun setWatched(
         itemId: String,
@@ -120,6 +124,7 @@ class DetailCalls(
         position: Duration,
         mark: (watched: Boolean, position: Duration) -> Unit,
         failed: (WatchToast) -> Unit,
+        sent: () -> Unit = {},
     ) {
         mark(watched, Duration.ZERO)
         WatchChanges.add()
@@ -130,6 +135,7 @@ class DetailCalls(
             } finally {
                 marking--
             }
+            if (result is Outcome.Success) sent()
             if (result is Outcome.Failure && !signInEnded(result.error)) {
                 mark(played, position)
                 failed(if (watched) WatchToast.CantMarkWatched else WatchToast.CantMarkUnwatched)

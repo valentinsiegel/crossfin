@@ -24,6 +24,8 @@ import androidx.lifecycle.ViewModelStore
 import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.ItemKind
 import dev.naison.crossfin.core.Outcome
+import dev.naison.crossfin.ui.design.EpisodeAction
+import dev.naison.crossfin.ui.detail.WatchToast
 import dev.naison.crossfin.ui.home.ContinueEntry
 import dev.naison.crossfin.ui.home.HomeToast
 import dev.naison.crossfin.ui.home.HomeViewModel
@@ -103,6 +105,47 @@ class HomeViewModelTest {
         assertNull("next episode: no bar", episode.progress)
         assertEquals("Show s2", episode.title)
         assertEquals(1 to 2, episode.season to episode.episode)
+    }
+
+    @Test
+    fun holdOkWindowPlays() {
+        val vm = loaded()
+        val film = vm.state.value.content!!.continueWatching!!.first()
+        vm.hold(film)
+        assertEquals(film, vm.state.value.holding)
+        vm.back()
+        assertNull(vm.state.value.holding)
+        assertFalse("Back closes the window only", vm.state.value.askExit)
+        vm.hold(film)
+        vm.apply(film, EpisodeAction.Resume)
+        assertNull(vm.state.value.holding)
+        vm.apply(film, EpisodeAction.StartOver)
+        assertEquals(listOf("f3" to 25.minutes, "f3" to kotlin.time.Duration.ZERO), opened.played())
+    }
+
+    @Test
+    fun markAsWatchedShowsAtOnceThenAsksTheRowAgain() {
+        val vm = loaded()
+        vm.apply(vm.state.value.content!!.continueWatching!!.first(), EpisodeAction.MarkWatched)
+        runQueued()
+        assertEquals("watched f3 true", details.calls.last())
+        assertNull("no bar", vm.state.value.content!!.continueWatching!!.first().progress)
+        home.continueAnswer = Outcome.Success(listOf(item("e1", ItemKind.Episode, seriesId = "s2", season = 1, episode = 2)))
+        details.watchedAnswer.complete(Outcome.Success(Unit))
+        runQueued()
+        assertEquals(listOf("e1"), vm.state.value.content!!.continueWatching!!.map { it.id })
+        assertNull(vm.state.value.toast)
+    }
+
+    @Test
+    fun aRefusedMarkGoesBackWithAToast() {
+        val vm = loaded()
+        val before = vm.state.value.content!!.continueWatching!!
+        vm.apply(before.first(), EpisodeAction.MarkWatched)
+        details.watchedAnswer.complete(Outcome.Failure(DataError.Unreachable))
+        runQueued()
+        assertEquals(before, vm.state.value.content!!.continueWatching)
+        assertEquals(HomeToast.Watch(WatchToast.CantMarkWatched), vm.state.value.toast)
     }
 
     @Test

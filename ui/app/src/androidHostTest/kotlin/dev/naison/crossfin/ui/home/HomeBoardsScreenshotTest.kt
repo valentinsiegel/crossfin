@@ -98,6 +98,9 @@ open class HomeBoardsScreenshotTest {
     fun exitAsk() = capture { Home(HomeUiState(CONTENT, askExit = true)) }
 
     @Test(timeout = TEST_TIMEOUT)
+    fun continueHold() = capture { Home(HomeUiState(CONTENT, holding = CONTENT.continueWatching!!.first().copy(episodeName = "Episode name", start = 9.minutes))) }
+
+    @Test(timeout = TEST_TIMEOUT)
     fun hoTabsMany() = capture { Home(HomeUiState(CONTENT.copy(libraries = MANY)), "tab:l0") }
 
     @Test(timeout = TEST_TIMEOUT)
