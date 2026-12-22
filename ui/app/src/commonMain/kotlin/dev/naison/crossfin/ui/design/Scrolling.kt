@@ -45,11 +45,11 @@ import kotlin.math.roundToInt
 
 /**
  * A page's vertical slide (AnDownNorm): [moveTo] its new position at once, and [offset] draws it
- * where it was, back to 0 in [AnDown.NORMAL]. A new move during a slide starts from where the page
- * is drawn.
+ * where it was, back to 0 in [millis] ([AnDown.NORMAL]). A new move during a slide starts from where
+ * the page is drawn.
  */
 @Stable
-class Slide internal constructor(private val scope: CoroutineScope, private val animated: () -> Boolean) {
+class Slide internal constructor(private val scope: CoroutineScope, private val millis: Int, private val animated: () -> Boolean) {
     private var position = Float.NaN
     private var job: Job? = null
 
@@ -90,16 +90,16 @@ class Slide internal constructor(private val scope: CoroutineScope, private val 
         }
         offset += before - y
         startOffset = offset
-        job = scope.launch { animate(offset, 0f, animationSpec = ease(AnDown.NORMAL)) { value, _ -> offset = value } }
+        job = scope.launch { animate(offset, 0f, animationSpec = ease(millis)) { value, _ -> offset = value } }
     }
 }
 
-/** A [Slide] that animates at Normal after an arrow key. */
+/** A [Slide] in [millis] that animates at Normal after an arrow key. */
 @Composable
-fun rememberSlide(): Slide {
+fun rememberSlide(millis: Int = AnDown.NORMAL): Slide {
     val scope = rememberCoroutineScope()
     val motion = LocalMotion.current
-    return remember(scope, motion) { Slide(scope) { motion == Motion.Normal && Keys.arrowMove() } }
+    return remember(scope, motion, millis) { Slide(scope, millis) { motion == Motion.Normal && Keys.arrowMove() } }
 }
 
 /**
