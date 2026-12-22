@@ -61,8 +61,6 @@ import dev.naison.crossfin.ui.resources.settings_language_italian
 import dev.naison.crossfin.ui.resources.settings_language_japanese
 import dev.naison.crossfin.ui.resources.settings_language_spanish
 import dev.naison.crossfin.ui.resources.settings_look
-import dev.naison.crossfin.ui.resources.settings_night_mode
-import dev.naison.crossfin.ui.resources.settings_night_mode_text
 import dev.naison.crossfin.ui.resources.settings_none
 import dev.naison.crossfin.ui.resources.settings_original_language
 import dev.naison.crossfin.ui.resources.settings_original_language_detail
@@ -188,10 +186,8 @@ internal fun Audio(state: SettingsUiState, actions: SettingsActions, focus: Focu
             state,
             actions,
             focus,
+            divider = false,
         )
-        Switch(Res.string.settings_night_mode, Res.string.settings_night_mode_text, state.audio.nightMode, "night-mode", focus, divider = false) {
-            actions.changeAudio { it.copy(nightMode = !it.nightMode) }
-        }
     }
 }
 

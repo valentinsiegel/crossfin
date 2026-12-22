@@ -79,6 +79,23 @@ class SettingsFocusTest {
         }
     }
 
+    /** Board SetNav: Left from the page goes to the category shown, not to the one beside the row. */
+    @Test(timeout = TEST_TIMEOUT)
+    fun leftFromThePageGoesToTheCategoryShown() {
+        val pages = mutableListOf<SettingsPage>()
+        val account = object : SettingsActions {
+            override fun showPage(page: SettingsPage) {
+                pages += page
+            }
+        }
+        ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
+            scenario.onActivity { it.setContent { Board { SettingsScreen(actions.state, account, rememberFocusMemory("sign-out")) } } }
+            idle()
+            Remote(scenario).press(KeyEvent.KEYCODE_DPAD_LEFT)
+            assertEquals(listOf(SettingsPage.Account), pages)
+        }
+    }
+
     /** Boards SetAnim, SetAnimPick; NavWin: OK on a choice applies it and closes the window, Back changes nothing. */
     @Test(timeout = TEST_TIMEOUT)
     fun okOnAnimationsOpensItsChoicesAndOkOnOneAppliesIt() {

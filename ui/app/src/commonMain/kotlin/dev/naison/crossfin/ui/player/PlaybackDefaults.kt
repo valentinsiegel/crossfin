@@ -1,8 +1,5 @@
 package dev.naison.crossfin.ui.player
 
-import dev.naison.crossfin.core.DisplaySettings
-import dev.naison.crossfin.core.ClockSetting
-
 /**
  * The playback settings the player does not read yet, at the value drawn on their Settings board: "the value drawn
  * on the Settings boards is the default" (HandSettings). The settings ones are the defaults of the settings model of
@@ -24,7 +21,4 @@ internal object PlaybackDefaults {
      */
     const val SUBTITLE_BOTTOM_RAISED = 268
     const val SUBTITLE_BOTTOM_CHAPTERS = 578
-
-    /** "Clock" (SetClock, HandNew): While browsing, so not in the player. During playback or Always would show it (PlClock). */
-    val CLOCK_IN_PLAYER = DisplaySettings().clock.let { it == ClockSetting.DuringPlayback || it == ClockSetting.Always }
 }

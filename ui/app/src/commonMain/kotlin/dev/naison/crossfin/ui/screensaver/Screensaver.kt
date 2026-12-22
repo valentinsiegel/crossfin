@@ -53,6 +53,7 @@ import dev.naison.crossfin.ui.design.ProvideMotion
 import dev.naison.crossfin.ui.design.ProvideTextStyles
 import dev.naison.crossfin.ui.design.LocalDisplay
 import dev.naison.crossfin.core.DisplaySettings
+import dev.naison.crossfin.ui.start.autoSignInAccount
 import dev.naison.crossfin.ui.design.Type
 import dev.naison.crossfin.ui.design.bp
 import dev.naison.crossfin.ui.design.ease
@@ -178,8 +179,9 @@ fun Screensaver(home: HomeRepository, screensaver: ScreensaverRepository, settin
 }
 
 /**
- * Root of Android's screensaver (a DreamService): the app's screensaver with the app's settings, shown at once.
- * In a process started for it, nobody is signed in yet: it opens the account used last, as the app does at start.
+ * Root of Android's screensaver (a DreamService): the app's screensaver with the app's settings, shown once
+ * Settings › Display is read. In a process started for it, nobody is signed in yet: it opens the account the app
+ * opens at start ("Sign in automatically"); with none, it shows no pictures.
  */
 @Composable
 fun SystemScreensaver(
@@ -190,15 +192,16 @@ fun SystemScreensaver(
     images: ImageUrls,
 ) {
     val animations by settings.animations.collectAsState(Animations.Normal)
-    val display by settings.display.collectAsState(DisplaySettings())
+    val display by settings.display.collectAsState(null)
     val account by accounts.currentAccount.collectAsState()
     LaunchedEffect(accounts) {
-        if (accounts.currentAccount.value == null) accounts.lastAccount()?.let { accounts.open(it) }
+        if (accounts.currentAccount.value != null) return@LaunchedEffect
+        accounts.lastAccount()?.let { autoSignInAccount(accounts, settings, it) }?.let { accounts.open(it) }
     }
     ProvideTextStyles {
         ProvideMotion(animations) {
-            CompositionLocalProvider(LocalDisplay provides display) {
-                ScreensaverHost(true) { key(account) { Screensaver(home, screensaver, settings, images) } }
+            CompositionLocalProvider(LocalDisplay provides (display ?: DisplaySettings())) {
+                ScreensaverHost(display != null) { key(account) { Screensaver(home, screensaver, settings, images) } }
             }
         }
     }

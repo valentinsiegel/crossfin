@@ -82,7 +82,10 @@ class FakeAccounts : AccountRepository {
     var setLanguagesAnswer: Outcome<Unit> = Outcome.Success(Unit)
     val languageChanges = mutableListOf<LanguageSettings>()
 
-    override suspend fun languages() = languagesAnswer
+    /** When set, [languages] waits for it. */
+    var languagesCall: CompletableDeferred<Outcome<LanguageSettings>>? = null
+
+    override suspend fun languages() = languagesCall?.await() ?: languagesAnswer
 
     override suspend fun setLanguages(languages: LanguageSettings): Outcome<Unit> {
         languageChanges += languages

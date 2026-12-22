@@ -2,7 +2,6 @@ package dev.naison.crossfin.ui.player
 
 import android.os.Looper
 import androidx.lifecycle.ViewModelStore
-import dev.naison.crossfin.core.AudioSettings
 import dev.naison.crossfin.core.LanguageSettings
 import dev.naison.crossfin.core.MediaSegment
 import dev.naison.crossfin.core.Neighbours
@@ -105,13 +104,11 @@ class PlayerSettingsTest {
     }
 
     @Test
-    fun pictureFitTheSubtitleLookAndNightModeGoToTheScreenAndTheEngine() {
+    fun pictureFitAndTheSubtitleLookGoToTheScreen() {
         settings.subtitles.value = SubtitleSettings(colour = SubtitleColour.Yellow)
-        settings.audio.value = AudioSettings(nightMode = true)
         val vm = playing(playbackSettings = PlaybackSettings(pictureFit = PictureFit.AutoCrop))
         assertEquals(PictureFit.AutoCrop, vm.state.value.fit)
         assertEquals(SubtitleColour.Yellow, vm.state.value.subtitleLook.colour)
-        assertTrue(engine.nightMode)
     }
 
     @Test
@@ -250,6 +247,47 @@ class PlayerSettingsTest {
         assertEquals("p2 0s s=3", engine.opened.last())
     }
 
+    @Test
+    fun thePlanWaitsForTheLanguagesAtMostASecond() {
+        val languages = kotlinx.coroutines.CompletableDeferred<Outcome<LanguageSettings>>()
+        accounts.languagesCall = languages
+        settings.playback.value = PlaybackSettings()
+        val answer = playback.plan()
+        newViewModel(store) { PlayerViewModel(playback, accounts, settings, FakeImages, engine, "e6", 10.minutes, OPENING, {}) { exits += it } }
+        run()
+        answer.complete(Outcome.Success(plan("p1")))
+        run()
+        assertTrue("the plan waits for the languages", engine.opened.isEmpty())
+        languages.complete(Outcome.Success(LanguageSettings(subtitles = "eng")))
+        run()
+        assertEquals("p1 10m s=4", engine.opened.last())
+    }
+
+    @Test
+    fun withoutTheLanguagesAfterASecondTheItemStartsWithTheServersChoice() {
+        accounts.languagesCall = kotlinx.coroutines.CompletableDeferred()
+        settings.playback.value = PlaybackSettings()
+        val answer = playback.plan()
+        newViewModel(store) { PlayerViewModel(playback, accounts, settings, FakeImages, engine, "e6", 10.minutes, OPENING, {}) { exits += it } }
+        run()
+        answer.complete(Outcome.Success(plan("p1", subtitleIndex = 3)))
+        run(PlayerViewModel.LANGUAGES_WAIT)
+        assertEquals("p1 10m s=3", engine.opened.last())
+    }
+
+    @Test
+    fun unknownLanguagesKeepMyChoiceForTheNextEpisode() {
+        withNext()
+        val vm = playing()
+        vm.chooseSubtitle(4)
+        val next = playback.plan()
+        vm.next()
+        run()
+        next.complete(Outcome.Success(plan("p2", itemId = "e7")))
+        run()
+        assertEquals("p2 0s s=4", engine.opened.last())
+    }
+
     private val tracks = plan("p").copy(
         subtitleTracks = listOf(
             subtitle(3, SubtitleDelivery.Embedded, language = "eng"),
@@ -268,7 +306,8 @@ class PlayerSettingsTest {
 
     @Test
     fun noneIsNoSubtitlesAndAnUnknownOrMissingLanguageIsTheServersChoice() {
-        assertNull(startSubtitle(tracks, LanguageSettings(subtitles = null), preferExternal = true))
+        assertEquals("None keeps the server's forced or default subtitles", 6, startSubtitle(tracks, LanguageSettings(subtitles = null), preferExternal = true))
+        assertNull(startSubtitle(tracks.copy(serverChoice = TrackChoice(1, null)), LanguageSettings(subtitles = null), preferExternal = true))
         assertEquals(6, startSubtitle(tracks, null, preferExternal = true))
         assertEquals(6, startSubtitle(tracks, LanguageSettings(subtitles = "jpn"), preferExternal = true))
         assertEquals("a forced track only when there is no other", 5, startSubtitle(tracks, LanguageSettings(subtitles = "fra"), preferExternal = true))

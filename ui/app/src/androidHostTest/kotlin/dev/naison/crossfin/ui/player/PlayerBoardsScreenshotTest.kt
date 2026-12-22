@@ -9,7 +9,11 @@ import dev.naison.crossfin.ui.TV_1080P
 import dev.naison.crossfin.ui.design.Board
 import dev.naison.crossfin.ui.design.PICTURE
 import dev.naison.crossfin.ui.design.registerActivity
+import androidx.compose.runtime.CompositionLocalProvider
 import dev.naison.crossfin.core.AudioTrack
+import dev.naison.crossfin.core.ClockSetting
+import dev.naison.crossfin.core.DisplaySettings
+import dev.naison.crossfin.ui.design.LocalDisplay
 import dev.naison.crossfin.core.MediaSegment
 import dev.naison.crossfin.core.PlayMethod
 import dev.naison.crossfin.core.TranscodeReason
@@ -260,21 +264,30 @@ open class PlayerBoardsScreenshotTest {
     @Test
     fun plTitleLong() = capture(
         PLAYING.copy(
-            clock = true,
             title = PlayerTitle("Hunger Games - La ballade du serpent et de l'oiseau chanteur · Version longue commentée par toute l’équipe du film, avec les scènes coupées", "VI.", 1, 6),
         ),
+        clock = true,
     )
 
     @Test
-    fun plClock() = capture(PLAYING.copy(clock = true))
+    fun plClock() = capture(PLAYING, clock = true)
 
     @get:Rule
     val test = TestName()
 
-    private fun capture(state: PlayerUiState, focusMoves: Int = 0, keys: List<Int> = List(focusMoves) { RIGHT }) {
+    private fun capture(state: PlayerUiState, focusMoves: Int = 0, keys: List<Int> = List(focusMoves) { RIGHT }, clock: Boolean = false) {
         registerActivity()
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
-            scenario.onActivity { it.setContent { Board { PlayerScreen(state, object : PlayerActions {}, position = { if (state.episode) PLAYING_POSITION else FILM_POSITION }) } } }
+            val display = DisplaySettings(clock = if (clock) ClockSetting.DuringPlayback else ClockSetting.WhileBrowsing)
+            scenario.onActivity {
+                it.setContent {
+                    Board {
+                        CompositionLocalProvider(LocalDisplay provides display) {
+                            PlayerScreen(state, object : PlayerActions {}, position = { if (state.episode) PLAYING_POSITION else FILM_POSITION })
+                        }
+                    }
+                }
+            }
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
             keys.forEach { code ->
                 scenario.onActivity { it.window.decorView.dispatchKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, code)) }

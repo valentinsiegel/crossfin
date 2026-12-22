@@ -350,9 +350,14 @@ class SettingsViewModel(
     override fun changeAdvanced(change: (AdvancedSettings) -> AdvancedSettings) =
         changeGroup({ it.advanced }, { copy(advanced = it) }, change, settings::setAdvanced)
 
-    // Kept on the server: shown at once; if the server does not take it, the setting goes back to what it was.
+    // Kept on the server: shown at once; if the server does not take it, the setting goes back to what it was. Not known
+    // yet: read first.
     override fun changeLanguages(change: (LanguageSettings) -> LanguageSettings) {
-        val before = _state.value.languages ?: return
+        val before = _state.value.languages
+        if (before == null) {
+            viewModelScope.launch { if (loadLanguages()) changeLanguages(change) }
+            return
+        }
         val changed = change(before)
         _state.update { it.copy(languages = changed) }
         viewModelScope.launch {

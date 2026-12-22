@@ -173,8 +173,9 @@ class HomeViewModel(
     private val exit: () -> Unit,
     private val clock: TimeSource = TimeSource.Monotonic,
     private val updates: Updates? = null,
+    known: HomeSettings? = null,
 ) : ViewModel(), HomeActions {
-    private val _state = MutableStateFlow(HomeUiState())
+    private val _state = MutableStateFlow(HomeUiState(carousel = known?.carousel ?: true))
     val state: StateFlow<HomeUiState> = _state.asStateFlow()
 
     private var loading: Job? = null
@@ -191,8 +192,8 @@ class HomeViewModel(
     /** [WatchChanges.count] when the parts were last asked. */
     private var watchChanges = 0
 
-    /** Settings › Home screen; null until read. */
-    private var layout: HomeSettings? = null
+    /** Settings › Home screen; null until read. The app gives it [known] when it has read it already. */
+    private var layout: HomeSettings? = known
 
     /** A change in Settings › Home screen needs the parts asked again. */
     private var layoutChanged = false

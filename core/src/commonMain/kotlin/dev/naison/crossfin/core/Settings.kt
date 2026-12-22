@@ -84,7 +84,7 @@ enum class SoundOutput { Passthrough, Stereo }
 
 /** Settings › Audio › Sound (boards SetAudio, SetAudioOut). */
 @Serializable
-data class AudioSettings(val soundOutput: SoundOutput = SoundOutput.Passthrough, val nightMode: Boolean = false)
+data class AudioSettings(val soundOutput: SoundOutput = SoundOutput.Passthrough)
 
 /** A row of Home in "Rows and their order" (SetRows1): [id] is [CONTINUE_WATCHING] or [recentlyAdded] of a library. */
 @Serializable

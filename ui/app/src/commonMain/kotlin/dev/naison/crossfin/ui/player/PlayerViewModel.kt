@@ -83,9 +83,9 @@ internal fun startAudio(plan: PlaybackPlan, languages: LanguageSettings?): Int? 
 
 /**
  * The subtitles an item starts with for "Preferred language" and "Prefer external subtitles" of Subtitles (SetSubs,
- * SetSubsLang): None is no subtitles; a language is a track in it, full rather than forced, the separate file or the
- * one inside the video as [preferExternal] says. The [startChoice] when [languages] are not known or no track is in
- * that language, also with [preferExternal] among the tracks like it.
+ * SetSubsLang): a language is a track in it, full rather than forced, the separate file or the one inside the video as
+ * [preferExternal] says. The [startChoice] with None (the owner's choice: forced and default subtitles still show),
+ * when [languages] are not known or no track is in that language, also with [preferExternal] among the tracks like it.
  */
 internal fun startSubtitle(plan: PlaybackPlan, languages: LanguageSettings?, preferExternal: Boolean): Int? {
     val server = startChoice(plan).subtitleIndex
@@ -96,7 +96,7 @@ internal fun startSubtitle(plan: PlaybackPlan, languages: LanguageSettings?, pre
         return pick(plan.subtitleTracks.filter { it.language == track.language && it.isForced == track.isForced })
     }
     if (languages == null) return serverChoice()
-    val preferred = languages.subtitles?.let(::sameLanguage) ?: return null
+    val preferred = languages.subtitles?.let(::sameLanguage) ?: return serverChoice()
     val matching = plan.subtitleTracks.filter { it.language?.let(::sameLanguage) == preferred }
     if (matching.isEmpty()) return serverChoice()
     return pick(matching.filter { !it.isForced }.ifEmpty { matching })
@@ -326,7 +326,6 @@ data class PlayerUiState(
     val subtitleDelay: Duration = Duration.ZERO,
     val delayLine: DelayLine = DelayLine.Dimmed,
     val subtitleLoading: Boolean = false,
-    val clock: Boolean = PlaybackDefaults.CLOCK_IN_PLAYER,
     val jump: Duration = PlaybackSettings().jumpLength,
     val fit: PictureFit = PlaybackSettings().pictureFit,
     val subtitleLook: SubtitleSettings = SubtitleSettings(),
@@ -434,8 +433,11 @@ class PlayerViewModel(
     /** "Prefer external subtitles", read with [playbackSettings]. */
     private var preferExternal = SubtitleSettings().preferExternal
 
-    /** The user's language settings, read from the server once when the player opens; null until known. */
-    private var languages: LanguageSettings? = null
+    /**
+     * The user's language settings, asked of the server once when the player opens, with the first plan; null when
+     * the server failed.
+     */
+    private val languages = viewModelScope.async { (accounts.languages() as? Outcome.Success)?.value }
 
     private var itemId = itemId
     private var item: Item? = null
@@ -527,7 +529,6 @@ class PlayerViewModel(
     init {
         engine.listener = this
         PlayerStops.positions.clear()
-        viewModelScope.launch { languages = (accounts.languages() as? Outcome.Success)?.value }
         load(itemId, start, opening, kept = null)
     }
 
@@ -621,7 +622,6 @@ class PlayerViewModel(
     private suspend fun readSettings(resume: Duration, opened: Boolean): Duration {
         val playback = settings.playback.first()
         val subtitles = settings.subtitles.first()
-        engine.nightMode = settings.audio.first().nightMode
         playbackSettings = playback
         preferExternal = subtitles.preferExternal
         _state.update {
@@ -645,14 +645,15 @@ class PlayerViewModel(
     /**
      * The tracks the item starts with ([startAudio], [startSubtitle]); "Keep my choice for the next episode" (SetSubs,
      * SetAudio) keeps the audio language and the subtitles of the episode played before ([kept]). The language
-     * settings are those known now: the server's choice until they are. The server makes a new plan only when it
-     * must (a transcode, a subtitle it draws).
+     * settings are awaited at most [LANGUAGES_WAIT] after the plan: the server's choice and the default "Keep my
+     * choice" without them. The server makes a new plan only when it must (a transcode, a subtitle it draws).
      */
     private suspend fun startTracks(plan: PlaybackPlan, kept: PlaybackPlan?, start: Duration): PlaybackPlan {
-        val languages = languages
+        val languages = withTimeoutOrNull(LANGUAGES_WAIT) { languages.await() }
         val first = plan.copy(audioIndex = startAudio(plan, languages), subtitleIndex = startSubtitle(plan, languages, preferExternal))
-        val audio = if (kept != null && languages?.keepAudio == true) sameAudio(kept, first) else first.audioIndex
-        val subtitle = if (kept != null && languages?.keepSubtitles == true) sameSubtitle(kept, first) else first.subtitleIndex
+        val keep = languages ?: LanguageSettings()
+        val audio = if (kept != null && keep.keepAudio) sameAudio(kept, first) else first.audioIndex
+        val subtitle = if (kept != null && keep.keepSubtitles) sameSubtitle(kept, first) else first.subtitleIndex
         if (audio == plan.audioIndex && subtitle == plan.subtitleIndex) return plan
         val burnedIn = plan.subtitleTracks.any { it.delivery == SubtitleDelivery.BurnedIn && (it.index == subtitle || it.index == plan.subtitleIndex) }
         if (!plan.isTranscoded && !burnedIn) return plan.copy(audioIndex = audio, subtitleIndex = subtitle)
@@ -1359,6 +1360,9 @@ class PlayerViewModel(
 
         /** The full "Up next" card's time when the setting is "Until the episode ends", which it shows after: the default. */
         val UNTIL_END_FULL_CARD = PlaybackSettings().upNextTime!!
+
+        /** The language settings are awaited this long after the plan, before the item starts without them. */
+        val LANGUAGES_WAIT = 1.seconds
 
         /** HandNew: with no answer for 60 seconds the player closes. */
         val STILL_WATCHING_TIME = 60.seconds

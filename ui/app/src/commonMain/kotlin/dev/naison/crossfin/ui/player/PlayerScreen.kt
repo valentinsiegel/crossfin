@@ -65,6 +65,8 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import coil3.compose.AsyncImage
+import dev.naison.crossfin.ui.design.LocalDisplay
+import dev.naison.crossfin.ui.design.duringPlayback
 import dev.naison.crossfin.ui.design.LocalScreenShown
 import dev.naison.crossfin.ui.design.withoutRing
 import dev.naison.crossfin.ui.design.Colors
@@ -413,7 +415,8 @@ private fun BoxScope.Controls(
                 titleLine(title)?.let { BasicText(it, style = Type.PlayerLine, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             }
         }
-        if (state.clock) {
+        // Settings › Display › "Clock": During playback or Always (PlClock).
+        if (LocalDisplay.current.clock.duringPlayback) {
             Box(Modifier.align(Alignment.TopEnd).padding(top = 54.bp, end = 96.bp).height(56.bp), contentAlignment = Alignment.Center) {
                 Clock()
             }

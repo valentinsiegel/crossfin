@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -205,8 +206,11 @@ private fun RowLine(place: Int, count: Int, name: String, row: HomeRow, current:
         }
         BasicText(
             stringResource(if (row.shown) Res.string.settings_shown else Res.string.settings_hidden),
-            Modifier.width(96.bp),
+            // The board's 96 px box; a longer word ("Masquée") stays on one line, past the start of the box.
+            Modifier.width(96.bp).wrapContentWidth(Alignment.End, unbounded = true),
             style = Type.SettingValue.copy(color = Colors.TextSecondary, textAlign = TextAlign.End),
+            softWrap = false,
+            maxLines = 1,
         )
         RowSwitch(row.shown, switch) { actions.toggleRow(row.id) }
     }

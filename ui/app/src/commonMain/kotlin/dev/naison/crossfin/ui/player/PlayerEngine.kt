@@ -46,9 +46,6 @@ interface PlayerEngine {
      */
     var subtitleDelay: Duration
 
-    /** "Night mode" (SetAudio): brings loud and quiet moments closer in volume, as jellyfin-androidtv's audioNightMode. */
-    var nightMode: Boolean
-
     /** Switches to the audio track [index] of the file of a direct-play [plan]. False when the file has none. */
     fun selectAudio(plan: PlaybackPlan, index: Int): Boolean
 

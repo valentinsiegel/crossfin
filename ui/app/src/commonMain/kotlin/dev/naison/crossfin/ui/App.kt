@@ -30,6 +30,11 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -55,7 +60,6 @@ import dev.naison.crossfin.core.SettingsRepository
 import dev.naison.crossfin.core.Updater
 import dev.naison.crossfin.ui.design.AnNav
 import dev.naison.crossfin.ui.design.LocalDisplay
-import dev.naison.crossfin.ui.design.duringPlayback
 import dev.naison.crossfin.core.DisplaySettings
 import androidx.compose.runtime.CompositionLocalProvider
 import dev.naison.crossfin.ui.design.FocusRingArea
@@ -148,7 +152,8 @@ fun App(
         LifecycleEventEffect(Lifecycle.Event.ON_STOP) { updates.onBackground() }
     }
     val animations by settings.animations.collectAsState(Animations.Normal)
-    val display by settings.display.collectAsState(DisplaySettings())
+    val known = viewModel { KnownSettings(settings) }
+    val display by known.display.collectAsState()
     // Held by a view model of the activity, so that it survives a recreation (TV language change)
     // together with the screens' view models, whose navigation acts on it.
     val backStack = viewModel { BackStack() }.screens
@@ -160,8 +165,8 @@ fun App(
     }
     ProvideTextStyles {
         ProvideMotion(animations) {
-            CompositionLocalProvider(LocalDisplay provides display) {
-                Screens(Repositories(accounts, home, details, images, search, library, playback, settings, screensaver, updates, version), backStack, push, back, replace, onExit)
+            CompositionLocalProvider(LocalDisplay provides (display ?: DisplaySettings())) {
+                Screens(Repositories(accounts, home, details, images, search, library, playback, settings, screensaver, updates, version), known, backStack, push, back, replace, onExit)
             }
         }
     }
@@ -170,6 +175,7 @@ fun App(
 @Composable
 private fun Screens(
     repositories: Repositories,
+    known: KnownSettings,
     backStack: List<Screen>,
     push: (Screen) -> Unit,
     back: () -> Unit,
@@ -245,10 +251,15 @@ private fun Screens(
                         when (key) {
                             Screen.Start -> {
                                 val vm = viewModel {
-                                    StartViewModel(accounts, repositories.settings) { screens ->
-                                        if (screens != listOf(Screen.Home)) backOnStart[0] = false
-                                        replace(screens)
-                                    }
+                                    StartViewModel(
+                                        accounts,
+                                        repositories.settings,
+                                        { screens ->
+                                            if (screens != listOf(Screen.Home)) backOnStart[0] = false
+                                            replace(screens)
+                                        },
+                                        known::read,
+                                    )
                                 }
                                 val unreachable by vm.unreachable.collectAsState()
                                 if (unreachable) {
@@ -319,7 +330,7 @@ private fun Screens(
                             }
                             Screen.Home -> {
                                 val vm = viewModel {
-                                    with(repositories) { HomeViewModel(home, details, accounts, images, settings, push, replace, onExit, updates = updates) }
+                                    with(repositories) { HomeViewModel(home, details, accounts, images, settings, push, replace, onExit, updates = updates, known = known.home.value) }
                                 }
                                 val state by vm.state.collectAsState()
                                 LifecycleStartEffect(vm) {
@@ -387,8 +398,7 @@ private fun Screens(
                                 }
                                 LifecycleStartEffect(vm) { onStopOrDispose { vm.onBackground() } }
                                 PlayerScreen(
-                                    // Settings › Display › "Clock": During playback or Always (PlClock).
-                                    state.copy(clock = LocalDisplay.current.clock.duringPlayback),
+                                    state,
                                     vm,
                                     position = { position.value },
                                     video = { VideoSurface(vm.engine, keepScreenOn = state.playing, fit = state.fit) },
@@ -474,6 +484,20 @@ private class Repositories(
     val updates: Updates?,
     val version: String,
 )
+
+/**
+ * Settings › Display and Home screen as last read, null until then. The start screen moves on once both are read
+ * ([read]): no screen shows the defaults before the stored values.
+ */
+private class KnownSettings(settings: SettingsRepository) : ViewModel() {
+    val display = settings.display.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val home = settings.home.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    suspend fun read() {
+        display.filterNotNull().first()
+        home.filterNotNull().first()
+    }
+}
 
 /** The app's back stack. */
 private class BackStack : ViewModel() {

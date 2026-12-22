@@ -446,8 +446,6 @@
     <string name="settings_sound_output_text">Passthrough envoie le son Dolby et DTS tel quel. Stéréo le réduit à deux canaux.</string>
     <string name="settings_passthrough">Passthrough</string>
     <string name="settings_stereo">Stéréo</string>
-    <string name="settings_night_mode">Mode nuit</string>
-    <string name="settings_night_mode_text">Rapproche le volume des passages forts et des passages calmes.</string>
     <string name="settings_layout">Disposition</string>
     <string name="settings_carousel">Carrousel</string>
     <string name="settings_carousel_text">Affiche des titres en vedette dans une grande bannière en haut de l’accueil.</string>

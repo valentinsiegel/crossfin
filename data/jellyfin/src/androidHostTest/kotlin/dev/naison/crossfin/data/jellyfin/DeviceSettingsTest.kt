@@ -120,7 +120,7 @@ class DeviceSettingsTest {
             resumeEarlier = 2.minutes,
         )
         val subtitles = SubtitleSettings(preferExternal = false, colour = SubtitleColour.Yellow)
-        val audio = AudioSettings(SoundOutput.Stereo, nightMode = true)
+        val audio = AudioSettings(SoundOutput.Stereo)
         val home = HomeSettings(rows = listOf(HomeRow("recently_added:films"), HomeRow(HomeRow.CONTINUE_WATCHING, shown = false)), keepInContinueWatching = null)
         val display = DisplaySettings(ClockSetting.Always, TimeFormat.Hours12, episodeCountBadge = false)
         val signIn = SignInSettings(AutoSignIn.Account("server", "user"), alwaysAskPassword = true)

@@ -446,8 +446,6 @@
     <string name="settings_sound_output_text">Passthrough sends Dolby and DTS sound untouched. Stereo mixes it down.</string>
     <string name="settings_passthrough">Passthrough</string>
     <string name="settings_stereo">Stereo</string>
-    <string name="settings_night_mode">Night mode</string>
-    <string name="settings_night_mode_text">Makes loud and quiet moments closer in volume.</string>
     <string name="settings_layout">Layout</string>
     <string name="settings_carousel">Carousel</string>
     <string name="settings_carousel_text">Shows featured titles in a large banner at the top of Home.</string>

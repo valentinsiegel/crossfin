@@ -112,7 +112,6 @@ class FakeEngine : PlayerEngine {
     /** The speed the engine keeps whatever is asked, as with passthrough sound; null plays what is asked. */
     var fixedSpeed: Float? = null
     override var subtitleDelay: Duration = Duration.ZERO
-    override var nightMode = false
     var stopped = false
     override var listener: PlayerEngine.Listener? = null
     val opened = mutableListOf<String>()

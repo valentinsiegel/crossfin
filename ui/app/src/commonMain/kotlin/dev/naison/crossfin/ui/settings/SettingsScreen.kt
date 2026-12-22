@@ -5,6 +5,7 @@ import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,7 +25,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -112,7 +114,13 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, focus: Focu
     Box(Modifier.fillMaxSize()) {
         TopBar(onBack = actions::back)
         BasicText(stringResource(Res.string.settings), Modifier.offset(x = 96.bp, y = 134.bp), style = Type.SettingsTitle)
-        Column(Modifier.offset(x = 96.bp, y = 238.bp).width(400.bp).focusRestorer()) {
+        // Left from the page goes to the category shown, not to the one beside the row (SetNav).
+        val shown = focus.requester(categoryKey(state.page))
+        Column(
+            Modifier.offset(x = 96.bp, y = 238.bp).width(400.bp)
+                .focusProperties { onEnter = { if (requestedFocusDirection == FocusDirection.Left) shown.requestFocus() } }
+                .focusGroup(),
+        ) {
             SettingsPage.entries.forEach { page ->
                 val (name, icon) = when (page) {
                     SettingsPage.Playback -> Res.string.settings_playback to Icons.Playback
