@@ -30,6 +30,21 @@ data class PlayerCapabilities(
      * [hdrFormats] has [HdrFormat.DolbyVision]. Profiles 5 and 8 need [HdrFormat.DolbyVision] only.
      */
     val dolbyVisionProfile7: Boolean = true,
+    /**
+     * The video formats of the TV's hardware decoders alone, for "Software decoding" off; null: the same as with the
+     * software decoders.
+     */
+    val hardwareVideo: VideoCapabilities? = null,
+)
+
+/** The video part of [PlayerCapabilities], as there. */
+data class VideoCapabilities(
+    val videoCodecs: Set<String>,
+    val hdrFormats: Set<HdrFormat>,
+    val maxWidth: Int,
+    val maxHeight: Int,
+    val videoDecoders: Map<String, VideoDecoder>,
+    val dolbyVisionProfile7: Boolean,
 )
 
 /**
