@@ -124,19 +124,20 @@ fun App(
     licences: LicencesReader = LicencesReader { emptyList() },
     onExit: () -> Unit,
 ) {
+    // Held by a view model of the activity, so that it survives a recreation (TV language change)
+    // together with the screens' view models, whose navigation acts on it.
+    val backStack = viewModel { BackStack() }.screens
     val updates = updater?.let { viewModel { Updates(it) } }
     if (updates != null) {
         // Resumed, not started: the TV's settings can open as a side panel, which only pauses the app.
         LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { updates.onForeground() }
-        LifecycleEventEffect(Lifecycle.Event.ON_STOP) { updates.onBackground() }
+        // An install ends the app: not while a player waits for the user's return.
+        LifecycleEventEffect(Lifecycle.Event.ON_STOP) { if (backStack.none { it is Screen.Player }) updates.onBackground() }
     }
     val graph = remember(repositories, updates, version) { createGraphFactory<UiGraph.Factory>().create(repositories, updates, version, licences) }
     val animations by repositories.settings.animations.collectAsState(Animations.Normal)
     val known = viewModel { graph.knownSettings }
     val display by known.display.collectAsState()
-    // Held by a view model of the activity, so that it survives a recreation (TV language change)
-    // together with the screens' view models, whose navigation acts on it.
-    val backStack = viewModel { BackStack() }.screens
     val push: (Screen) -> Unit = { backStack.add(it) }
     val back: () -> Unit = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) else onExit() }
     val replace: (List<Screen>) -> Unit = { screens ->
@@ -380,7 +381,10 @@ private fun Screens(
                                     playing.value = state.playing
                                     onDispose { playing.value = false }
                                 }
-                                LifecycleStartEffect(vm) { onStopOrDispose { vm.onBackground() } }
+                                LifecycleStartEffect(vm) {
+                                    vm.onForeground()
+                                    onStopOrDispose { vm.onBackground() }
+                                }
                                 PlayerScreen(
                                     state,
                                     vm,

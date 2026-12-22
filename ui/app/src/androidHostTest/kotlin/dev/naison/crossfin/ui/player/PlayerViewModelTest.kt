@@ -397,7 +397,7 @@ class PlayerViewModelTest {
     }
 
     @Test
-    fun theEndAndTheBackgroundStopAndClose() {
+    fun theEndStopsAndCloses() {
         val vm = playing()
         engine.position = 55.minutes
         engine.listener?.onState(EngineState.Ended)
@@ -405,18 +405,74 @@ class PlayerViewModelTest {
         assertEquals("stop p1 55m", playback.reports.last())
         assertEquals(listOf(PlayerExit()), exits)
         vm.onBackground()
+        vm.onForeground()
         run()
         assertEquals("closes once", 1, exits.size)
     }
 
     @Test
-    fun theAppGoingToTheBackgroundStopsAndCloses() {
-        val vm = playing()
+    fun theBackgroundStopsTheStreamAndTheReturnGoesOnPausedAsItWas() {
+        val vm = playing(subtitleIndex = 3)
+        vm.pause()
+        vm.showControls()
         engine.position = 11.minutes
         vm.onBackground()
-        run()
+        run(10.minutes)
+        assertTrue(engine.stopped)
         assertEquals("stop p1 11m", playback.reports.last())
-        assertEquals(1, exits.size)
+        assertTrue("stays open", exits.isEmpty())
+        val answer = playback.plan()
+        vm.onForeground()
+        run()
+        assertTrue(vm.state.value.loading)
+        assertEquals("prepare e6 11m a=1 s=3", playback.calls.last())
+        answer.complete(Outcome.Success(plan("p2", subtitleIndex = 3)))
+        run()
+        engine.ready()
+        run()
+        assertEquals("p2 11m s=3", engine.opened.last())
+        assertFalse(engine.playing)
+        assertFalse(vm.state.value.loading)
+        assertFalse(vm.state.value.playing)
+        assertEquals("start p2 11m paused", playback.reports.last())
+        assertTrue(exits.isEmpty())
+    }
+
+    @Test
+    fun theReturnPlaysWhatWasPlaying() {
+        val vm = playing()
+        vm.onBackground()
+        playback.plan().complete(Outcome.Success(plan("p2")))
+        vm.onForeground()
+        run()
+        assertEquals("p2 10m s=null", engine.opened.last())
+        assertTrue(engine.playing)
+    }
+
+    @Test
+    fun theReturnWithoutTheServerClosesWithTheToast() {
+        val vm = playing()
+        vm.onBackground()
+        playback.plan().complete(Outcome.Failure(DataError.Unreachable))
+        vm.onForeground()
+        run()
+        assertEquals(listOf(PlayerExit(PlayerToast.Stopped)), exits)
+    }
+
+    @Test
+    fun theBackgroundBeforeTheVideoShowsLoadsTheItemAgainOnReturn() {
+        val late = playback.plan()
+        val vm = player()
+        run()
+        vm.onBackground()
+        late.complete(Outcome.Success(plan("p1")))
+        run()
+        assertTrue("nothing starts in the background", engine.opened.isEmpty())
+        playback.plan().complete(Outcome.Success(plan("p2")))
+        vm.onForeground()
+        run()
+        assertEquals(listOf("p2 10m s=null"), engine.opened)
+        assertTrue(exits.isEmpty())
     }
 
     @Test
