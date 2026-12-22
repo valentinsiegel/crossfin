@@ -262,6 +262,29 @@ class LibraryFocusTest {
         }
     }
 
+        /** Titles removed on the server while the last row has the focus: the last title left gets it, and is on screen. */
+    @Test(timeout = TEST_TIMEOUT)
+    fun theFocusedTitleRemovedGivesTheFocusToTheLastOne() = library {
+        press(KeyEvent.KEYCODE_DPAD_DOWN, 6) // the sixth row, scrolled
+        val left = FILMS_STATE.posters!!.take(20)
+        state = FILMS_STATE.copy(posters = left)
+        draw()
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        assertEquals(listOf(left.last()!!.title), clicks)
+        press(KeyEvent.KEYCODE_DPAD_UP)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        assertEquals("the rows above are posters again", left[11]!!.title, clicks.last())
+    }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun everyTitleRemovedGivesTheFocusToTheTab() = library {
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        state = FILMS_STATE.copy(posters = emptyList())
+        draw()
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        assertEquals(listOf("Films"), clicks)
+    }
+
     private fun withViewModel(library: FakeLibrary, test: Remote.() -> Unit) {
         val accounts = FakeAccounts().apply { currentAccount.value = ACCOUNT }
         val vm = LibraryViewModel(library, accounts, FakeImages, FILMS.id, listOf(FILMS, SHOWS), {}, {}, {})

@@ -80,7 +80,8 @@ interface FilmActions {
  * ([knownAt], [WatchChanges]). "Mark as watched" changes the buttons at once and goes back with a
  * toast if the server refuses (HandBehave); an answer asked before the mark, or while it is sent,
  * keeps it. Back from the player ([onShown]), the position it stopped at shows at once, then the film
- * is asked again, after the load running if any, without the loading state, for what playback changed.
+ * is asked again, after the load running if any, without the loading state, for what playback changed;
+ * so it is when the server's content changed ([refresh]).
  */
 @AssistedInject
 class FilmViewModel(
@@ -160,6 +161,17 @@ class FilmViewModel(
             before?.join()
             if (_state.value.film?.complete != true) return@launch
             showStop()
+            PlayerStops.sent()
+            ask(first = false)
+        }
+    }
+
+    /** The server's content changed. */
+    fun refresh() {
+        val before = loading
+        loading = viewModelScope.launch {
+            before?.join()
+            if (_state.value.film?.complete != true) return@launch
             PlayerStops.sent()
             ask(first = false)
         }

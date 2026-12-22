@@ -43,6 +43,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import dev.naison.crossfin.ui.FocusGone
 import dev.naison.crossfin.ui.FocusMemory
 import dev.naison.crossfin.ui.design.BarTitle
 import dev.naison.crossfin.ui.design.Button
@@ -162,13 +163,15 @@ private fun Loaded(show: ShowFacts, state: ShowUiState, arrival: Arrival, known:
         pills -> if (lower) 216 else 644
         else -> if (lower) 134 else 572
     }
+    // The open season: its place among the seasons can change on the server.
+    val season = state.seasons.getOrNull(state.season)?.id.orEmpty()
     val selectedPill = state.seasons.getOrNull(state.season)?.takeIf { pills }?.let { focus.requester(seasonKey(it.id)) }
     val episodesRow = remember { FocusRequester() }
     val list = rememberLazyListState()
     val rows = lowerRows(state, !lower, arrival, actions, focus)
     // The season whose "Try again" was pressed: the button goes, so the focus goes to its cards once
     // they are there. Forgotten when it fails again or another season opens.
-    val retried = remember { intArrayOf(-1) }
+    val retried = remember { arrayOf<String?>(null) }
     val firstLower = rows.firstOrNull()?.let { focus.requester("row:${it.key}") }
     // With the focus on a lower row the header is not drawn; it slides up and down with the page (AnDown).
     val page = rememberSlide()
@@ -200,7 +203,7 @@ private fun Loaded(show: ShowFacts, state: ShowUiState, arrival: Arrival, known:
         }
         // Another season: its cards and the old ones cross (AnTab).
         Crossfade(
-            SeasonCards(state.season, state.episodes, state.seasonFailed, list),
+            SeasonCards(season, state.episodes, state.seasonFailed, list),
             { it.season },
             LocalMotion.current.tabCrossing(),
             Modifier.slideY { cardsTop.bp.toPx() }.offset(y = cardsTop.bp),
@@ -232,21 +235,21 @@ private fun Loaded(show: ShowFacts, state: ShowUiState, arrival: Arrival, known:
             (pills && state.seasons.getOrNull(state.season)?.let { focus.focus(seasonKey(it.id)) } == true)
         if (!ok) focus.focus(BACK)
     }
-    LaunchedEffect(state.season, state.rowStart, episodes != null, state.seasonFailed) {
+    LaunchedEffect(season, state.rowStart, episodes != null, state.seasonFailed) {
         if (episodes == null) return@LaunchedEffect
         // A season that did not load: the focus goes to "Try again" (HandNew14).
         if (state.seasonFailed) {
-            retried[0] = -1
+            retried[0] = null
             return@LaunchedEffect run { focus.focus(RETRY) }
         }
-        if (retried[0] == state.season) {
-            retried[0] = -1
-            shownStart.value = "${state.season}:${state.rowStart}"
+        if (retried[0] == season) {
+            retried[0] = null
+            shownStart.value = "$season:${state.rowStart}"
             list.scrollToItem(state.rowStart)
             return@LaunchedEffect openingFocus()
         }
-        retried[0] = -1
-        val start = "${state.season}:${state.rowStart}"
+        retried[0] = null
+        val start = "$season:${state.rowStart}"
         if (shownStart.value != start) {
             val first = shownStart.value.isEmpty()
             shownStart.value = start
@@ -256,6 +259,10 @@ private fun Loaded(show: ShowFacts, state: ShowUiState, arrival: Arrival, known:
         }
         if (focus.key.isNotEmpty() && state.holding == null && !focus.focus()) openingFocus()
     }
+    val keys = remember(episodes, state.seasons) {
+        episodes?.let { (it.map { e -> episodeKey(e.id) } + if (pills) state.seasons.map { s -> seasonKey(s.id) } else emptyList()).toSet() }
+    }
+    FocusGone(focus, keys) { openingFocus() }
     // The card under the window gets the focus back when it closes; the TV may have given it to Back meanwhile.
     val beforeWindow = remember { arrayOf("") }
     LaunchedEffect(state.holding) {
@@ -403,7 +410,7 @@ private fun EpisodeText(show: ShowFacts, text: HeaderText) {
 }
 
 /** The cards of one season and the row's state. */
-private data class SeasonCards(val season: Int, val episodes: List<EpisodeEntry>?, val failed: Boolean, val list: LazyListState)
+private data class SeasonCards(val season: String, val episodes: List<EpisodeEntry>?, val failed: Boolean, val list: LazyListState)
 
 @Composable
 private fun showFacts(show: ShowFacts): String {

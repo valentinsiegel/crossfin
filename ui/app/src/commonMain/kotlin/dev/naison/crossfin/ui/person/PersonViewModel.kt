@@ -19,6 +19,7 @@ import dev.naison.crossfin.ui.signInAgainIfEnded
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -60,7 +61,8 @@ interface PersonActions {
 
 /**
  * Cast detail: one call. The cards of each row keep the order the server gives. OK on an episode
- * opens its show on that episode (HandNew14).
+ * opens its show on that episode (HandNew14). A change on the server asks again without the loading
+ * state ([refresh]); if that fails, the screen stays as it is.
  */
 @AssistedInject
 class PersonViewModel(
@@ -89,16 +91,31 @@ class PersonViewModel(
     private val _state = MutableStateFlow(PersonUiState())
     val state: StateFlow<PersonUiState> = _state.asStateFlow()
 
+    private var loading: Job? = null
+
     init {
         load()
     }
 
     private fun load() {
         _state.value = PersonUiState(name = name, image = image)
-        viewModelScope.launch {
+        loading = viewModelScope.launch {
             when (val result = details.person(personId)) {
                 is Outcome.Success -> _state.update { it.copy(person = result.value.toDetail()) }
                 is Outcome.Failure -> if (!signInAgainIfEnded(result.error, accounts, replace)) _state.update { it.copy(unreachable = true) }
+            }
+        }
+    }
+
+    /** The server's content changed. */
+    fun refresh() {
+        val before = loading
+        loading = viewModelScope.launch {
+            before?.join()
+            if (_state.value.person == null) return@launch
+            when (val result = details.person(personId)) {
+                is Outcome.Success -> _state.update { it.copy(person = result.value.toDetail()) }
+                is Outcome.Failure -> signInAgainIfEnded(result.error, accounts, replace)
             }
         }
     }

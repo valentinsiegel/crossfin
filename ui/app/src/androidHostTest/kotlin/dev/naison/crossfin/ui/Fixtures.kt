@@ -1,6 +1,7 @@
 package dev.naison.crossfin.ui
 
 import dev.naison.crossfin.core.AccountRepository
+import dev.naison.crossfin.core.ChangesRepository
 import dev.naison.crossfin.core.DetailsRepository
 import dev.naison.crossfin.core.HomeRepository
 import dev.naison.crossfin.core.Image
@@ -21,6 +22,7 @@ import dev.naison.crossfin.ui.search.FakeSearch
 import dev.naison.crossfin.ui.settings.FakeScreensaver
 import dev.naison.crossfin.ui.settings.FakeSettings
 import dev.naison.crossfin.ui.show.FakeDetailsRepository
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 
@@ -41,6 +43,13 @@ class FakeRepositories(
     override val images = FakeImages
     override val settings = FakeSettings()
     override val playback = FakePlayback()
+
+    /** Emit to announce a change on the server. */
+    override val changes = FakeChanges()
+}
+
+class FakeChanges : ChangesRepository {
+    override val changes = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 }
 
 val FILMS = Library("films", "Films", LibraryKind.Movies)

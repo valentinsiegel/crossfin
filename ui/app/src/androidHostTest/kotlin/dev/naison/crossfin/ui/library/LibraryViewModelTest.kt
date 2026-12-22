@@ -321,4 +321,65 @@ class LibraryViewModelTest {
         assertEquals(films.indexOfFirst { it.name.startsWith("s") }, atS)
         assertTrue(library.askedLetters.isEmpty())
     }
+
+    @Test
+    fun aTitleAddedOnTheServerAppearsAndThePagesFarAwayAreAskedOnceNear() {
+        val vm = create()
+        runQueued()
+        for (page in 1..4) vm.show(page * PAGE, page * PAGE + 23)
+        vm.show(0, 23)
+        runQueued()
+        library.asked.clear()
+        library.items = listOf(film(5000, "a")) + films
+        library.gate = CompletableDeferred()
+        vm.refresh()
+        runQueued()
+        assertEquals("the titles stay", "f0", vm.posters[0]?.id)
+        library.gate.complete(Unit)
+        runQueued()
+        assertEquals(1001, vm.posters.size)
+        assertEquals(listOf("f5000", "f0"), vm.posters.take(2).map { it?.id })
+        assertEquals("only the page on screen", listOf(0), library.asked)
+        assertEquals("the letters follow", library.items.indexOfFirst { it.name.startsWith("s") }, vm.state.value.letters!!.indexOf('S'))
+        vm.show(4 * PAGE, 4 * PAGE + 23)
+        runQueued()
+        assertEquals(library.items[4 * PAGE].id, vm.posters[4 * PAGE]?.id)
+    }
+
+    @Test
+    fun titlesRemovedOnTheServerGo() {
+        val vm = create()
+        runQueued()
+        vm.show(900, 923)
+        runQueued()
+        library.items = films.take(500)
+        vm.refresh()
+        runQueued()
+        assertEquals(500, vm.posters.size)
+        vm.show(480, 499)
+        runQueued()
+        assertEquals("f499", vm.posters.last()?.id)
+    }
+
+    @Test
+    fun theFirstTitleOfAnEmptyLibraryAppears() {
+        library.items = emptyList()
+        val vm = create()
+        runQueued()
+        library.items = films.take(1)
+        vm.refresh()
+        runQueued()
+        assertEquals(listOf("f0"), vm.posters.map { it?.id })
+    }
+
+    @Test
+    fun aFailedRefreshKeepsTheTitlesWithoutToast() {
+        val vm = create()
+        runQueued()
+        val before = vm.state.value
+        library.unreachable = true
+        vm.refresh()
+        runQueued()
+        assertEquals(before, vm.state.value)
+    }
 }

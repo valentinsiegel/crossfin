@@ -160,7 +160,8 @@ interface HomeActions {
  * watching" and each "Recently added" row, all at once, each shown as it arrives; only the parts that Settings ›
  * Home screen shows are asked. Coming back to Home ([onShown]) after a watch state changed in the app
  * ([WatchChanges]), or after a change in Settings › Home screen that needs other data, asks those parts again,
- * without the loading state; else nothing is asked. The order of the rows, a row hidden and the carousel turned
+ * without the loading state; else nothing is asked. A change on the server ([refresh]) asks everything again the
+ * same way, the libraries included. The order of the rows, a row hidden and the carousel turned
  * off apply at once. The carousel moves on once a slide has shown
  * [SLIDE_TIME] while Home and the carousel are on screen and the focus is not on the hero: a pause
  * keeps the time shown, measured on [clock]. Off screen (the page scrolled to a lower row) it waits:
@@ -285,6 +286,32 @@ class HomeViewModel(
         loading = viewModelScope.launch {
             PlayerStops.sent()
             loadParts(libraries, layout, reload = true)
+        }
+    }
+
+    /** The server's content changed: asked again after the load running, if any, whose answers may be from before. */
+    fun refresh() {
+        val before = loading
+        loading = viewModelScope.launch {
+            before?.join()
+            if (_state.value.content == null) return@launch
+            PlayerStops.sent()
+            val answer = home.libraries()
+            val layout = layout ?: return@launch
+            watchChanges = WatchChanges.count
+            layoutChanged = false
+            if (answer is Outcome.Success) _state.update { state ->
+                val content = state.content ?: return@update state
+                val rows = content.rows.associateBy { it.library.id }
+                state.copy(
+                    content = content.copy(
+                        libraries = answer.value,
+                        rows = answer.value.map { LatestRow(it, rows[it.id]?.items) },
+                        order = layout.order(answer.value),
+                    ),
+                )
+            }
+            loadParts(_state.value.content?.libraries ?: return@launch, layout, reload = true)
         }
     }
 

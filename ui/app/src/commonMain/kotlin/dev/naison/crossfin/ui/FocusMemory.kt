@@ -1,6 +1,7 @@
 package dev.naison.crossfin.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableStateOf
@@ -48,6 +49,23 @@ class FocusMemory internal constructor(private val saved: MutableState<String>) 
 fun rememberFocusMemory(initial: String = ""): FocusMemory {
     val saved = rememberSaveable { mutableStateOf(initial) }
     return remember(saved) { FocusMemory(saved) }
+}
+
+/**
+ * Calls [gone] when the element that had the focus was one of [keys] and is not any more: what it showed was
+ * removed on the server. [keys] null: loading.
+ */
+@Composable
+fun FocusGone(focus: FocusMemory, keys: Set<String>?, gone: suspend (key: String) -> Unit) {
+    // Read before the TV gives the focus to another element.
+    val key = remember(keys) { focus.key }
+    val before = remember { arrayOf(emptySet<String>()) }
+    LaunchedEffect(keys) {
+        if (keys == null) return@LaunchedEffect
+        val removed = key in before[0] && key !in keys
+        before[0] = keys
+        if (removed) gone(key)
+    }
 }
 
 /** Marks this element as [key] in [memory]: the memory is updated when it, or a child, takes the focus. */

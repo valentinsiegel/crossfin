@@ -102,7 +102,7 @@ class DetailCalls(
         while (true) {
             val result = ask()
             if (result !is Outcome.Failure || signInEnded(result.error)) return result
-            logWarning("$what not refreshed after playback: ${result.error}")
+            logWarning("$what not refreshed: ${result.error}")
             if (++tries == REFRESH_TRIES) return result
             delay(REFRESH_WAIT)
         }

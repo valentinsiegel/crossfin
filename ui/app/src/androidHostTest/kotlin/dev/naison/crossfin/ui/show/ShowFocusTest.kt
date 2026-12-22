@@ -336,6 +336,27 @@ class ShowFocusTest {
         assertEquals(listOf(("s2e4" to kotlin.time.Duration.ZERO), ("s2e4" to 3.minutes)), opened.played())
     }
 
+        /** Removed on the server while it has the focus: the view model gives its place to another one. */
+    @Test(timeout = TEST_TIMEOUT)
+    fun theFocusedEpisodeRemovedGivesTheFocusToTheOneAtItsPlace() = show {
+        val episodes = actions.state.episodes!!
+        val at = episodes.indexOfFirst { it.id == "s4e10" }
+        val next = episodes[at + 1]
+        actions.state = actions.state.copy(episodes = episodes - episodes[at], current = next, rowFocus = next.id)
+        draw()
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        assertEquals(listOf(next.id), clicks)
+    }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun aSeasonAddedBeforeTheOpenOneMovesNothing() = show {
+        press(KeyEvent.KEYCODE_DPAD_RIGHT) // 11
+        actions.state = actions.state.copy(seasons = listOf(SeasonPill("s0", "Specials")) + actions.state.seasons, season = actions.state.season + 1)
+        draw()
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        assertEquals(listOf("s4e11"), clicks)
+    }
+
     private fun show(state: ShowUiState = NEW_GIRL, test: Keys.() -> Unit) {
         actions.state = state
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->

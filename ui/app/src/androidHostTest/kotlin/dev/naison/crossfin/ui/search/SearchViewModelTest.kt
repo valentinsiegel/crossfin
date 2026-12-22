@@ -236,4 +236,24 @@ class SearchViewModelTest {
         val episode = cards[2]
         assertEquals(Triple(1, 3, "Show s1"), Triple(episode.season, episode.episode, episode.showName))
     }
+
+    @Test
+    fun aChangeOnTheServerSearchesAgainWithoutTheLoadingState() {
+        vm.type("b")
+        runQueued()
+        search.reply("b", oneFilm)
+        runQueued()
+        vm.refresh()
+        runQueued()
+        assertEquals("the results stay", listOf("f1"), state.rows!!.single().cards.map { it.id })
+        search.reply("b") { if (it == SearchKind.Movies) page(item("f0"), item("f1")) else page() }
+        runQueued()
+        assertEquals(listOf("f0", "f1"), state.rows!!.single().cards.map { it.id })
+        val before = state
+        vm.refresh()
+        runQueued()
+        search.reply("b") { Outcome.Failure(DataError.Unreachable) }
+        runQueued()
+        assertEquals("a failure keeps them", before, state)
+    }
 }

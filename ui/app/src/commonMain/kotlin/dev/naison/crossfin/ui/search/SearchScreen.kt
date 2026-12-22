@@ -50,7 +50,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import dev.naison.crossfin.core.SearchKind
+import dev.naison.crossfin.ui.FocusGone
 import dev.naison.crossfin.ui.FocusMemory
+import dev.naison.crossfin.ui.ItemCard
 import dev.naison.crossfin.ui.ItemCardRow
 import dev.naison.crossfin.ui.design.Colors
 import dev.naison.crossfin.ui.design.EpisodeCardPlaceholder
@@ -138,6 +140,8 @@ fun SearchScreen(state: SearchUiState, actions: SearchActions, focus: FocusMemor
             }
         }
     }
+    val results = remember(state.rows) { state.rows?.flatMap { row -> row.cards.map { resultKey(row.kind, it) } }?.toSet() }
+    FocusGone(focus, results) { focus.focus(results?.firstOrNull() ?: KEY_A) }
     LaunchedEffect(state.unreachable) {
         if (!state.unreachable && !focus.focus()) focus.focus(KEY_A)
     }
@@ -331,8 +335,10 @@ private fun ResultsRow(row: ResultRow, actions: SearchActions, focus: FocusMemor
             SearchKind.People -> Res.string.search_people
         },
     )
-    ItemCardRow(title, row.count, row.cards, { _, card -> "${row.kind}:${card.id}" }, focus, actions::open, modifier)
+    ItemCardRow(title, row.count, row.cards, { _, card -> resultKey(row.kind, card) }, focus, actions::open, modifier)
 }
+
+private fun resultKey(kind: SearchKind, card: ItemCard) = "$kind:${card.id}"
 
 internal const val KEY_A = "key:A"
 private const val SPACE = "space"

@@ -1,5 +1,7 @@
 package dev.naison.crossfin.ui.home
 
+import dev.naison.crossfin.core.LibraryKind
+import dev.naison.crossfin.core.Library
 import dev.naison.crossfin.ui.FakeImages
 import dev.naison.crossfin.ui.FILMS
 import dev.naison.crossfin.ui.SHOWS
@@ -546,6 +548,38 @@ class HomeViewModelTest {
         vm.onShown()
         runQueued()
         assertEquals(calls, home.calls.size)
+    }
+
+    @Test
+    fun aChangeOnTheServerAsksEverythingAgainWithoutTheLoadingState() {
+        val vm = loaded()
+        home.calls.clear()
+        home.librariesAnswer = CompletableDeferred()
+        home.latestAnswer = { Outcome.Success(listOf(item("new $it"), item("f4"))) }
+        vm.refresh()
+        runQueued()
+        assertEquals("the screen stays", listOf("f4"), vm.state.value.content!!.rows.first().items!!.map { it.id })
+        val added = Library("more", "Documentaries", LibraryKind.Movies)
+        home.librariesAnswer.complete(Outcome.Success(listOf(FILMS, SHOWS, added)))
+        runQueued()
+        val content = vm.state.value.content!!
+        assertEquals(listOf(FILMS, SHOWS, added), content.libraries)
+        assertEquals(listOf("new films", "f4"), content.rows.first().items!!.map { it.id })
+        assertEquals("a new library has its row", listOf("new more", "f4"), content.rows.last().items!!.map { it.id })
+        assertEquals(1, home.calls.count { it == "latest films" })
+    }
+
+    @Test
+    fun aFailedRefreshKeepsHome() {
+        val vm = loaded()
+        val before = vm.state.value
+        home.librariesAnswer = CompletableDeferred(Outcome.Failure(DataError.Unreachable))
+        home.latestAnswer = { Outcome.Failure(DataError.Unreachable) }
+        home.continueAnswer = Outcome.Failure(DataError.Unreachable)
+        home.featuredAnswer = Outcome.Failure(DataError.Unreachable)
+        vm.refresh()
+        runQueued()
+        assertEquals(before, vm.state.value)
     }
 }
 

@@ -11,4 +11,5 @@ interface Repositories {
     val settings: SettingsRepository
     val playback: PlaybackRepository
     val screensaver: ScreensaverRepository
+    val changes: ChangesRepository
 }

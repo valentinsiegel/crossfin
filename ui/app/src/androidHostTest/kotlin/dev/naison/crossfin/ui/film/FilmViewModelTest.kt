@@ -286,4 +286,21 @@ class FilmViewModelTest {
             assertEquals(stream.toString(), listOf(badge), qualityBadges(MediaFacts(null, null, null, codec, profile, layout)))
         }
     }
+
+    @Test
+    fun aChangeOnTheServerAsksTheFilmAgain() {
+        load(WatchState(false, Duration.ZERO, null, null))
+        details.filmAnswer = kotlinx.coroutines.CompletableDeferred()
+        vm.refresh()
+        idle()
+        assertEquals("the film stays", "L'Odyssée", state.film?.name)
+        // Stopped at 30 min on another device.
+        load(WatchState(false, 30.minutes, null, null))
+        assertTrue(state.film!!.inProgress)
+        val before = state
+        details.filmAnswer = kotlinx.coroutines.CompletableDeferred(Outcome.Failure(DataError.NotFound))
+        vm.refresh()
+        repeat(10) { idle() }
+        assertEquals("a failure keeps it", before, state)
+    }
 }

@@ -40,13 +40,13 @@ open class PersonBoardsScreenshotTest {
     }
 
     @Test
-    fun person() = capture { Person(PersonUiState(LEGUIZAMO), "Films:0:f0") }
+    fun person() = capture { Person(PersonUiState(LEGUIZAMO), "Films:f0") }
 
     @Test
-    fun personDown() = capture { Person(PersonUiState(LEGUIZAMO), "Shows:0:s0") }
+    fun personDown() = capture { Person(PersonUiState(LEGUIZAMO), "Shows:s0") }
 
     @Test
-    fun caDirector() = capture { Person(PersonUiState(NOLAN), "Films:0:f0") }
+    fun caDirector() = capture { Person(PersonUiState(NOLAN), "Films:f0") }
 
     @Test
     fun caLoad() = capture { Person(PersonUiState(), "") }
@@ -56,7 +56,7 @@ open class PersonBoardsScreenshotTest {
     fun caLoadKnown() = capture { Person(PersonUiState(name = "John Leguizamo", image = PICTURE), "") }
 
     @Test
-    fun caNoImg() = capture { Person(PersonUiState(BLACK), "Episodes:0:e0") }
+    fun caNoImg() = capture { Person(PersonUiState(BLACK), "Episodes:e0") }
 
     @get:Rule
     val test = TestName()

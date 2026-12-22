@@ -26,6 +26,7 @@ import dev.zacsweers.metro.Provides
 @DependencyGraph
 internal interface UiGraph {
     val knownSettings: KnownSettings
+    val serverChanges: ServerChanges
     val start: StartViewModel.Factory
     val servers: ServersViewModel
     val address: AddressViewModel.Factory

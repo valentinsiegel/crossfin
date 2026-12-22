@@ -80,7 +80,8 @@ interface LibraryActions {
  * A library: the first page and the letter rail load in parallel; the grid shows as soon as the
  * first page is there, the rail when its starts are there. The other pages load as the grid shows
  * them, so that a jump to a letter loads only the page around it. A failed page shows the toast
- * once and is asked again only when the focus tries to reach it anew.
+ * once and is asked again only when the focus tries to reach it anew. When the server's content changed
+ * ([refresh]), the titles stay until their page, asked again as the grid shows it, answers.
  */
 @AssistedInject
 class LibraryViewModel(
@@ -113,6 +114,9 @@ class LibraryViewModel(
     private val loadingPages = mutableSetOf<Int>()
     private val failedPages = mutableSetOf<Int>()
 
+    /** The titles the grid showed last. */
+    private var shown = 0 to 0
+
     init {
         load()
     }
@@ -139,9 +143,10 @@ class LibraryViewModel(
     override fun toastShown() = _state.update { it.copy(nextPageFailed = false) }
 
     override fun show(first: Int, last: Int) {
+        shown = first to last
         val total = _state.value.posters?.size ?: return
         if (total == 0) return
-        val from = (first - PREFETCH).coerceAtLeast(0) / PAGE
+        val from = (first - PREFETCH).coerceIn(0, total - 1) / PAGE
         val to = (last + PREFETCH).coerceIn(0, total - 1) / PAGE
         for (page in from..to) {
             if (page !in loadedPages && page !in loadingPages && page !in failedPages) loadPage(page)
@@ -165,21 +170,31 @@ class LibraryViewModel(
         }
     }
 
-    private fun load() {
+    /** The server's content changed: the letters and the pages on screen are asked again, the others once the grid nears them. */
+    fun refresh() {
+        val state = _state.value
+        if (state.unreachable) return
+        val posters = state.posters ?: return load()
+        forgetPages()
+        askLetters()
+        if (posters.isEmpty()) loadPage(0) else show(shown.first, shown.second)
+    }
+
+    /** Drops the requests running and asks every page again when it is needed. */
+    private fun forgetPages() {
         session.cancel()
         session = newSession()
         loadedPages.clear()
         loadingPages.clear()
         failedPages.clear()
+    }
+
+    private fun load() {
+        forgetPages()
+        shown = 0 to 0
         val id = _state.value.libraryId
         _state.update { it.copy(posters = null, letters = null, lettersFailed = false, unreachable = false, nextPageFailed = false) }
-        session.launch {
-            when (val answer = repository.letterStarts(id)) {
-                is Outcome.Success -> _state.update { it.copy(letters = Letters(answer.value)) }
-                // The grid works without the rail: never the full-screen error for it.
-                is Outcome.Failure -> if (!signInAgainIfEnded(answer.error, accounts, replace)) _state.update { it.copy(lettersFailed = true) }
-            }
-        }
+        askLetters()
         session.launch {
             when (val page = repository.items(id, 0, PAGE)) {
                 is Outcome.Success -> {
@@ -189,6 +204,17 @@ class LibraryViewModel(
                     _state.update { it.copy(posters = posters.asList()) }
                 }
                 is Outcome.Failure -> failed(page.error, showError = true)
+            }
+        }
+    }
+
+    private fun askLetters() {
+        val id = _state.value.libraryId
+        session.launch {
+            when (val answer = repository.letterStarts(id)) {
+                is Outcome.Success -> _state.update { it.copy(letters = Letters(answer.value), lettersFailed = false) }
+                // The grid works without the rail: never the full-screen error for it. Asked again, it keeps its letters.
+                is Outcome.Failure -> if (!signInAgainIfEnded(answer.error, accounts, replace)) _state.update { it.copy(lettersFailed = it.letters == null) }
             }
         }
     }
@@ -203,10 +229,10 @@ class LibraryViewModel(
             when (result) {
                 is Outcome.Success -> {
                     loadedPages += page
-                    // The grid keeps the count of the first page: titles added on the server since then
-                    // are left out, and the places of removed ones stay empty, until the library opens again.
+                    // The grid follows the count of the last answer.
                     _state.update { state ->
-                        val posters = state.posters?.toMutableList() ?: return@update state
+                        val before = state.posters ?: return@update state
+                        val posters = MutableList(result.value.totalCount) { before.getOrNull(it) }
                         result.value.items.forEachIndexed { i, item ->
                             val index = result.value.startIndex + i
                             if (index < posters.size) posters[index] = item.toCard(images)
@@ -214,7 +240,11 @@ class LibraryViewModel(
                         state.copy(posters = posters)
                     }
                 }
-                is Outcome.Failure -> {
+                // Asked again after a change on the server, the titles shown stay.
+                is Outcome.Failure -> if (_state.value.posters?.getOrNull(page * PAGE) != null) {
+                    loadedPages += page
+                    signInAgainIfEnded(result.error, accounts, replace)
+                } else {
                     failedPages += page
                     failed(result.error, showError = false)
                 }
