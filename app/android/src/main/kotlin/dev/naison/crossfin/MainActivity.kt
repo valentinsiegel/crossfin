@@ -10,6 +10,7 @@ import dev.naison.crossfin.data.jellyfin.JellyfinData
 import dev.naison.crossfin.ui.App
 import dev.naison.crossfin.ui.player.preloadCapabilities
 import dev.naison.crossfin.ui.player.silentPlayback
+import dev.naison.crossfin.ui.settings.useImageCacheSize
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -33,6 +34,9 @@ class MainActivity : ComponentActivity() {
 private var data: JellyfinData? = null
 
 /** The process's [JellyfinData]. Main thread only. */
-internal fun Context.jellyfinData(): JellyfinData = data ?: JellyfinData(applicationContext, appVersion()).also { data = it }
+internal fun Context.jellyfinData(): JellyfinData = data ?: JellyfinData(applicationContext, appVersion()).also {
+    data = it
+    useImageCacheSize(it.settings)
+}
 
 private fun Context.appVersion(): String = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()

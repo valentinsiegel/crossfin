@@ -1,6 +1,5 @@
 package dev.naison.crossfin.ui.player
 
-import dev.naison.crossfin.core.AdvancedSettings
 import dev.naison.crossfin.core.DisplaySettings
 import dev.naison.crossfin.core.ClockSetting
 import dev.naison.crossfin.core.LanguageSettings
@@ -28,18 +27,8 @@ internal object PlaybackDefaults {
      */
     const val MAX_BITRATE = 120_000_000
 
-    /** "Sound output" (SetAudioOut): Passthrough, not Stereo, so up to 8 channels as jellyfin-androidtv. */
+    /** "Sound output" (SetAudioOut) Passthrough: up to 8 channels, as jellyfin-androidtv. Stereo is applied by the data layer. */
     const val MAX_AUDIO_CHANNELS = 8
-
-    /**
-     * "PGS subtitles" (SetAdv): On, read by the player. "ASS subtitles": Off, so ASS is not in the
-     * player's formats and the server draws it into the video (it cannot convert ASS to text).
-     * "Burn subtitles into the video": Off, as the data layer asks.
-     */
-    val PGS_SUBTITLES = AdvancedSettings().pgsSubtitles
-
-    /** "Software decoding" (SetAdvMid): On. H.264 level, HEVC level, HDR formats: Auto, what the decoders report. */
-    val SOFTWARE_DECODING = AdvancedSettings().softwareDecoding
 
     // Subtitle look (SetSubs): text size Medium, colour White, background None, position Low. Sizes
     // in board px, from the player boards: 40 px text, its line ends 92 px above the bottom of the
