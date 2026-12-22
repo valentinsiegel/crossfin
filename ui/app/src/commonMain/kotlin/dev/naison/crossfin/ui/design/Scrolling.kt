@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListLayoutInfo
 import androidx.compose.foundation.lazy.LazyListState
@@ -338,7 +339,12 @@ fun ScrollingPage(modifier: Modifier, focusTop: Dp, focusBottom: Dp, top: Dp = 1
                 verticalArrangement = Arrangement.spacedBy(24.bp),
             ) { content() }
         }
-        if (scroll.value > 0) Box(Modifier.fillMaxWidth().height(56.bp).background(Brush.verticalGradient(listOf(Color.Black, Color.Transparent))))
+        if (scroll.value > 0) {
+            // The room over the usual 16 px, there for the first line's glow, shows no line.
+            val hidden = top - 16.bp
+            Box(Modifier.fillMaxWidth().height(hidden).background(Color.Black))
+            Box(Modifier.offset(y = hidden).fillMaxWidth().height(56.bp).background(Brush.verticalGradient(listOf(Color.Black, Color.Transparent))))
+        }
         if (scroll.canScrollForward) {
             Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(88.bp).background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black))))
         }
