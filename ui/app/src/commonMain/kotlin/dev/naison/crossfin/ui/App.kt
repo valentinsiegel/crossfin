@@ -98,6 +98,10 @@ import dev.naison.crossfin.ui.home.HomeViewModel
 import dev.naison.crossfin.ui.film.FilmScreen
 import dev.naison.crossfin.ui.film.FilmViewModel
 import dev.naison.crossfin.ui.library.LibraryScreen
+import dev.naison.crossfin.ui.licences.LicenceScreen
+import dev.naison.crossfin.ui.licences.LicencesScreen
+import dev.naison.crossfin.ui.licences.LicencesViewModel
+import dev.naison.crossfin.ui.licences.LicensedProject
 import dev.naison.crossfin.ui.library.LibraryViewModel
 import dev.naison.crossfin.ui.person.PersonScreen
 import dev.naison.crossfin.ui.person.PersonViewModel
@@ -128,7 +132,8 @@ import dev.naison.crossfin.ui.update.Updates
  * screen change animation of the level in force (AnNavMin, AnNavNorm). The screensaver starts when
  * someone is signed in, nothing plays and no key was pressed for "Start after" (Settings › Screensaver)
  * with the app in front; a key closes it and goes no further. [updater]: the app's updates, null in builds
- * that do not update themselves; [version]: the installed version.
+ * that do not update themselves; [version]: the installed version; [licences]: reads the open-source licences,
+ * called off the main thread.
  */
 @Composable
 fun App(
@@ -143,6 +148,7 @@ fun App(
     screensaver: ScreensaverRepository,
     updater: Updater? = null,
     version: String = "",
+    licences: () -> List<LicensedProject> = { emptyList() },
     onExit: () -> Unit,
 ) {
     val updates = updater?.let { viewModel { Updates(it) } }
@@ -166,7 +172,7 @@ fun App(
     ProvideTextStyles {
         ProvideMotion(animations) {
             CompositionLocalProvider(LocalDisplay provides (display ?: DisplaySettings())) {
-                Screens(Repositories(accounts, home, details, images, search, library, playback, settings, screensaver, updates, version), known, backStack, push, back, replace, onExit)
+                Screens(Repositories(accounts, home, details, images, search, library, playback, settings, screensaver, updates, version, licences), known, backStack, push, back, replace, onExit)
             }
         }
     }
@@ -347,11 +353,17 @@ private fun Screens(
                             Screen.Settings -> {
                                 val context = LocalPlatformContext.current
                                 val vm = viewModel {
-                                    with(repositories) { SettingsViewModel(accounts, settings, home, screensaver, replace, back, updates, version, CoilImageCache(context)) }
+                                    with(repositories) { SettingsViewModel(accounts, settings, home, screensaver, replace, back, updates, version, CoilImageCache(context), push) }
                                 }
                                 val state by vm.state.collectAsState()
                                 SettingsScreen(state, vm)
                             }
+                            Screen.Licences -> {
+                                val vm = viewModel { LicencesViewModel(repositories.licences) }
+                                val projects by vm.projects.collectAsState()
+                                LicencesScreen(projects, { push(Screen.Licence(it)) }, back)
+                            }
+                            is Screen.Licence -> LicenceScreen(key.project, back)
                             Screen.Search -> {
                                 val vm = viewModel { with(repositories) { SearchViewModel(search, accounts, images, push, replace, back) } }
                                 val state by vm.state.collectAsState()
@@ -483,6 +495,7 @@ private class Repositories(
     val screensaver: ScreensaverRepository,
     val updates: Updates?,
     val version: String,
+    val licences: () -> List<LicensedProject>,
 )
 
 /**

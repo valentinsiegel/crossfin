@@ -100,12 +100,12 @@ fun SettingsSection(title: String, modifier: Modifier = Modifier, content: @Comp
  * it, for every line but the last of a section. Focused: ring and white fill, not enlarged.
  * [waiting]: a turning arc before the value (SetAboutChecking). [strong]: the value in the name's colour and
  * weight (SetAboutFound). [toggle]: the on/off switch after the value (SetAbout). [enabled] false: dimmed and
- * focus skips it (SetAboutNoAuto).
+ * focus skips it (SetAboutNoAuto). No [description]: a lower line (SetLic).
  */
 @Composable
 fun SettingRow(
     name: String,
-    description: String,
+    description: String?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     value: String? = null,
@@ -133,7 +133,7 @@ fun SettingRow(
             .focusClick(onClick, { focused = it }, enabled)
             .semantics { role = Role.Button }
             .fillMaxWidth()
-            .height(96.bp)
+            .height(if (description != null) 96.bp else 80.bp)
             .then(if (divider && !focused) Modifier.drawBehind { drawRect(SETTING_DIVIDER, Offset(0f, size.height), Size(size.width, 1.bp.toPx())) } else Modifier)
             .focusRing(focused, Corners.Card, ring = 4.bp)
             .background(if (focused) Colors.Text else Color.Transparent, Corners.Card)
@@ -144,12 +144,14 @@ fun SettingRow(
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.bp)) {
             BasicText(name, style = Type.SettingName.copy(color = primary), maxLines = 1)
-            BasicText(
-                description,
-                style = Type.SettingDescription.copy(color = secondary),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            if (description != null) {
+                BasicText(
+                    description,
+                    style = Type.SettingDescription.copy(color = secondary),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         if (value != null) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.bp)) {

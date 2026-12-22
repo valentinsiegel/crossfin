@@ -146,6 +146,7 @@ interface SettingsActions {
     fun openWhatsNew() {}
     fun closeWhatsNew() {}
     fun updateToastShown() {}
+    fun openLicences() {}
     fun openHdr() {}
     fun closeHdr() {}
     fun pickHdr(format: HdrSetting) {}
@@ -176,7 +177,7 @@ interface SettingsActions {
  * SetDisplayLibs, SetSaverAge): a library is turned on or off in its window, the last one used stays on. Account
  * (boards SetAccount, SetSignOutAsk, HandNew2): "Switch user" and "Sign out" open "Who's watching?" on the same
  * server, through [replace]; after "Switch user" the account stays saved on this TV. About shows the installed
- * [version] and [updates] (boards SetAbout…).
+ * [version] and [updates] (boards SetAbout…), and opens the licences through [push].
  */
 class SettingsViewModel(
     private val accounts: AccountRepository,
@@ -188,6 +189,7 @@ class SettingsViewModel(
     private val updates: Updates? = null,
     version: String = "",
     private val imageCache: ImageCache? = null,
+    private val push: (Screen) -> Unit = {},
 ) : ViewModel(), SettingsActions {
     private val account = accounts.currentAccount.value
     private val _state = MutableStateFlow(
@@ -299,6 +301,8 @@ class SettingsViewModel(
     override fun updateToastShown() {
         updates?.failureShown()
     }
+
+    override fun openLicences() = push(Screen.Licences)
 
     override fun openHdr() = _state.update { it.copy(hdrWindow = true) }
 

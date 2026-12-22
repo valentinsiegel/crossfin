@@ -1,45 +1,26 @@
 package dev.naison.crossfin.ui.settings
 
-import androidx.compose.animation.core.AnimationSpec
-import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.BringIntoViewSpec
-import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.focusGroup
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.layout.layout
-import androidx.compose.ui.platform.LocalDensity
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import dev.naison.crossfin.core.Animations
 import dev.naison.crossfin.ui.FocusMemory
-import dev.naison.crossfin.ui.design.AnFocus
 import dev.naison.crossfin.ui.design.ChoiceWindow
 import dev.naison.crossfin.ui.design.Colors
 import dev.naison.crossfin.ui.design.ConfirmWindow
@@ -47,6 +28,7 @@ import dev.naison.crossfin.ui.design.Crossfade
 import dev.naison.crossfin.ui.design.EventToast
 import dev.naison.crossfin.ui.design.Icons
 import dev.naison.crossfin.ui.design.LocalMotion
+import dev.naison.crossfin.ui.design.ScrollingPage
 import dev.naison.crossfin.ui.design.SettingRow
 import dev.naison.crossfin.ui.design.SettingsCategory
 import dev.naison.crossfin.ui.design.ToastData
@@ -54,7 +36,6 @@ import dev.naison.crossfin.ui.design.TopBar
 import dev.naison.crossfin.ui.design.Type
 import dev.naison.crossfin.ui.design.WindowHost
 import dev.naison.crossfin.ui.design.bp
-import dev.naison.crossfin.ui.design.rememberSlide
 import dev.naison.crossfin.ui.design.tabCrossing
 import dev.naison.crossfin.ui.focusMemory
 import dev.naison.crossfin.ui.rememberFocusMemory
@@ -210,59 +191,12 @@ private fun SettingWindows(window: SettingWindow, state: SettingsUiState, action
     }
 }
 
-/**
- * The right side: the category's name and its sections. The sections scroll so that the focused line shows with
- * its section's title (SetPlayEnd); their end stops 54 px above the bottom of the screen. The scroll position
- * jumps and only the drawing slides from where it was, in [AnFocus.NORMAL] with the focus ring, at Normal after
- * an arrow key (owner's rule: snappier than HandNew9); a held key jumps. A dark fade covers the top when lines are
- * hidden above, the bottom when lines are hidden below.
- */
+/** The right side: the category's name and its sections. The focused line shows with its section's title (SetPlayEnd). */
 @Composable
 // Include the offsets in the crossfade layer bounds so fading does not clip the page.
 internal fun Page(title: String, sections: @Composable () -> Unit) = Box(Modifier.fillMaxSize()) {
     BasicText(title, Modifier.offset(x = 612.bp, y = 134.bp), style = Type.SettingsCategoryTitle)
-    val scroll = rememberScrollState()
-    val density = LocalDensity.current
-    val spec = remember(density) { PageScroll(with(density) { FOCUS_TOP.toPx() }, with(density) { FOCUS_BOTTOM.toPx() }) }
-    val slide = rememberSlide(AnFocus.NORMAL)
-    Box(Modifier.offset(x = 572.bp, y = 210.bp).size(1292.bp, 870.bp)) {
-        CompositionLocalProvider(LocalBringIntoViewSpec provides spec) {
-            Column(
-                Modifier.fillMaxSize().verticalScroll(scroll)
-                    // Drawn, not laid out, where it was: the next focus move measures from the real place.
-                    .layout { measurable, constraints ->
-                        val placeable = measurable.measure(constraints)
-                        layout(placeable.width, placeable.height) {
-                            slide.moveTo(-scroll.value.toFloat())
-                            placeable.place(0, 0)
-                        }
-                    }
-                    .drawWithContent { translate(top = slide.offset) { this@drawWithContent.drawContent() } }
-                    .padding(start = 40.bp, top = 16.bp, end = 40.bp, bottom = 54.bp),
-                verticalArrangement = Arrangement.spacedBy(24.bp),
-            ) { sections() }
-        }
-        if (scroll.value > 0) Box(Modifier.fillMaxWidth().height(56.bp).background(Brush.verticalGradient(listOf(Color.Black, Color.Transparent))))
-        if (scroll.canScrollForward) {
-            Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(88.bp).background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black))))
-        }
-    }
-}
-
-/**
- * How a settings page scrolls to the focused line: at once, as little as it takes to show it [top] px under the
- * page's top (with its section's title above the first line) and [bottom] px over its end (with the end of the
- * last section). An animated spec would not keep its time: the scroll restarts it at each frame from where it is.
- */
-private class PageScroll(private val top: Float, private val bottom: Float) : BringIntoViewSpec {
-    @Suppress("OVERRIDE_DEPRECATION")
-    override val scrollAnimationSpec: AnimationSpec<Float> = snap()
-
-    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float = when {
-        offset < top -> offset - top
-        offset + size > containerSize - bottom -> offset + size - (containerSize - bottom)
-        else -> 0f
-    }
+    ScrollingPage(Modifier.offset(x = 572.bp, y = 210.bp).size(1292.bp, 870.bp), FOCUS_TOP, FOCUS_BOTTOM, content = sections)
 }
 
 /** Room kept above a focused line: the page's top space, its section's title and the space under it. */
