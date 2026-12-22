@@ -9,6 +9,9 @@ import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.core.Server
 import dev.naison.crossfin.core.SettingsRepository
 import dev.naison.crossfin.core.User
+import dev.zacsweers.metro.Assisted
+import dev.zacsweers.metro.AssistedFactory
+import dev.zacsweers.metro.AssistedInject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -36,14 +39,20 @@ sealed interface UsersUiState {
  * the password" on, [onPassword] opens its password form; [onExpired] opens it when the server ended its sign in
  * (board SignExpired).
  */
+@AssistedInject
 class UsersViewModel(
     private val accounts: AccountRepository,
     private val settings: SettingsRepository,
-    private val server: Server,
-    private val onSignedIn: () -> Unit,
-    private val onPassword: (User) -> Unit,
-    private val onExpired: (User) -> Unit,
+    @Assisted private val server: Server,
+    @Assisted private val onSignedIn: () -> Unit,
+    @Assisted private val onPassword: (User) -> Unit,
+    @Assisted private val onExpired: (User) -> Unit,
 ) : ViewModel() {
+    @AssistedFactory
+    fun interface Factory {
+        fun create(server: Server, onSignedIn: () -> Unit, onPassword: (User) -> Unit, onExpired: (User) -> Unit): UsersViewModel
+    }
+
     private val _state = MutableStateFlow<UsersUiState>(UsersUiState.Loading)
     val state: StateFlow<UsersUiState> = _state.asStateFlow()
     private var opening: Job? = null

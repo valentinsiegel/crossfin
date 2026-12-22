@@ -5,6 +5,9 @@ import dev.naison.crossfin.core.ImageType
 import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.core.SaverPicture
 import dev.naison.crossfin.core.ScreensaverRepository
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -15,6 +18,8 @@ import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.serializer.toUUID
 import org.jellyfin.sdk.model.api.ImageType as SdkImageType
 
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 internal class JellyfinScreensaver(private val connection: Connection) : ScreensaverRepository {
     // One request per library, then one per title for its backdrops' sizes (GET /Items/{id}/Images), all at
     // the same time. A title whose sizes cannot be read gives no picture.

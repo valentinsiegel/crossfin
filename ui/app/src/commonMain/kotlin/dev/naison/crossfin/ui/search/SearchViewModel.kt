@@ -12,6 +12,9 @@ import dev.naison.crossfin.ui.ItemCard
 import dev.naison.crossfin.ui.Screen
 import dev.naison.crossfin.ui.toCard
 import dev.naison.crossfin.ui.signInAgainIfEnded
+import dev.zacsweers.metro.Assisted
+import dev.zacsweers.metro.AssistedFactory
+import dev.zacsweers.metro.AssistedInject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -52,14 +55,20 @@ interface SearchActions {
  * full-screen error; when every kind failed for another reason, a message, and the next key typed
  * searches again (HandNew14).
  */
+@AssistedInject
 class SearchViewModel(
     private val search: SearchRepository,
     private val accounts: AccountRepository,
     private val images: ImageUrls,
-    private val navigate: (Screen) -> Unit,
-    private val replace: (List<Screen>) -> Unit,
-    private val leave: () -> Unit,
+    @Assisted private val navigate: (Screen) -> Unit,
+    @Assisted private val replace: (List<Screen>) -> Unit,
+    @Assisted private val leave: () -> Unit,
 ) : ViewModel(), SearchActions {
+    @AssistedFactory
+    fun interface Factory {
+        fun create(navigate: (Screen) -> Unit, replace: (List<Screen>) -> Unit, leave: () -> Unit): SearchViewModel
+    }
+
     private val _state = MutableStateFlow(SearchUiState())
     val state: StateFlow<SearchUiState> = _state.asStateFlow()
 

@@ -1,5 +1,8 @@
 package dev.naison.crossfin.ui
 
+import dev.naison.crossfin.core.AccountRepository
+import dev.naison.crossfin.core.DetailsRepository
+import dev.naison.crossfin.core.HomeRepository
 import dev.naison.crossfin.core.Image
 import dev.naison.crossfin.core.ImageType
 import dev.naison.crossfin.core.ImageUrls
@@ -7,14 +10,37 @@ import dev.naison.crossfin.core.Item
 import dev.naison.crossfin.core.ItemKind
 import dev.naison.crossfin.core.Library
 import dev.naison.crossfin.core.LibraryKind
+import dev.naison.crossfin.core.Repositories
+import dev.naison.crossfin.core.ScreensaverRepository
 import dev.naison.crossfin.core.Show
 import dev.naison.crossfin.core.WatchState
+import dev.naison.crossfin.ui.home.FakeHome
+import dev.naison.crossfin.ui.library.FakeLibrary
+import dev.naison.crossfin.ui.player.FakePlayback
+import dev.naison.crossfin.ui.search.FakeSearch
+import dev.naison.crossfin.ui.settings.FakeScreensaver
+import dev.naison.crossfin.ui.settings.FakeSettings
+import dev.naison.crossfin.ui.show.FakeDetailsRepository
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 
 /** Gives "url:<item id>" for any picture. */
 object FakeImages : ImageUrls {
     override fun url(image: Image, maxWidth: Int, maxHeight: Int) = "url:${image.itemId}"
+}
+
+/** What [App] gets from a server, faked. */
+class FakeRepositories(
+    override val accounts: AccountRepository,
+    override val home: HomeRepository = FakeHome(),
+    override val details: DetailsRepository = FakeDetailsRepository(),
+    override val screensaver: ScreensaverRepository = FakeScreensaver(),
+) : Repositories {
+    override val library = FakeLibrary(emptyList())
+    override val search = FakeSearch()
+    override val images = FakeImages
+    override val settings = FakeSettings()
+    override val playback = FakePlayback()
 }
 
 val FILMS = Library("films", "Films", LibraryKind.Movies)

@@ -47,15 +47,8 @@ import androidx.navigation3.ui.NavDisplay
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
-import dev.naison.crossfin.core.AccountRepository
 import dev.naison.crossfin.core.Animations
-import dev.naison.crossfin.core.DetailsRepository
-import dev.naison.crossfin.core.HomeRepository
-import dev.naison.crossfin.core.ImageUrls
-import dev.naison.crossfin.core.LibraryRepository
-import dev.naison.crossfin.core.PlaybackRepository
-import dev.naison.crossfin.core.ScreensaverRepository
-import dev.naison.crossfin.core.SearchRepository
+import dev.naison.crossfin.core.Repositories
 import dev.naison.crossfin.core.SettingsRepository
 import dev.naison.crossfin.core.Updater
 import dev.naison.crossfin.ui.design.AnNav
@@ -82,7 +75,6 @@ import dev.naison.crossfin.ui.design.ToastState
 import dev.naison.crossfin.ui.player.PlayerExit
 import dev.naison.crossfin.ui.player.PlayerScreen
 import dev.naison.crossfin.ui.player.PlayerToast
-import dev.naison.crossfin.ui.player.PlayerViewModel
 import dev.naison.crossfin.ui.player.Subtitles
 import dev.naison.crossfin.ui.player.VideoSurface
 import dev.naison.crossfin.ui.player.rememberEngineFactory
@@ -94,37 +86,25 @@ import dev.naison.crossfin.ui.resources.toast_playback_not_started
 import dev.naison.crossfin.ui.resources.toast_playback_stopped
 import org.jetbrains.compose.resources.stringResource
 import dev.naison.crossfin.ui.home.HomeScreen
-import dev.naison.crossfin.ui.home.HomeViewModel
 import dev.naison.crossfin.ui.film.FilmScreen
-import dev.naison.crossfin.ui.film.FilmViewModel
 import dev.naison.crossfin.ui.library.LibraryScreen
 import dev.naison.crossfin.ui.licences.LicenceScreen
 import dev.naison.crossfin.ui.licences.LicencesScreen
-import dev.naison.crossfin.ui.licences.LicencesViewModel
-import dev.naison.crossfin.ui.licences.LicensedProject
-import dev.naison.crossfin.ui.library.LibraryViewModel
+import dev.naison.crossfin.ui.licences.LicencesReader
 import dev.naison.crossfin.ui.person.PersonScreen
-import dev.naison.crossfin.ui.person.PersonViewModel
 import dev.naison.crossfin.ui.search.SearchScreen
-import dev.naison.crossfin.ui.search.SearchViewModel
 import dev.naison.crossfin.ui.settings.SettingsScreen
 import dev.naison.crossfin.ui.settings.CoilImageCache
-import dev.naison.crossfin.ui.settings.SettingsViewModel
 import dev.naison.crossfin.ui.show.ShowScreen
-import dev.naison.crossfin.ui.show.ShowViewModel
 import dev.naison.crossfin.ui.signin.AddressScreen
-import dev.naison.crossfin.ui.signin.AddressViewModel
 import dev.naison.crossfin.ui.signin.PasswordScreen
-import dev.naison.crossfin.ui.signin.PasswordViewModel
 import dev.naison.crossfin.ui.signin.QuickConnectScreen
-import dev.naison.crossfin.ui.signin.QuickConnectViewModel
 import dev.naison.crossfin.ui.signin.ServersScreen
-import dev.naison.crossfin.ui.signin.ServersViewModel
 import dev.naison.crossfin.ui.signin.UsersScreen
-import dev.naison.crossfin.ui.signin.UsersViewModel
 import dev.naison.crossfin.ui.start.StartScreen
-import dev.naison.crossfin.ui.start.StartViewModel
 import dev.naison.crossfin.ui.update.Updates
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.createGraphFactory
 
 /**
  * Root of the common UI. Every target calls it from its entry point. [onExit] leaves the app (Back
@@ -137,18 +117,10 @@ import dev.naison.crossfin.ui.update.Updates
  */
 @Composable
 fun App(
-    accounts: AccountRepository,
-    home: HomeRepository,
-    details: DetailsRepository,
-    images: ImageUrls,
-    search: SearchRepository,
-    library: LibraryRepository,
-    playback: PlaybackRepository,
-    settings: SettingsRepository,
-    screensaver: ScreensaverRepository,
+    repositories: Repositories,
     updater: Updater? = null,
     version: String = "",
-    licences: () -> List<LicensedProject> = { emptyList() },
+    licences: LicencesReader = LicencesReader { emptyList() },
     onExit: () -> Unit,
 ) {
     val updates = updater?.let { viewModel { Updates(it) } }
@@ -157,8 +129,9 @@ fun App(
         LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { updates.onForeground() }
         LifecycleEventEffect(Lifecycle.Event.ON_STOP) { updates.onBackground() }
     }
-    val animations by settings.animations.collectAsState(Animations.Normal)
-    val known = viewModel { KnownSettings(settings) }
+    val graph = remember(repositories, updates, version) { createGraphFactory<UiGraph.Factory>().create(repositories, updates, version, licences) }
+    val animations by repositories.settings.animations.collectAsState(Animations.Normal)
+    val known = viewModel { graph.knownSettings }
     val display by known.display.collectAsState()
     // Held by a view model of the activity, so that it survives a recreation (TV language change)
     // together with the screens' view models, whose navigation acts on it.
@@ -172,7 +145,7 @@ fun App(
     ProvideTextStyles {
         ProvideMotion(animations) {
             CompositionLocalProvider(LocalDisplay provides (display ?: DisplaySettings())) {
-                Screens(Repositories(accounts, home, details, images, search, library, playback, settings, screensaver, updates, version, licences), known, backStack, push, back, replace, onExit)
+                Screens(repositories, graph, known, backStack, push, back, replace, onExit)
             }
         }
     }
@@ -181,6 +154,7 @@ fun App(
 @Composable
 private fun Screens(
     repositories: Repositories,
+    graph: UiGraph,
     known: KnownSettings,
     backStack: List<Screen>,
     push: (Screen) -> Unit,
@@ -257,9 +231,7 @@ private fun Screens(
                         when (key) {
                             Screen.Start -> {
                                 val vm = viewModel {
-                                    StartViewModel(
-                                        accounts,
-                                        repositories.settings,
+                                    graph.start.create(
                                         { screens ->
                                             if (screens != listOf(Screen.Home)) backOnStart[0] = false
                                             replace(screens)
@@ -282,20 +254,18 @@ private fun Screens(
                                 }
                             }
                             Screen.Servers -> {
-                                val vm = viewModel { ServersViewModel(accounts) }
+                                val vm = viewModel { graph.servers }
                                 val state by vm.state.collectAsState()
                                 ServersScreen(state, { push(Screen.Users(it)) }, { push(Screen.Address) }, vm::search)
                             }
                             Screen.Address -> {
-                                val vm = viewModel { AddressViewModel(accounts) { push(Screen.Users(it)) } }
+                                val vm = viewModel { graph.address.create { push(Screen.Users(it)) } }
                                 val state by vm.state.collectAsState()
                                 AddressScreen(state, vm::onAddressChange, vm::check, vm::connect, vm::cancel, back)
                             }
                             is Screen.Users -> {
                                 val vm = viewModel {
-                                    UsersViewModel(
-                                        accounts,
-                                        repositories.settings,
+                                    graph.users.create(
                                         key.server,
                                         signedIn,
                                         onPassword = { push(Screen.Password(key.server, it.name)) },
@@ -312,7 +282,7 @@ private fun Screens(
                                 )
                             }
                             is Screen.Password -> {
-                                val vm = viewModel { PasswordViewModel(accounts, key.server, key.userName, key.expired, signedIn) }
+                                val vm = viewModel { graph.password.create(key.server, key.userName, key.expired, signedIn) }
                                 val state by vm.state.collectAsState()
                                 PasswordScreen(
                                     state,
@@ -326,7 +296,7 @@ private fun Screens(
                                 )
                             }
                             is Screen.QuickConnect -> {
-                                val vm = viewModel { QuickConnectViewModel(accounts, key.server, signedIn) }
+                                val vm = viewModel { graph.quickConnect.create(key.server, signedIn) }
                                 val state by vm.state.collectAsState()
                                 LifecycleStartEffect(vm) {
                                     vm.resume()
@@ -335,9 +305,7 @@ private fun Screens(
                                 QuickConnectScreen(state, vm::start, back)
                             }
                             Screen.Home -> {
-                                val vm = viewModel {
-                                    with(repositories) { HomeViewModel(home, details, accounts, images, settings, push, replace, onExit, updates = updates, known = known.home.value) }
-                                }
+                                val vm = viewModel { graph.home.create(push, replace, onExit, known.home.value) }
                                 val state by vm.state.collectAsState()
                                 LifecycleStartEffect(vm) {
                                     vm.onShown()
@@ -352,55 +320,49 @@ private fun Screens(
                             }
                             Screen.Settings -> {
                                 val context = LocalPlatformContext.current
-                                val vm = viewModel {
-                                    with(repositories) { SettingsViewModel(accounts, settings, home, screensaver, replace, back, updates, version, CoilImageCache(context), push) }
-                                }
+                                val vm = viewModel { graph.settings.create(replace, back, CoilImageCache(context), push) }
                                 val state by vm.state.collectAsState()
                                 SettingsScreen(state, vm)
                             }
                             Screen.Licences -> {
-                                val vm = viewModel { LicencesViewModel(repositories.licences) }
+                                val vm = viewModel { graph.licences }
                                 val projects by vm.projects.collectAsState()
                                 LicencesScreen(projects, { push(Screen.Licence(it)) }, back)
                             }
                             is Screen.Licence -> LicenceScreen(key.project, back)
                             Screen.Search -> {
-                                val vm = viewModel { with(repositories) { SearchViewModel(search, accounts, images, push, replace, back) } }
+                                val vm = viewModel { graph.search.create(push, replace, back) }
                                 val state by vm.state.collectAsState()
                                 SearchScreen(state, vm)
                             }
                             is Screen.Library -> {
-                                val vm = viewModel {
-                                    with(repositories) { LibraryViewModel(library, accounts, images, key.libraryId, key.libraries, push, replace, back) }
-                                }
+                                val vm = viewModel { graph.library.create(key.libraryId, key.libraries, push, replace, back) }
                                 val state by vm.state.collectAsState()
                                 LibraryScreen(state, vm)
                             }
                             is Screen.Show -> {
                                 val vm = viewModel {
-                                    with(repositories) { ShowViewModel(details, accounts, images, key.showId, key.episodeId, key.seasonId, key.seasonNumber, key.known, key.logoKnown, push, replace, back) }
+                                    graph.show.create(key.showId, key.episodeId, key.seasonId, key.seasonNumber, key.known, key.logoKnown, push, replace, back)
                                 }
                                 val state by vm.state.collectAsState()
                                 LifecycleEventEffect(Lifecycle.Event.ON_START) { vm.onShown() }
                                 ShowScreen(state, vm)
                             }
                             is Screen.Film -> {
-                                val vm = viewModel { with(repositories) { FilmViewModel(details, accounts, images, key.filmId, key.known, key.overview, key.knownAt, push, replace, back) } }
+                                val vm = viewModel { graph.film.create(key.filmId, key.known, key.overview, key.knownAt, push, replace, back) }
                                 val state by vm.state.collectAsState()
                                 LifecycleEventEffect(Lifecycle.Event.ON_START) { vm.onShown() }
                                 FilmScreen(state, vm)
                             }
                             is Screen.Person -> {
-                                val vm = viewModel { with(repositories) { PersonViewModel(details, accounts, images, key.personId, key.name, key.image, push, replace, back) } }
+                                val vm = viewModel { graph.person.create(key.personId, key.name, key.image, push, replace, back) }
                                 val state by vm.state.collectAsState()
                                 PersonScreen(state, vm)
                             }
                             is Screen.Player -> {
                                 val newEngine = rememberEngineFactory()
                                 val vm = viewModel {
-                                    with(repositories) {
-                                        PlayerViewModel(playback, accounts, settings, images, newEngine(), key.itemId, key.start, key.opening, replace) { closePlayer(key, it) }
-                                    }
+                                    graph.player.create(newEngine(), key.itemId, key.start, key.opening, replace) { closePlayer(key, it) }
                                 }
                                 val state by vm.state.collectAsState()
                                 val position = vm.position.collectAsState()
@@ -483,26 +445,12 @@ private val OPAQUE = NavEntryDecorator<Screen>(decorate = { entry ->
     FocusRingArea { Box(Modifier.fillMaxSize().background(Colors.Background)) { entry.Content() } }
 })
 
-private class Repositories(
-    val accounts: AccountRepository,
-    val home: HomeRepository,
-    val details: DetailsRepository,
-    val images: ImageUrls,
-    val search: SearchRepository,
-    val library: LibraryRepository,
-    val playback: PlaybackRepository,
-    val settings: SettingsRepository,
-    val screensaver: ScreensaverRepository,
-    val updates: Updates?,
-    val version: String,
-    val licences: () -> List<LicensedProject>,
-)
-
 /**
  * Settings › Display and Home screen as last read, null until then. The start screen moves on once both are read
  * ([read]): no screen shows the defaults before the stored values.
  */
-private class KnownSettings(settings: SettingsRepository) : ViewModel() {
+@Inject
+internal class KnownSettings(settings: SettingsRepository) : ViewModel() {
     val display = settings.display.stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val home = settings.home.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 

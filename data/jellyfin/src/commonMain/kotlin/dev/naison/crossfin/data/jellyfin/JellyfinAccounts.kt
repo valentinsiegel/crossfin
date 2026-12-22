@@ -9,6 +9,9 @@ import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.core.QuickConnectState
 import dev.naison.crossfin.core.Server
 import dev.naison.crossfin.core.User
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
@@ -29,6 +32,8 @@ import org.jellyfin.sdk.discovery.RecommendedServerInfoScore
 import org.jellyfin.sdk.model.api.AuthenticationResult
 import kotlin.time.Duration.Companion.seconds
 
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 internal class JellyfinAccounts(
     private val jellyfin: Jellyfin,
     private val connection: Connection,

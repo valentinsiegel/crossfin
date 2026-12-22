@@ -16,6 +16,9 @@ import dev.naison.crossfin.ui.design.Picture
 import dev.naison.crossfin.ui.design.url
 import dev.naison.crossfin.ui.toCard
 import dev.naison.crossfin.ui.signInAgainIfEnded
+import dev.zacsweers.metro.Assisted
+import dev.zacsweers.metro.AssistedFactory
+import dev.zacsweers.metro.AssistedInject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -59,17 +62,30 @@ interface PersonActions {
  * Cast detail: one call. The cards of each row keep the order the server gives. OK on an episode
  * opens its show on that episode (HandNew14).
  */
+@AssistedInject
 class PersonViewModel(
     private val details: DetailsRepository,
     private val accounts: AccountRepository,
     private val images: ImageUrls,
-    private val personId: String,
-    private val name: String?,
-    private val image: String?,
-    private val navigate: (Screen) -> Unit,
-    private val replace: (List<Screen>) -> Unit,
-    private val leave: () -> Unit,
+    @Assisted private val personId: String,
+    @Assisted private val name: String?,
+    @Assisted private val image: String?,
+    @Assisted private val navigate: (Screen) -> Unit,
+    @Assisted private val replace: (List<Screen>) -> Unit,
+    @Assisted private val leave: () -> Unit,
 ) : ViewModel(), PersonActions {
+    @AssistedFactory
+    fun interface Factory {
+        fun create(
+            personId: String,
+            name: String?,
+            image: String?,
+            navigate: (Screen) -> Unit,
+            replace: (List<Screen>) -> Unit,
+            leave: () -> Unit,
+        ): PersonViewModel
+    }
+
     private val _state = MutableStateFlow(PersonUiState())
     val state: StateFlow<PersonUiState> = _state.asStateFlow()
 

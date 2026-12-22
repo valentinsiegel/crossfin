@@ -6,6 +6,9 @@ import dev.naison.crossfin.core.Account
 import dev.naison.crossfin.core.AccountRepository
 import dev.naison.crossfin.core.AutoSignIn
 import dev.naison.crossfin.core.SettingsRepository
+import dev.zacsweers.metro.Assisted
+import dev.zacsweers.metro.AssistedFactory
+import dev.zacsweers.metro.AssistedInject
 import kotlinx.coroutines.flow.first
 import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.Outcome
@@ -35,12 +38,18 @@ internal suspend fun autoSignInAccount(accounts: AccountRepository, settings: Se
  * when the server cannot be reached. Off, "Always ask for the password" on, or an account no longer saved:
  * "Who's watching?" of the last account's server. The next screen comes once [settingsRead] returns.
  */
+@AssistedInject
 class StartViewModel(
     private val accounts: AccountRepository,
     private val settings: SettingsRepository,
-    private val replace: (List<Screen>) -> Unit,
-    private val settingsRead: suspend () -> Unit = {},
+    @Assisted private val replace: (List<Screen>) -> Unit,
+    @Assisted private val settingsRead: suspend () -> Unit = {},
 ) : ViewModel() {
+    @AssistedFactory
+    fun interface Factory {
+        fun create(replace: (List<Screen>) -> Unit, settingsRead: suspend () -> Unit): StartViewModel
+    }
+
     private val _unreachable = MutableStateFlow(false)
 
     /** True: board ShErr1 in place of the start screen. */

@@ -5,6 +5,9 @@ import androidx.lifecycle.viewModelScope
 import dev.naison.crossfin.core.AccountRepository
 import dev.naison.crossfin.core.QuickConnectState
 import dev.naison.crossfin.core.Server
+import dev.zacsweers.metro.Assisted
+import dev.zacsweers.metro.AssistedFactory
+import dev.zacsweers.metro.AssistedInject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -16,11 +19,17 @@ import kotlinx.coroutines.launch
  * gives a code. The server is asked only while the screen shows ([resume], [pause]); leaving the
  * screen stops it too.
  */
+@AssistedInject
 class QuickConnectViewModel(
     private val accounts: AccountRepository,
-    private val server: Server,
-    private val onSignedIn: () -> Unit,
+    @Assisted private val server: Server,
+    @Assisted private val onSignedIn: () -> Unit,
 ) : ViewModel() {
+    @AssistedFactory
+    fun interface Factory {
+        fun create(server: Server, onSignedIn: () -> Unit): QuickConnectViewModel
+    }
+
     private val _state = MutableStateFlow<QuickConnectState?>(null)
     val state: StateFlow<QuickConnectState?> = _state.asStateFlow()
     private var session: Job? = null

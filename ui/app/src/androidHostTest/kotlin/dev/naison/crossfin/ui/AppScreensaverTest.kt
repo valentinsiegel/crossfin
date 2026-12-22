@@ -11,12 +11,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.ui.design.registerActivity
 import dev.naison.crossfin.ui.home.FakeHome
-import dev.naison.crossfin.ui.library.FakeLibrary
-import dev.naison.crossfin.ui.player.FakePlayback
-import dev.naison.crossfin.ui.search.FakeSearch
 import dev.naison.crossfin.ui.settings.FakeScreensaver
-import dev.naison.crossfin.ui.settings.FakeSettings
-import dev.naison.crossfin.ui.show.FakeDetailsRepository
 import dev.naison.crossfin.ui.signin.ACCOUNT
 import dev.naison.crossfin.ui.signin.FakeAccounts
 import org.junit.After
@@ -105,10 +100,7 @@ class AppScreensaverTest {
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
             scenario.onActivity {
                 it.setContent {
-                    App(
-                        accounts, home, FakeDetailsRepository(), FakeImages, FakeSearch(), FakeLibrary(emptyList()), FakePlayback(),
-                        FakeSettings(), saver, onExit = { exits += "exit" },
-                    )
+                    App(FakeRepositories(accounts, home, screensaver = saver), onExit = { exits += "exit" })
                 }
             }
             idle()

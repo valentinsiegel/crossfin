@@ -34,11 +34,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import coil3.compose.AsyncImage
-import dev.naison.crossfin.core.AccountRepository
 import dev.naison.crossfin.core.Animations
 import dev.naison.crossfin.core.HomeRepository
 import dev.naison.crossfin.core.ImageUrls
 import dev.naison.crossfin.core.Outcome
+import dev.naison.crossfin.core.Repositories
 import dev.naison.crossfin.core.SaverPicture
 import dev.naison.crossfin.core.ScreensaverRepository
 import dev.naison.crossfin.core.SettingsRepository
@@ -184,13 +184,9 @@ fun Screensaver(home: HomeRepository, screensaver: ScreensaverRepository, settin
  * opens at start ("Sign in automatically"); with none, it shows no pictures.
  */
 @Composable
-fun SystemScreensaver(
-    accounts: AccountRepository,
-    home: HomeRepository,
-    screensaver: ScreensaverRepository,
-    settings: SettingsRepository,
-    images: ImageUrls,
-) {
+fun SystemScreensaver(repositories: Repositories) {
+    val accounts = repositories.accounts
+    val settings = repositories.settings
     val animations by settings.animations.collectAsState(Animations.Normal)
     val display by settings.display.collectAsState(null)
     val account by accounts.currentAccount.collectAsState()
@@ -201,7 +197,7 @@ fun SystemScreensaver(
     ProvideTextStyles {
         ProvideMotion(animations) {
             CompositionLocalProvider(LocalDisplay provides (display ?: DisplaySettings())) {
-                ScreensaverHost(display != null) { key(account) { Screensaver(home, screensaver, settings, images) } }
+                ScreensaverHost(display != null) { key(account) { Screensaver(repositories.home, repositories.screensaver, settings, repositories.images) } }
             }
         }
     }

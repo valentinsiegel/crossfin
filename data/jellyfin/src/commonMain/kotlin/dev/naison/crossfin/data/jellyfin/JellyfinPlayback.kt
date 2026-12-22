@@ -19,6 +19,9 @@ import dev.naison.crossfin.core.SubtitleTrack
 import dev.naison.crossfin.core.TrackChoice
 import dev.naison.crossfin.core.TranscodeReason
 import dev.naison.crossfin.core.TranscodeReport
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
@@ -51,6 +54,8 @@ import kotlin.time.Duration
 /** Jellyfin's subtitle index for "no subtitles". */
 private const val NO_SUBTITLES = -1
 
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 internal class JellyfinPlayback(private val connection: Connection, private val settings: SettingsRepository) : PlaybackRepository {
     override suspend fun playerItem(itemId: String): Outcome<PlayerItem> = connection.withUser {
         val id = itemId.toUUID()

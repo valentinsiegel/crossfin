@@ -18,12 +18,7 @@ import dev.naison.crossfin.core.WatchState
 import dev.naison.crossfin.ui.design.registerActivity
 import dev.naison.crossfin.ui.film.testFilm
 import dev.naison.crossfin.ui.home.FakeHome
-import dev.naison.crossfin.ui.library.FakeLibrary
-import dev.naison.crossfin.ui.player.FakePlayback
 import dev.naison.crossfin.ui.player.PlayerStops
-import dev.naison.crossfin.ui.search.FakeSearch
-import dev.naison.crossfin.ui.settings.FakeScreensaver
-import dev.naison.crossfin.ui.settings.FakeSettings
 import dev.naison.crossfin.ui.show.FakeDetailsRepository
 import dev.naison.crossfin.ui.signin.ACCOUNT
 import dev.naison.crossfin.ui.signin.FakeAccounts
@@ -109,7 +104,7 @@ class FilmAfterPlayerTest {
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
             scenario.onActivity {
                 it.setContent {
-                    App(accounts, home, details, FakeImages, FakeSearch(), FakeLibrary(emptyList()), FakePlayback(), FakeSettings(), FakeScreensaver(), onExit = {})
+                    App(FakeRepositories(accounts, home, details), onExit = {})
                 }
             }
             idle()

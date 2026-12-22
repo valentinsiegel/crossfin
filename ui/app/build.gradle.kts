@@ -1,9 +1,12 @@
+import dev.zacsweers.metro.gradle.OptionalBindingBehavior
+
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.compose.multiplatform)
     alias(libs.plugins.android.kmpLibrary)
+    alias(libs.plugins.metro)
     alias(libs.plugins.roborazzi)
     id("com.android.lint")
 }
@@ -50,6 +53,11 @@ kotlin {
             implementation(libs.roborazzi.compose)
         }
     }
+}
+
+metro {
+    // A constructor default stands in for a missing dependency only where @OptionalBinding says so.
+    optionalBindingBehavior = OptionalBindingBehavior.REQUIRE_OPTIONAL_BINDING
 }
 
 compose.resources {

@@ -36,6 +36,9 @@ import dev.naison.crossfin.ui.design.Picture
 import dev.naison.crossfin.ui.design.url
 import dev.naison.crossfin.ui.settings.bibliographic
 import dev.naison.crossfin.ui.signInAgainIfEnded
+import dev.zacsweers.metro.Assisted
+import dev.zacsweers.metro.AssistedFactory
+import dev.zacsweers.metro.AssistedInject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -408,18 +411,31 @@ interface PlayerActions {
  * only for the session the server heard of, once. The player closes at once and the stop goes on
  * through [PlayerStops].
  */
+@AssistedInject
 class PlayerViewModel(
     private val playback: PlaybackRepository,
     private val accounts: AccountRepository,
     private val settings: SettingsRepository,
     private val images: ImageUrls,
-    val engine: PlayerEngine,
-    itemId: String,
-    start: Duration,
-    opening: PlayerOpening,
-    private val replace: (List<Screen>) -> Unit,
-    private val close: (PlayerExit) -> Unit,
+    @Assisted val engine: PlayerEngine,
+    @Assisted itemId: String,
+    @Assisted start: Duration,
+    @Assisted opening: PlayerOpening,
+    @Assisted private val replace: (List<Screen>) -> Unit,
+    @Assisted private val close: (PlayerExit) -> Unit,
 ) : ViewModel(), PlayerActions, PlayerEngine.Listener {
+    @AssistedFactory
+    fun interface Factory {
+        fun create(
+            engine: PlayerEngine,
+            itemId: String,
+            start: Duration,
+            opening: PlayerOpening,
+            replace: (List<Screen>) -> Unit,
+            close: (PlayerExit) -> Unit,
+        ): PlayerViewModel
+    }
+
     private val _state = MutableStateFlow(PlayerUiState())
     val state: StateFlow<PlayerUiState> = _state.asStateFlow()
 

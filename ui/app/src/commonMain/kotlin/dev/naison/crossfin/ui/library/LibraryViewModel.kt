@@ -13,6 +13,9 @@ import dev.naison.crossfin.ui.ItemCard
 import dev.naison.crossfin.ui.Screen
 import dev.naison.crossfin.ui.toCard
 import dev.naison.crossfin.ui.signInAgainIfEnded
+import dev.zacsweers.metro.Assisted
+import dev.zacsweers.metro.AssistedFactory
+import dev.zacsweers.metro.AssistedInject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
@@ -79,16 +82,28 @@ interface LibraryActions {
  * them, so that a jump to a letter loads only the page around it. A failed page shows the toast
  * once and is asked again only when the focus tries to reach it anew.
  */
+@AssistedInject
 class LibraryViewModel(
     private val repository: LibraryRepository,
     private val accounts: AccountRepository,
     private val images: ImageUrls,
-    libraryId: String,
-    libraries: List<Library>,
-    private val navigate: (Screen) -> Unit,
-    private val replace: (List<Screen>) -> Unit,
-    private val leave: () -> Unit,
+    @Assisted libraryId: String,
+    @Assisted libraries: List<Library>,
+    @Assisted private val navigate: (Screen) -> Unit,
+    @Assisted private val replace: (List<Screen>) -> Unit,
+    @Assisted private val leave: () -> Unit,
 ) : ViewModel(), LibraryActions {
+    @AssistedFactory
+    fun interface Factory {
+        fun create(
+            libraryId: String,
+            libraries: List<Library>,
+            navigate: (Screen) -> Unit,
+            replace: (List<Screen>) -> Unit,
+            leave: () -> Unit,
+        ): LibraryViewModel
+    }
+
     private val _state = MutableStateFlow(LibraryUiState(libraryId, libraries))
     val state: StateFlow<LibraryUiState> = _state.asStateFlow()
 

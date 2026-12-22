@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.naison.crossfin.core.AccountRepository
 import dev.naison.crossfin.core.Server
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -15,6 +16,7 @@ import kotlinx.coroutines.launch
 data class ServersUiState(val servers: List<Server> = emptyList(), val searched: Boolean = false)
 
 /** Boards SignServer, SignServerNone: servers found on the local network. */
+@Inject
 class ServersViewModel(private val accounts: AccountRepository) : ViewModel() {
     private val _state = MutableStateFlow(ServersUiState())
     val state: StateFlow<ServersUiState> = _state.asStateFlow()
