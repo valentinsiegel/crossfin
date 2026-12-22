@@ -113,6 +113,22 @@ class SearchFocusTest {
         assertEquals(listOf("back"), clicks)
     }
 
+    /** The focused result removed on the server: the first result gets the focus. */
+    @Test(timeout = TEST_TIMEOUT)
+    fun theFocusedResultRemovedGivesTheFocusToTheFirstOne() {
+        var state by mutableStateOf(SearchUiState("black", ROWS))
+        ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
+            scenario.onActivity { it.setContent { Board { SearchScreen(state, actions, rememberFocusMemory("Movies:Black Dog")) } } }
+            idle()
+            state = state.copy(rows = ROWS.map { row -> row.copy(cards = row.cards.filter { it.id != "Black Dog" }) })
+            Remote(scenario).run {
+                draw()
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+            }
+            assertEquals(listOf("Black Bear"), clicks)
+        }
+    }
+
     /** Back from a detail screen: the card that was opened has the focus again. */
     @Test(timeout = TEST_TIMEOUT)
     fun backFromADetailScreenRestoresTheFocus() {

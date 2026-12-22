@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import dev.naison.crossfin.core.CreditType
 import dev.naison.crossfin.core.Date
+import dev.naison.crossfin.ui.FocusGone
 import dev.naison.crossfin.ui.FocusMemory
 import dev.naison.crossfin.ui.ItemCard
 import dev.naison.crossfin.ui.ItemCardRow
@@ -95,11 +96,13 @@ fun PersonScreen(state: PersonUiState, actions: PersonActions, focus: FocusMemor
     val person = state.person
     LaunchedEffect(person != null) {
         if (person == null) return@LaunchedEffect
-        val first = person.rows.firstOrNull()?.let { (row, cards) -> cardKey(row, 0, cards.first().card) }
+        val first = person.rows.firstOrNull()?.let { (row, cards) -> cardKey(row, cards.first().card) }
         // The element that had the focus, Back included if the user moved there while the page loaded;
         // else the first card; without any card, Back, as on the show detail.
         if (!focus.focus()) focus.focus(first ?: BACK)
     }
+    val keys = remember(person?.rows) { person?.rows?.flatMap { (row, cards) -> cards.map { cardKey(row, it.card) } }?.toSet() }
+    FocusGone(focus, keys) { focus.focus(keys?.firstOrNull() ?: BACK) }
 }
 
 @Composable
@@ -151,7 +154,7 @@ private fun CreditRow(kind: CreditRow, credits: List<CreditCard>, moves: Modifie
         title,
         credits.size,
         credits.map { it.card },
-        { i, card -> cardKey(kind, i, card) },
+        { _, card -> cardKey(kind, card) },
         focus,
         actions::open,
         cardModifier = moves,
@@ -217,4 +220,4 @@ private fun BoxScope.Loading(name: String?, image: String?) {
 
 private const val BACK = "back"
 
-private fun cardKey(row: CreditRow, index: Int, card: ItemCard) = "${row.name}:$index:${card.id}"
+private fun cardKey(row: CreditRow, card: ItemCard) = "${row.name}:${card.id}"

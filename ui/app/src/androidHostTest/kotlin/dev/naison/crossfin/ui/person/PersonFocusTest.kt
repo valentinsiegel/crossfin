@@ -102,6 +102,32 @@ class PersonFocusTest {
         assertEquals(true, clicks[2].startsWith("p"))
     }
 
+    /** Changes on the server: a film added before the focused one, then the focused one removed. */
+    @Test(timeout = TEST_TIMEOUT)
+    fun theFocusFollowsItsCardThenGoesToTheFirstOne() {
+        val state = androidx.compose.runtime.mutableStateOf(PersonUiState(LEGUIZAMO))
+        fun films(change: (List<CreditCard>) -> List<CreditCard>) {
+            val rows = state.value.person!!.rows.map { (row, cards) -> row to if (row == CreditRow.Films) change(cards) else cards }
+            state.value = PersonUiState(LEGUIZAMO.copy(rows = rows))
+        }
+        screen({
+            PersonScreen(state.value, object : PersonActions {
+                override fun open(card: ItemCard) {
+                    clicks += card.id
+                }
+            }, rememberFocusMemory(""))
+        }) {
+            press(KeyEvent.KEYCODE_DPAD_RIGHT)
+            films { cards -> listOf(cards[0].copy(card = cards[0].card.copy(id = "new"))) + cards }
+            draw()
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            films { cards -> cards.filter { it.card.id != "f1" } }
+            draw()
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            assertEquals(listOf("f1", "new"), clicks)
+        }
+    }
+
     /** The focus moved to Back while the page loads: it stays there when the cards arrive. */
     @Test(timeout = TEST_TIMEOUT)
     fun castDetailKeepsTheFocusMovedWhileLoading() {

@@ -30,6 +30,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.filterNotNull
@@ -192,6 +193,9 @@ private fun Screens(
     // screensaver closes and the count starts again on return.
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
     val inFront = lifecycle.isAtLeast(Lifecycle.State.RESUMED)
+    val changes = viewModel { graph.serverChanges }
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(changes, owner) { owner.repeatOnLifecycle(Lifecycle.State.STARTED) { changes.follow() } }
     val playing = remember { mutableStateOf(false) }
     var saverShown by remember { mutableStateOf(false) }
     var keys by remember { mutableIntStateOf(0) }
@@ -311,6 +315,7 @@ private fun Screens(
                                     vm.onShown()
                                     onStopOrDispose { vm.onHidden() }
                                 }
+                                OnServerChange(changes, vm::refresh)
                                 val askExit = remember { backOnStart[0] }
                                 LaunchedEffect(vm) {
                                     backOnStart[0] = false
@@ -333,11 +338,13 @@ private fun Screens(
                             Screen.Search -> {
                                 val vm = viewModel { graph.search.create(push, replace, back) }
                                 val state by vm.state.collectAsState()
+                                OnServerChange(changes, vm::refresh)
                                 SearchScreen(state, vm)
                             }
                             is Screen.Library -> {
                                 val vm = viewModel { graph.library.create(key.libraryId, key.libraries, push, replace, back) }
                                 val state by vm.state.collectAsState()
+                                OnServerChange(changes, vm::refresh)
                                 LibraryScreen(state, vm)
                             }
                             is Screen.Show -> {
@@ -346,17 +353,20 @@ private fun Screens(
                                 }
                                 val state by vm.state.collectAsState()
                                 LifecycleEventEffect(Lifecycle.Event.ON_START) { vm.onShown() }
+                                OnServerChange(changes, vm::refresh)
                                 ShowScreen(state, vm)
                             }
                             is Screen.Film -> {
                                 val vm = viewModel { graph.film.create(key.filmId, key.known, key.overview, key.knownAt, push, replace, back) }
                                 val state by vm.state.collectAsState()
                                 LifecycleEventEffect(Lifecycle.Event.ON_START) { vm.onShown() }
+                                OnServerChange(changes, vm::refresh)
                                 FilmScreen(state, vm)
                             }
                             is Screen.Person -> {
                                 val vm = viewModel { graph.person.create(key.personId, key.name, key.image, push, replace, back) }
                                 val state by vm.state.collectAsState()
+                                OnServerChange(changes, vm::refresh)
                                 PersonScreen(state, vm)
                             }
                             is Screen.Player -> {

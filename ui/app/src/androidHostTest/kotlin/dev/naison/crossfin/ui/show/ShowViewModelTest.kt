@@ -483,4 +483,95 @@ class ShowViewModelTest {
         vm.openPerson(vm.state.value.cast.first())
         assertEquals(listOf(Screen.Person("a1", "Name a1", "url:a1")), opened)
     }
+
+    /** The show with [seasons], as the server answers once its content changed. */
+    private fun changed(seasons: List<Season>) {
+        details.showAnswer = CompletableDeferred(Outcome.Success(testShow(ep(1, 3)).copy(seasons = seasons)))
+    }
+
+    private fun season(id: String, number: Int) = Season(id, "Season $number", number, watch())
+
+    @Test
+    fun aSeasonAddedOnTheServerAppearsAndTheOpenOneStays() {
+        val vm = vm()
+        details.showAnswer.complete(Outcome.Success(testShow(ep(1, 3), seasons = 1)))
+        idle()
+        vm.focusEpisode(vm.state.value.episodes!![3])
+        // Specials come first: the open season changes place.
+        changed(listOf(season("s0", 0), season("s1", 1), season("s2", 2)))
+        vm.refresh()
+        idle()
+        assertEquals(listOf("s0", "s1", "s2"), vm.state.value.seasons.map { it.id })
+        assertEquals(1, vm.state.value.season)
+        assertEquals("s1e4", vm.state.value.current?.id)
+        assertEquals(2, vm.state.value.show?.seasonCount)
+        vm.openSeason(2)
+        idle()
+        assertEquals("s2e1", vm.state.value.episodes!!.first().id)
+    }
+
+    @Test
+    fun anEpisodeAddedOnTheServerAppears() {
+        val vm = vm()
+        details.showAnswer.complete(Outcome.Success(testShow(ep(1, 3))))
+        idle()
+        waiting["s1"] = CompletableDeferred(Outcome.Success(season(1) + ep(1, 5)))
+        vm.refresh()
+        idle()
+        assertEquals(5, vm.state.value.episodes!!.size)
+        assertEquals("s1e3", vm.state.value.current?.id)
+        assertEquals("s1e3", vm.state.value.rowFocus)
+    }
+
+    @Test
+    fun anEpisodeGoneFromTheServerGivesItsPlaceToTheNext() {
+        val vm = vm()
+        details.showAnswer.complete(Outcome.Success(testShow(ep(1, 3))))
+        idle()
+        waiting["s1"] = CompletableDeferred(Outcome.Success(season(1).filter { it.id != "s1e3" }))
+        vm.refresh()
+        idle()
+        assertEquals("s1e4", vm.state.value.current?.id)
+        assertEquals("s1e4", vm.state.value.rowFocus)
+    }
+
+    @Test
+    fun theOpenSeasonGoneFromTheServerOpensTheStartEpisodesSeason() {
+        val vm = vm(seasonId = "s2")
+        details.showAnswer.complete(Outcome.Success(testShow(ep(1, 3))))
+        idle()
+        assertEquals(1, vm.state.value.season)
+        changed(listOf(season("s1", 1)))
+        vm.refresh()
+        idle()
+        assertEquals(0, vm.state.value.season)
+        assertEquals("s1e1", vm.state.value.episodes!!.first().id)
+        assertFalse(vm.state.value.seasonFailed)
+    }
+
+    @Test
+    fun theFirstSeasonOfAShowThatHadNone() {
+        val vm = vm()
+        details.showAnswer.complete(Outcome.Success(testShow(null, seasons = 0)))
+        idle()
+        assertEquals(emptyList<EpisodeEntry>(), vm.state.value.episodes)
+        changed(listOf(season("s1", 1)))
+        vm.refresh()
+        idle()
+        assertEquals(4, vm.state.value.episodes!!.size)
+        assertEquals("the first not watched", "s1e2", vm.state.value.current?.id)
+    }
+
+    @Test
+    fun aFailedRefreshKeepsTheShow() {
+        val vm = vm()
+        details.showAnswer.complete(Outcome.Success(testShow(ep(1, 3))))
+        idle()
+        val before = vm.state.value
+        details.showAnswer = CompletableDeferred(Outcome.Failure(DataError.Unreachable))
+        details.episodesAnswer = { Outcome.Failure(DataError.Unreachable) }
+        vm.refresh()
+        repeat(10) { idle() }
+        assertEquals(before, vm.state.value)
+    }
 }

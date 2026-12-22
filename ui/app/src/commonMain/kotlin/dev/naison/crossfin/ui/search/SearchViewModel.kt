@@ -93,13 +93,21 @@ class SearchViewModel(
         if (failed || query.trim() != searched) start(query.trim())
     }
 
-    private fun start(text: String) {
+    /** The server's content changed: the same search again, the results shown staying until its answer. */
+    fun refresh() {
+        val text = _state.value.query.trim()
+        if (text.isEmpty() || _state.value.unreachable || _state.value.failed) return
+        start(text, again = _state.value.rows != null)
+    }
+
+    /** [again]: no loading state, and a failure leaves the screen as it is. */
+    private fun start(text: String, again: Boolean = false) {
         searching?.cancel()
         if (text.isEmpty()) {
             _state.update { it.copy(rows = emptyList(), failed = false, unreachable = false) }
             return
         }
-        _state.update { it.copy(rows = null, failed = false, unreachable = false) }
+        if (!again) _state.update { it.copy(rows = null, failed = false, unreachable = false) }
         searching = viewModelScope.launch {
             val answers = SearchKind.entries.map { kind -> async { kind to search.search(text, kind, RESULTS_PER_KIND) } }.awaitAll()
             val failures = answers.mapNotNull { (it.second as? Outcome.Failure)?.error }
@@ -109,6 +117,7 @@ class SearchViewModel(
             }
             when {
                 DataError.Unauthorized in failures && signInAgainIfEnded(DataError.Unauthorized, accounts, replace) -> Unit
+                again && failures.isNotEmpty() -> Unit
                 // Only a server that cannot be reached gets the full-screen error; other failures show no result.
                 rows.isEmpty() && DataError.Unreachable in failures -> _state.update { it.copy(unreachable = true) }
                 failures.size == answers.size -> _state.update { it.copy(rows = emptyList(), failed = true) }

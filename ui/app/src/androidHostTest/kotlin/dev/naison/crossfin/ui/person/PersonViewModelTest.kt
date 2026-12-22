@@ -111,4 +111,20 @@ class PersonViewModelTest {
         idle()
         assertEquals(listOf(Screen.Servers, Screen.Users(SERVER), Screen.Password(SERVER, "Alex", expired = true)), replaced)
     }
+
+    @Test
+    fun aChangeOnTheServerAsksThePersonAgain() {
+        details.personAnswer.complete(Outcome.Success(testPerson()))
+        idle()
+        val films = listOf(PersonCredit(item("f3"), null, listOf(CreditType.Actor))) + testPerson().films
+        details.personAnswer = kotlinx.coroutines.CompletableDeferred(Outcome.Success(testPerson(films = films)))
+        vm.refresh()
+        idle()
+        assertEquals(listOf("f3", "f2", "f1"), state.person!!.rows.first().second.map { it.card.id })
+        val before = state
+        details.personAnswer = kotlinx.coroutines.CompletableDeferred(Outcome.Failure(DataError.Unreachable))
+        vm.refresh()
+        idle()
+        assertEquals("a failure keeps them", before, state)
+    }
 }

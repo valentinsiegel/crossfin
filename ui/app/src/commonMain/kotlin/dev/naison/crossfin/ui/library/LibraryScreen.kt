@@ -139,7 +139,8 @@ fun LibraryScreen(state: LibraryUiState, actions: LibraryActions, focus: FocusMe
         EventToast(state.nextPageFailed.takeIf { it }, { toast }, actions::toastShown)
     }
     // On opening, and coming back with Back: the element that had the focus, else the tab.
-    LaunchedEffect(state.unreachable) {
+    // Also when the last title was removed on the server.
+    LaunchedEffect(state.unreachable, posters?.isEmpty() == true) {
         if (!state.unreachable && !focus.focus()) focus.focus(tabKey(state.libraryId))
     }
 }
@@ -204,6 +205,20 @@ private fun Grid(
         val items = gridState.layoutInfo.visibleItemsInfo
         items.firstOrNull { it.offset.y >= 0 }?.let { topRow = it.row }
         blocked = items.firstOrNull { it.offset.y + it.size.height > 0 }?.row ?: topRow
+    }
+    // Titles removed on the server: the grid may have moved up, and the focused place may be gone.
+    val count = remember { intArrayOf(posters.size) }
+    val keyBefore = remember(posters.size) { focus.key }
+    LaunchedEffect(posters.size) {
+        val removed = posters.size < count[0]
+        count[0] = posters.size
+        if (!removed) return@LaunchedEffect
+        val gone = poster > posters.lastIndex
+        val focusedHere = keyBefore == posterKey(poster)
+        if (gone) poster = posters.lastIndex
+        withFrameNanos { }
+        showRow(minOf(topRow, posters.lastIndex / COLUMNS), false)
+        if (gone && focusedHere) focus.focus(posterKey(poster))
     }
     val motion = LocalMotion.current
     // A poster in a row above the grid brings that row to the top; in a row cut at the bottom, it

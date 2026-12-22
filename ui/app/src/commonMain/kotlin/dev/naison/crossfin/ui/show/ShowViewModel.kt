@@ -118,7 +118,7 @@ interface ShowActions {
  * opener knows ([known]) shows. A season already loaded is not asked again. A season that fails
  * stays selected with a message and "Try again" in place of its episodes (HandNew14). Back from the
  * player ([onShown]), the positions it stopped at show at once, then the show and the open season are
- * asked again, for what playback changed. A watched mark made while episodes are asked is kept over
+ * asked again, for what playback changed; so they are when the server's content changed ([refresh]). A watched mark made while episodes are asked is kept over
  * their answer.
  */
 @AssistedInject
@@ -248,7 +248,10 @@ class ShowViewModel(
         reload()
     }
 
-    /** After the load running, if any: its answer may be from before playback. */
+    /** The server's content changed: a season or an episode may be new or gone. */
+    fun refresh() = reload()
+
+    /** After the load running, if any: its answer may be from before the change. */
     private fun reload() {
         val before = loading
         loading = viewModelScope.launch {
@@ -262,14 +265,50 @@ class ShowViewModel(
             val show = async { calls.refresh("show") { details.show(showId) } }
             val episodes = seasonId?.let { calls.refresh("season") { details.episodes(showId, it) } }
             val s = show.await()
-            if (s is Outcome.Success) _state.update { it.copy(show = s.value.toFacts(), cast = s.value.cast.map { c -> c.toEntry(images) }) }
+            if (s is Outcome.Success && !showSeasons(s.value)) return@launch
             if (episodes !is Outcome.Success) return@launch
             stops = emptyMap()
             val list = withMarks(episodes.value.map { it.toEntry() })
             loaded[seasonId] = list
             if (selectedSeasonId() != seasonId) return@launch
-            _state.update { st -> st.copy(episodes = list, seasonFailed = false, current = list.firstOrNull { it.id == st.current?.id } ?: st.current) }
+            _state.update { st ->
+                // An episode gone from the season: the one now at its place.
+                val at = { id: String? ->
+                    list.firstOrNull { it.id == id }
+                        ?: st.episodes.orEmpty().indexOfFirst { it.id == id }.takeIf { it >= 0 }?.let { list.getOrNull(it.coerceAtMost(list.lastIndex)) }
+                }
+                // Of another season while its row has not had the focus: it stays.
+                val current = if (st.current == null || st.episodes.orEmpty().any { it.id == st.current.id }) at(st.current?.id) ?: list.firstOrNull() else st.current
+                st.copy(
+                    episodes = list,
+                    seasonFailed = false,
+                    current = list.firstOrNull { it.id == current?.id } ?: current,
+                    rowFocus = (at(st.rowFocus) ?: list.firstOrNull())?.id,
+                )
+            }
         }
+    }
+
+    /**
+     * Shows [show] as asked again: its seasons may have changed. The open season stays open; true then. If it is
+     * gone, or the show had none, the season to open on is asked.
+     */
+    private fun showSeasons(show: Show): Boolean {
+        val open = selectedSeasonId()
+        seasonIds = show.seasons.map { it.id }
+        val index = seasonIds.indexOf(open).takeIf { it >= 0 } ?: seasonIndex(show)
+        _state.update {
+            it.copy(
+                show = show.toFacts(),
+                seasons = show.seasons.map { s -> SeasonPill(s.id, s.name) },
+                season = index ?: 0,
+                cast = show.cast.map { c -> c.toEntry(images) },
+            )
+        }
+        val now = index?.let { seasonIds[it] }
+        if (now == open) return true
+        if (now == null) _state.update { it.copy(episodes = emptyList(), current = null, rowFocus = null) } else loadSeason(now)
+        return false
     }
 
     override fun focusEpisode(episode: EpisodeEntry) = _state.update { it.copy(current = episode, rowFocus = episode.id) }
@@ -312,7 +351,7 @@ class ShowViewModel(
 
     private fun showSeason(episodes: List<EpisodeEntry>) {
         val first = episodes.indexOfFirst { !it.played }.coerceAtLeast(0)
-        _state.update { it.copy(rowFocus = episodes.getOrNull(first)?.id, rowStart = first) }
+        _state.update { it.copy(current = it.current ?: episodes.getOrNull(first), rowFocus = episodes.getOrNull(first)?.id, rowStart = first) }
     }
 
     /** An episode in progress resumes where it stopped (HandNew4). */
