@@ -1,6 +1,10 @@
 package dev.naison.crossfin.ui.player
 
 import android.content.Context
+import android.media.audiofx.AudioEffect
+import android.media.audiofx.DynamicsProcessing
+import android.media.audiofx.Equalizer
+import android.os.Build
 import android.util.Log
 import androidx.annotation.OptIn
 import androidx.compose.runtime.getValue
@@ -76,6 +80,16 @@ internal class ExoPlayerEngine(private val context: Context, private val silent:
 
     override var subtitleDelay: Duration by mutableStateOf(Duration.ZERO)
 
+    override var nightMode = false
+        set(value) {
+            if (field == value) return
+            field = value
+            applyNightMode()
+        }
+
+    /** The night mode's effect on the player's audio session, while [nightMode] is on. */
+    private var nightEffect: AudioEffect? = null
+
     private val scope = MainScope()
     private var externalUrl: String? = null
     private var subtitleLoad: Job? = null
@@ -125,6 +139,8 @@ internal class ExoPlayerEngine(private val context: Context, private val silent:
                         listener?.onSubtitleFailed()
                     }
                 }
+
+                override fun onAudioSessionIdChanged(audioSessionId: Int) = applyNightMode()
 
                 override fun onRenderedFirstFrame() {
                     Log.d(TAG, "first frame ${System.currentTimeMillis() - openedAt} ms after open")
@@ -268,7 +284,40 @@ internal class ExoPlayerEngine(private val context: Context, private val silent:
 
     override fun release() {
         scope.cancel()
+        nightEffect?.release()
+        nightEffect = null
         player.release()
+    }
+
+    /**
+     * jellyfin-androidtv's applyAudioNightmode (VideoManagerHelper.kt): a limiter at −24 dB, ratio 10, on all
+     * channels, and a slight boost of the middle bands, on the player's audio session; before Android 9, its
+     * equalizer alone. Sound sent untouched to the receiver (passthrough) does not go through it.
+     */
+    private fun applyNightMode() {
+        nightEffect?.release()
+        nightEffect = null
+        val session = player.audioSessionId
+        if (!nightMode || session == C.AUDIO_SESSION_ID_UNSET) return
+        nightEffect = try {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+                Equalizer(0, session).apply {
+                    listOf<Short>(0, 2, 3, 2, 0).forEachIndexed { band, level -> setBandLevel(band.toShort(), level) }
+                    enabled = true
+                }
+            } else DynamicsProcessing(0, session, null).apply {
+                setLimiterAllChannelsTo(DynamicsProcessing.Limiter(true, true, 1, 30f, 300f, 10f, -24f, 3f))
+                setPreEqAllChannelsTo(
+                    DynamicsProcessing.Eq(true, true, 5).apply {
+                        listOf(0f, 0.02f, 0.03f, 0.02f, 0f).forEachIndexed { band, gain -> getBand(band).gain = gain }
+                    },
+                )
+                enabled = true
+            }
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "night mode unavailable: ${e.javaClass.simpleName}")
+            null
+        }
     }
 
     private companion object {
