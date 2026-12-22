@@ -407,9 +407,9 @@ interface PlayerActions {
  *
  * The server hears of the playback as jellyfin-androidtv tells it: start once the video shows,
  * progress every 3 s while playing and every 15 s while paused, at once on pause, play and seek, and
- * stop with the last position when the player closes, also for the background, an error or the end:
- * only for the session the server heard of, once. The player closes at once and the stop goes on
- * through [PlayerStops].
+ * stop with the last position when the player closes, also for an error or the end, or when the app
+ * leaves the screen: only for the session the server heard of, once. The player closes at once and
+ * the stop goes on through [PlayerStops].
  */
 @AssistedInject
 class PlayerViewModel(
@@ -495,6 +495,12 @@ class PlayerViewModel(
     private var onFile = false
     private var closing = false
 
+    /** The app left the screen: the stream is closed until it is back ([onForeground]). */
+    private var inBackground = false
+
+    /** Loads the current item again as the last [load] did. */
+    private var reload = {}
+
     /** A film, as the opener said until the item is known: for the failure toast. */
     private var film = false
     private var backIgnored = false
@@ -555,6 +561,7 @@ class PlayerViewModel(
      */
     private fun load(id: String, resume: Duration, opening: PlayerOpening, kept: PlaybackPlan?) {
         listOfNotNull(loading, trackChange, watcher, skipTimer, upNextTimer, stillTimer, holdTimer, scrubCommit).forEach { it.cancel() }
+        reload = { load(id, resume, opening, kept) }
         itemId = id
         item = null
         plan = null
@@ -711,7 +718,7 @@ class PlayerViewModel(
         when (state) {
             EngineState.Loading -> _state.update { it.copy(buffering = true) }
             EngineState.Ready -> {
-                if (!started) watch()
+                if (watcher?.isActive != true) watch()
                 started = true
                 _position.value = engine.position
                 _state.update { it.copy(loading = false, buffering = false) }
@@ -1031,8 +1038,38 @@ class PlayerViewModel(
         }
     }
 
-    /** The app left the screen: playback stops and the player closes. */
-    fun onBackground() = leave(null)
+    /**
+     * The app left the screen (Android's screensaver, Home): the stream stops, here and on the server, and the player
+     * stays open for [onForeground]. After the end of an episode there is nothing to come back to: the player closes.
+     */
+    fun onBackground() {
+        if (closing || inBackground) return
+        val card = _state.value.upNext
+        if (_state.value.stillWatching != null || card?.full == true) return leave(null)
+        inBackground = true
+        hideControls()
+        // The card or button on screen comes back with its segment.
+        if (card != null) {
+            upNextTimer?.cancel()
+            cardFrom = null
+            _state.update { it.copy(upNext = null) }
+            seenSegments.removeAll { it.kind == SegmentKind.Credits }
+        }
+        skipping?.let(seenSegments::remove)
+        hideSkip()
+        listOfNotNull(loading.takeIf { !started }, trackChange, watcher, reportReader).forEach { it.cancel() }
+        stopReporting()
+        engine.stop()
+        _state.update { it.copy(loading = true) }
+    }
+
+    /** The app is back: the item goes on where it was, playing or paused as it was, with the same tracks and quality. */
+    fun onForeground() {
+        if (closing || !inBackground) return
+        inBackground = false
+        val plan = plan
+        if (started && plan != null) replan(plan.audioIndex, plan.subtitleIndex, menu = null) else reload()
+    }
 
     override fun leavePlayer() = leave(null)
 
@@ -1242,7 +1279,8 @@ class PlayerViewModel(
 
     /**
      * A change the stream cannot make itself: a new plan from the server, as the KDoc of [PlaybackPlan] says. With
-     * no [menu], the retry after a player error ([onError]): the old session stops as failed, and a failure leaves.
+     * no [menu], the retry after a player error ([onError]), whose old session stops as failed, or the return to the
+     * app ([onForeground]), whose old session has stopped: a failure leaves.
      */
     private fun replan(audio: Int?, subtitle: Int?, menu: PlayerMenu?, bitrate: Int? = _state.value.quality) {
         val old = plan ?: return

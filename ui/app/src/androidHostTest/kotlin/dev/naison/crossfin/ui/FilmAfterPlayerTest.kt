@@ -39,7 +39,8 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * Film detail -> player at 30 min -> the player stops at 2 h 3 min, by Back or as the app goes to the background.
+ * Film detail -> player at 30 min -> the player stops at 2 h 3 min, by Back or as the app goes to the background; the
+ * player is still there on return, and Back leaves it.
  * Resume on the detail starts from 2 h 3 min at once, whether the film asked again answers late or fails.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -128,10 +129,11 @@ class FilmAfterPlayerTest {
                 scenario.moveToState(Lifecycle.State.CREATED)
                 idleFor(120_000)
                 scenario.moveToState(Lifecycle.State.RESUMED)
-            } else {
-                remote.press(KeyEvent.KEYCODE_BACK)
+                remote.draw()
+                assertEquals(Screen.Player::class, stack.last()::class)
             }
-            // Remote.draw idles 1 s, Remote.press 2 s: OK lands 3.3 s after the return, before the answer.
+            remote.press(KeyEvent.KEYCODE_BACK)
+            // Remote.draw idles 1 s, Remote.press 2 s: OK lands 3.3 s after Back, before the answer.
             remote.draw()
             idleFor(300)
             assertEquals(Screen.Film::class, stack.last()::class)
