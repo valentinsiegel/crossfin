@@ -106,24 +106,33 @@ internal class JellyfinDetails(private val connection: Connection) : DetailsRepo
     }
 
     override suspend fun film(id: String): Outcome<Film> = connection.withUser {
-        val item = api.libraryApi.getItem(id.toUUID(), userId).content
-        val source = item.mediaSources?.firstOrNull()
-        Film(
-            id = id,
-            name = item.name.orEmpty(),
-            year = item.productionYear,
-            officialRating = item.officialRating,
-            runtime = item.runTimeTicks?.ticksToDuration(),
-            genres = item.genres.orEmpty(),
-            overview = item.overview,
-            watch = item.userData.toWatchState(),
-            primaryImage = item.primaryImage(),
-            backdropImage = item.backdropImage(),
-            logo = item.logoImage(),
-            media = (source?.mediaStreams ?: item.mediaStreams)?.toMediaFacts(source?.defaultAudioStreamIndex),
-            directors = item.people.orEmpty().filter { it.type == PersonKind.DIRECTOR }.map { it.toCredit() },
-            cast = item.cast(),
-        )
+        val filmId = id.toUUID()
+        coroutineScope {
+            // getItem can answer an old watch state: the server reads it on a cached item that progress reports do
+            // not always update (LibraryManager.GetItemById and UserDataManager.GetUserData, 12.4). getItems does not.
+            val userData = async {
+                api.libraryApi.getItems(userId = userId, ids = listOf(filmId), enableUserData = true, enableImages = false)
+                    .content.items.firstOrNull()?.userData
+            }
+            val item = api.libraryApi.getItem(filmId, userId).content
+            val source = item.mediaSources?.firstOrNull()
+            Film(
+                id = id,
+                name = item.name.orEmpty(),
+                year = item.productionYear,
+                officialRating = item.officialRating,
+                runtime = item.runTimeTicks?.ticksToDuration(),
+                genres = item.genres.orEmpty(),
+                overview = item.overview,
+                watch = (userData.await() ?: item.userData).toWatchState(),
+                primaryImage = item.primaryImage(),
+                backdropImage = item.backdropImage(),
+                logo = item.logoImage(),
+                media = (source?.mediaStreams ?: item.mediaStreams)?.toMediaFacts(source?.defaultAudioStreamIndex),
+                directors = item.people.orEmpty().filter { it.type == PersonKind.DIRECTOR }.map { it.toCredit() },
+                cast = item.cast(),
+            )
+        }
     }
 
     override suspend fun person(id: String): Outcome<Person> = connection.withUser {
