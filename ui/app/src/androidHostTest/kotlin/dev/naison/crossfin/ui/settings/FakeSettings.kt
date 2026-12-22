@@ -1,13 +1,20 @@
 package dev.naison.crossfin.ui.settings
 
+import dev.naison.crossfin.core.AdvancedSettings
 import dev.naison.crossfin.core.Animations
+import dev.naison.crossfin.core.AudioSettings
+import dev.naison.crossfin.core.DisplaySettings
 import dev.naison.crossfin.core.HdrChoice
 import dev.naison.crossfin.core.HdrSetting
+import dev.naison.crossfin.core.HomeSettings
 import dev.naison.crossfin.core.Outcome
+import dev.naison.crossfin.core.PlaybackSettings
 import dev.naison.crossfin.core.SaverPicture
 import dev.naison.crossfin.core.ScreensaverRepository
 import dev.naison.crossfin.core.ScreensaverSettings
 import dev.naison.crossfin.core.SettingsRepository
+import dev.naison.crossfin.core.SignInSettings
+import dev.naison.crossfin.core.SubtitleSettings
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /** Settings kept in memory. */
@@ -27,6 +34,22 @@ class FakeSettings(animations: Animations = Animations.Normal) : SettingsReposit
     override suspend fun setScreensaver(screensaver: ScreensaverSettings) {
         this.screensaver.value = screensaver
     }
+
+    override val playback = MutableStateFlow(PlaybackSettings())
+    override val subtitles = MutableStateFlow(SubtitleSettings())
+    override val audio = MutableStateFlow(AudioSettings())
+    override val home = MutableStateFlow(HomeSettings())
+    override val display = MutableStateFlow(DisplaySettings())
+    override val signIn = MutableStateFlow(SignInSettings())
+    override val advanced = MutableStateFlow(AdvancedSettings())
+
+    override suspend fun setPlayback(playback: PlaybackSettings) { this.playback.value = playback }
+    override suspend fun setSubtitles(subtitles: SubtitleSettings) { this.subtitles.value = subtitles }
+    override suspend fun setAudio(audio: AudioSettings) { this.audio.value = audio }
+    override suspend fun setHome(home: HomeSettings) { this.home.value = home }
+    override suspend fun setDisplay(display: DisplaySettings) { this.display.value = display }
+    override suspend fun setSignIn(signIn: SignInSettings) { this.signIn.value = signIn }
+    override suspend fun setAdvanced(advanced: AdvancedSettings) { this.advanced.value = advanced }
 }
 
 /** [ScreensaverRepository] with fixed answers. [requests]: the libraries and ages of each pictures request. */

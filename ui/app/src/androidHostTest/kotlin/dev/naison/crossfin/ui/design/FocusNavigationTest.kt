@@ -3,6 +3,7 @@ package dev.naison.crossfin.ui.design
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.provider.Settings
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -30,6 +31,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -44,6 +46,8 @@ class FocusNavigationTest {
     @Before
     fun setUp() {
         registerActivity()
+        // The clock in 24-hour format, as on the boards: its width sets where the tabs end.
+        Settings.System.putString(RuntimeEnvironment.getApplication().contentResolver, Settings.System.TIME_12_24, "24")
         InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
     }
 
@@ -82,7 +86,7 @@ class FocusNavigationTest {
 
     @Test
     fun tabsScrollWithTheFocus() = screen({
-        TopBar(TimeFormat.Hours24, tabs = TABS, tabFocus = focusAtStart(), onTab = { clicks += TABS[it] }, onSearch = { clicks += "Search" }, onSettings = {})
+        TopBar(tabs = TABS, tabFocus = focusAtStart(), onTab = { clicks += TABS[it] }, onSearch = { clicks += "Search" }, onSettings = {})
     }) { press ->
         repeat(TABS.size - 1) { press(KeyEvent.KEYCODE_DPAD_RIGHT) }
         press(KeyEvent.KEYCODE_DPAD_CENTER)
@@ -94,7 +98,7 @@ class FocusNavigationTest {
 
     @Test
     fun focusOnSelectedTab() = screen({
-        TopBar(TimeFormat.Hours24, tabs = TABS, selectedTab = TABS.lastIndex, tabFocus = focusAtStart(), onTab = { clicks += TABS[it] }, onSearch = { clicks += "Search" }, onSettings = { clicks += "Settings" })
+        TopBar(tabs = TABS, selectedTab = TABS.lastIndex, tabFocus = focusAtStart(), onTab = { clicks += TABS[it] }, onSearch = { clicks += "Search" }, onSettings = { clicks += "Settings" })
     }) { press ->
         press(KeyEvent.KEYCODE_DPAD_CENTER)
         assertEquals(listOf(TABS.last()), clicks)

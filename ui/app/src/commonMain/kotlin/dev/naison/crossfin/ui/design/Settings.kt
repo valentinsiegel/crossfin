@@ -1,5 +1,7 @@
 package dev.naison.crossfin.ui.design
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -9,6 +11,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -25,6 +28,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -32,6 +36,8 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
 
 /**
  * Category of the Settings list (boards SetLay2, SetNav). [selected]: the category shown on the
@@ -152,22 +158,38 @@ fun SettingRow(
                 BasicText(value, style = style, maxLines = 1)
             }
         }
-        if (toggle != null) Toggle(toggle, if (enabled) primary else SETTING_TOGGLE_DIMMED)
+        if (toggle != null) {
+            if (enabled) Toggle(toggle, toggleColor(true, focused), toggleColor(false, focused)) else Toggle(toggle, SETTING_TOGGLE_DIMMED, SETTING_TOGGLE_DIMMED)
+        }
         if (arrow) Icon(Icons.ChevronRight, 24.bp, primary)
     }
 }
 
-/** The on/off switch of a setting row: a pill with its knob at the end when on. */
+/**
+ * The on/off switch of a setting row: a pill with its knob at the end when on, in [onColor] or [offColor]. At
+ * Normal the knob slides and its colour changes with it (AnSwitchNorm).
+ */
 @Composable
-private fun Toggle(on: Boolean, color: Color) {
-    Box(
-        Modifier.size(60.bp, 32.bp).border(2.bp, color, Corners.Full).padding(4.bp),
-        contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart,
-    ) {
-        Box(Modifier.size(20.bp).background(color, CircleShape))
+internal fun Toggle(on: Boolean, onColor: Color, offColor: Color) {
+    val motion = LocalMotion.current
+    val knob by animateFloatAsState(if (on) 1f else 0f, if (motion == Motion.Normal) ease(AnSwitch.NORMAL) else snap())
+    val color = lerp(offColor, onColor, knob)
+    Box(Modifier.size(60.bp, 32.bp).border(2.bp, color, Corners.Full).padding(4.bp), contentAlignment = Alignment.CenterStart) {
+        Box(Modifier.offset { IntOffset((KNOB_TRAVEL.toPx() * knob).roundToInt(), 0) }.size(20.bp).background(color, CircleShape))
     }
 }
 
+/** How far the knob moves: the pill's inside, 48 px, less the knob. */
+private val KNOB_TRAVEL = 28.bp
+
+/** The colour of an on/off switch (SetHome): white when on, faded when off; black on a focused line. */
+internal fun toggleColor(on: Boolean, focused: Boolean): Color = when {
+    focused -> if (on) Color.Black else TOGGLE_OFF_FOCUSED
+    else -> if (on) Colors.Text else TOGGLE_OFF
+}
+
+private val TOGGLE_OFF = Color(0x66FFFFFF)
+private val TOGGLE_OFF_FOCUSED = Color(0x73000000)
 private val SECTION_HEADER = RoundedCornerShape(topStart = 23.bp, topEnd = 23.bp)
 private val SETTING_DIVIDER = Color(0x1AFFFFFF)
 private val SETTING_FOCUSED_SECONDARY = Color(0xFF444444)

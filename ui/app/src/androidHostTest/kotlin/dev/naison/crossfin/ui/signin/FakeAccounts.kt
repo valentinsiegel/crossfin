@@ -3,6 +3,7 @@ package dev.naison.crossfin.ui.signin
 import dev.naison.crossfin.core.Account
 import dev.naison.crossfin.core.AccountRepository
 import dev.naison.crossfin.core.ConnectResult
+import dev.naison.crossfin.core.LanguageSettings
 import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.core.QuickConnectState
 import dev.naison.crossfin.core.Server
@@ -75,6 +76,20 @@ class FakeAccounts : AccountRepository {
     override suspend fun signOut(): Outcome<Unit> {
         signOuts++
         return signOutAnswer
+    }
+
+    var languagesAnswer: Outcome<LanguageSettings> = Outcome.Success(LanguageSettings())
+    var setLanguagesAnswer: Outcome<Unit> = Outcome.Success(Unit)
+    val languageChanges = mutableListOf<LanguageSettings>()
+
+    /** When set, [languages] waits for it. */
+    var languagesCall: CompletableDeferred<Outcome<LanguageSettings>>? = null
+
+    override suspend fun languages() = languagesCall?.await() ?: languagesAnswer
+
+    override suspend fun setLanguages(languages: LanguageSettings): Outcome<Unit> {
+        languageChanges += languages
+        return setLanguagesAnswer
     }
 
     private suspend fun <T> waitFor(answer: CompletableDeferred<T>): T = try {

@@ -65,6 +65,8 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import coil3.compose.AsyncImage
+import dev.naison.crossfin.ui.design.LocalDisplay
+import dev.naison.crossfin.ui.design.duringPlayback
 import dev.naison.crossfin.ui.design.LocalScreenShown
 import dev.naison.crossfin.ui.design.withoutRing
 import dev.naison.crossfin.ui.design.Colors
@@ -115,7 +117,6 @@ import dev.naison.crossfin.ui.design.Motion
 import dev.naison.crossfin.ui.design.ease
 import dev.naison.crossfin.core.MediaSegment
 import dev.naison.crossfin.ui.design.Clock
-import dev.naison.crossfin.ui.design.TimeFormat
 import dev.naison.crossfin.ui.design.isRepeat
 import dev.naison.crossfin.ui.resources.player_delay
 import dev.naison.crossfin.ui.resources.player_delay_picture
@@ -250,7 +251,8 @@ fun PlayerScreen(
                 // layer: an Android view in a moved layer is drawn again at each frame. Their place follows the state, not what
                 // is drawn, so that it changes in the frame where the move starts or ends. At Minimal they go up when the
                 // controls appear and down once they have gone (AnOsdMin).
-                val raised = if (chapters && !delayShown) PlaybackDefaults.SUBTITLE_BOTTOM_CHAPTERS else PlaybackDefaults.SUBTITLE_BOTTOM_RAISED
+                val low = subtitleBottom(state.subtitleLook.position)
+                val raised = maxOf(low, if (chapters && !delayShown) PlaybackDefaults.SUBTITLE_BOTTOM_CHAPTERS else PlaybackDefaults.SUBTITLE_BOTTOM_RAISED)
                 val target = if (state.controls) 1f else 0f
                 val moving by remember(target) { derivedStateOf { controls.progress != target } }
                 val slides = motion == Motion.Normal && moving
@@ -258,13 +260,13 @@ fun PlayerScreen(
                 Box(
                     Modifier.fillMaxSize().alpha(if (shown?.scrub != null) 0f else 1f).then(
                         if (slides) {
-                            Modifier.graphicsLayer { translationY = (1 - controls.progress) * (raised - PlaybackDefaults.SUBTITLE_BOTTOM).bp.toPx() }
+                            Modifier.graphicsLayer { translationY = (1 - controls.progress) * (raised - low).bp.toPx() }
                         } else {
                             Modifier
                         },
                     ),
                 ) {
-                    subtitles(if (up) raised else PlaybackDefaults.SUBTITLE_BOTTOM)
+                    subtitles(if (up) raised else low)
                 }
                 if (state.buffering) Buffering()
                 // Under the menus: a tall menu (Speed, Subtitles) reaches the top right.
@@ -413,9 +415,10 @@ private fun BoxScope.Controls(
                 titleLine(title)?.let { BasicText(it, style = Type.PlayerLine, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             }
         }
-        if (state.clock) {
+        // Settings › Display › "Clock": During playback or Always (PlClock).
+        if (LocalDisplay.current.clock.duringPlayback) {
             Box(Modifier.align(Alignment.TopEnd).padding(top = 54.bp, end = 96.bp).height(56.bp), contentAlignment = Alignment.Center) {
-                Clock(TimeFormat.System)
+                Clock()
             }
         }
     }
@@ -521,7 +524,7 @@ private fun BoxScope.ControlsBottom(
                     Icon(Icons.PreviousEpisode, 26.bp, it)
                 }
             }
-            val jump = PlaybackDefaults.JumpLength.inWholeSeconds.toInt()
+            val jump = state.jump.inWholeSeconds.toInt()
             CircleButton(stringResource(Res.string.player_jump_back, jump), actions::jumpBack) {
                 BasicText("−$jump", style = Type.PlayerJump.copy(color = it))
             }

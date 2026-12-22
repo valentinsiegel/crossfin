@@ -109,6 +109,8 @@ internal class JellyfinPlayback(private val connection: Connection, private val 
         convert: Conversion?,
     ): Outcome<PlaybackPlan> {
         val hdr = settings.hdr.first()
+        val advanced = settings.advanced.first()
+        val device = capabilities.following(advanced, settings.audio.first())
         val result = connection.withUser {
             coroutineScope {
                 // The server's own pick for this user is on the item's media sources; PlaybackInfo replaces it with
@@ -128,12 +130,12 @@ internal class JellyfinPlayback(private val connection: Connection, private val 
                     itemId = itemId.toUUID(),
                     data = PlaybackInfoDto(
                         userId = userId,
-                        maxStreamingBitrate = capabilities.maxBitrate,
+                        maxStreamingBitrate = device.maxBitrate,
                         startTimeTicks = start.toTicks(),
                         audioStreamIndex = audioIndex,
                         subtitleStreamIndex = subtitleIndex ?: NO_SUBTITLES,
-                        maxAudioChannels = capabilities.maxAudioChannels,
-                        deviceProfile = capabilities.toDeviceProfile(hdr),
+                        maxAudioChannels = device.maxAudioChannels,
+                        deviceProfile = device.toDeviceProfile(hdr),
                         // Turning off direct play and direct stream alone still gives a stream that copies what the
                         // transcoding profile names: the copy flags go into the transcoding URL (MediaInfoHelper,
                         // 12.4), where the server reads them before copying a stream.
@@ -142,7 +144,8 @@ internal class JellyfinPlayback(private val connection: Connection, private val 
                         allowVideoStreamCopy = convert != Conversion.All,
                         allowAudioStreamCopy = convert == null,
                         enableTranscoding = true,
-                        alwaysBurnInSubtitleWhenTranscoding = false,
+                        // "Burn subtitles into the video", as jellyfin-androidtv's subtitlesBurnDuringTranscode.
+                        alwaysBurnInSubtitleWhenTranscoding = advanced.burnSubtitles,
                     ),
                 ).content
                 when (info.errorCode) {

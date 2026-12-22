@@ -2,28 +2,73 @@ package dev.naison.crossfin.ui.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dev.naison.crossfin.core.Account
 import dev.naison.crossfin.core.AccountRepository
+import dev.naison.crossfin.core.AdvancedSettings
 import dev.naison.crossfin.core.Animations
+import dev.naison.crossfin.core.AudioSettings
+import dev.naison.crossfin.core.DisplaySettings
 import dev.naison.crossfin.core.HdrChoice
 import dev.naison.crossfin.core.HdrSetting
 import dev.naison.crossfin.core.HomeRepository
+import dev.naison.crossfin.core.HomeRow
+import dev.naison.crossfin.core.HomeSettings
+import dev.naison.crossfin.core.LanguageSettings
 import dev.naison.crossfin.core.Library
 import dev.naison.crossfin.core.Outcome
+import dev.naison.crossfin.core.Passthrough
+import dev.naison.crossfin.core.PlaybackSettings
 import dev.naison.crossfin.core.ScreensaverRepository
 import dev.naison.crossfin.core.ScreensaverSettings
+import dev.naison.crossfin.core.SegmentKind
 import dev.naison.crossfin.core.SettingsRepository
+import dev.naison.crossfin.core.SignInSettings
+import dev.naison.crossfin.core.SubtitleSettings
+import dev.naison.crossfin.core.homeRows
 import dev.naison.crossfin.ui.Screen
 import dev.naison.crossfin.ui.update.UpdateState
 import dev.naison.crossfin.ui.update.Updates
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** The categories of Settings built so far, in their order. */
-enum class SettingsPage { Display, Screensaver, Advanced, Account, About }
+/** The categories of Settings, in their order (SetNav). */
+enum class SettingsPage { Playback, Subtitles, Audio, Home, Display, Advanced, Account, About }
+
+/**
+ * The choices windows of the settings (HandSettings: OK on a setting with choices opens its window), "Rows and
+ * their order" (SetRows1) and "Clear image cache?" (SetAdvClear).
+ */
+sealed interface SettingWindow {
+    data object StillWatching : SettingWindow
+    data class Segment(val kind: SegmentKind) : SettingWindow
+    data object SkipButtonTime : SettingWindow
+    data object VideoQuality : SettingWindow
+    data object PictureFit : SettingWindow
+    data object JumpLength : SettingWindow
+    data object ResumeEarlier : SettingWindow
+    data object SubtitleLanguage : SettingWindow
+    data object TextSize : SettingWindow
+    data object TextColour : SettingWindow
+    data object Background : SettingWindow
+    data object Position : SettingWindow
+    data object AudioLanguage : SettingWindow
+    data object SoundOutput : SettingWindow
+    data object Rows : SettingWindow
+    data object KeepInContinueWatching : SettingWindow
+    data object Clock : SettingWindow
+    data object TimeFormat : SettingWindow
+    data object AutoSignIn : SettingWindow
+    data object H264Level : SettingWindow
+    data object HevcLevel : SettingWindow
+    data class PassthroughChoice(val format: Passthrough) : SettingWindow
+    data object ImageCacheSize : SettingWindow
+    data object ClearImageCache : SettingWindow
+}
 
 /** The windows of Settings › Screensaver: "Start after" (SetSaverStart), "Libraries" (SetDisplayLibs), "Age rating" (SetSaverAge). */
 enum class SaverWindow { StartAfter, Libraries, Age }
@@ -36,11 +81,14 @@ enum class SaverWindow { StartAfter, Libraries, Age }
  * null until it arrives, [update] null in builds that do not update themselves, [whatsNew]: the "What's new"
  * window (board SetAboutNew). Settings › Advanced: [hdr], the HDR formats not on Auto; [hdrWindow], the "HDR formats"
  * window (board SetAdvHdr); [hdrPick], the format whose choices are open over it (board SetAdvHdrPick).
+ * The other settings: [playback], [subtitles], [audio], [home], [display], [signIn], [advanced] as kept on this
+ * device; [languages], the server's, null until they arrive; [accounts], the accounts saved on this TV;
+ * [imageCacheUsed], in bytes, null until known; [window], the window open over them.
  */
 data class SettingsUiState(
     val userName: String,
     val serverName: String,
-    val page: SettingsPage = SettingsPage.Display,
+    val page: SettingsPage = SettingsPage.Playback,
     val animations: Animations = Animations.Normal,
     val pickAnimations: Boolean = false,
     val askSignOut: Boolean = false,
@@ -56,7 +104,24 @@ data class SettingsUiState(
     val hdr: Map<HdrSetting, HdrChoice> = emptyMap(),
     val hdrWindow: Boolean = false,
     val hdrPick: HdrSetting? = null,
-)
+    val playback: PlaybackSettings = PlaybackSettings(),
+    val subtitles: SubtitleSettings = SubtitleSettings(),
+    val audio: AudioSettings = AudioSettings(),
+    val languages: LanguageSettings? = null,
+    val home: HomeSettings = HomeSettings(),
+    val display: DisplaySettings = DisplaySettings(),
+    val signIn: SignInSettings = SignInSettings(),
+    val accounts: List<Account> = emptyList(),
+    val advanced: AdvancedSettings = AdvancedSettings(),
+    val imageCacheUsed: Long? = null,
+    val window: SettingWindow? = null,
+) {
+    /** The rows of "Rows and their order": the ones Home has with the libraries known, in the user's order. Null until the libraries arrive. */
+    val homeRows: List<HomeRow>? get() = libraries?.let { home.homeRows(homeRowIds(it)) }
+}
+
+/** The rows Home has, in its own order: "Continue watching", then "Recently added" of each library. */
+internal fun homeRowIds(libraries: List<Library>) = listOf(HomeRow.CONTINUE_WATCHING) + libraries.map { HomeRow.recentlyAdded(it.id) }
 
 /** What the user can do in Settings. Default bodies do nothing, for screenshots. */
 interface SettingsActions {
@@ -86,16 +151,32 @@ interface SettingsActions {
     fun pickHdr(format: HdrSetting) {}
     fun chooseHdr(format: HdrSetting, choice: HdrChoice) {}
     fun closeHdrPick() {}
+    fun openWindow(window: SettingWindow) {}
+    fun closeWindow() {}
+    fun changePlayback(change: (PlaybackSettings) -> PlaybackSettings) {}
+    fun changeSubtitles(change: (SubtitleSettings) -> SubtitleSettings) {}
+    fun changeAudio(change: (AudioSettings) -> AudioSettings) {}
+    fun changeLanguages(change: (LanguageSettings) -> LanguageSettings) {}
+    fun changeHome(change: (HomeSettings) -> HomeSettings) {}
+    fun changeDisplay(change: (DisplaySettings) -> DisplaySettings) {}
+    fun changeSignIn(change: (SignInSettings) -> SignInSettings) {}
+    fun changeAdvanced(change: (AdvancedSettings) -> AdvancedSettings) {}
+
+    /** "Rows and their order": moves the row [by] places, -1 up, 1 down. */
+    fun moveRow(id: String, by: Int) {}
+    fun toggleRow(id: String) {}
+    fun clearImageCache() {}
     fun back() {}
 }
 
 /**
- * Settings › Display (board SetAnim), Settings › Screensaver (boards SetSaverStart, SetDisplayLibs,
- * SetSaverAge; a library is turned on or off in its window, the last one used stays on) and Settings › Account (boards SetAccount, SetSignOutAsk,
- * HandNew2). A choice applies at once and is kept on this device. "Switch user" and "Sign out" open
- * "Who's watching?" on the same server, through [replace]; after "Switch user" the account stays
- * saved on this TV. Settings › Advanced has "HDR formats" only (boards SetAdvHdr, SetAdvHdrPick). Settings › About
- * shows the installed [version] and [updates] (boards SetAbout…).
+ * Settings (boards SetNav to SetAdvClear, HandSettings). A choice applies at once and is kept on this device, but
+ * the language settings, kept on the server. The page shows at once; the server's languages and libraries, the
+ * saved accounts and the [imageCache] used fill in when they arrive. Screensaver (boards SetSaverStart,
+ * SetDisplayLibs, SetSaverAge): a library is turned on or off in its window, the last one used stays on. Account
+ * (boards SetAccount, SetSignOutAsk, HandNew2): "Switch user" and "Sign out" open "Who's watching?" on the same
+ * server, through [replace]; after "Switch user" the account stays saved on this TV. About shows the installed
+ * [version] and [updates] (boards SetAbout…).
  */
 class SettingsViewModel(
     private val accounts: AccountRepository,
@@ -106,6 +187,7 @@ class SettingsViewModel(
     private val leave: () -> Unit,
     private val updates: Updates? = null,
     version: String = "",
+    private val imageCache: ImageCache? = null,
 ) : ViewModel(), SettingsActions {
     private val account = accounts.currentAccount.value
     private val _state = MutableStateFlow(
@@ -122,6 +204,16 @@ class SettingsViewModel(
         viewModelScope.launch { settings.animations.collect { value -> _state.update { it.copy(animations = value) } } }
         viewModelScope.launch { settings.screensaver.collect { value -> _state.update { it.copy(saver = value) } } }
         viewModelScope.launch { settings.hdr.collect { value -> _state.update { it.copy(hdr = value) } } }
+        follow(settings.playback) { copy(playback = it) }
+        follow(settings.subtitles) { copy(subtitles = it) }
+        follow(settings.audio) { copy(audio = it) }
+        follow(settings.home) { copy(home = it) }
+        follow(settings.display) { copy(display = it) }
+        follow(settings.signIn) { copy(signIn = it) }
+        follow(settings.advanced) { copy(advanced = it) }
+        follow(accounts.savedAccounts) { copy(accounts = it) }
+        viewModelScope.launch { loadLanguages() }
+        viewModelScope.launch { readImageCache() }
         viewModelScope.launch { loadLibraries() }
         viewModelScope.launch { (screensaver.ages() as? Outcome.Success)?.let { ages -> _state.update { it.copy(ages = ages.value) } } }
         viewModelScope.launch { (accounts.serverVersion() as? Outcome.Success)?.let { version -> _state.update { it.copy(serverVersion = version.value) } } }
@@ -225,7 +317,101 @@ class SettingsViewModel(
 
     override fun closeHdrPick() = _state.update { it.copy(hdrPick = null) }
 
+    // A window that needs what the server or the disk gives waits for it: the libraries, the languages, the space used.
+    override fun openWindow(window: SettingWindow) {
+        val state = _state.value
+        when {
+            window == SettingWindow.Rows && state.libraries == null -> viewModelScope.launch { if (loadLibraries()) _state.update { it.copy(window = window) } }
+            window.isLanguage() && state.languages == null -> viewModelScope.launch { if (loadLanguages()) _state.update { it.copy(window = window) } }
+            window == SettingWindow.ClearImageCache && state.imageCacheUsed == null -> Unit
+            else -> _state.update { it.copy(window = window) }
+        }
+    }
+
+    override fun closeWindow() = _state.update { it.copy(window = null) }
+
+    override fun changePlayback(change: (PlaybackSettings) -> PlaybackSettings) =
+        changeGroup({ it.playback }, { copy(playback = it) }, change, settings::setPlayback)
+
+    override fun changeSubtitles(change: (SubtitleSettings) -> SubtitleSettings) =
+        changeGroup({ it.subtitles }, { copy(subtitles = it) }, change, settings::setSubtitles)
+
+    override fun changeAudio(change: (AudioSettings) -> AudioSettings) = changeGroup({ it.audio }, { copy(audio = it) }, change, settings::setAudio)
+
+    override fun changeHome(change: (HomeSettings) -> HomeSettings) = changeGroup({ it.home }, { copy(home = it) }, change, settings::setHome)
+
+    override fun changeDisplay(change: (DisplaySettings) -> DisplaySettings) =
+        changeGroup({ it.display }, { copy(display = it) }, change, settings::setDisplay)
+
+    override fun changeSignIn(change: (SignInSettings) -> SignInSettings) =
+        changeGroup({ it.signIn }, { copy(signIn = it) }, change, settings::setSignIn)
+
+    override fun changeAdvanced(change: (AdvancedSettings) -> AdvancedSettings) =
+        changeGroup({ it.advanced }, { copy(advanced = it) }, change, settings::setAdvanced)
+
+    // Kept on the server: shown at once; if the server does not take it, the setting goes back to what it was. Not known
+    // yet: read first.
+    override fun changeLanguages(change: (LanguageSettings) -> LanguageSettings) {
+        val before = _state.value.languages
+        if (before == null) {
+            viewModelScope.launch { if (loadLanguages()) changeLanguages(change) }
+            return
+        }
+        val changed = change(before)
+        _state.update { it.copy(languages = changed) }
+        viewModelScope.launch {
+            if (accounts.setLanguages(changed) is Outcome.Failure) _state.update { if (it.languages == changed) it.copy(languages = before) else it }
+        }
+    }
+
+    // The whole order is kept, so that a library added later comes at the end.
+    override fun moveRow(id: String, by: Int) = changeRows { rows ->
+        val from = rows.indexOfFirst { it.id == id }
+        val to = from + by
+        if (from < 0 || to !in rows.indices) rows else rows.toMutableList().apply { add(to, removeAt(from)) }
+    }
+
+    override fun toggleRow(id: String) = changeRows { rows -> rows.map { if (it.id == id) it.copy(shown = !it.shown) else it } }
+
+    override fun clearImageCache() {
+        _state.update { it.copy(window = null) }
+        val cache = imageCache ?: return
+        viewModelScope.launch {
+            cache.clear()
+            readImageCache()
+        }
+    }
+
     override fun back() = leave()
+
+    private fun changeRows(change: (List<HomeRow>) -> List<HomeRow>) {
+        val rows = _state.value.homeRows ?: return
+        changeHome { it.copy(rows = change(rows)) }
+    }
+
+    /** Shows [change] of a group of settings at once, and saves it with [save]. */
+    private fun <T> changeGroup(read: (SettingsUiState) -> T, write: SettingsUiState.(T) -> SettingsUiState, change: (T) -> T, save: suspend (T) -> Unit) {
+        val changed = change(read(_state.value))
+        _state.update { it.write(changed) }
+        viewModelScope.launch { save(changed) }
+    }
+
+    private fun <T> follow(flow: Flow<T>, write: SettingsUiState.(T) -> SettingsUiState) {
+        viewModelScope.launch { flow.collect { value -> _state.update { it.write(value) } } }
+    }
+
+    private suspend fun loadLanguages(): Boolean {
+        val languages = (accounts.languages() as? Outcome.Success)?.value ?: return false
+        _state.update { it.copy(languages = it.languages ?: languages) }
+        return true
+    }
+
+    private suspend fun readImageCache() {
+        val used = imageCache?.used() ?: return
+        _state.update { it.copy(imageCacheUsed = used) }
+    }
+
+    private fun SettingWindow.isLanguage() = this == SettingWindow.SubtitleLanguage || this == SettingWindow.AudioLanguage
 
     private suspend fun loadLibraries(): Boolean {
         val libraries = (home.libraries() as? Outcome.Success)?.value ?: return false

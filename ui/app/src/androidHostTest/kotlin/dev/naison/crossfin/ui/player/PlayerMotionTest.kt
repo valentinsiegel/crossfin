@@ -18,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.ViewModelStore
 import androidx.test.platform.app.InstrumentationRegistry
+import dev.naison.crossfin.core.SubtitlePosition
 import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.core.SegmentKind
 import dev.naison.crossfin.ui.TEST_TIMEOUT
@@ -49,8 +50,7 @@ import dev.naison.crossfin.ui.player.PlayerBoardsScreenshotTest.Companion.PLAYIN
 import dev.naison.crossfin.ui.player.PlayerBoardsScreenshotTest.Companion.SCRUB
 import dev.naison.crossfin.ui.cardBounds
 import dev.naison.crossfin.ui.player.PlayerBoardsScreenshotTest.Companion.UP_NEXT
-import dev.naison.crossfin.ui.signin.ACCOUNT
-import dev.naison.crossfin.ui.signin.FakeAccounts
+import dev.naison.crossfin.ui.settings.FakeSettings
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -270,7 +270,7 @@ class PlayerMotionTest {
 
     @Test(timeout = TEST_TIMEOUT)
     fun theSubtitleMovesWithTheControlsAndNeverJumpsBack() {
-        val low = 1080 - PlaybackDefaults.SUBTITLE_BOTTOM - 1
+        val low = 1080 - subtitleBottom(SubtitlePosition.Low) - 1
         val high = 1080 - PlaybackDefaults.SUBTITLE_BOTTOM_RAISED - 1
         for (motion in listOf(Motion.Normal, Motion.Minimal)) {
             actions.state = PLAYING.copy(controls = false)
@@ -380,9 +380,9 @@ class PlayerMotionTest {
     private fun playingViewModel(exits: MutableList<PlayerExit>): PlayerViewModel {
         val playback = FakePlayback()
         val engine = FakeEngine()
-        val accounts = FakeAccounts().apply { currentAccount.value = ACCOUNT }
+        val accounts = playerAccounts()
         val plan = playback.plan()
-        val vm = newViewModel(store) { PlayerViewModel(playback, accounts, FakeImages, engine, "e6", PLAYING_POSITION, OPENING, {}) { exits += it } }
+        val vm = newViewModel(store) { PlayerViewModel(playback, accounts, FakeSettings(), FakeImages, engine, "e6", PLAYING_POSITION, OPENING, {}) { exits += it } }
         shadowOf(Looper.getMainLooper()).idle()
         plan.complete(Outcome.Success(plan("p1")))
         playback.item("e6").complete(Outcome.Success(playerItem("e6")))

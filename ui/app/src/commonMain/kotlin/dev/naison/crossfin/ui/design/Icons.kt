@@ -91,6 +91,14 @@ object Icons {
     val Server = stroke(2f, SERVER_TOP, SERVER_BOTTOM, SERVER_DOTS)
     val ServerLarge = stroke(1.8f, SERVER_TOP, SERVER_BOTTOM, SERVER_DOTS)
 
+    /** Settings categories Playback and Home screen (SetNav); Subtitles and Audio use [Subtitles] and [Audio]. */
+    val Playback = stroke(2f, circle(12f, 12f, 9f), "M10 8.5l5.5 3.5-5.5 3.5z")
+    val Home = stroke(2f, "M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z")
+
+    /** Move a row up or down in "Rows and their order" (SetRows1). */
+    val ArrowUp = stroke(2f, "M6 15l6-6 6 6")
+    val ArrowDown = stroke(2f, "M6 9l6 6 6-6")
+
     /** Settings category Display. */
     val Display = stroke(2f, rect(2f, 4f, 20f, 13f, 2f), "M8 21h8M12 17v4")
 

@@ -8,7 +8,7 @@ import dev.naison.crossfin.core.ItemKind
 import dev.naison.crossfin.core.Neighbours
 import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.ui.signin.ACCOUNT
-import dev.naison.crossfin.ui.signin.FakeAccounts
+import dev.naison.crossfin.ui.settings.FakeSettings
 import dev.naison.crossfin.ui.FakeImages
 import dev.naison.crossfin.ui.Screen
 import org.junit.Assert.assertEquals
@@ -29,12 +29,12 @@ import kotlin.time.toJavaDuration
 class PlayerViewModelTest {
     private val playback = FakePlayback()
     private val engine = FakeEngine()
-    private val accounts = FakeAccounts().apply { currentAccount.value = ACCOUNT }
+    private val accounts = playerAccounts()
     private val exits = mutableListOf<PlayerExit>()
     private var replaced: List<Screen>? = null
     private val store = ViewModelStore()
 
-    private fun player(start: Duration = 10.minutes) = newViewModel(store) { PlayerViewModel(playback, accounts, FakeImages, engine, "e6", start, OPENING, { replaced = it }) { exits += it } }
+    private fun player(start: Duration = 10.minutes) = newViewModel(store) { PlayerViewModel(playback, accounts, FakeSettings(), FakeImages, engine, "e6", start, OPENING, { replaced = it }) { exits += it } }
 
     /** Runs what is due on the main thread, then lets [time] pass. */
     private fun run(time: Duration = Duration.ZERO) {

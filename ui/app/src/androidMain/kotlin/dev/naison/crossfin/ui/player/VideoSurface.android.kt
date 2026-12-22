@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.Player
@@ -27,6 +28,8 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.SubtitleView
+import dev.naison.crossfin.core.PictureFit
+import dev.naison.crossfin.core.SubtitleSettings
 
 /**
  * Test switch of debug builds: the player outputs no sound, for testing on a TV someone lives with.
@@ -43,15 +46,16 @@ internal actual fun rememberEngineFactory(): () -> PlayerEngine {
 /**
  * The video on a SurfaceView, the only view that shows video at the panel's own resolution when the
  * interface is drawn at 1080p on a 4K TV (developer.android.com/media/media3/ui/surface). "Picture
- * fit" is Fit: the whole picture, black bars around it.
+ * fit" as jellyfin-androidtv's zoom modes (VideoManager.setZoom): Fit shows the whole picture with black bars,
+ * Auto crop fills the screen and cuts the edges, Stretch fills it and changes the picture's shape.
  */
 @OptIn(UnstableApi::class)
 @Composable
-internal actual fun VideoSurface(engine: PlayerEngine, keepScreenOn: Boolean, modifier: Modifier) {
+internal actual fun VideoSurface(engine: PlayerEngine, keepScreenOn: Boolean, fit: PictureFit, modifier: Modifier) {
     val player = (engine as ExoPlayerEngine).player
     AndroidView(
         factory = { context ->
-            val frame = AspectRatioFrameLayout(context).apply { resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT }
+            val frame = AspectRatioFrameLayout(context)
             val surface = SurfaceView(context)
             frame.addView(surface, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
             player.setVideoSurfaceView(surface)
@@ -63,11 +67,18 @@ internal actual fun VideoSurface(engine: PlayerEngine, keepScreenOn: Boolean, mo
             player.addListener(listener)
             FrameLayout(context).apply {
                 addView(frame, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT, Gravity.CENTER))
-                tag = VideoViews(surface, listener)
+                tag = VideoViews(frame, surface, listener)
             }
         },
         modifier = modifier.fillMaxSize(),
-        update = { it.keepScreenOn = keepScreenOn },
+        update = {
+            it.keepScreenOn = keepScreenOn
+            (it.tag as VideoViews).frame.resizeMode = when (fit) {
+                PictureFit.Fit -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+                PictureFit.AutoCrop -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                PictureFit.Stretch -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+            }
+        },
         onRelease = {
             val views = it.tag as VideoViews
             player.removeListener(views.listener)
@@ -76,7 +87,8 @@ internal actual fun VideoSurface(engine: PlayerEngine, keepScreenOn: Boolean, mo
     )
 }
 
-private class VideoViews(val surface: SurfaceView, val listener: Player.Listener)
+@OptIn(UnstableApi::class)
+private class VideoViews(val frame: AspectRatioFrameLayout, val surface: SurfaceView, val listener: Player.Listener)
 
 /**
  * The subtitles: the player's cues for a subtitle in the stream; for a separate file, the cues the engine
@@ -84,7 +96,7 @@ private class VideoViews(val surface: SurfaceView, val listener: Player.Listener
  */
 @OptIn(UnstableApi::class)
 @Composable
-internal actual fun Subtitles(engine: PlayerEngine, bottom: Int, modifier: Modifier) {
+internal actual fun Subtitles(engine: PlayerEngine, bottom: Int, look: SubtitleSettings, modifier: Modifier) {
     val exo = engine as ExoPlayerEngine
     val player = exo.player
     val context = LocalContext.current
@@ -116,7 +128,10 @@ internal actual fun Subtitles(engine: PlayerEngine, bottom: Int, modifier: Modif
     AndroidView(
         factory = { view },
         modifier = modifier.fillMaxSize(),
-        update = { it.setBottomPaddingFraction(bottom / BOARD_HEIGHT) },
+        update = {
+            it.setBottomPaddingFraction(bottom / BOARD_HEIGHT)
+            it.setLook(look)
+        },
     )
 }
 
@@ -137,17 +152,25 @@ internal fun stackCues(cues: List<Cue>): List<Cue> {
     return placed + bottom.first().buildUpon().setText(text).build()
 }
 
-/** The default subtitle look (PlaybackDefaults): Noto Sans 500 at 40 board px, white, shadow, no box. */
+/** The text subtitles in Noto Sans 500, with a shadow; their size, colour and box are those of [setLook]. */
 @OptIn(UnstableApi::class)
 private fun subtitleView(context: android.content.Context) = SubtitleView(context).apply {
-    val font = Typeface.Builder(context.assets, "composeResources/dev.naison.crossfin.ui.resources/font/noto_sans.ttf")
-        .setFontVariationSettings("'wght' 500")
-        .build() ?: Typeface.DEFAULT
     setApplyEmbeddedStyles(false)
     setApplyEmbeddedFontSizes(false)
-    setStyle(CaptionStyleCompat(Color.WHITE, Color.TRANSPARENT, Color.TRANSPARENT, CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW, Color.BLACK, font))
+    tag = Typeface.Builder(context.assets, "composeResources/dev.naison.crossfin.ui.resources/font/noto_sans.ttf")
+        .setFontVariationSettings("'wght' 500")
+        .build() ?: Typeface.DEFAULT
+}
+
+/** The subtitle look of Settings ([subtitleTextSize], [subtitleColour], [subtitleBackground]). */
+@OptIn(UnstableApi::class)
+private fun SubtitleView.setLook(look: SubtitleSettings) {
+    val font = tag as Typeface
+    val text = subtitleColour(look.colour).toArgb()
+    val box = subtitleBackground(look.background).toArgb()
+    setStyle(CaptionStyleCompat(text, box, Color.TRANSPARENT, CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW, Color.BLACK, font))
     // 1 board px is 0.5 dp.
-    setFixedTextSize(TypedValue.COMPLEX_UNIT_DIP, PlaybackDefaults.SUBTITLE_TEXT_SIZE / 2f)
+    setFixedTextSize(TypedValue.COMPLEX_UNIT_DIP, subtitleTextSize(look.size) / 2f)
 }
 
 private const val BOARD_HEIGHT = 1080f

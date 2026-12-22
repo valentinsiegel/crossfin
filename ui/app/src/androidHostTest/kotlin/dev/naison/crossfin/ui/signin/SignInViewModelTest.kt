@@ -12,6 +12,9 @@ import dev.naison.crossfin.core.QuickConnectState
 import dev.naison.crossfin.core.Account
 import dev.naison.crossfin.core.Server
 import dev.naison.crossfin.core.User
+import dev.naison.crossfin.core.AutoSignIn
+import dev.naison.crossfin.core.SignInSettings
+import dev.naison.crossfin.ui.settings.FakeSettings
 import dev.naison.crossfin.ui.signin.AddressMessage
 import dev.naison.crossfin.ui.signin.AddressViewModel
 import dev.naison.crossfin.ui.signin.PasswordViewModel
@@ -43,6 +46,7 @@ import org.robolectric.RobolectricTestRunner
 class SignInViewModelTest {
     private val accounts = FakeAccounts()
     private val store = ViewModelStore()
+    private val settings = FakeSettings()
 
     private inline fun <reified VM : ViewModel> create(noinline make: () -> VM): VM = newViewModel(store, make)
 
@@ -285,6 +289,17 @@ class SignInViewModelTest {
     }
 
     @Test
+    fun alwaysAskForThePasswordOpensThePasswordFormOfASavedAccount() {
+        settings.signIn.value = SignInSettings(alwaysAskPassword = true)
+        var password: User? = null
+        val vm = users(onPassword = { password = it })
+        vm.open(ACCOUNT)
+        runQueued()
+        assertEquals(ACCOUNT.user, password)
+        assertTrue("not opened with its saved sign in", accounts.opened.isEmpty())
+    }
+
+    @Test
     fun aSavedAccountWhoseSignInEndedOpensThePasswordForm() {
         var expired: User? = null
         accounts.openAnswer = Outcome.Failure(DataError.Unauthorized)
@@ -415,11 +430,45 @@ class SignInViewModelTest {
     }
 
     @Test
+    fun startWithAutomaticSignInOffOpensWhosWatching() {
+        accounts.last = ACCOUNT
+        settings.signIn.value = SignInSettings(autoSignIn = AutoSignIn.Off)
+        assertStart(listOf(Screen.Servers, Screen.Users(SERVER)))
+        assertTrue(accounts.opened.isEmpty())
+    }
+
+    @Test
+    fun startWithAlwaysAskForThePasswordOpensWhosWatching() {
+        accounts.last = ACCOUNT
+        settings.signIn.value = SignInSettings(alwaysAskPassword = true)
+        assertStart(listOf(Screen.Servers, Screen.Users(SERVER)))
+        assertTrue(accounts.opened.isEmpty())
+    }
+
+    @Test
+    fun startOpensTheAccountChosenInSettings() {
+        val sam = Account(Server("other", "Work", "http://10.0.0.2:8096"), User("s", "Sam"))
+        accounts.last = ACCOUNT
+        accounts.saved = listOf(ACCOUNT, sam)
+        settings.signIn.value = SignInSettings(autoSignIn = AutoSignIn.Account("other", "s"))
+        assertStart(listOf(Screen.Home))
+        assertEquals(listOf(sam), accounts.opened)
+    }
+
+    @Test
+    fun startWithTheChosenAccountNoLongerSavedOpensWhosWatching() {
+        accounts.last = ACCOUNT
+        accounts.saved = listOf(ACCOUNT)
+        settings.signIn.value = SignInSettings(autoSignIn = AutoSignIn.Account("other", "s"))
+        assertStart(listOf(Screen.Servers, Screen.Users(SERVER)))
+    }
+
+    @Test
     fun startWithTheServerUnreachableShowsTheErrorThenRetries() {
         accounts.last = ACCOUNT
         accounts.openAnswer = Outcome.Failure(DataError.Unreachable)
         var screens: List<Screen>? = null
-        val vm = create { StartViewModel(accounts, { screens = it }) }
+        val vm = create { StartViewModel(accounts, settings, { screens = it }) }
         runQueued()
         assertTrue(vm.unreachable.value)
         assertNull(screens)
@@ -430,12 +479,12 @@ class SignInViewModelTest {
         assertEquals(listOf(Screen.Home), screens)
     }
 
-    private fun users(onSignedIn: () -> Unit = {}, onExpired: (User) -> Unit = {}) =
-        create { UsersViewModel(accounts, SERVER, onSignedIn, onExpired) }
+    private fun users(onSignedIn: () -> Unit = {}, onPassword: (User) -> Unit = {}, onExpired: (User) -> Unit = {}) =
+        create { UsersViewModel(accounts, settings, SERVER, onSignedIn, onPassword, onExpired) }
 
     private fun assertStart(expected: List<Screen>) {
         var screens: List<Screen>? = null
-        create { StartViewModel(accounts, { screens = it }) }
+        create { StartViewModel(accounts, settings, { screens = it }) }
         runQueued()
         assertEquals(expected, screens)
     }

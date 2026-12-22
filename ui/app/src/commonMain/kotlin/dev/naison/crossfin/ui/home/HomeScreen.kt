@@ -79,6 +79,7 @@ import androidx.compose.ui.unit.DpSize
 import dev.naison.crossfin.ui.resources.home_show_slide
 import kotlin.math.roundToInt
 import dev.naison.crossfin.ui.FocusMemory
+import dev.naison.crossfin.core.HomeRow
 import dev.naison.crossfin.ui.ItemCard
 import dev.naison.crossfin.ui.design.Backdrop
 import dev.naison.crossfin.ui.design.Button
@@ -101,7 +102,6 @@ import dev.naison.crossfin.ui.design.arrive
 import dev.naison.crossfin.ui.design.rememberArrival
 import dev.naison.crossfin.ui.design.PosterCard
 import dev.naison.crossfin.ui.design.ServerError
-import dev.naison.crossfin.ui.design.TimeFormat
 import dev.naison.crossfin.ui.design.TitledRow
 import dev.naison.crossfin.ui.design.EventToast
 import dev.naison.crossfin.ui.design.ToastData
@@ -162,7 +162,7 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions, focus: FocusMemory = re
         Box(Modifier.fillMaxSize().onFocusChanged { if (it.hasFocus) chosen[0] = true }) {
             when {
                 state.unreachable -> ServerError(actions::retry, actions::back)
-                content == null -> Loading(actions)
+                content == null -> Loading(state.carousel, actions)
                 else -> Loaded(content, state.slide, state.carouselMoves, state.slideShown, arrival, actions, focus)
             }
         }
@@ -196,14 +196,18 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions, focus: FocusMemory = re
 }
 
 /**
- * The first card of "Continue watching", else of the first row with cards, else Play, else Search
+ * The first card of the first row with cards ("Continue watching" in the default order), else Play, else Search
  * (board Main). Null while a part that decides it still loads, so that the focus lands once and
  * does not move when that part arrives.
  */
 private fun firstFocus(content: HomeContent): String? {
-    val continueWatching = content.continueWatching ?: return null
-    continueWatching.firstOrNull()?.let { return continueKey(it) }
-    for (row in content.rows) {
+    for (id in content.order) {
+        if (id == HomeRow.CONTINUE_WATCHING) {
+            val continueWatching = content.continueWatching ?: return null
+            continueWatching.firstOrNull()?.let { return continueKey(it) }
+            continue
+        }
+        val row = content.rows.firstOrNull { HomeRow.recentlyAdded(it.library.id) == id } ?: continue
         val items = row.items ?: return null
         items.firstOrNull()?.let { return posterKey(row, it) }
     }
@@ -314,9 +318,7 @@ private fun Loaded(content: HomeContent, slideIndex: Int, moving: Boolean, shown
                 ?.let { focus.requester(it.key) } ?: FocusRequester.Default
         }
     }
-    TopBar(
-        TimeFormat.System,
-        Modifier.onFocusChanged { if (it.hasFocus) movedFor[0] = null },
+    TopBar(Modifier.onFocusChanged { if (it.hasFocus) movedFor[0] = null },
         tabs = content.libraries.map { it.name },
         onTab = { actions.openLibrary(content.libraries[it]) },
         tabModifier = { down.focusMemory(focus, "tab:${content.libraries[it].id}").arrive(arrival) },
@@ -331,7 +333,7 @@ private fun Loaded(content: HomeContent, slideIndex: Int, moving: Boolean, shown
  * A row of Home: its focus key and how it is drawn. [loaded] false: grey blocks ([placeholder]),
  * nothing to focus. [content] puts the modifier it is given on each card.
  */
-private class HomeRow(
+private class RowOfHome(
     val key: String,
     val loaded: Boolean,
     val placeholder: @Composable () -> Unit,
@@ -339,57 +341,61 @@ private class HomeRow(
 )
 
 /**
- * "Continue watching", then the "Recently added" rows; empty rows are not shown (board HoNoCont). A
- * row still loading keeps its place with grey blocks.
+ * "Continue watching" and the "Recently added" rows that Settings › Home screen shows, in its order; empty rows
+ * are not shown (board HoNoCont). A row still loading keeps its place with grey blocks.
  */
 @Composable
-private fun homeRows(content: HomeContent, arrival: Arrival): List<HomeRow> {
+private fun homeRows(content: HomeContent, arrival: Arrival): List<RowOfHome> {
+    val latest = content.rows.associateBy { HomeRow.recentlyAdded(it.library.id) }
+    return content.order.mapNotNull { id ->
+        if (id == HomeRow.CONTINUE_WATCHING) continueRow(content.continueWatching, arrival) else latest[id]?.let { latestRow(it, arrival) }
+    }
+}
+
+/** "Continue watching"; null when it is empty. */
+@Composable
+private fun continueRow(continueWatching: List<ContinueEntry>?, arrival: Arrival): RowOfHome? {
+    if (continueWatching == null) return RowOfHome(CONTINUE, false, { ContinueRowPlaceholder(Modifier.padding(start = 92.bp)) }) { _, _, _ -> }
+    if (continueWatching.isEmpty()) return null
     val continueTitle = stringResource(Res.string.home_continue_watching)
-    val rows = mutableListOf<HomeRow>()
-    val continueWatching = content.continueWatching
-    if (continueWatching == null) {
-        rows += HomeRow(CONTINUE, false, { ContinueRowPlaceholder(Modifier.padding(start = 92.bp)) }) { _, _, _ -> }
-    } else if (continueWatching.isNotEmpty()) {
-        rows += HomeRow(CONTINUE, true, { ContinueRowPlaceholder(Modifier.padding(start = 92.bp)) }) { actions, focus, moves ->
-            // The card that has the focus, which pushes the next ones.
-            var rowFocus by remember { mutableStateOf(false) }
-            val focused = if (rowFocus) continueWatching.indexOfFirst { continueKey(it) == focus.key } else -1
-            TitledRow(continueTitle, continueWatching, { it.id }, Modifier.onFocusChanged { rowFocus = it.hasFocus }, arrival = arrival) { entry ->
-                ContinueCard(
-                    entry.title,
-                    continueSubtitle(entry),
-                    entry.image,
-                    entry.kind,
-                    entry.progress,
-                    { actions.play(entry) },
-                    moves.focusMemory(focus, continueKey(entry)),
-                    pushed = focused in 0 until continueWatching.indexOf(entry),
-                )
-            }
+    return RowOfHome(CONTINUE, true, { ContinueRowPlaceholder(Modifier.padding(start = 92.bp)) }) { actions, focus, moves ->
+        // The card that has the focus, which pushes the next ones.
+        var rowFocus by remember { mutableStateOf(false) }
+        val focused = if (rowFocus) continueWatching.indexOfFirst { continueKey(it) == focus.key } else -1
+        TitledRow(continueTitle, continueWatching, { it.id }, Modifier.onFocusChanged { rowFocus = it.hasFocus }, arrival = arrival) { entry ->
+            ContinueCard(
+                entry.title,
+                continueSubtitle(entry),
+                entry.image,
+                entry.kind,
+                entry.progress,
+                { actions.play(entry) },
+                moves.focusMemory(focus, continueKey(entry)),
+                pushed = focused in 0 until continueWatching.indexOf(entry),
+            )
         }
     }
-    content.rows.filter { it.items?.isEmpty() != true }.forEach { row ->
-        val items = row.items
-        if (items == null) {
-            rows += HomeRow("row:${row.library.id}", false, { PosterRowPlaceholder() }) { _, _, _ -> }
-            return@forEach
-        }
-        val title = stringResource(Res.string.home_recently_added, row.library.name)
-        rows += HomeRow("row:${row.library.id}", true, { PosterRowPlaceholder() }) { actions, focus, moves ->
-            TitledRow(title, items, { it.id }, arrival = arrival) { entry ->
-                PosterCard(
-                    entry.title,
-                    entry.image,
-                    entry.kind,
-                    { actions.open(entry) },
-                    moves.focusMemory(focus, posterKey(row, entry)),
-                    watched = entry.watched,
-                    remaining = entry.remaining,
-                )
-            }
+}
+
+/** A "Recently added" row; null when it is empty. */
+@Composable
+private fun latestRow(row: LatestRow, arrival: Arrival): RowOfHome? {
+    val items = row.items ?: return RowOfHome("row:${row.library.id}", false, { PosterRowPlaceholder() }) { _, _, _ -> }
+    if (items.isEmpty()) return null
+    val title = stringResource(Res.string.home_recently_added, row.library.name)
+    return RowOfHome("row:${row.library.id}", true, { PosterRowPlaceholder() }) { actions, focus, moves ->
+        TitledRow(title, items, { it.id }, arrival = arrival) { entry ->
+            PosterCard(
+                entry.title,
+                entry.image,
+                entry.kind,
+                { actions.open(entry) },
+                moves.focusMemory(focus, posterKey(row, entry)),
+                watched = entry.watched,
+                remaining = entry.remaining,
+            )
         }
     }
-    return rows
 }
 
 private fun continueKey(entry: ContinueEntry) = "continue:${entry.id}"
@@ -639,13 +645,16 @@ private fun Dots(count: Int, index: Int, moving: Boolean, shown: Duration, actio
     }
 }
 
-/** Board HoLoad: grey blocks for the tabs, the hero and the first row. Search and Settings work. */
+/**
+ * Board HoLoad: grey blocks for the tabs, the hero and the first row. Search and Settings work. Without the
+ * [carousel], the row starts under the top bar, as in HoNoCarLoad.
+ */
 @Composable
-private fun Loading(actions: HomeActions) {
+private fun Loading(carousel: Boolean, actions: HomeActions) {
     Box(Modifier.fillMaxSize()) {
-        HeroPlaceholder()
-        ContinueRowPlaceholder(Modifier.offset(x = 92.bp, y = 700.bp))
-        TopBar(TimeFormat.System, tabsLoading = true, onSearch = actions::openSearch, onSettings = actions::openSettings)
+        if (carousel) HeroPlaceholder()
+        ContinueRowPlaceholder(Modifier.offset(x = 92.bp, y = if (carousel) ROWS_TOP_WITH_HERO else ROWS_TOP))
+        TopBar(tabsLoading = true, onSearch = actions::openSearch, onSettings = actions::openSettings)
     }
 }
 

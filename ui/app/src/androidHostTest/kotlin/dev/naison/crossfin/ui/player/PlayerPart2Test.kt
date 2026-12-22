@@ -3,17 +3,20 @@ package dev.naison.crossfin.ui.player
 import dev.naison.crossfin.ui.newViewModel
 import android.os.Looper
 import androidx.lifecycle.ViewModelStore
+import dev.naison.crossfin.core.PlaybackSettings
 import dev.naison.crossfin.core.AudioTrack
 import dev.naison.crossfin.core.Conversion
 import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.HdrFormat
 import dev.naison.crossfin.core.ItemKind
+import dev.naison.crossfin.core.LanguageSettings
 import dev.naison.crossfin.core.MediaSegment
 import dev.naison.crossfin.core.Neighbours
 import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.core.PlayMethod
 import dev.naison.crossfin.core.PlaybackPlan
 import dev.naison.crossfin.core.PlayerItem
+import dev.naison.crossfin.core.SegmentAction
 import dev.naison.crossfin.core.SegmentKind
 import dev.naison.crossfin.core.SourceFacts
 import dev.naison.crossfin.core.SubtitleDelivery
@@ -22,8 +25,7 @@ import dev.naison.crossfin.core.TranscodeReason
 import dev.naison.crossfin.core.TranscodeReport
 import dev.naison.crossfin.core.Trickplay
 import dev.naison.crossfin.core.VideoFacts
-import dev.naison.crossfin.ui.signin.ACCOUNT
-import dev.naison.crossfin.ui.signin.FakeAccounts
+import dev.naison.crossfin.ui.settings.FakeSettings
 import dev.naison.crossfin.ui.FakeImages
 import dev.naison.crossfin.ui.Screen
 import kotlinx.coroutines.MainScope
@@ -47,6 +49,9 @@ import kotlin.time.toJavaDuration
 private val ENGLISH = Units(".", "%1\$s GB", "%1\$s Mbps", "%1\$s kbps", "%1\$s Kbps", "%1\$s fps", "%1\$s Bit", "%1\$s%")
 private val FRENCH = Units(",", "%1\$s\u00A0Go", "%1\$s\u00A0Mbit/s", "%1\$s\u00A0kbit/s", "%1\$s\u00A0kbit/s", "%1\$s\u00A0i/s", "%1\$s\u00A0bits", "%1\$s\u00A0%")
 
+/** "Skip button" time at its default. */
+private val SKIP_TIME = PlaybackSettings().skipButtonTime!!
+
 /** The file of PlStats. */
 private val BoardsStats = plan("p1").copy(
     source = SourceFacts("mkv", 2_970_000_000, 7_700_000, VideoFacts("hevc", "Main", 120.0, 7_100_000, 23.976f, 8, "yuv420p", null, "bt709", "bt709", "bt709")),
@@ -57,11 +62,12 @@ private val BoardsStats = plan("p1").copy(
 class PlayerPart2Test {
     private val playback = FakePlayback()
     private val engine = FakeEngine()
-    private val accounts = FakeAccounts().apply { currentAccount.value = ACCOUNT }
+    private val accounts = playerAccounts()
     private val exits = mutableListOf<PlayerExit>()
     private val store = ViewModelStore()
+    private val settings = FakeSettings()
 
-    private fun player() = newViewModel(store) { PlayerViewModel(playback, accounts, FakeImages, engine, "e6", 10.minutes, OPENING, {}) { exits += it } }
+    private fun player() = newViewModel(store) { PlayerViewModel(playback, accounts, settings, FakeImages, engine, "e6", 10.minutes, OPENING, {}) { exits += it } }
 
     private fun run(time: Duration = Duration.ZERO) {
         shadowOf(Looper.getMainLooper()).idle()
@@ -72,11 +78,11 @@ class PlayerPart2Test {
     private fun playing(
         item: PlayerItem = playerItem("e6"),
         plan: PlaybackPlan = plan("p1"),
-        settings: PlayerViewModel.() -> Unit = {},
+        playbackSettings: PlaybackSettings = PlaybackSettings(),
     ): PlayerViewModel {
+        settings.playback.value = playbackSettings
         val answer = playback.plan()
         val vm = player()
-        vm.settings()
         run()
         answer.complete(Outcome.Success(plan))
         playback.item("e6").complete(Outcome.Success(item))
@@ -206,7 +212,7 @@ class PlayerPart2Test {
             engine.position = 11.minutes
             run(500.milliseconds)
             assertEquals(kind, vm.state.value.skip?.kind)
-            run(PlaybackDefaults.SkipButtonTime / 2)
+            run(SKIP_TIME / 2)
             assertEquals(0.5f, vm.state.value.skip?.fill ?: 0f, 0.05f)
             vm.skip()
             run()
@@ -280,7 +286,7 @@ class PlayerPart2Test {
         engine.position = 11.minutes
         run(500.milliseconds)
         assertNotNull(vm.state.value.skip)
-        run(PlaybackDefaults.SkipButtonTime)
+        run(SKIP_TIME)
         assertNull(vm.state.value.skip)
         assertEquals("the menu stays", PlayerMenu.Audio, vm.state.value.menu)
         engine.position = 14.minutes
@@ -292,12 +298,9 @@ class PlayerPart2Test {
 
     @Test
     fun skipByItselfAndDoNothing() {
-        val vm = playing(segments(MediaSegment(SegmentKind.Intro, 11.minutes, 12.minutes), MediaSegment(SegmentKind.Recap, 20.minutes, 21.minutes))) {
-            segmentActions = mapOf(
-                SegmentKind.Intro to SegmentAction.SkipByItself,
-                SegmentKind.Recap to SegmentAction.DoNothing,
-            ).withDefault { SegmentAction.ShowSkipButton }
-        }
+        val vm = playing(segments(MediaSegment(SegmentKind.Intro, 11.minutes, 12.minutes), MediaSegment(SegmentKind.Recap, 20.minutes, 21.minutes)),
+            playbackSettings = PlaybackSettings().let { it.copy(segments = it.segments + mapOf(SegmentKind.Intro to SegmentAction.SkipByItself, SegmentKind.Recap to SegmentAction.DoNothing)) },
+        )
         engine.position = 11.minutes
         run(500.milliseconds)
         assertEquals(12.minutes, engine.position)
@@ -432,7 +435,7 @@ class PlayerPart2Test {
     @Test
     fun withTheSettingOffTheCardHasNoCountdownAndTheEndClosesToTheShow() {
         withNext()
-        val vm = playing(segments(credits)) { playNextByItself = false }
+        val vm = playing(segments(credits), playbackSettings = PlaybackSettings(playNextByItself = false))
         engine.position = 50.minutes
         run(500.milliseconds)
         assertNull(vm.state.value.upNext?.fill)
@@ -1111,6 +1114,7 @@ class PlayerPart2Test {
     @Test
     fun theNextEpisodeKeepsTheLanguageAndTheSubtitles() {
         withNext()
+        accounts.languagesAnswer = Outcome.Success(LanguageSettings(subtitles = "eng"))
         val vm = playing(plan = plan("p1", subtitleIndex = 4))
         val next = playback.plan()
         vm.next()
@@ -1205,7 +1209,7 @@ class PlayerPart2Test {
         store.clear()
         exits.clear()
         val answer = playback.plan()
-        val vm = newViewModel(store) { PlayerViewModel(slow, accounts, FakeImages, engine, "e6", 10.minutes, OPENING, {}) { exits += it } }
+        val vm = newViewModel(store) { PlayerViewModel(slow, accounts, settings, FakeImages, engine, "e6", 10.minutes, OPENING, {}) { exits += it } }
         run()
         answer.complete(Outcome.Success(plan("p9")))
         playback.item("e6").complete(Outcome.Success(playerItem("e6")))

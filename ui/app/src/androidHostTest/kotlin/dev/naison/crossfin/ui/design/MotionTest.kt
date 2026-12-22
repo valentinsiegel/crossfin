@@ -441,7 +441,7 @@ class MotionTest {
     }
 
     @Composable
-    private fun Tabs() = TopBar(TimeFormat.Hours24, tabs = listOf("Films", "Séries", "Animés"), tabFocus = focusAtStart())
+    private fun Tabs() = TopBar(tabs = listOf("Films", "Séries", "Animés"), tabFocus = focusAtStart())
 
     /** Two buttons with, between them, an element that shows its focus without the ring (the player's progress bar). */
     @Composable

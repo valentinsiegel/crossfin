@@ -10,8 +10,7 @@ import dev.naison.crossfin.core.PlaybackPlan
 import dev.naison.crossfin.core.PlaybackRepository
 import dev.naison.crossfin.ui.FakeImages
 import dev.naison.crossfin.ui.newViewModel
-import dev.naison.crossfin.ui.signin.ACCOUNT
-import dev.naison.crossfin.ui.signin.FakeAccounts
+import dev.naison.crossfin.ui.settings.FakeSettings
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -30,12 +29,12 @@ import kotlin.time.toJavaDuration
 class PlayerRetryTest {
     private val playback = FakePlayback()
     private val engine = FakeEngine()
-    private val accounts = FakeAccounts().apply { currentAccount.value = ACCOUNT }
+    private val accounts = playerAccounts()
     private val exits = mutableListOf<PlayerExit>()
     private val store = ViewModelStore()
 
     private fun player(repository: PlaybackRepository = playback) =
-        newViewModel(store) { PlayerViewModel(repository, accounts, FakeImages, engine, "e6", 10.minutes, OPENING, {}) { exits += it } }
+        newViewModel(store) { PlayerViewModel(repository, accounts, FakeSettings(), FakeImages, engine, "e6", 10.minutes, OPENING, {}) { exits += it } }
 
     private fun run(time: Duration = Duration.ZERO) {
         shadowOf(Looper.getMainLooper()).idle()

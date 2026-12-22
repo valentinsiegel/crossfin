@@ -19,6 +19,7 @@ import androidx.media3.decoder.ffmpeg.FfmpegLibrary
 import androidx.media3.exoplayer.audio.AudioCapabilities
 import dev.naison.crossfin.core.HdrFormat
 import dev.naison.crossfin.core.PlayerCapabilities
+import dev.naison.crossfin.core.VideoCapabilities
 import dev.naison.crossfin.core.VideoDecoder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -27,11 +28,12 @@ import kotlinx.coroutines.async
 
 /*
  * What this TV plays, built as jellyfin-androidtv builds its device profile (util/profile/
- * deviceProfile.kt, MediaCodecQuery.kt, HevcCodecCapabilities.kt, audioPassthrough.kt), with the
- * defaults of PlaybackDefaults. A video codec is listed only when the TV has a decoder for it. A sound
- * codec is listed when the TV decodes it, takes it as passthrough, or the app's FFmpeg library decodes it
- * (MediaCodecCapabilitiesTest.hasAudioDecoder, with "Software decoding" on); unlike jellyfin-androidtv,
- * which lists some sound codecs without asking, every one is asked.
+ * deviceProfile.kt, MediaCodecQuery.kt, HevcCodecCapabilities.kt, audioPassthrough.kt). A video codec is
+ * listed only when the TV has a decoder for it; the hardware decoders alone are read too, for "Software
+ * decoding" off. A sound codec is listed when the TV decodes it, takes it as passthrough, or the app's FFmpeg
+ * library decodes it (MediaCodecCapabilitiesTest.hasAudioDecoder); unlike jellyfin-androidtv, which lists some
+ * sound codecs without asking, every one is asked. The settings of Settings › Advanced and "Sound output" are
+ * applied by the data layer for each playback.
  */
 
 /**
@@ -115,9 +117,35 @@ private val MINIMUM = PlayerCapabilities(
 )
 
 private fun deviceCapabilities(context: Context): PlayerCapabilities {
-    val decoders = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos
-        .filter { !it.isEncoder && (PlaybackDefaults.SOFTWARE_DECODING || !it.isSoftware) }
-    fun has(mime: String) = decoders.any { info -> info.supportedTypes.any { it.equals(mime, ignoreCase = true) } }
+    val decoders = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.filter { !it.isEncoder }
+    val passthrough = passthroughCheck(context)
+    // FfmpegLibrary answers false when its native library does not load. "Software decoding" is for video only: the
+    // TV's sound decoders are mostly software ones, and the player always has FFmpeg.
+    val audio = AUDIO.filterValues { decoders.has(it) || passthrough(it) || FfmpegLibrary.supportsFormat(it) }.keys + PCM
+    val video = videoCapabilities(decoders)
+    val hardware = videoCapabilities(decoders.filter { !it.isSoftware })
+    return PlayerCapabilities(
+        containers = CONTAINERS,
+        videoCodecs = video.videoCodecs,
+        audioCodecs = audio,
+        hdrFormats = video.hdrFormats,
+        maxWidth = video.maxWidth,
+        maxHeight = video.maxHeight,
+        maxAudioChannels = PlaybackDefaults.MAX_AUDIO_CHANNELS,
+        maxBitrate = PlaybackDefaults.MAX_BITRATE,
+        externalSubtitleFormats = TEXT_SUBTITLES,
+        embeddedSubtitleFormats = TEXT_SUBTITLES + PICTURE_SUBTITLES + PGS,
+        videoDecoders = video.videoDecoders,
+        dolbyVisionProfile7 = video.dolbyVisionProfile7,
+        hardwareVideo = hardware.takeIf { it != video },
+    )
+}
+
+private fun List<MediaCodecInfo>.has(mime: String) = any { info -> info.supportedTypes.any { it.equals(mime, ignoreCase = true) } }
+
+/** What [decoders] play of video. */
+private fun videoCapabilities(decoders: List<MediaCodecInfo>): VideoCapabilities {
+    fun has(mime: String) = decoders.has(mime)
     fun has(mime: String, profile: Int, level: Int) = decoders.any { info ->
         info.capabilitiesOrNull(mime)?.profileLevels?.any { it.profile == profile && it.level >= level } == true
     }
@@ -128,10 +156,6 @@ private fun deviceCapabilities(context: Context): PlayerCapabilities {
     }
 
     val video = VIDEO.filterValues(::has).keys
-    val passthrough = passthroughCheck(context)
-    // FfmpegLibrary answers false when its native library does not load.
-    val audio = AUDIO.filterValues { has(it) || passthrough(it) || (PlaybackDefaults.SOFTWARE_DECODING && FfmpegLibrary.supportsFormat(it)) }.keys + PCM
-
     // HDR: what the decoders take (HevcCodecCapabilities, "HDR formats": Auto). The screen is not read, as in
     // jellyfin-androidtv.
     val level4 = CodecProfileLevel.HEVCMainTierLevel4
@@ -186,17 +210,11 @@ private fun deviceCapabilities(context: Context): PlayerCapabilities {
     }
 
     val sizes = listOf(MimeTypes.VIDEO_H264, MimeTypes.VIDEO_H265).map { decoders.maxSize(it) }
-    return PlayerCapabilities(
-        containers = CONTAINERS,
+    return VideoCapabilities(
         videoCodecs = video,
-        audioCodecs = audio,
         hdrFormats = hdr,
         maxWidth = sizes.maxOf { it.first }.takeIf { it > 0 } ?: 1920,
         maxHeight = sizes.maxOf { it.second }.takeIf { it > 0 } ?: 1080,
-        maxAudioChannels = PlaybackDefaults.MAX_AUDIO_CHANNELS,
-        maxBitrate = PlaybackDefaults.MAX_BITRATE,
-        externalSubtitleFormats = TEXT_SUBTITLES,
-        embeddedSubtitleFormats = TEXT_SUBTITLES + PICTURE_SUBTITLES + if (PlaybackDefaults.PGS_SUBTITLES) PGS else emptySet(),
         videoDecoders = videoDecoders,
         dolbyVisionProfile7 = profile7,
     )

@@ -2,6 +2,7 @@ package dev.naison.crossfin.ui.player
 
 import dev.naison.crossfin.core.AudioTrack
 import dev.naison.crossfin.core.Conversion
+import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.Episode
 import dev.naison.crossfin.core.Item
 import dev.naison.crossfin.core.ItemKind
@@ -16,6 +17,8 @@ import dev.naison.crossfin.core.SubtitleDelivery
 import dev.naison.crossfin.core.SubtitleTrack
 import dev.naison.crossfin.core.TranscodeReport
 import dev.naison.crossfin.core.WatchState
+import dev.naison.crossfin.ui.signin.ACCOUNT
+import dev.naison.crossfin.ui.signin.FakeAccounts
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlin.time.Duration
@@ -234,3 +237,9 @@ fun neighbour(id: String, position: Duration = Duration.ZERO, played: Boolean = 
 
 /** The opener knows nothing: the loading board shows the spinner alone until the item answers. */
 val OPENING = PlayerOpening(null, film = false, backdrop = null)
+
+/** Signed in, the language settings unknown: the items start with the server's choice of tracks. */
+fun playerAccounts() = FakeAccounts().apply {
+    currentAccount.value = ACCOUNT
+    languagesAnswer = Outcome.Failure(DataError.Unreachable)
+}

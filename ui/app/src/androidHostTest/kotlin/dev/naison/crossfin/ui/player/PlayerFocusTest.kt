@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import android.os.Looper
 import androidx.lifecycle.ViewModelStore
 import androidx.test.core.app.ActivityScenario
+import dev.naison.crossfin.core.PlaybackSettings
 import dev.naison.crossfin.core.MediaSegment
 import dev.naison.crossfin.core.Neighbours
 import dev.naison.crossfin.core.Outcome
@@ -26,8 +27,7 @@ import dev.naison.crossfin.core.SegmentKind
 import dev.naison.crossfin.ui.FakeImages
 import dev.naison.crossfin.ui.cardBounds
 import dev.naison.crossfin.ui.newViewModel
-import dev.naison.crossfin.ui.signin.ACCOUNT
-import dev.naison.crossfin.ui.signin.FakeAccounts
+import dev.naison.crossfin.ui.settings.FakeSettings
 import org.junit.Assert.assertNotNull
 import org.robolectric.Shadows.shadowOf
 import androidx.test.platform.app.InstrumentationRegistry
@@ -563,7 +563,7 @@ class PlayerFocusTest {
             tv.wait(1000)
             assertTrue(vm.state.value.controls)
             assertNotNull("the card shows over the controls", tv.withActivity { it.cardBounds("Up next") })
-            tv.wait(PlaybackDefaults.UpNextTime.inWholeMilliseconds.toInt())
+            tv.wait(PlaybackSettings().skipButtonTime!!.inWholeMilliseconds.toInt())
             assertEquals("prepare e7 0s a=null s=null", playback.calls.last { it.startsWith("prepare") })
         }
     }
@@ -597,7 +597,7 @@ class PlayerFocusTest {
             tv.wait(1000)
             assertEquals(PlayerMenu.Audio, vm.state.value.menu)
             assertNotNull("the card shows over the menu", tv.withActivity { it.cardBounds("Up next") })
-            tv.wait(PlaybackDefaults.UpNextTime.inWholeMilliseconds.toInt())
+            tv.wait(PlaybackSettings().skipButtonTime!!.inWholeMilliseconds.toInt())
             assertEquals("prepare e7 0s a=null s=null", playback.calls.last { it.startsWith("prepare") })
         }
     }
@@ -626,9 +626,9 @@ class PlayerFocusTest {
     private fun playingViewModel(segment: MediaSegment): Triple<PlayerViewModel, FakePlayback, FakeEngine> {
         val playback = FakePlayback().apply { neighboursAnswer = Outcome.Success(Neighbours(null, neighbour("e7"))) }
         val engine = FakeEngine()
-        val accounts = FakeAccounts().apply { currentAccount.value = ACCOUNT }
+        val accounts = playerAccounts()
         val plan = playback.plan()
-        val vm = newViewModel(store) { PlayerViewModel(playback, accounts, FakeImages, engine, "e6", PlayerBoardsScreenshotTest.PLAYING_POSITION, OPENING, {}) {} }
+        val vm = newViewModel(store) { PlayerViewModel(playback, accounts, FakeSettings(), FakeImages, engine, "e6", PlayerBoardsScreenshotTest.PLAYING_POSITION, OPENING, {}) {} }
         shadowOf(Looper.getMainLooper()).idle()
         plan.complete(Outcome.Success(plan("p1")))
         playback.item("e6").complete(Outcome.Success(playerItem("e6").copy(segments = listOf(segment))))

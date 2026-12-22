@@ -71,7 +71,6 @@ import dev.naison.crossfin.ui.design.PosterCard
 import dev.naison.crossfin.ui.design.PosterCardPlaceholder
 import dev.naison.crossfin.ui.design.PosterSize
 import dev.naison.crossfin.ui.design.ServerError
-import dev.naison.crossfin.ui.design.TimeFormat
 import dev.naison.crossfin.ui.design.EventToast
 import dev.naison.crossfin.ui.design.ToastData
 import dev.naison.crossfin.ui.design.TopBar
@@ -126,9 +125,7 @@ fun LibraryScreen(state: LibraryUiState, actions: LibraryActions, focus: FocusMe
                     if (cards == null) Rail(null, usable = false, marked = { null }, rail = emptyMap(), onLetter = {}, right = { FocusRequester.Default })
                 }
             }
-            TopBar(
-                TimeFormat.System,
-                onBack = actions::back,
+            TopBar(onBack = actions::back,
                 tabs = state.libraries.map { it.name },
                 selectedTab = state.libraries.indexOfFirst { it.id == state.libraryId }.takeIf { it >= 0 },
                 onTab = { actions.openLibrary(state.libraries[it]) },

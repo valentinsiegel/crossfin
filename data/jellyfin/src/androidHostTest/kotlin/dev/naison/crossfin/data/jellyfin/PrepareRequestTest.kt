@@ -3,8 +3,11 @@ package dev.naison.crossfin.data.jellyfin
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
+import dev.naison.crossfin.core.AdvancedSettings
+import dev.naison.crossfin.core.AudioSettings
 import dev.naison.crossfin.core.Conversion
 import dev.naison.crossfin.core.PlayerCapabilities
+import dev.naison.crossfin.core.SoundOutput
 import kotlinx.coroutines.runBlocking
 import java.net.InetSocketAddress
 import java.nio.file.Files
@@ -12,6 +15,7 @@ import java.util.concurrent.Executors
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlin.time.Duration
 
 /** The PlaybackInfo request of [JellyfinPlayback.prepare], read by a fake server on localhost. */
@@ -83,6 +87,23 @@ class PrepareRequestTest {
     @Test
     fun aSoundConversionStillCopiesTheVideo() {
         assertEquals(expected(false, false, true, false), flags(Conversion.Sound))
+    }
+
+    /** "Burn subtitles into the video" and "Sound output" Stereo are read for each playback. */
+    @Test
+    fun settingsAreReadForEachPlayback() {
+        fun body(): String {
+            runBlocking { data.playback.prepare(itemId, Duration.ZERO, null, null, capabilities, null) }
+            return synchronized(bodies) { bodies.last() }
+        }
+        val before = body()
+        assertTrue("\"AlwaysBurnInSubtitleWhenTranscoding\":false" in before && "\"MaxAudioChannels\":6" in before, before)
+        runBlocking {
+            data.settings.setAdvanced(AdvancedSettings(burnSubtitles = true))
+            data.settings.setAudio(AudioSettings(soundOutput = SoundOutput.Stereo))
+        }
+        val after = body()
+        assertTrue("\"AlwaysBurnInSubtitleWhenTranscoding\":true" in after && "\"MaxAudioChannels\":2" in after, after)
     }
 
     private companion object {

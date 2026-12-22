@@ -53,7 +53,6 @@ import dev.naison.crossfin.ui.design.Placeholder
 import dev.naison.crossfin.ui.design.QualityBadge
 import dev.naison.crossfin.ui.design.RatingBadge
 import dev.naison.crossfin.ui.design.ServerError
-import dev.naison.crossfin.ui.design.TimeFormat
 import dev.naison.crossfin.ui.design.TopBar
 import dev.naison.crossfin.ui.design.Type
 import dev.naison.crossfin.ui.design.bp
@@ -98,7 +97,7 @@ fun FilmScreen(state: FilmUiState, actions: FilmActions, focus: FocusMemory = re
             Loadable(arrival, film != null, Modifier.fillMaxSize(), placeholder = { Loading() }) {
                 if (film != null) Loaded(film, arrival, actions, focus)
             }
-            if (film == null) TopBar(TimeFormat.System, Modifier.focusMemory(focus, BACK), onBack = actions::back)
+            if (film == null) TopBar(Modifier.focusMemory(focus, BACK), onBack = actions::back)
         }
         WatchToastHost(state.toast, actions::toastShown)
     }
@@ -128,7 +127,7 @@ private fun Loaded(film: FilmDetail, arrival: Arrival, actions: FilmActions, foc
         Loadable(arrival, film.complete, placeholder = { CastPlaceholder() }) {
             if (rows.isNotEmpty()) FocusRows(rows, castTop, 0, buttons) { castFocused = it }
         }
-        TopBar(TimeFormat.System, Modifier.focusMemory(focus, BACK), onBack = actions::back)
+        TopBar(Modifier.focusMemory(focus, BACK), onBack = actions::back)
         if (lower) BarTitle(film.name)
     }
 }
@@ -220,7 +219,7 @@ private fun Facts(film: FilmDetail, arrival: Arrival, modifier: Modifier) {
         runtime?.let { durationText(it) },
         runtime?.let {
             val left = if (film.inProgress) it - film.position else it
-            stringResource(Res.string.detail_ends_at, timeAfter(left.coerceAtLeast(Duration.ZERO), TimeFormat.System))
+            stringResource(Res.string.detail_ends_at, timeAfter(left.coerceAtLeast(Duration.ZERO)))
         },
     ).joinToString(" · ")
     Row(modifier.height(30.bp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.bp)) {

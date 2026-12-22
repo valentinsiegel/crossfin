@@ -36,19 +36,22 @@ import org.jellyfin.sdk.model.api.SortOrder
 import org.jellyfin.sdk.model.UUID
 import org.jellyfin.sdk.model.serializer.toUUID
 import org.jellyfin.sdk.model.api.ImageType as SdkImageType
+import java.time.LocalDateTime
 
 /** How many recently played episodes give the shows' last play dates in continueWatching(). */
 private const val RECENTLY_PLAYED_WINDOW = 100
 
 /**
  * The server's next episodes: per show the next not watched one and, for a rewatch, the next watched one after
- * the most recently played (server 12.4 TVSeriesManager). In progress episodes are left out.
+ * the most recently played (server 12.4 TVSeriesManager). In progress episodes are left out. [keepDays]: only the
+ * shows played in the last days, as jellyfin-androidtv's homeNextUpMaxDays; null: every show.
  */
-internal suspend fun Connection.Signed.nextUp(seriesId: UUID?, fields: List<ItemFields>) = api.showApi.getNextUp(
+internal suspend fun Connection.Signed.nextUp(seriesId: UUID?, fields: List<ItemFields>, keepDays: Int? = null) = api.showApi.getNextUp(
     userId = userId,
     seriesId = seriesId,
     fields = fields,
     enableUserData = true,
+    nextUpDateCutoff = keepDays?.let { LocalDateTime.now().minusDays(it.toLong()) },
     enableTotalRecordCount = false,
     enableResumable = false,
     enableRewatching = true,
@@ -104,7 +107,7 @@ internal class JellyfinHome(private val connection: Connection) : HomeRepository
     }
 
     // The three lists are needed together for a correct row: any failure fails it.
-    override suspend fun continueWatching(): Outcome<List<Item>> = connection.withUser {
+    override suspend fun continueWatching(keepDays: Int?): Outcome<List<Item>> = connection.withUser {
         coroutineScope {
             val resume = async {
                 api.libraryApi.getResumeItems(
@@ -114,7 +117,7 @@ internal class JellyfinHome(private val connection: Connection) : HomeRepository
                     enableUserData = true,
                 ).content.items.map { it.toItem() }
             }
-            val nextUp = async { nextUp(seriesId = null, fields = emptyList()).map { it.toItem() } }
+            val nextUp = async { nextUp(seriesId = null, fields = emptyList(), keepDays = keepDays).map { it.toItem() } }
             val played = async { recentlyPlayedEpisodes(parentId = null, limit = RECENTLY_PLAYED_WINDOW) }
             continueWatching(resume.await(), nextUp.await(), played.await())
         }
@@ -130,8 +133,13 @@ internal class JellyfinHome(private val connection: Connection) : HomeRepository
         slides.mapNotNull { it.getOrNull() }
     }
 
-    override suspend fun latest(libraryId: String): Outcome<List<Item>> = connection.withUser {
-        val latest = api.libraryApi.getLatestMedia(userId = userId, parentId = libraryId.toUUID(), enableUserData = true)
+    override suspend fun latest(libraryId: String, hideWatched: Boolean): Outcome<List<Item>> = connection.withUser {
+        val latest = api.libraryApi.getLatestMedia(
+            userId = userId,
+            parentId = libraryId.toUUID(),
+            isPlayed = false.takeIf { hideWatched },
+            enableUserData = true,
+        )
             .content.map { dto ->
                 // The row shows posters; an episode's own primary image is a still.
                 val item = dto.toItem()

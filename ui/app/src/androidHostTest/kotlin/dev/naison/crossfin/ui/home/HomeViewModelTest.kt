@@ -9,6 +9,9 @@ import dev.naison.crossfin.ui.runQueued
 import dev.naison.crossfin.ui.played
 import dev.naison.crossfin.ui.WatchChanges
 import dev.naison.crossfin.ui.signin.FakeAccounts
+import dev.naison.crossfin.ui.settings.FakeSettings
+import dev.naison.crossfin.core.HomeRow
+import dev.naison.crossfin.core.HomeSettings
 import dev.naison.crossfin.ui.signin.ACCOUNT
 import dev.naison.crossfin.ui.signin.SERVER
 import dev.naison.crossfin.ui.show.FakeDetailsRepository
@@ -50,13 +53,14 @@ class HomeViewModelTest {
     private val details = FakeDetailsRepository()
     private val accounts = FakeAccounts().apply { currentAccount.value = ACCOUNT }
     private val store = ViewModelStore()
+    private val settings = FakeSettings()
     private val opened = mutableListOf<Screen>()
     private var navigated: List<Screen>? = null
     private var exited = false
 
     private inline fun <reified VM : ViewModel> create(noinline make: () -> VM): VM = newViewModel(store, make)
 
-    private fun homeViewModel() = create { HomeViewModel(home, details, accounts, FakeImages, { opened += it }, { navigated = it }, { exited = true }, UPTIME) }
+    private fun homeViewModel() = create { HomeViewModel(home, details, accounts, FakeImages, settings, { opened += it }, { navigated = it }, { exited = true }, UPTIME) }
 
     private fun wait(time: kotlin.time.Duration) = shadowOf(Looper.getMainLooper()).idleFor(time.toJavaDuration())
 
@@ -331,7 +335,7 @@ class HomeViewModelTest {
     @Test
     fun updateNewsShowsOnceAsAToast() {
         val updates = newViewModel { Updates(FakeUpdater(versionCode = 51).apply { installing = 51 }) }
-        val vm = create { HomeViewModel(home, details, accounts, FakeImages, {}, {}, {}, UPTIME, updates) }
+        val vm = create { HomeViewModel(home, details, accounts, FakeImages, settings, {}, {}, {}, UPTIME, updates) }
         runQueued()
         assertEquals(HomeToast.Update(UpdateNews.Updated("0.2.51")), vm.state.value.toast)
         vm.toastShown()
@@ -343,7 +347,7 @@ class HomeViewModelTest {
     @Test
     fun updateNewsDealtWithInSettingsIsNotShown() {
         val updates = newViewModel { Updates(FakeUpdater(latestAnswer = Outcome.Success(release(51))).apply { automatic = false }) }
-        val vm = create { HomeViewModel(home, details, accounts, FakeImages, {}, {}, {}, UPTIME, updates) }
+        val vm = create { HomeViewModel(home, details, accounts, FakeImages, settings, {}, {}, {}, UPTIME, updates) }
         runQueued()
         assertEquals(HomeToast.Update(UpdateNews.Ready("0.2.51", 51)), vm.state.value.toast)
         // Home is not on screen: "Check for updates" in Settings opens the version found.
@@ -446,9 +450,102 @@ class HomeViewModelTest {
         home.featuredAnswer = Outcome.Failure(DataError.Unauthorized)
         home.continueAnswer = Outcome.Failure(DataError.Unauthorized)
         home.librariesAnswer.complete(Outcome.Success(listOf(FILMS)))
-        create { HomeViewModel(home, details, accounts, FakeImages, { opened += it }, { replaced++ }, {}) }
+        create { HomeViewModel(home, details, accounts, FakeImages, settings, { opened += it }, { replaced++ }, {}) }
         runQueued()
         assertEquals(1, replaced)
+    }
+
+    @Test
+    fun carouselOffAsksNoSlidesAndTurnedOnAsksThemWhenHomeShowsAgain() {
+        settings.home.value = HomeSettings(carousel = false)
+        val vm = loaded()
+        assertEquals(emptyList<Slide>(), vm.state.value.content!!.slides)
+        assertFalse(vm.state.value.carousel)
+        assertFalse("featured" in home.calls)
+        vm.onShown()
+        vm.onHidden()
+        settings.home.value = HomeSettings(carousel = true)
+        runQueued()
+        assertNull("the carousel's place while it loads", vm.state.value.content!!.slides)
+        vm.onShown()
+        runQueued()
+        assertEquals(3, vm.state.value.content!!.slides!!.size)
+        settings.home.value = HomeSettings(carousel = false)
+        runQueued()
+        assertEquals("off at once", emptyList<Slide>(), vm.state.value.content!!.slides)
+    }
+
+    @Test
+    fun rowsFollowTheirOrderAndHiddenRowsAreNotAsked() {
+        settings.home.value = HomeSettings(
+            rows = listOf(HomeRow(HomeRow.recentlyAdded(SHOWS.id)), HomeRow(HomeRow.CONTINUE_WATCHING, shown = false)),
+        )
+        val vm = loaded()
+        assertEquals(listOf(HomeRow.recentlyAdded(SHOWS.id), HomeRow.recentlyAdded(FILMS.id)), vm.state.value.content!!.order)
+        assertFalse("continue" in home.calls)
+        settings.home.value = HomeSettings()
+        runQueued()
+        assertEquals(
+            "at once",
+            listOf(HomeRow.CONTINUE_WATCHING, HomeRow.recentlyAdded(FILMS.id), HomeRow.recentlyAdded(SHOWS.id)),
+            vm.state.value.content!!.order,
+        )
+        assertNull("its place while it loads", vm.state.value.content!!.continueWatching)
+        vm.onShown()
+        runQueued()
+        assertEquals(2, vm.state.value.content!!.continueWatching!!.size)
+    }
+
+    @Test
+    fun keepAShowAndHideWatchedGoToTheRequests() {
+        val vm = loaded()
+        assertEquals(365, home.keepDays)
+        assertFalse(home.hideWatched)
+        vm.onShown()
+        runQueued()
+        home.calls.clear()
+        settings.home.value = HomeSettings(keepInContinueWatching = null, hideWatchedInRecentlyAdded = true)
+        vm.onHidden()
+        vm.onShown()
+        runQueued()
+        assertEquals(listOf("featured", "continue", "latest films", "latest shows"), home.calls)
+        assertNull(home.keepDays)
+        assertTrue(home.hideWatched)
+    }
+
+    @Test
+    fun continueCardOpensItsDetailWhenNotPlayedDirectly() {
+        settings.home.value = HomeSettings(playContinueWatchingDirectly = false)
+        val vm = loaded()
+        val (film, episode) = vm.state.value.content!!.continueWatching!!
+        vm.play(film)
+        vm.play(episode)
+        assertEquals("f3", (opened[0] as Screen.Film).filmId)
+        val show = opened[1] as Screen.Show
+        assertEquals("s2" to "e1", show.showId to show.episodeId)
+        assertTrue(opened.none { it is Screen.Player })
+    }
+
+    @Test
+    fun backLeavesAtOnceWithoutAsking() {
+        settings.home.value = HomeSettings(askBeforeLeaving = false)
+        val vm = loaded()
+        vm.back()
+        assertFalse(vm.state.value.askExit)
+        assertTrue(exited)
+    }
+
+    @Test
+    fun aSettingChangeThatNeedsNoDataAsksNothing() {
+        val vm = loaded()
+        vm.onShown()
+        runQueued()
+        val calls = home.calls.size
+        settings.home.value = HomeSettings(rows = listOf(HomeRow(HomeRow.recentlyAdded(SHOWS.id))), askBeforeLeaving = false)
+        vm.onHidden()
+        vm.onShown()
+        runQueued()
+        assertEquals(calls, home.calls.size)
     }
 }
 

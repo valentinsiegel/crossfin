@@ -1,5 +1,6 @@
 package dev.naison.crossfin.ui
 
+import coil3.compose.LocalPlatformContext
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -29,6 +30,11 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -53,6 +59,9 @@ import dev.naison.crossfin.core.SearchRepository
 import dev.naison.crossfin.core.SettingsRepository
 import dev.naison.crossfin.core.Updater
 import dev.naison.crossfin.ui.design.AnNav
+import dev.naison.crossfin.ui.design.LocalDisplay
+import dev.naison.crossfin.core.DisplaySettings
+import androidx.compose.runtime.CompositionLocalProvider
 import dev.naison.crossfin.ui.design.FocusRingArea
 import dev.naison.crossfin.ui.design.Keys
 import dev.naison.crossfin.ui.design.mainDelay
@@ -95,6 +104,7 @@ import dev.naison.crossfin.ui.person.PersonViewModel
 import dev.naison.crossfin.ui.search.SearchScreen
 import dev.naison.crossfin.ui.search.SearchViewModel
 import dev.naison.crossfin.ui.settings.SettingsScreen
+import dev.naison.crossfin.ui.settings.CoilImageCache
 import dev.naison.crossfin.ui.settings.SettingsViewModel
 import dev.naison.crossfin.ui.show.ShowScreen
 import dev.naison.crossfin.ui.show.ShowViewModel
@@ -142,6 +152,8 @@ fun App(
         LifecycleEventEffect(Lifecycle.Event.ON_STOP) { updates.onBackground() }
     }
     val animations by settings.animations.collectAsState(Animations.Normal)
+    val known = viewModel { KnownSettings(settings) }
+    val display by known.display.collectAsState()
     // Held by a view model of the activity, so that it survives a recreation (TV language change)
     // together with the screens' view models, whose navigation acts on it.
     val backStack = viewModel { BackStack() }.screens
@@ -153,7 +165,9 @@ fun App(
     }
     ProvideTextStyles {
         ProvideMotion(animations) {
-            Screens(Repositories(accounts, home, details, images, search, library, playback, settings, screensaver, updates, version), backStack, push, back, replace, onExit)
+            CompositionLocalProvider(LocalDisplay provides (display ?: DisplaySettings())) {
+                Screens(Repositories(accounts, home, details, images, search, library, playback, settings, screensaver, updates, version), known, backStack, push, back, replace, onExit)
+            }
         }
     }
 }
@@ -161,6 +175,7 @@ fun App(
 @Composable
 private fun Screens(
     repositories: Repositories,
+    known: KnownSettings,
     backStack: List<Screen>,
     push: (Screen) -> Unit,
     back: () -> Unit,
@@ -236,10 +251,15 @@ private fun Screens(
                         when (key) {
                             Screen.Start -> {
                                 val vm = viewModel {
-                                    StartViewModel(accounts) { screens ->
-                                        if (screens != listOf(Screen.Home)) backOnStart[0] = false
-                                        replace(screens)
-                                    }
+                                    StartViewModel(
+                                        accounts,
+                                        repositories.settings,
+                                        { screens ->
+                                            if (screens != listOf(Screen.Home)) backOnStart[0] = false
+                                            replace(screens)
+                                        },
+                                        known::read,
+                                    )
                                 }
                                 val unreachable by vm.unreachable.collectAsState()
                                 if (unreachable) {
@@ -267,7 +287,13 @@ private fun Screens(
                             }
                             is Screen.Users -> {
                                 val vm = viewModel {
-                                    UsersViewModel(accounts, key.server, signedIn) { push(Screen.Password(key.server, it.name, expired = true)) }
+                                    UsersViewModel(
+                                        accounts,
+                                        repositories.settings,
+                                        key.server,
+                                        signedIn,
+                                        onPassword = { push(Screen.Password(key.server, it.name)) },
+                                    ) { push(Screen.Password(key.server, it.name, expired = true)) }
                                 }
                                 val state by vm.state.collectAsState()
                                 UsersScreen(
@@ -304,7 +330,7 @@ private fun Screens(
                             }
                             Screen.Home -> {
                                 val vm = viewModel {
-                                    with(repositories) { HomeViewModel(home, details, accounts, images, push, replace, onExit, updates = updates) }
+                                    with(repositories) { HomeViewModel(home, details, accounts, images, settings, push, replace, onExit, updates = updates, known = known.home.value) }
                                 }
                                 val state by vm.state.collectAsState()
                                 LifecycleStartEffect(vm) {
@@ -319,7 +345,10 @@ private fun Screens(
                                 HomeScreen(state, vm)
                             }
                             Screen.Settings -> {
-                                val vm = viewModel { with(repositories) { SettingsViewModel(accounts, settings, home, screensaver, replace, back, updates, version) } }
+                                val context = LocalPlatformContext.current
+                                val vm = viewModel {
+                                    with(repositories) { SettingsViewModel(accounts, settings, home, screensaver, replace, back, updates, version, CoilImageCache(context)) }
+                                }
                                 val state by vm.state.collectAsState()
                                 SettingsScreen(state, vm)
                             }
@@ -358,7 +387,7 @@ private fun Screens(
                                 val newEngine = rememberEngineFactory()
                                 val vm = viewModel {
                                     with(repositories) {
-                                        PlayerViewModel(playback, accounts, images, newEngine(), key.itemId, key.start, key.opening, replace) { closePlayer(key, it) }
+                                        PlayerViewModel(playback, accounts, settings, images, newEngine(), key.itemId, key.start, key.opening, replace) { closePlayer(key, it) }
                                     }
                                 }
                                 val state by vm.state.collectAsState()
@@ -372,8 +401,8 @@ private fun Screens(
                                     state,
                                     vm,
                                     position = { position.value },
-                                    video = { VideoSurface(vm.engine, keepScreenOn = state.playing) },
-                                    subtitles = { bottom -> Subtitles(vm.engine, bottom) },
+                                    video = { VideoSurface(vm.engine, keepScreenOn = state.playing, fit = state.fit) },
+                                    subtitles = { bottom -> Subtitles(vm.engine, bottom, state.subtitleLook) },
                                 )
                             }
                         }
@@ -455,6 +484,20 @@ private class Repositories(
     val updates: Updates?,
     val version: String,
 )
+
+/**
+ * Settings › Display and Home screen as last read, null until then. The start screen moves on once both are read
+ * ([read]): no screen shows the defaults before the stored values.
+ */
+private class KnownSettings(settings: SettingsRepository) : ViewModel() {
+    val display = settings.display.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val home = settings.home.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    suspend fun read() {
+        display.filterNotNull().first()
+        home.filterNotNull().first()
+    }
+}
 
 /** The app's back stack. */
 private class BackStack : ViewModel() {
