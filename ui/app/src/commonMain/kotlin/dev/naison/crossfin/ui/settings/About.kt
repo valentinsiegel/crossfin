@@ -33,6 +33,8 @@ import dev.naison.crossfin.ui.resources.settings_about
 import dev.naison.crossfin.ui.resources.settings_check_updates
 import dev.naison.crossfin.ui.resources.settings_check_updates_text
 import dev.naison.crossfin.ui.resources.settings_checking
+import dev.naison.crossfin.ui.resources.settings_licences
+import dev.naison.crossfin.ui.resources.settings_licences_text
 import dev.naison.crossfin.ui.resources.settings_not_checked
 import dev.naison.crossfin.ui.resources.settings_off
 import dev.naison.crossfin.ui.resources.settings_on
@@ -73,7 +75,7 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * Settings › About (boards SetAbout, SetAboutChecking, SetAboutFound, SetAboutNoAuto). Without updates, as in
- * the debug build, only the versions show.
+ * the debug build, only the versions and the licences show.
  */
 @Composable
 internal fun About(state: SettingsUiState, actions: SettingsActions, focus: FocusMemory) = Page(stringResource(Res.string.settings_about)) {
@@ -85,7 +87,7 @@ internal fun About(state: SettingsUiState, actions: SettingsActions, focus: Focu
             {},
             Modifier.focusMemory(focus, "version"),
             value = state.version,
-            divider = update != null,
+            divider = true,
         )
         if (update != null) {
             val check = update.check
@@ -125,8 +127,16 @@ internal fun About(state: SettingsUiState, actions: SettingsActions, focus: Focu
                 Modifier.focusMemory(focus, "whats-new"),
                 arrow = true,
                 selected = state.whatsNew,
+                divider = true,
             )
         }
+        SettingRow(
+            stringResource(Res.string.settings_licences),
+            stringResource(Res.string.settings_licences_text),
+            actions::openLicences,
+            Modifier.focusMemory(focus, "licences"),
+            arrow = true,
+        )
     }
     SettingsSection(stringResource(Res.string.settings_server)) {
         SettingRow(

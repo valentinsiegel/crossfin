@@ -165,6 +165,9 @@
     <string name="settings_update_automatically_impossible">Not possible on this TV: it asks you to confirm every update.</string>
     <string name="settings_whats_new">What’s new</string>
     <string name="settings_whats_new_text">See what changed in this version.</string>
+    <string name="settings_licences">Open-source licences</string>
+    <string name="settings_licences_text">The free software Crossfin is built with.</string>
+    <string name="licence_scroll">Up and Down scroll the text.</string>
     <string name="settings_server_version">Server version</string>
     <string name="settings_server_version_text">The version of Jellyfin your server runs.</string>
     <string name="update_available_title">Version %1$s is available</string>

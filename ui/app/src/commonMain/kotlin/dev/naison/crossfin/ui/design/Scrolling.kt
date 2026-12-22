@@ -1,38 +1,58 @@
 package dev.naison.crossfin.ui.design
 
+import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListLayoutInfo
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
-import androidx.compose.ui.unit.Density
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlin.math.ceil
-import kotlin.math.floor
-import kotlin.math.roundToInt
 
 /*
  * Scrolling (HandNew9). A row moves only when the focused card would leave the screen, and then by
@@ -296,4 +316,59 @@ fun rememberRowScroller(state: LazyListState): RowScroller {
     val scope = rememberCoroutineScope()
     val motion = LocalMotion.current
     return remember(state, scope, motion) { RowScroller(state, scope) { motion == Motion.Normal && Keys.arrowMove() } }
+}
+
+/**
+ * A page of settings, in the box of [modifier], [top] under its top: its lines scroll so that the focused one shows [focusTop] under the
+ * box's top and [focusBottom] over its end; their end stops 54 px above the bottom of the screen. The scroll position
+ * jumps and only the drawing slides from where it was, in [AnFocus.NORMAL] with the focus ring, at Normal after
+ * an arrow key (owner's rule: snappier than HandNew9); a held key jumps. A dark fade covers the top when lines are
+ * hidden above, the bottom when lines are hidden below.
+ */
+@Composable
+fun ScrollingPage(modifier: Modifier, focusTop: Dp, focusBottom: Dp, top: Dp = 16.bp, content: @Composable () -> Unit) {
+    val scroll = rememberScrollState()
+    val density = LocalDensity.current
+    val spec = remember(density, focusTop, focusBottom) { PageScroll(with(density) { focusTop.toPx() }, with(density) { focusBottom.toPx() }) }
+    val slide = rememberSlide(AnFocus.NORMAL)
+    Box(modifier) {
+        CompositionLocalProvider(LocalBringIntoViewSpec provides spec) {
+            Column(
+                Modifier.fillMaxSize().slidingScroll(scroll, slide).padding(start = 40.bp, top = top, end = 40.bp, bottom = 54.bp),
+                verticalArrangement = Arrangement.spacedBy(24.bp),
+            ) { content() }
+        }
+        if (scroll.value > 0) Box(Modifier.fillMaxWidth().height(56.bp).background(Brush.verticalGradient(listOf(Color.Black, Color.Transparent))))
+        if (scroll.canScrollForward) {
+            Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(88.bp).background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black))))
+        }
+    }
+}
+
+/** Scrolls up and down by [scroll], which jumps; the drawing slides there from where it was with [slide]. */
+fun Modifier.slidingScroll(scroll: ScrollState, slide: Slide): Modifier = verticalScroll(scroll)
+    // Drawn, not laid out, where it was: the next focus move measures from the real place.
+    .layout { measurable, constraints ->
+        val placeable = measurable.measure(constraints)
+        layout(placeable.width, placeable.height) {
+            slide.moveTo(-scroll.value.toFloat())
+            placeable.place(0, 0)
+        }
+    }
+    .drawWithContent { translate(top = slide.offset) { this@drawWithContent.drawContent() } }
+
+/**
+ * How a settings page scrolls to the focused line: at once, as little as it takes to show it [top] px under the
+ * page's top (with its section's title above the first line) and [bottom] px over its end (with the end of the
+ * last section). An animated spec would not keep its time: the scroll restarts it at each frame from where it is.
+ */
+private class PageScroll(private val top: Float, private val bottom: Float) : BringIntoViewSpec {
+    @Suppress("OVERRIDE_DEPRECATION")
+    override val scrollAnimationSpec: AnimationSpec<Float> = snap()
+
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float = when {
+        offset < top -> offset - top
+        offset + size > containerSize - bottom -> offset + size - (containerSize - bottom)
+        else -> 0f
+    }
 }

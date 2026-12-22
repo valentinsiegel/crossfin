@@ -1,0 +1,42 @@
+{
+  "projects": {
+    "androidx": "AndroidX",
+    "androidx.compose": "Jetpack Compose",
+    "androidx.datastore:datastore-preferences-external-protobuf": "Protocol Buffers",
+    "androidx.media3": "AndroidX Media3",
+    "com.google.accompanist": "Accompanist",
+    "com.google.guava": "Guava",
+    "com.squareup.okhttp3": "OkHttp",
+    "com.squareup.okio": "Okio",
+    "io.coil-kt.coil3": "Coil",
+    "io.github.oshai:kotlin-logging": "kotlin-logging",
+    "org.jellyfin.media3:media3-ffmpeg-decoder": "Jellyfin Media3 FFmpeg decoder",
+    "org.jellyfin.sdk": "Jellyfin SDK for Kotlin",
+    "org.jetbrains:annotations": "JetBrains annotations",
+    "org.jetbrains.androidx": "Compose Multiplatform",
+    "org.jetbrains.compose": "Compose Multiplatform",
+    "org.jetbrains.kotlin": "Kotlin",
+    "org.jetbrains.kotlinx:atomicfu": "kotlinx.atomicfu",
+    "org.jetbrains.kotlinx:kotlinx-coroutines": "kotlinx.coroutines",
+    "org.jetbrains.kotlinx:kotlinx-serialization": "kotlinx.serialization",
+    "org.jspecify": "JSpecify"
+  },
+  "fonts": {
+    "noto_sans.ttf": "Noto Sans",
+    "quicksand.ttf": "Quicksand"
+  },
+  "licences": {
+    "Apache-2.0": "Apache License 2.0",
+    "BSD-3-Clause": "BSD 3-Clause License",
+    "GNU Lesser General Public License v3.0": "GNU LGPL 3.0",
+    "GPL-3.0-only": "GNU GPL 3.0"
+  },
+  "texts": {
+    "Apache License 2.0": "app/android/licences/apache-2.0.txt",
+    "GNU GPL 3.0": "LICENSE",
+    "GNU LGPL 3.0": "app/android/licences/lgpl-3.0.txt",
+    "Noto Sans": "ui/app/src/commonMain/composeResources/files/licenses/noto-sans-OFL.txt",
+    "Protocol Buffers": "app/android/licences/protobuf.txt",
+    "Quicksand": "ui/app/src/commonMain/composeResources/files/licenses/quicksand-OFL.txt"
+  }
+}

@@ -3,6 +3,7 @@ package dev.naison.crossfin.ui
 import dev.naison.crossfin.core.Item
 import dev.naison.crossfin.core.Server
 import dev.naison.crossfin.core.Library as LibraryTab
+import dev.naison.crossfin.ui.licences.LicensedProject
 import dev.naison.crossfin.ui.player.PlayerOpening
 import kotlin.time.Duration
 
@@ -38,6 +39,12 @@ sealed interface Screen {
     data object Search : Screen
 
     data object Settings : Screen
+
+    /** "Open-source licences" of Settings › About (board SetLic). */
+    data object Licences : Screen
+
+    /** The licence of [project] (board SetLicText). */
+    data class Licence(val project: LicensedProject) : Screen
 
     /**
      * Show detail, on the episode [episodeId] of season [seasonId] (else of season number [seasonNumber])

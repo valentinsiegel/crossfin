@@ -8,6 +8,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import dev.naison.crossfin.data.jellyfin.JellyfinData
 import dev.naison.crossfin.ui.App
+import dev.naison.crossfin.ui.licences.parseLicences
 import dev.naison.crossfin.ui.player.preloadCapabilities
 import dev.naison.crossfin.ui.player.silentPlayback
 import dev.naison.crossfin.ui.settings.useImageCacheSize
@@ -25,7 +26,7 @@ class MainActivity : ComponentActivity() {
         // Only the release build updates itself.
         val updater = if (debuggable) null else AndroidUpdater(applicationContext)
         setContent {
-            with(jellyfin) { App(accounts, home, details, images, search, library, playback, settings, screensaver, updater, appVersion(), onExit = ::finish) }
+            with(jellyfin) { App(accounts, home, details, images, search, library, playback, settings, screensaver, updater, appVersion(), ::licences, onExit = ::finish) }
         }
     }
 }
@@ -38,5 +39,8 @@ internal fun Context.jellyfinData(): JellyfinData = data ?: JellyfinData(applica
     data = it
     useImageCacheSize(it.settings)
 }
+
+/** The open-source licences, written by the build (task licencesJson). */
+private fun Context.licences() = parseLicences(assets.open("licences.json").bufferedReader().use { it.readText() })
 
 private fun Context.appVersion(): String = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()

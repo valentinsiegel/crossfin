@@ -72,7 +72,7 @@ object Colors {
     val FieldFocused = Color(0xFF1F1F1F)
     val FieldPlaceholder = Color(0xFF8A8A8A)
 
-    /** Player: line under the title, total time. */
+    /** Player: line under the title, total time. Also the text of a licence. */
     val PlayerLine = Color(0xFFD0D0D0)
 
     val RingStart = Color(0xFFAA5CC3)
@@ -176,6 +176,10 @@ class TextStyles(private val quicksand: FontFamily, private val noto: FontFamily
     val SettingName = n(24, FontWeight.SemiBold, 32f)
     val SettingDescription = n(20, FontWeight.Normal, 28f)
     val SettingValue = n(22, FontWeight.Medium)
+
+    /** Open-source licences: the line under the title, a licence's text (boards SetLic, SetLicText). */
+    val LicenceLine = n(24, FontWeight.Normal, 34f).copy(color = Colors.TextSecondary)
+    val LicenceText = n(24, FontWeight.Normal, 38f).copy(color = Colors.PlayerLine)
 
     /** Player: title and line under it (boards PlControls, PlFilm), times, −10 and +10, loading line (PlLoad2). */
     val PlayerTitle = q(30, FontWeight.Bold, 34f)

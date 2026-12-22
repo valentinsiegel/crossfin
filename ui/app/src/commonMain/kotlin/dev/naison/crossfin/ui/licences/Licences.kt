@@ -1,0 +1,38 @@
+package dev.naison.crossfin.ui.licences
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+/** A piece of software or a font the app is built with, its [licence] and the [paragraphs] of the licence's text. */
+data class LicensedProject(val name: String, val licence: String, val paragraphs: List<String>)
+
+/** Reads licences.json, which the build writes (task licencesJson of app/android). */
+fun parseLicences(json: String): List<LicensedProject> {
+    val file = Json.decodeFromString<LicencesFile>(json)
+    return file.projects.map { LicensedProject(it.name, it.licence, file.texts[it.text]) }
+}
+
+@Serializable
+private class LicencesFile(val projects: List<Project>, val texts: List<List<String>>) {
+    /** [text]: its place in [texts]; projects share the text of a licence. */
+    @Serializable
+    class Project(val name: String, val licence: String, val text: Int)
+}
+
+/** The list of the screen "Open-source licences", empty until [read] has read it, off the main thread. */
+class LicencesViewModel(read: () -> List<LicensedProject>) : ViewModel() {
+    private val _projects = MutableStateFlow<List<LicensedProject>>(emptyList())
+    val projects: StateFlow<List<LicensedProject>> = _projects.asStateFlow()
+
+    init {
+        viewModelScope.launch { _projects.value = withContext(Dispatchers.Default) { read() } }
+    }
+}
