@@ -122,7 +122,7 @@ class LicencesTest {
             fun top(): Float {
                 remote.draw()
                 var top = 0f
-                scenario.onActivity { top = it.cardBounds(TEXT.first())!!.top }
+                scenario.onActivity { top = it.cardBounds(TEXT[5])!!.top }
                 return top
             }
             val start = top()

@@ -352,7 +352,7 @@ fun ScrollingPage(modifier: Modifier, focusTop: Dp, focusBottom: Dp, top: Dp = 1
 }
 
 /** Scrolls up and down by [scroll], which jumps; the drawing slides there from where it was with [slide]. */
-fun Modifier.slidingScroll(scroll: ScrollState, slide: Slide): Modifier = verticalScroll(scroll)
+private fun Modifier.slidingScroll(scroll: ScrollState, slide: Slide): Modifier = verticalScroll(scroll)
     // Drawn, not laid out, where it was: the next focus move measures from the real place.
     .layout { measurable, constraints ->
         val placeable = measurable.measure(constraints)
