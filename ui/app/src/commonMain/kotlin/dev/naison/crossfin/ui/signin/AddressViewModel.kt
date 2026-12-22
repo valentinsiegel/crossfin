@@ -6,6 +6,9 @@ import dev.naison.crossfin.core.AccountRepository
 import dev.naison.crossfin.core.ConnectResult
 import dev.naison.crossfin.core.Server
 import dev.naison.crossfin.core.isValidServerAddress
+import dev.zacsweers.metro.Assisted
+import dev.zacsweers.metro.AssistedFactory
+import dev.zacsweers.metro.AssistedInject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,10 +36,16 @@ data class AddressUiState(
 }
 
 /** Boards SignAddr, SignAddrKb, SignAddrBad, SignAddrWait, SignAddrErr. */
+@AssistedInject
 class AddressViewModel(
     private val accounts: AccountRepository,
-    private val onFound: (Server) -> Unit,
+    @Assisted private val onFound: (Server) -> Unit,
 ) : ViewModel() {
+    @AssistedFactory
+    fun interface Factory {
+        fun create(onFound: (Server) -> Unit): AddressViewModel
+    }
+
     private val _state = MutableStateFlow(AddressUiState())
     val state: StateFlow<AddressUiState> = _state.asStateFlow()
     private var connection: Job? = null

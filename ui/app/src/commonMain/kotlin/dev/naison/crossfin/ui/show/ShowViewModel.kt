@@ -19,6 +19,9 @@ import dev.naison.crossfin.ui.detail.DetailCalls
 import dev.naison.crossfin.ui.detail.PersonEntry
 import dev.naison.crossfin.ui.detail.WatchToast
 import dev.naison.crossfin.ui.detail.toEntry
+import dev.zacsweers.metro.Assisted
+import dev.zacsweers.metro.AssistedFactory
+import dev.zacsweers.metro.AssistedInject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -118,20 +121,36 @@ interface ShowActions {
  * asked again, for what playback changed. A watched mark made while episodes are asked is kept over
  * their answer.
  */
+@AssistedInject
 class ShowViewModel(
     private val details: DetailsRepository,
     accounts: AccountRepository,
     private val images: ImageUrls,
-    private val showId: String,
-    private val openEpisodeId: String?,
-    private val openSeasonId: String?,
-    private val openSeasonNumber: Int?,
-    known: Item?,
-    logoKnown: Boolean,
-    private val navigate: (Screen) -> Unit,
-    replace: (List<Screen>) -> Unit,
-    private val leave: () -> Unit,
+    @Assisted private val showId: String,
+    @Assisted private val openEpisodeId: String?,
+    @Assisted private val openSeasonId: String?,
+    @Assisted private val openSeasonNumber: Int?,
+    @Assisted known: Item?,
+    @Assisted logoKnown: Boolean,
+    @Assisted private val navigate: (Screen) -> Unit,
+    @Assisted replace: (List<Screen>) -> Unit,
+    @Assisted private val leave: () -> Unit,
 ) : ViewModel(), ShowActions {
+    @AssistedFactory
+    fun interface Factory {
+        fun create(
+            showId: String,
+            openEpisodeId: String?,
+            openSeasonId: String?,
+            openSeasonNumber: Int?,
+            known: Item?,
+            logoKnown: Boolean,
+            navigate: (Screen) -> Unit,
+            replace: (List<Screen>) -> Unit,
+            leave: () -> Unit,
+        ): ShowViewModel
+    }
+
     private val _state = MutableStateFlow(ShowUiState())
     val state: StateFlow<ShowUiState> = _state.asStateFlow()
 

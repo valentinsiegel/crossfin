@@ -18,6 +18,9 @@ import dev.naison.crossfin.ui.detail.DetailCalls
 import dev.naison.crossfin.ui.detail.PersonEntry
 import dev.naison.crossfin.ui.detail.WatchToast
 import dev.naison.crossfin.ui.detail.toEntry
+import dev.zacsweers.metro.Assisted
+import dev.zacsweers.metro.AssistedFactory
+import dev.zacsweers.metro.AssistedInject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -79,18 +82,32 @@ interface FilmActions {
  * keeps it. Back from the player ([onShown]), the position it stopped at shows at once, then the film
  * is asked again, after the load running if any, without the loading state, for what playback changed.
  */
+@AssistedInject
 class FilmViewModel(
     private val details: DetailsRepository,
     accounts: AccountRepository,
     private val images: ImageUrls,
-    private val filmId: String,
-    known: Item?,
-    overview: String?,
-    knownAt: Int,
-    private val navigate: (Screen) -> Unit,
-    replace: (List<Screen>) -> Unit,
-    private val leave: () -> Unit,
+    @Assisted private val filmId: String,
+    @Assisted known: Item?,
+    @Assisted overview: String?,
+    @Assisted knownAt: Int,
+    @Assisted private val navigate: (Screen) -> Unit,
+    @Assisted replace: (List<Screen>) -> Unit,
+    @Assisted private val leave: () -> Unit,
 ) : ViewModel(), FilmActions {
+    @AssistedFactory
+    fun interface Factory {
+        fun create(
+            filmId: String,
+            known: Item?,
+            overview: String?,
+            knownAt: Int,
+            navigate: (Screen) -> Unit,
+            replace: (List<Screen>) -> Unit,
+            leave: () -> Unit,
+        ): FilmViewModel
+    }
+
     private val _state = MutableStateFlow(FilmUiState())
     val state: StateFlow<FilmUiState> = _state.asStateFlow()
 

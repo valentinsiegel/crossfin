@@ -17,6 +17,9 @@ import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.core.Page
 import dev.naison.crossfin.core.SearchKind
 import dev.naison.crossfin.core.SearchRepository
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -93,6 +96,8 @@ internal suspend fun Connection.Signed.newestRelease(library: Library): BaseItem
 
 internal fun BaseItemDtoQueryResult.toPage() = Page(items.map { it.toItem() }, startIndex, totalRecordCount)
 
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 internal class JellyfinHome(private val connection: Connection) : HomeRepository {
     override suspend fun libraries(): Outcome<List<Library>> = connection.withUser {
         api.userViewApi.getUserViews(userId = userId).content.items.mapNotNull { view ->
@@ -171,6 +176,8 @@ internal fun withShowWatch(latest: List<Item>, shows: Map<String, WatchState>): 
 
 internal val libraryItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES)
 
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 internal class JellyfinLibrary(private val connection: Connection) : LibraryRepository {
     override suspend fun items(libraryId: String, startIndex: Int, limit: Int): Outcome<Page<Item>> =
         connection.withUser {
@@ -237,6 +244,8 @@ internal fun letterStarts(sortNames: List<String>): List<LetterStart> {
     }
 }
 
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 internal class JellyfinSearch(private val connection: Connection) : SearchRepository {
     override suspend fun search(text: String, kind: SearchKind, limit: Int): Outcome<Page<Item>> =
         connection.withUser {
@@ -262,6 +271,8 @@ internal class JellyfinSearch(private val connection: Connection) : SearchReposi
         }
 }
 
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 internal class JellyfinImages(private val connection: Connection) : ImageUrls {
     // Item image GET endpoints carry no [Authorize] attribute on server 12.4 (ImageController), so the URL
     // holds no token. No format is forced: a resized transparent original (PNG, WebP, GIF) comes back as WebP when

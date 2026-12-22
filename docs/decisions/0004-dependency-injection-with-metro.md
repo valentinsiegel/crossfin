@@ -1,0 +1,18 @@
+# 0004 — Dependency injection with Metro
+
+Accepted by the owner on 2026-12-22.
+
+## Decision
+
+[Metro](https://zacsweers.github.io/metro/) builds the repositories and the view models, on every target.
+
+## Why
+
+- A missing dependency fails the build. With Koin, the app crashes when the screen opens.
+- It supports every target of the project, without KSP, which kotlin-inject needs.
+
+## Consequences
+
+- Metro is a Kotlin compiler plugin: a new Kotlin version waits for a Metro release that supports it.
+- A view model that takes arguments from its screen declares a factory that lists them.
+- Tests give fakes to constructors and to `App`, without Metro.

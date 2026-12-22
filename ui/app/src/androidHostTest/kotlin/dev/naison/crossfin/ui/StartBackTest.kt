@@ -8,15 +8,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.naison.crossfin.core.Account
 import dev.naison.crossfin.core.AccountRepository
-import dev.naison.crossfin.core.Animations
 import dev.naison.crossfin.ui.design.registerActivity
-import dev.naison.crossfin.ui.home.FakeHome
-import dev.naison.crossfin.ui.library.FakeLibrary
-import dev.naison.crossfin.ui.player.FakePlayback
-import dev.naison.crossfin.ui.search.FakeSearch
-import dev.naison.crossfin.ui.settings.FakeScreensaver
-import dev.naison.crossfin.ui.settings.FakeSettings
-import dev.naison.crossfin.ui.show.FakeDetailsRepository
 import dev.naison.crossfin.ui.signin.ACCOUNT
 import dev.naison.crossfin.ui.signin.FakeAccounts
 import kotlinx.coroutines.CompletableDeferred
@@ -63,10 +55,7 @@ class StartBackTest {
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
             scenario.onActivity {
                 it.setContent {
-                    App(
-                        accounts, FakeHome(), FakeDetailsRepository(), FakeImages, FakeSearch(), FakeLibrary(emptyList()), FakePlayback(),
-                        FakeSettings(), FakeScreensaver(), onExit = { exits += "exit" },
-                    )
+                    App(FakeRepositories(accounts), onExit = { exits += "exit" })
                 }
             }
             idle()

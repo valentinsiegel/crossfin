@@ -33,12 +33,12 @@ class ScreensaverService : DreamService(), SavedStateRegistryOwner {
         super.onAttachedToWindow()
         isInteractive = false
         isFullscreen = true
-        val jellyfin = jellyfinData()
+        val repositories = repositories()
         setContentView(
             ComposeView(this).apply {
                 setViewTreeLifecycleOwner(this@ScreensaverService)
                 setViewTreeSavedStateRegistryOwner(this@ScreensaverService)
-                setContent { with(jellyfin) { SystemScreensaver(accounts, home, screensaver, settings, images) } }
+                setContent { SystemScreensaver(repositories) }
             },
         )
     }

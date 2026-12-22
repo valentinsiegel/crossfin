@@ -8,6 +8,7 @@
     "com.google.guava": "Guava",
     "com.squareup.okhttp3": "OkHttp",
     "com.squareup.okio": "Okio",
+    "dev.zacsweers.metro": "Metro",
     "io.coil-kt.coil3": "Coil",
     "io.github.oshai:kotlin-logging": "kotlin-logging",
     "org.jellyfin.media3:media3-ffmpeg-decoder": "Jellyfin Media3 FFmpeg decoder",

@@ -6,7 +6,8 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import dev.naison.crossfin.data.jellyfin.JellyfinData
+import dev.naison.crossfin.core.Repositories
+import dev.naison.crossfin.data.jellyfin.jellyfinRepositories
 import dev.naison.crossfin.ui.App
 import dev.naison.crossfin.ui.licences.parseLicences
 import dev.naison.crossfin.ui.player.preloadCapabilities
@@ -22,21 +23,21 @@ class MainActivity : ComponentActivity() {
         // Test switch, debug builds only: "am start ... --ez silent true" plays without sound until the process ends.
         val debuggable = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         if (debuggable && intent.getBooleanExtra("silent", false)) silentPlayback = true
-        val jellyfin = jellyfinData()
+        val repositories = repositories()
         // Only the release build updates itself.
         val updater = if (debuggable) null else AndroidUpdater(applicationContext)
         setContent {
-            with(jellyfin) { App(accounts, home, details, images, search, library, playback, settings, screensaver, updater, appVersion(), ::licences, onExit = ::finish) }
+            App(repositories, updater, appVersion(), ::licences, onExit = ::finish)
         }
     }
 }
 
 /** One per process, shared by the activity and the screensaver: DataStore allows a single instance per file. */
-private var data: JellyfinData? = null
+private var repositories: Repositories? = null
 
-/** The process's [JellyfinData]. Main thread only. */
-internal fun Context.jellyfinData(): JellyfinData = data ?: JellyfinData(applicationContext, appVersion()).also {
-    data = it
+/** The process's [Repositories]. Main thread only. */
+internal fun Context.repositories(): Repositories = repositories ?: jellyfinRepositories(applicationContext, appVersion()).also {
+    repositories = it
     useImageCacheSize(it.settings)
 }
 

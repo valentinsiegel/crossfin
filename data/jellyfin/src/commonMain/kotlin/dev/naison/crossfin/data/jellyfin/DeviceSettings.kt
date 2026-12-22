@@ -19,6 +19,9 @@ import dev.naison.crossfin.core.ScreensaverSettings
 import dev.naison.crossfin.core.SettingsRepository
 import dev.naison.crossfin.core.SignInSettings
 import dev.naison.crossfin.core.SubtitleSettings
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -31,6 +34,8 @@ import java.io.IOException
 import kotlin.time.Duration.Companion.seconds
 
 /** Settings in the same file as the accounts: DataStore allows a single instance per file. */
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 internal class DeviceSettings(private val store: DataStore<Preferences>) : SettingsRepository {
     private val animationsKey = stringPreferencesKey("animations")
     private val saverInApp = booleanPreferencesKey("screensaver_in_app")

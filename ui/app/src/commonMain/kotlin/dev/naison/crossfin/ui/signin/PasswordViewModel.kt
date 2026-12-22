@@ -6,6 +6,9 @@ import dev.naison.crossfin.core.AccountRepository
 import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.core.Server
+import dev.zacsweers.metro.Assisted
+import dev.zacsweers.metro.AssistedFactory
+import dev.zacsweers.metro.AssistedInject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,13 +47,19 @@ data class PasswordUiState(
 }
 
 /** Password forms: boards SignPass…, SignCredEmpty, SignCred, SignQcOff, SignExpired. */
+@AssistedInject
 class PasswordViewModel(
     private val accounts: AccountRepository,
-    private val server: Server,
-    userName: String?,
-    expired: Boolean,
-    private val onSignedIn: () -> Unit,
+    @Assisted private val server: Server,
+    @Assisted userName: String?,
+    @Assisted expired: Boolean,
+    @Assisted private val onSignedIn: () -> Unit,
 ) : ViewModel() {
+    @AssistedFactory
+    fun interface Factory {
+        fun create(server: Server, userName: String?, expired: Boolean, onSignedIn: () -> Unit): PasswordViewModel
+    }
+
     private val _state = MutableStateFlow(PasswordUiState(userName.orEmpty(), askUserName = userName == null, expired = expired))
     val state: StateFlow<PasswordUiState> = _state.asStateFlow()
     private var signIn: Job? = null

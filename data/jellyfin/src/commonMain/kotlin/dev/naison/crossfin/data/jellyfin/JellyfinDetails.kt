@@ -9,6 +9,9 @@ import dev.naison.crossfin.core.PersonCredit
 import dev.naison.crossfin.core.Season
 import dev.naison.crossfin.core.Show
 import dev.naison.crossfin.core.map
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import org.jellyfin.sdk.api.client.extensions.libraryApi
@@ -24,6 +27,8 @@ import org.jellyfin.sdk.model.serializer.toUUID
 
 internal val episodeFields = listOf(ItemFields.OVERVIEW, ItemFields.PEOPLE)
 
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 internal class JellyfinDetails(private val connection: Connection) : DetailsRepository {
     override suspend fun show(id: String): Outcome<Show> = connection.withUser {
         val seriesId = id.toUUID()

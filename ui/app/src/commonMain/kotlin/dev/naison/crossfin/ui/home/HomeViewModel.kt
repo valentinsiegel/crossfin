@@ -12,6 +12,10 @@ import dev.naison.crossfin.core.HomeSettings
 import dev.naison.crossfin.core.SettingsRepository
 import dev.naison.crossfin.core.homeRows
 import dev.naison.crossfin.ui.settings.homeRowIds
+import dev.zacsweers.metro.Assisted
+import dev.zacsweers.metro.AssistedFactory
+import dev.zacsweers.metro.AssistedInject
+import dev.zacsweers.metro.OptionalBinding
 import kotlinx.coroutines.flow.first
 import dev.naison.crossfin.core.ImageUrls
 import dev.naison.crossfin.core.Item
@@ -162,19 +166,25 @@ interface HomeActions {
  * keeps the time shown, measured on [clock]. Off screen (the page scrolled to a lower row) it waits:
  * a change there would load and crossfade pictures no one sees, and the carousel would draw frames.
  */
+@AssistedInject
 class HomeViewModel(
     private val home: HomeRepository,
     private val details: DetailsRepository,
     private val accounts: AccountRepository,
     private val images: ImageUrls,
     private val settings: SettingsRepository,
-    private val navigate: (Screen) -> Unit,
-    private val replace: (List<Screen>) -> Unit,
-    private val exit: () -> Unit,
-    private val clock: TimeSource = TimeSource.Monotonic,
+    @Assisted private val navigate: (Screen) -> Unit,
+    @Assisted private val replace: (List<Screen>) -> Unit,
+    @Assisted private val exit: () -> Unit,
+    @OptionalBinding private val clock: TimeSource = TimeSource.Monotonic,
     private val updates: Updates? = null,
-    known: HomeSettings? = null,
+    @Assisted known: HomeSettings? = null,
 ) : ViewModel(), HomeActions {
+    @AssistedFactory
+    fun interface Factory {
+        fun create(navigate: (Screen) -> Unit, replace: (List<Screen>) -> Unit, exit: () -> Unit, known: HomeSettings?): HomeViewModel
+    }
+
     private val _state = MutableStateFlow(HomeUiState(carousel = known?.carousel ?: true))
     val state: StateFlow<HomeUiState> = _state.asStateFlow()
 

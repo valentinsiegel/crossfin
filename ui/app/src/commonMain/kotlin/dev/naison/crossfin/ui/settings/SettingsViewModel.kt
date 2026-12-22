@@ -28,6 +28,9 @@ import dev.naison.crossfin.core.homeRows
 import dev.naison.crossfin.ui.Screen
 import dev.naison.crossfin.ui.update.UpdateState
 import dev.naison.crossfin.ui.update.Updates
+import dev.zacsweers.metro.Assisted
+import dev.zacsweers.metro.AssistedFactory
+import dev.zacsweers.metro.AssistedInject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -179,18 +182,24 @@ interface SettingsActions {
  * server, through [replace]; after "Switch user" the account stays saved on this TV. About shows the installed
  * [version] and [updates] (boards SetAbout…), and opens the licences through [push].
  */
+@AssistedInject
 class SettingsViewModel(
     private val accounts: AccountRepository,
     private val settings: SettingsRepository,
     private val home: HomeRepository,
     private val screensaver: ScreensaverRepository,
-    private val replace: (List<Screen>) -> Unit,
-    private val leave: () -> Unit,
+    @Assisted private val replace: (List<Screen>) -> Unit,
+    @Assisted private val leave: () -> Unit,
     private val updates: Updates? = null,
     version: String = "",
-    private val imageCache: ImageCache? = null,
-    private val push: (Screen) -> Unit = {},
+    @Assisted private val imageCache: ImageCache? = null,
+    @Assisted private val push: (Screen) -> Unit = {},
 ) : ViewModel(), SettingsActions {
+    @AssistedFactory
+    fun interface Factory {
+        fun create(replace: (List<Screen>) -> Unit, leave: () -> Unit, imageCache: ImageCache?, push: (Screen) -> Unit): SettingsViewModel
+    }
+
     private val account = accounts.currentAccount.value
     private val _state = MutableStateFlow(
         SettingsUiState(

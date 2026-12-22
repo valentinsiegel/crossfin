@@ -6,6 +6,7 @@ import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.preferencesDataStoreFile
+import dev.naison.crossfin.core.Repositories
 import io.github.oshai.kotlinlogging.Appender
 import io.github.oshai.kotlinlogging.DirectLoggerFactory
 import io.github.oshai.kotlinlogging.KLoggingEvent
@@ -15,8 +16,8 @@ import org.jellyfin.sdk.android.androidDevice
 import org.jellyfin.sdk.createJellyfin
 import org.jellyfin.sdk.model.ClientInfo
 
-/** Call once per process: DataStore allows a single instance per file. */
-fun JellyfinData(context: Context, appVersion: String): JellyfinData {
+/** The repositories of the Jellyfin server. Call once per process: DataStore allows a single instance per file. */
+fun jellyfinRepositories(context: Context, appVersion: String): Repositories {
     useAndroidLog()
     val app = context.applicationContext
     // deviceInfo is left to the SDK default; it only serves the SDK's own address probing in connect().

@@ -7,6 +7,9 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import dev.naison.crossfin.core.Account
 import dev.naison.crossfin.core.Server
 import dev.naison.crossfin.core.User
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -31,6 +34,8 @@ internal data class StoredAccount(
 }
 
 /** Device id and accounts saved on this device. */
+@SingleIn(AppScope::class)
+@Inject
 internal class AccountStore(private val store: DataStore<Preferences>) {
     private val deviceIdKey = stringPreferencesKey("device_id")
     private val accountsKey = stringPreferencesKey("accounts")

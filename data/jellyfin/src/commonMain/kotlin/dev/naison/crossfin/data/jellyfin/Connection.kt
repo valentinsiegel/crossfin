@@ -3,6 +3,10 @@ package dev.naison.crossfin.data.jellyfin
 import dev.naison.crossfin.core.Account
 import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.Outcome
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.Named
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.jellyfin.sdk.Jellyfin
@@ -12,10 +16,12 @@ import org.jellyfin.sdk.model.UUID
 import org.jellyfin.sdk.model.serializer.toUUID
 
 /** The signed in account and its API client, shared by the repositories. */
+@SingleIn(AppScope::class)
+@Inject
 internal class Connection(
     private val jellyfin: Jellyfin,
     val store: AccountStore,
-    private val deviceName: String,
+    @Named("deviceName") private val deviceName: String,
 ) {
     class Signed(val account: StoredAccount, val api: ApiClient) {
         val userId: UUID = account.userId.toUUID()
