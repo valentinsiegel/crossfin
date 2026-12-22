@@ -31,7 +31,7 @@ import dev.naison.crossfin.ui.design.bp
 
 /*
  * The subtitle look of Settings › Subtitles, in board px, for the player's text subtitles and the preview in Settings
- * (boards SubSizes, SubColours, SubBackgrounds). The boards draw the position Low only: the others give Low.
+ * (boards SubSizes, SubColours, SubBackgrounds, SetSubsPos).
  */
 
 /** Text size in board px (SubSizes). */
@@ -59,10 +59,11 @@ internal fun subtitleBackground(background: SubtitleBackground): Color = when (b
     SubtitleBackground.Dark -> Color(0xFF000000)
 }
 
-/** Board px from the bottom of the screen to the end of the last line, controls hidden: Low is 92 px (PlPlaying). */
+/** Board px from the bottom of the screen to the end of the last line, controls hidden (SetSubsPos, SetSubsPosMid, SetSubsPosHigh). */
 internal fun subtitleBottom(position: SubtitlePosition): Int = when (position) {
     SubtitlePosition.Low -> 92
-    SubtitlePosition.Middle, SubtitlePosition.High -> 92
+    SubtitlePosition.Middle -> 184
+    SubtitlePosition.High -> 276
 }
 
 /**

@@ -1,11 +1,15 @@
 package dev.naison.crossfin.ui.settings
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -15,7 +19,9 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.graphicsLayer
 import dev.naison.crossfin.core.SoundOutput
 import dev.naison.crossfin.core.SubtitleBackground
 import dev.naison.crossfin.core.SubtitleColour
@@ -31,6 +37,7 @@ import dev.naison.crossfin.ui.design.Type
 import dev.naison.crossfin.ui.design.bp
 import dev.naison.crossfin.ui.design.bsp
 import dev.naison.crossfin.ui.player.SubtitleText
+import dev.naison.crossfin.ui.player.subtitleBottom
 import dev.naison.crossfin.ui.player.subtitleColour
 import dev.naison.crossfin.ui.player.subtitleTextSize
 import dev.naison.crossfin.ui.focusMemory
@@ -73,6 +80,7 @@ import dev.naison.crossfin.ui.resources.settings_prefer_external
 import dev.naison.crossfin.ui.resources.settings_prefer_external_text
 import dev.naison.crossfin.ui.resources.settings_preferred_language
 import dev.naison.crossfin.ui.resources.settings_preview_label
+import dev.naison.crossfin.ui.resources.settings_preview_whole_screen
 import dev.naison.crossfin.ui.resources.settings_size_extra_large
 import dev.naison.crossfin.ui.resources.settings_size_large
 import dev.naison.crossfin.ui.resources.settings_size_medium
@@ -120,7 +128,7 @@ internal fun Subtitles(state: SettingsUiState, actions: SettingsActions, focus: 
         }
     }
     SettingsSection(stringResource(Res.string.settings_look)) {
-        SubtitlePreview(subtitles, 200, Modifier.padding(bottom = 12.bp))
+        PagePreview(subtitles)
         ChoiceRow(Res.string.settings_text_size, Res.string.settings_text_size_text, stringResource(sizeName(subtitles.size)), SettingWindow.TextSize, "text-size", state, actions, focus)
         ChoiceRow(
             Res.string.settings_text_colour,
@@ -204,13 +212,11 @@ private fun LanguageSwitch(description: StringResource, on: Boolean?, key: Strin
 
 /**
  * The windows of Settings › Subtitles and Audio (boards SetSubsLang, SetSubsSize, SetSubsColour, SetSubsBg,
- * SetSubsPos, SetAudioLang, SetAudioOut). The look windows show the preview, which follows the focused size,
- * colour or background.
+ * SetSubsPos, SetAudioLang, SetAudioOut). The preview of the look windows follows the focused choice.
  */
 @Composable
 internal fun LanguageWindow(window: SettingWindow, state: SettingsUiState, actions: SettingsActions) {
     val subtitles = state.subtitles
-    val preview = Modifier.padding(start = 4.bp, end = 4.bp, bottom = 8.bp)
     when (window) {
         SettingWindow.SubtitleLanguage -> {
             val current = state.languages?.subtitles?.let(::bibliographic)
@@ -244,7 +250,7 @@ internal fun LanguageWindow(window: SettingWindow, state: SettingsUiState, actio
             subtitles.size,
             actions,
             { stringResource(sizeName(it)) },
-            preview = { focused -> SubtitlePreview(subtitles.copy(size = SubtitleSize.entries[focused]), 150, preview) },
+            preview = { focused -> WindowPreview(subtitles.copy(size = SubtitleSize.entries[focused])) },
         ) { size -> actions.changeSubtitles { it.copy(size = size) } }
         SettingWindow.TextColour -> Choices(
             Res.string.settings_text_colour,
@@ -254,7 +260,7 @@ internal fun LanguageWindow(window: SettingWindow, state: SettingsUiState, actio
             actions,
             { stringResource(colourName(it)) },
             swatches = SubtitleColour.entries.map { subtitleColour(it) },
-            preview = { focused -> SubtitlePreview(subtitles.copy(colour = SubtitleColour.entries[focused]), 150, preview) },
+            preview = { focused -> WindowPreview(subtitles.copy(colour = SubtitleColour.entries[focused])) },
         ) { colour -> actions.changeSubtitles { it.copy(colour = colour) } }
         SettingWindow.Background -> Choices(
             Res.string.settings_background,
@@ -263,7 +269,7 @@ internal fun LanguageWindow(window: SettingWindow, state: SettingsUiState, actio
             subtitles.background,
             actions,
             { stringResource(backgroundName(it)) },
-            preview = { focused -> SubtitlePreview(subtitles.copy(background = SubtitleBackground.entries[focused]), 150, preview) },
+            preview = { focused -> WindowPreview(subtitles.copy(background = SubtitleBackground.entries[focused])) },
         ) { background -> actions.changeSubtitles { it.copy(background = background) } }
         SettingWindow.Position -> Choices(
             Res.string.settings_position,
@@ -272,7 +278,7 @@ internal fun LanguageWindow(window: SettingWindow, state: SettingsUiState, actio
             subtitles.position,
             actions,
             { stringResource(positionName(it)) },
-            preview = { SubtitlePreview(subtitles, 150, preview) },
+            preview = { focused -> PositionPreview(subtitles.copy(position = SubtitlePosition.entries[focused])) },
         ) { position -> actions.changeSubtitles { it.copy(position = position) } }
         else -> Choices(Res.string.settings_sound_output, Res.string.settings_sound_output_text, SoundOutput.entries, state.audio.soundOutput, actions, {
             stringResource(soundOutputName(it))
@@ -280,28 +286,61 @@ internal fun LanguageWindow(window: SettingWindow, state: SettingsUiState, actio
     }
 }
 
-/**
- * The subtitle preview (SetSubs, SetSubsSize): the sample text in [look] at 75 % of its real size, on a neutral checker
- * grid, never a picture from an item (HandSettings), [height] px high. The position does not change it: the boards draw
- * Low only.
- */
+/** The strip of the page (SetSubsLook): the sample text at 75 % of its real size. The position does not change it. */
 @Composable
-private fun SubtitlePreview(look: SubtitleSettings, height: Int, modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxWidth().height(height.bp).clip(Corners.Card).background(PREVIEW_BACKING).drawBehind { checker() }) {
+private fun PagePreview(look: SubtitleSettings) = PreviewBox(200, Res.string.settings_preview_label, Modifier.padding(bottom = 12.bp)) {
+    SampleText(look, 0.75f, 18)
+}
+
+/** The preview of the size, colour and background windows (SetSubsSize): the sample text at 70 % of its real size. */
+@Composable
+private fun WindowPreview(look: SubtitleSettings) = PreviewBox(WINDOW_PREVIEW_HEIGHT, Res.string.settings_preview_label, WINDOW_PREVIEW) {
+    SampleText(look, 0.7f, 31)
+}
+
+/** The preview of the position window (SetSubsPos): the whole screen at small scale, with a pale bar at the other heights. */
+@Composable
+private fun PositionPreview(look: SubtitleSettings) = PreviewBox(WINDOW_PREVIEW_HEIGHT, Res.string.settings_preview_whole_screen, WINDOW_PREVIEW) {
+    Box(
+        Modifier.align(Alignment.TopStart).wrapContentSize(Alignment.TopStart, unbounded = true).size(1920.bp, 1080.bp).graphicsLayer {
+            scaleX = SCREEN_SCALE
+            scaleY = SCREEN_SCALE
+            transformOrigin = TransformOrigin(0f, 0f)
+        },
+    ) {
+        SubtitlePosition.entries.filter { it != look.position }.forEach {
+            Box(
+                Modifier.align(Alignment.BottomCenter).padding(bottom = (subtitleBottom(it) + 13).bp).size(380.bp, 26.bp)
+                    .background(POSITION_BAR, Corners.Full),
+            )
+        }
+        SampleText(look, 1f, subtitleBottom(look.position))
+    }
+}
+
+/** A neutral checker grid, never a picture from an item (HandSettings), [height] px high; framed in a window. */
+@Composable
+private fun PreviewBox(height: Int, label: StringResource, modifier: Modifier, content: @Composable BoxScope.() -> Unit) {
+    val frame = if (height == WINDOW_PREVIEW_HEIGHT) Modifier.border(2.bp, PREVIEW_FRAME, Corners.Card) else Modifier
+    Box(modifier.fillMaxWidth().height(height.bp).clip(Corners.Card).drawBehind { checker() }.then(frame)) {
+        content()
         BasicText(
-            stringResource(Res.string.settings_preview_label),
+            stringResource(label),
             Modifier.offset(x = 14.bp, y = 12.bp).background(PREVIEW_LABEL, Corners.Full).padding(horizontal = 12.bp, vertical = 2.bp),
             style = Type.SettingDescription.copy(color = Colors.TextSecondary, fontSize = 18.bsp, lineHeight = 26.bsp),
         )
-        SubtitleText(
-            stringResource(Res.string.settings_subtitle_sample),
-            subtitleTextSize(look.size) * PREVIEW_SCALE,
-            look.colour,
-            look.background,
-            Modifier.align(Alignment.BottomCenter).padding(bottom = 18.bp),
-        )
     }
 }
+
+/** The sample text in [look] at [scale] of its real size, [bottom] px above the bottom. */
+@Composable
+private fun BoxScope.SampleText(look: SubtitleSettings, scale: Float, bottom: Int) = SubtitleText(
+    stringResource(Res.string.settings_subtitle_sample),
+    subtitleTextSize(look.size) * scale,
+    look.colour,
+    look.background,
+    Modifier.align(Alignment.BottomCenter).padding(bottom = bottom.bp),
+)
 
 /** CSS repeating-conic-gradient(#6E6E6E 0% 25%, #525252 0% 50%) 0 0 / 40px 40px: 20 px squares. */
 private fun DrawScope.checker() {
@@ -373,8 +412,12 @@ private fun soundOutputName(output: SoundOutput): StringResource = when (output)
     SoundOutput.Stereo -> Res.string.settings_stereo
 }
 
-private const val PREVIEW_SCALE = 0.75f
-private val PREVIEW_BACKING = Color(0xFF1A1A1A)
+/** 16:9 like the TV: the window leaves it 638 px of width. */
+private const val WINDOW_PREVIEW_HEIGHT = 359
+private const val SCREEN_SCALE = 638f / 1920
+private val WINDOW_PREVIEW = Modifier.padding(start = 4.bp, end = 4.bp, bottom = 8.bp)
+private val PREVIEW_FRAME = Color(0x99FFFFFF)
+private val POSITION_BAR = Color(0x4DFFFFFF)
 private val PREVIEW_LABEL = Color(0x99000000)
 private val CHECKER_LIGHT = Color(0xFF6E6E6E)
 private val CHECKER_DARK = Color(0xFF525252)

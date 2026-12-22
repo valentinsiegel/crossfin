@@ -14,6 +14,7 @@ import dev.naison.crossfin.core.SegmentAction
 import dev.naison.crossfin.core.SegmentKind
 import dev.naison.crossfin.core.SubtitleColour
 import dev.naison.crossfin.core.SubtitleDelivery
+import dev.naison.crossfin.core.SubtitlePosition
 import dev.naison.crossfin.core.SubtitleSettings
 import dev.naison.crossfin.core.SubtitleSize
 import dev.naison.crossfin.core.TrackChoice
@@ -348,6 +349,7 @@ class PlayerSettingsTest {
         assertEquals(40, subtitleTextSize(SubtitleSettings().size))
         assertEquals(listOf(32, 40, 50, 62), SubtitleSize.entries.map(::subtitleTextSize))
         assertEquals(92, subtitleBottom(SubtitleSettings().position))
+        assertEquals(listOf(92, 184, 276), SubtitlePosition.entries.map(::subtitleBottom))
         assertFalse(subtitleBackground(SubtitleSettings().background).alpha > 0f)
     }
 }

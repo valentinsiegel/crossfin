@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import dev.naison.crossfin.core.SubtitleBackground
 import dev.naison.crossfin.core.SubtitleColour
+import dev.naison.crossfin.core.SubtitlePosition
 import dev.naison.crossfin.core.SubtitleSettings
 import dev.naison.crossfin.core.SubtitleSize
 import dev.naison.crossfin.ui.TV_1080P
@@ -44,6 +45,18 @@ class SubtitleBoardsScreenshotTest {
 
     @Test
     fun setSubsBg() = window(SettingWindow.Background, SubtitleSettings(background = SubtitleBackground.Light))
+
+    @Test
+    fun setSubsColour() = window(SettingWindow.TextColour, SubtitleSettings(colour = SubtitleColour.Yellow))
+
+    @Test
+    fun setSubsPos() = window(SettingWindow.Position, SubtitleSettings())
+
+    @Test
+    fun setSubsPosMid() = window(SettingWindow.Position, SubtitleSettings(position = SubtitlePosition.Middle))
+
+    @Test
+    fun setSubsPosHigh() = window(SettingWindow.Position, SubtitleSettings(position = SubtitlePosition.High))
 
     private fun capture(looks: List<SubtitleSettings>) = captureBoard {
         Column(Modifier.fillMaxSize().background(Color(0xFFB0B8C0)), Arrangement.spacedBy(40.bp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
