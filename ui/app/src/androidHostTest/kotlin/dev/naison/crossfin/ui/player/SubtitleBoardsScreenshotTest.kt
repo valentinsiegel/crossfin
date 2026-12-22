@@ -56,7 +56,7 @@ class SubtitleBoardsScreenshotTest {
     fun setSubsPosMid() = window(SettingWindow.Position, SubtitleSettings(position = SubtitlePosition.Middle))
 
     @Test
-    fun setSubsPosHigh() = window(SettingWindow.Position, SubtitleSettings(position = SubtitlePosition.High))
+    fun setSubsPosHigh() = window(SettingWindow.Position, SubtitleSettings(size = SubtitleSize.ExtraLarge, background = SubtitleBackground.Light, position = SubtitlePosition.High))
 
     private fun capture(looks: List<SubtitleSettings>) = captureBoard {
         Column(Modifier.fillMaxSize().background(Color(0xFFB0B8C0)), Arrangement.spacedBy(40.bp, Alignment.CenterVertically), Alignment.CenterHorizontally) {

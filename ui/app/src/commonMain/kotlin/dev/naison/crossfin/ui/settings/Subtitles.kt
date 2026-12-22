@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -19,9 +18,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.graphicsLayer
 import dev.naison.crossfin.core.SoundOutput
 import dev.naison.crossfin.core.SubtitleBackground
 import dev.naison.crossfin.core.SubtitleColour
@@ -36,6 +33,7 @@ import dev.naison.crossfin.ui.design.SettingsSection
 import dev.naison.crossfin.ui.design.Type
 import dev.naison.crossfin.ui.design.bp
 import dev.naison.crossfin.ui.design.bsp
+import dev.naison.crossfin.ui.player.SUBTITLE_LINE_HEIGHT
 import dev.naison.crossfin.ui.player.SubtitleText
 import dev.naison.crossfin.ui.player.subtitleBottom
 import dev.naison.crossfin.ui.player.subtitleColour
@@ -98,6 +96,7 @@ import dev.naison.crossfin.ui.resources.settings_text_colour_text
 import dev.naison.crossfin.ui.resources.settings_text_colour_window_text
 import dev.naison.crossfin.ui.resources.settings_text_size
 import dev.naison.crossfin.ui.resources.settings_text_size_text
+import kotlin.math.roundToInt
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -295,28 +294,28 @@ private fun PagePreview(look: SubtitleSettings) = PreviewBox(200, Res.string.set
 /** The preview of the size, colour and background windows (SetSubsSize): the sample text at 70 % of its real size. */
 @Composable
 private fun WindowPreview(look: SubtitleSettings) = PreviewBox(WINDOW_PREVIEW_HEIGHT, Res.string.settings_preview_label, WINDOW_PREVIEW) {
-    SampleText(look, 0.7f, 31)
+    SampleText(look, WINDOW_TEXT_SCALE, previewBottom(SubtitlePosition.Low))
 }
 
-/** The preview of the position window (SetSubsPos): the whole screen at small scale, with a pale bar at the other heights. */
+/**
+ * The preview of the position window: the heights of the whole screen at small scale (SetSubsPos), the text as big as
+ * in the other windows (owner's rule). A pale bar, as wide as the text, is in the middle of its line at the other heights.
+ */
 @Composable
 private fun PositionPreview(look: SubtitleSettings) = PreviewBox(WINDOW_PREVIEW_HEIGHT, Res.string.settings_preview_whole_screen, WINDOW_PREVIEW) {
-    Box(
-        Modifier.align(Alignment.TopStart).wrapContentSize(Alignment.TopStart, unbounded = true).size(1920.bp, 1080.bp).graphicsLayer {
-            scaleX = SCREEN_SCALE
-            scaleY = SCREEN_SCALE
-            transformOrigin = TransformOrigin(0f, 0f)
-        },
-    ) {
-        SubtitlePosition.entries.filter { it != look.position }.forEach {
-            Box(
-                Modifier.align(Alignment.BottomCenter).padding(bottom = (subtitleBottom(it) + 13).bp).size(380.bp, 26.bp)
-                    .background(POSITION_BAR, Corners.Full),
-            )
-        }
-        SampleText(look, 1f, subtitleBottom(look.position))
+    val textSize = subtitleTextSize(look.size) * WINDOW_TEXT_SCALE
+    SubtitlePosition.entries.filter { it != look.position }.forEach {
+        val bottom = previewBottom(it) + ((textSize * SUBTITLE_LINE_HEIGHT - POSITION_BAR_HEIGHT) / 2).roundToInt()
+        Box(
+            Modifier.align(Alignment.BottomCenter).padding(bottom = bottom.bp).size((textSize * 9.5f).roundToInt().bp, POSITION_BAR_HEIGHT.bp)
+                .background(POSITION_BAR, Corners.Full),
+        )
     }
+    SampleText(look, WINDOW_TEXT_SCALE, previewBottom(look.position))
 }
+
+/** The height of [position] in a window's preview, which is as wide as the screen at small scale. */
+private fun previewBottom(position: SubtitlePosition) = (subtitleBottom(position) * WINDOW_PREVIEW_HEIGHT / 1080f).roundToInt()
 
 /** A neutral checker grid, never a picture from an item (HandSettings), [height] px high; framed in a window. */
 @Composable
@@ -414,7 +413,8 @@ private fun soundOutputName(output: SoundOutput): StringResource = when (output)
 
 /** 16:9 like the TV: the window leaves it 638 px of width. */
 private const val WINDOW_PREVIEW_HEIGHT = 359
-private const val SCREEN_SCALE = 638f / 1920
+private const val WINDOW_TEXT_SCALE = 0.7f
+private const val POSITION_BAR_HEIGHT = 9
 private val WINDOW_PREVIEW = Modifier.padding(start = 4.bp, end = 4.bp, bottom = 8.bp)
 private val PREVIEW_FRAME = Color(0x99FFFFFF)
 private val POSITION_BAR = Color(0x4DFFFFFF)
