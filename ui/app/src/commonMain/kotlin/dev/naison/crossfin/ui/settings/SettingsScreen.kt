@@ -145,17 +145,18 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, focus: Focu
             }
         }
         Box(Modifier.offset(x = 548.bp, y = 134.bp).size(1.bp, 892.bp).background(Colors.WindowBorder))
-        // The right side follows the category: the old page and the new one cross (AnTab).
-        Crossfade(state.page, { it }, LocalMotion.current.tabCrossing(), Modifier.fillMaxSize()) { page ->
-            when (page) {
-                SettingsPage.Playback -> Playback(state, actions, focus)
-                SettingsPage.Subtitles -> Subtitles(state, actions, focus)
-                SettingsPage.Audio -> Audio(state, actions, focus)
-                SettingsPage.Home -> HomeScreenPage(state, actions, focus)
-                SettingsPage.Display -> Display(state, actions, focus)
-                SettingsPage.Advanced -> Advanced(state, actions, focus)
-                SettingsPage.Account -> Account(state, actions, focus)
-                SettingsPage.About -> About(state, actions, focus)
+        // The right side follows the category: the old page and the new one cross (AnTab). The old page keeps the
+        // state it had, so it is not composed again at each category change.
+        Crossfade(state, { it.page }, LocalMotion.current.tabCrossing(), Modifier.fillMaxSize()) { shown ->
+            when (shown.page) {
+                SettingsPage.Playback -> Playback(shown, actions, focus)
+                SettingsPage.Subtitles -> Subtitles(shown, actions, focus)
+                SettingsPage.Audio -> Audio(shown, actions, focus)
+                SettingsPage.Home -> HomeScreenPage(shown, actions, focus)
+                SettingsPage.Display -> Display(shown, actions, focus)
+                SettingsPage.Advanced -> Advanced(shown, actions, focus)
+                SettingsPage.Account -> Account(shown, actions, focus)
+                SettingsPage.About -> About(shown, actions, focus)
             }
         }
         EventToast(state.signOutFailed.takeIf { it }, { toast }, actions::toastShown)
