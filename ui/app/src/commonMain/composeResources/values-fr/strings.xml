@@ -405,6 +405,7 @@
     <string name="settings_keep_subtitles_text">L’épisode suivant démarre avec les mêmes sous-titres que celui que vous venez de regarder.</string>
     <string name="settings_look">Apparence</string>
     <string name="settings_preview_label">Aperçu</string>
+    <string name="settings_preview_whole_screen">Écran entier</string>
     <string name="settings_subtitle_sample">Exemple de sous-titre</string>
     <string name="settings_text_size">Taille du texte</string>
     <string name="settings_text_size_text">La taille des sous-titres.</string>

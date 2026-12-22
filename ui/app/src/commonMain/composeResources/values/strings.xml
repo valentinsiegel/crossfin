@@ -405,6 +405,7 @@
     <string name="settings_keep_subtitles_text">The next episode starts with the same subtitles as the one you just watched.</string>
     <string name="settings_look">Look</string>
     <string name="settings_preview_label">Preview</string>
+    <string name="settings_preview_whole_screen">Whole screen</string>
     <string name="settings_subtitle_sample">Subtitle sample text</string>
     <string name="settings_text_size">Text size</string>
     <string name="settings_text_size_text">How big the subtitles are.</string>
