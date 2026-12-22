@@ -7,6 +7,7 @@ import dev.naison.crossfin.core.AccountRepository
 import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.core.Server
+import dev.naison.crossfin.core.SettingsRepository
 import dev.naison.crossfin.core.User
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,13 +32,16 @@ sealed interface UsersUiState {
 /**
  * Boards SignUsers, SignUsersNone: the accounts saved on this TV for this server, shown at once, then
  * after them the accounts the server shows, one tile per user. Without the server's list, the saved
- * accounts stay; with none saved, the full-screen error. A saved account opens at once ("Always ask for the password" is Off by
- * default); [onExpired] opens its password form when the server ended its sign in (board SignExpired).
+ * accounts stay; with none saved, the full-screen error. A saved account opens at once, or with "Always ask for
+ * the password" on, [onPassword] opens its password form; [onExpired] opens it when the server ended its sign in
+ * (board SignExpired).
  */
 class UsersViewModel(
     private val accounts: AccountRepository,
+    private val settings: SettingsRepository,
     private val server: Server,
     private val onSignedIn: () -> Unit,
+    private val onPassword: (User) -> Unit,
     private val onExpired: (User) -> Unit,
 ) : ViewModel() {
     private val _state = MutableStateFlow<UsersUiState>(UsersUiState.Loading)
@@ -63,10 +67,11 @@ class UsersViewModel(
         }
     }
 
-    /** A saved account: opens it with its saved sign in. */
+    /** A saved account: opens it with its saved sign in, or its password form ("Always ask for the password"). */
     fun open(account: Account) {
         if (opening?.isActive == true) return
         opening = viewModelScope.launch {
+            if (settings.signIn.first().alwaysAskPassword) return@launch onPassword(account.user)
             when (val opened = accounts.open(account)) {
                 is Outcome.Success -> onSignedIn()
                 is Outcome.Failure ->

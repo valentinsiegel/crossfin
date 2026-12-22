@@ -11,7 +11,10 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import dev.naison.crossfin.ui.TV_1080P
+import android.provider.Settings
+import org.junit.Before
 import org.junit.Test
+import org.robolectric.RuntimeEnvironment
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -22,6 +25,12 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = TV_1080P)
 class BrowseScreenshotTest {
+    /** The boards' clock reads 21:47; Robolectric's TV is on 12-hour unless told. */
+    @Before
+    fun clock24() {
+        Settings.System.putString(RuntimeEnvironment.getApplication().contentResolver, Settings.System.TIME_12_24, "24")
+    }
+
     private val libraries = listOf("Films", "Séries", "Animés", "True crime")
     private val letters = listOf("#") + ('A'..'Z').map { it.toString() }
     private val empty = setOf("#", "J", "Q", "U", "V", "Z")
@@ -29,7 +38,7 @@ class BrowseScreenshotTest {
     /** Board Library: Séries selected, letter A current, focus on the first poster. */
     @Test
     fun library() = captureBoard {
-        TopBar(TimeFormat.Hours24, onBack = {}, tabs = libraries, selectedTab = 1, onSearch = {}, onSettings = {})
+        TopBar(onBack = {}, tabs = libraries, selectedTab = 1, onSearch = {}, onSettings = {})
         Rail(focusA = false)
         val shows = (1..8).map { "Show $it" }
         Row(Modifier.offset(x = 180.bp, y = 134.bp), horizontalArrangement = Arrangement.spacedBy(20.bp)) {
@@ -48,14 +57,14 @@ class BrowseScreenshotTest {
     /** Board LiLetter: focus on the letter A. */
     @Test
     fun letterFocused() = captureBoard {
-        TopBar(TimeFormat.Hours24, onBack = {}, tabs = libraries, selectedTab = 0, onSearch = {}, onSettings = {})
+        TopBar(onBack = {}, tabs = libraries, selectedTab = 0, onSearch = {}, onSettings = {})
         Rail(focusA = true)
     }
 
     /** Board ShLoad1: loading grid. */
     @Test
     fun libraryLoading() = captureBoard {
-        TopBar(TimeFormat.Hours24, onBack = {}, tabs = libraries, selectedTab = 0, onSearch = {}, onSettings = {})
+        TopBar(onBack = {}, tabs = libraries, selectedTab = 0, onSearch = {}, onSettings = {})
         Column(Modifier.offset(x = 180.bp, y = 134.bp), verticalArrangement = Arrangement.spacedBy(26.bp)) {
             repeat(2) {
                 Row(horizontalArrangement = Arrangement.spacedBy(20.bp)) { repeat(8) { PosterCardPlaceholder(size = PosterSize.Grid) } }

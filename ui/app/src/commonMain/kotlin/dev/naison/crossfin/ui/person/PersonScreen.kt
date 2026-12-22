@@ -42,7 +42,6 @@ import dev.naison.crossfin.ui.design.PosterCardPlaceholder
 import dev.naison.crossfin.ui.design.FocusRow
 import dev.naison.crossfin.ui.design.FocusRows
 import dev.naison.crossfin.ui.design.ServerError
-import dev.naison.crossfin.ui.design.TimeFormat
 import dev.naison.crossfin.ui.design.TitledRowPlaceholder
 import dev.naison.crossfin.ui.design.TopBar
 import dev.naison.crossfin.ui.design.Type
@@ -90,7 +89,7 @@ fun PersonScreen(state: PersonUiState, actions: PersonActions, focus: FocusMemor
             Loadable(arrival, person != null, Modifier.fillMaxSize(), placeholder = { Loading(loading[0]?.name, loading[0]?.image) }) {
                 if (person != null) Loaded(person, arrival, known, actions, focus)
             }
-            if (person == null) TopBar(TimeFormat.System, Modifier.focusMemory(focus, BACK), onBack = actions::back)
+            if (person == null) TopBar(Modifier.focusMemory(focus, BACK), onBack = actions::back)
         }
     }
     val person = state.person
@@ -118,7 +117,7 @@ private fun Loaded(person: PersonDetail, arrival: Arrival, known: BooleanArray, 
             Header(person, arrival, known)
         }
         FocusRows(rows, rowsTop, row ?: 0, null) { row = it }
-        TopBar(TimeFormat.System, Modifier.focusMemory(focus, BACK), onBack = actions::back)
+        TopBar(Modifier.focusMemory(focus, BACK), onBack = actions::back)
         if (scrolled) BarTitle(person.name)
     }
 }

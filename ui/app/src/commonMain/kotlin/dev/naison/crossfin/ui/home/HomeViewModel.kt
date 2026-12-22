@@ -7,6 +7,12 @@ import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.DetailsRepository
 import dev.naison.crossfin.core.FeaturedTitle
 import dev.naison.crossfin.core.HomeRepository
+import dev.naison.crossfin.core.HomeRow
+import dev.naison.crossfin.core.HomeSettings
+import dev.naison.crossfin.core.SettingsRepository
+import dev.naison.crossfin.core.homeRows
+import dev.naison.crossfin.ui.settings.homeRowIds
+import kotlinx.coroutines.flow.first
 import dev.naison.crossfin.core.ImageUrls
 import dev.naison.crossfin.core.Item
 import dev.naison.crossfin.core.ItemKind
@@ -68,7 +74,10 @@ data class FilmFacts(val year: Int?, val runtime: Duration?, val genre: String?)
  */
 data class ShowSlideFacts(val startYear: Int?, val endYear: Int?, val running: Boolean, val seasons: Int?, val genre: String?)
 
-/** A "Continue watching" card: an episode ("S1 E2") or a film (its year). [progress]: null for a next episode. */
+/**
+ * A "Continue watching" card: an episode ("S1 E2") or a film (its year). [progress]: null for a next episode.
+ * [open]: its detail screen, which OK opens when "Play “Continue watching” titles directly" is off.
+ */
 data class ContinueEntry(
     val id: String,
     val title: String,
@@ -79,6 +88,7 @@ data class ContinueEntry(
     val kind: ImageKind,
     val progress: Float?,
     val start: Duration,
+    val open: Screen? = null,
 )
 
 /** A "Recently added" row: posters, a season or an episode being drawn as its show. [items] null: loading. */
@@ -86,13 +96,15 @@ data class LatestRow(val library: Library, val items: List<ItemCard>?)
 
 /**
  * What Home shows once its libraries are known. [slides], [continueWatching] and the rows' items are
- * null while they load; a part that failed is empty, as when the server has nothing for it.
+ * null while they load; a part that failed is empty, as when the server has nothing for it. [slides] is empty with
+ * "Carousel" off. [order]: the rows shown, by [HomeRow] id, in the order of "Rows and their order".
  */
 data class HomeContent(
     val libraries: List<Library>,
     val slides: List<Slide>?,
     val continueWatching: List<ContinueEntry>?,
     val rows: List<LatestRow>,
+    val order: List<String> = homeRowIds(libraries),
 )
 
 sealed interface HomeToast {
@@ -106,10 +118,12 @@ sealed interface HomeToast {
  * [content] null: the libraries load (board HoLoad). [unreachable]: board ShErr1. [slide]: the carousel slide
  * shown; [carouselMoves]: it changes once it has shown [SLIDE_TIME], counted while it moves (the dot
  * timer of AnHeroNorm); [slideShown]: the time it has shown so far, when it last started to move or
- * stopped. [askExit]: the "Leave the app?" window (board ExitAsk).
+ * stopped. [askExit]: the "Leave the app?" window (board ExitAsk). [carousel]: the setting "Carousel", for the
+ * loading state.
  */
 data class HomeUiState(
     val content: HomeContent? = null,
+    val carousel: Boolean = true,
     val unreachable: Boolean = false,
     val slide: Int = 0,
     val carouselMoves: Boolean = false,
@@ -139,9 +153,11 @@ interface HomeActions {
 
 /**
  * Home. The libraries first: their failure is the full-screen error. Then the carousel, "Continue
- * watching" and each "Recently added" row, all at once, each shown as it arrives. Coming back to
- * Home ([onShown]) after a watch state changed in the app ([WatchChanges]) asks those parts again,
- * without the loading state; else nothing is asked. The carousel moves on once a slide has shown
+ * watching" and each "Recently added" row, all at once, each shown as it arrives; only the parts that Settings ›
+ * Home screen shows are asked. Coming back to Home ([onShown]) after a watch state changed in the app
+ * ([WatchChanges]), or after a change in Settings › Home screen that needs other data, asks those parts again,
+ * without the loading state; else nothing is asked. The order of the rows, a row hidden and the carousel turned
+ * off apply at once. The carousel moves on once a slide has shown
  * [SLIDE_TIME] while Home and the carousel are on screen and the focus is not on the hero: a pause
  * keeps the time shown, measured on [clock]. Off screen (the page scrolled to a lower row) it waits:
  * a change there would load and crossfade pictures no one sees, and the carousel would draw frames.
@@ -151,6 +167,7 @@ class HomeViewModel(
     private val details: DetailsRepository,
     private val accounts: AccountRepository,
     private val images: ImageUrls,
+    private val settings: SettingsRepository,
     private val navigate: (Screen) -> Unit,
     private val replace: (List<Screen>) -> Unit,
     private val exit: () -> Unit,
@@ -174,7 +191,14 @@ class HomeViewModel(
     /** [WatchChanges.count] when the parts were last asked. */
     private var watchChanges = 0
 
+    /** Settings › Home screen; null until read. */
+    private var layout: HomeSettings? = null
+
+    /** A change in Settings › Home screen needs the parts asked again. */
+    private var layoutChanged = false
+
     init {
+        viewModelScope.launch { settings.home.collect(::onLayout) }
         load()
         // The app's update news: taken once the toast shows on screen, dropped if Settings dealt with it first.
         if (updates != null) {
@@ -201,9 +225,41 @@ class HomeViewModel(
                 is Outcome.Success -> answer.value
                 is Outcome.Failure -> return@launch failed(answer.error, showError = true)
             }
-            _state.update { it.copy(content = HomeContent(libraries, null, null, libraries.map { LatestRow(it, null) }), slide = 0) }
-            loadParts(libraries, reload = false)
+            val layout = layout ?: settings.home.first()
+            val content = HomeContent(libraries, if (layout.carousel) null else emptyList(), null, libraries.map { LatestRow(it, null) }, layout.order(libraries))
+            _state.update { it.copy(content = content, slide = 0) }
+            loadParts(libraries, layout, reload = false)
         }
+    }
+
+    private fun HomeSettings.order(libraries: List<Library>) = homeRows(homeRowIds(libraries)).filter { it.shown }.map { it.id }
+
+    /**
+     * Settings › Home screen changed. The rows and the carousel follow at once; a carousel turned on waits for its
+     * slides. What needs other data is asked when Home shows again.
+     */
+    private fun onLayout(new: HomeSettings) {
+        val old = layout
+        layout = new
+        val libraries = _state.value.content?.libraries
+        if (old != null && libraries != null) {
+            layoutChanged = layoutChanged || (new.carousel && !old.carousel) ||
+                new.keepInContinueWatching != old.keepInContinueWatching ||
+                new.hideWatchedInRecentlyAdded != old.hideWatchedInRecentlyAdded ||
+                (new.order(libraries) - old.order(libraries).toSet()).isNotEmpty()
+        }
+        _state.update { state ->
+            val content = state.content?.let { content ->
+                val slides = when {
+                    !new.carousel -> emptyList()
+                    old?.carousel == false -> null
+                    else -> content.slides
+                }
+                content.copy(slides = slides, order = new.order(content.libraries))
+            }
+            state.copy(content = content, carousel = new.carousel, slide = if (content?.slides == state.content?.slides) state.slide else 0)
+        }
+        updateTimer()
     }
 
     /** Home is on screen again, or for the first time. */
@@ -211,32 +267,37 @@ class HomeViewModel(
         visible = true
         updateTimer()
         val libraries = _state.value.content?.libraries ?: return
-        if (loading?.isActive == true || watchChanges == WatchChanges.count) return
+        val layout = layout ?: return
+        if (loading?.isActive == true || (watchChanges == WatchChanges.count && !layoutChanged)) return
         watchChanges = WatchChanges.count
+        layoutChanged = false
         loading = viewModelScope.launch {
             PlayerStops.sent()
-            loadParts(libraries, reload = true)
+            loadParts(libraries, layout, reload = true)
         }
     }
 
     /**
-     * Asks the carousel, "Continue watching" and the rows at once; each part shows when it arrives. A
-     * part that fails is left out ([reload]: the screen keeps what it shows); a sign in the server
-     * ended opens the password form, once.
+     * Asks the carousel, "Continue watching" and the rows that [layout] shows, at once; each part shows when it
+     * arrives. A part that fails is left out ([reload]: the screen keeps what it shows, if it shows it); a sign in
+     * the server ended opens the password form, once.
      */
-    private suspend fun loadParts(libraries: List<Library>, reload: Boolean) = coroutineScope {
+    private suspend fun loadParts(libraries: List<Library>, layout: HomeSettings, reload: Boolean) = coroutineScope {
         var ended = false
-        fun <T> part(answer: Outcome<T>, show: (T?) -> Unit) {
+        fun <T> part(answer: Outcome<T>, shown: Boolean, show: (T?) -> Unit) {
             when (answer) {
                 is Outcome.Success -> show(answer.value)
                 is Outcome.Failure -> {
                     if (!ended && signInAgainIfEnded(answer.error, accounts, replace)) ended = true
-                    if (!reload) show(null)
+                    if (!reload || !shown) show(null)
                 }
             }
         }
-        launch {
-            part(home.featured(libraries)) { featured ->
+        val order = layout.order(libraries)
+        if (layout.carousel) launch {
+            part(home.featured(libraries), _state.value.content?.slides != null) { featured ->
+                // Turned off while it was asked.
+                if (this@HomeViewModel.layout?.carousel == false) return@part
                 _state.update {
                     // A reload keeps the season counts it had until they are asked again.
                     val before = it.content?.slides.orEmpty().associate { s -> s.id to s.show?.seasons }
@@ -251,15 +312,16 @@ class HomeViewModel(
                 featured.orEmpty().filter { it.item.kind == ItemKind.Series }.forEach { title -> launch { countSeasons(title.item.id) } }
             }
         }
-        launch {
-            part(home.continueWatching()) { items ->
+        if (HomeRow.CONTINUE_WATCHING in order) launch {
+            part(home.continueWatching(layout.keepInContinueWatching), _state.value.content?.continueWatching != null) { items ->
                 val entries = items.orEmpty().map { it.toContinueEntry() }
                 _state.update { it.copy(content = it.content?.copy(continueWatching = entries)) }
             }
         }
-        libraries.forEach { library ->
+        libraries.filter { HomeRow.recentlyAdded(it.id) in order }.forEach { library ->
             launch {
-                part(home.latest(library.id)) { items ->
+                val shown = _state.value.content?.rows?.any { it.library.id == library.id && it.items != null } == true
+                part(home.latest(library.id, layout.hideWatchedInRecentlyAdded), shown) { items ->
                     val cards = items.orEmpty().map { it.toCard(images, asShow = true) }
                     _state.update { state ->
                         val content = state.content ?: return@update state
@@ -297,7 +359,9 @@ class HomeViewModel(
 
     override fun more(slide: Slide) = navigate(slide.open)
 
+    /** OK on a "Continue watching" card: plays it, or opens its detail screen ("Play “Continue watching” titles directly"). */
     override fun play(entry: ContinueEntry) {
+        if (layout?.playContinueWatchingDirectly == false && entry.open != null) return navigate(entry.open)
         val film = entry.kind == ImageKind.Film
         val title = PlayerTitle(entry.title, season = entry.season, number = entry.episode, year = entry.year.takeIf { film })
         navigate(Screen.Player(entry.id, entry.start, PlayerOpening(title, film, backdrop = entry.image)))
@@ -341,7 +405,9 @@ class HomeViewModel(
         updateTimer()
     }
 
+    /** Back: "Leave the app?", or leaves at once with "Ask before leaving the app" off. Back again closes the window. */
     override fun back() {
+        if (!_state.value.askExit && layout?.askBeforeLeaving == false) return exit()
         _state.update { it.copy(askExit = !it.askExit) }
         updateTimer()
     }
@@ -417,6 +483,7 @@ class HomeViewModel(
             // Without a runtime the share played is unknown: no bar.
             progress = if (position > Duration.ZERO && length != null && length > Duration.ZERO) (position / length).toFloat() else null,
             start = position,
+            open = toCard(images).open,
         )
     }
 

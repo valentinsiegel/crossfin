@@ -46,7 +46,6 @@ import dev.naison.crossfin.ui.design.LocalMotion
 import dev.naison.crossfin.ui.design.Motion
 import dev.naison.crossfin.ui.design.SettingRow
 import dev.naison.crossfin.ui.design.SettingsCategory
-import dev.naison.crossfin.ui.design.TimeFormat
 import dev.naison.crossfin.ui.design.ToastData
 import dev.naison.crossfin.ui.design.TopBar
 import dev.naison.crossfin.ui.design.Type
@@ -111,7 +110,7 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, focus: Focu
     )
     val toast = ToastData(stringResource(Res.string.toast_cant_sign_out), stringResource(Res.string.toast_server_no_answer))
     Box(Modifier.fillMaxSize()) {
-        TopBar(TimeFormat.System, onBack = actions::back)
+        TopBar(onBack = actions::back)
         BasicText(stringResource(Res.string.settings), Modifier.offset(x = 96.bp, y = 134.bp), style = Type.SettingsTitle)
         Column(Modifier.offset(x = 96.bp, y = 238.bp).width(400.bp).focusRestorer()) {
             SettingsPage.entries.forEach { page ->

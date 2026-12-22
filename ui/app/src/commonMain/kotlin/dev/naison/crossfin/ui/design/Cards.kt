@@ -63,7 +63,8 @@ enum class PosterSize(internal val width: Int) {
 
 /** Label at the bottom left of a show poster. */
 /**
- * Film or show poster. [remaining]: episodes left to watch (shows); [watched]: check mark. Focused:
+ * Film or show poster. [remaining]: episodes left to watch (shows); [watched]: check mark. Each badge shows only
+ * when its setting is on ("Watched badges", "Episode count badge"). Focused:
  * ring and 1.06 enlargement. [padded]: 4 px on each side of the texts; Home and the library draw a
  * title alone without, Search with (boards HomeRows, Library, SeResult).
  */
@@ -90,9 +91,10 @@ fun PosterCard(
     ) {
         CardFrame(size.width, size.width * 3 / 2, focused) {
             ItemImage(image, kind, Modifier.fillMaxSize().padding(3.bp), shape = Corners.Picture)
+            val display = LocalDisplay.current
             when {
-                remaining != null -> CountBadge(remaining, Modifier.align(Alignment.TopEnd))
-                watched -> WatchedBadge(Modifier.align(Alignment.TopEnd))
+                remaining != null -> if (display.episodeCountBadge) CountBadge(remaining, Modifier.align(Alignment.TopEnd))
+                watched && display.watchedBadges -> WatchedBadge(Modifier.align(Alignment.TopEnd))
             }
         }
         // On the boards a poster title alone has no side padding; with a sub-line both have 4 px.
@@ -149,7 +151,7 @@ fun ContinueCard(
 }
 
 /**
- * Episode card: 320×180 px. [watched]: dimmed picture, grey title, check mark. [progress]: bar for
+ * Episode card: 320×180 px. [watched]: dimmed picture, grey title, check mark ("Watched badges"). [progress]: bar for
  * an episode in progress. [selected]: white outline while its action window is open. [onLongClick]:
  * "hold OK". Marked as watched at Normal, the check grows in and the rest crossfades ([Mark]).
  */
@@ -195,7 +197,7 @@ fun EpisodeCard(
                     roundFill = false,
                 )
             }
-            if (watched) {
+            if (watched && LocalDisplay.current.watchedBadges) {
                 WatchedBadge(
                     Modifier.align(Alignment.TopEnd).then(
                         if (mark.playing) Modifier.graphicsLayer {

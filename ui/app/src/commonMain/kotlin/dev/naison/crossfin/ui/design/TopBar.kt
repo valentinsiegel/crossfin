@@ -38,7 +38,8 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * Top bar of Home, libraries, detail screens and Search: Back at the left, library tabs in the
- * centre, Search, Settings and the clock at the right. Each part shows only when given.
+ * centre, Search, Settings and the clock at the right. Each part shows only when given; the clock as the
+ * setting "Clock" says.
  * [tabsLoading]: grey blocks in place of the tabs. [selectedTab]: the library on screen, if any.
  * [tabFocus] is attached to the selected tab, or the first one, so that a screen can put the focus there.
  * [tabModifier], [searchModifier] and [settingsModifier] are added to those elements, to follow their focus.
@@ -49,7 +50,6 @@ import org.jetbrains.compose.resources.stringResource
  */
 @Composable
 fun TopBar(
-    timeFormat: TimeFormat,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
     tabs: List<String> = emptyList(),
@@ -79,11 +79,13 @@ fun TopBar(
             Row(horizontalArrangement = Arrangement.spacedBy(12.bp), verticalAlignment = Alignment.CenterVertically) {
                 if (onSearch != null) IconButton(Icons.Search, stringResource(Res.string.search), onSearch, NO_UP.then(searchModifier), Colors.TopBarButton)
                 if (onSettings != null) IconButton(Icons.Settings, stringResource(Res.string.settings), onSettings, NO_UP.then(settingsModifier), Colors.TopBarButton)
-                if (onSearch != null || onSettings != null) Box(Modifier.width(8.bp))
-                // A fixed width, so that the bar does not move when the digits change (HandNew14).
-                val width = if (uses24Hour(timeFormat)) CLOCK_24H else CLOCK_12H
-                Box(Modifier.size(width, 56.bp).background(Colors.TopBarBacking, Corners.Full), contentAlignment = Alignment.Center) {
-                    Clock(timeFormat)
+                if (LocalDisplay.current.clock.whileBrowsing) {
+                    if (onSearch != null || onSettings != null) Box(Modifier.width(8.bp))
+                    // A fixed width, so that the bar does not move when the digits change (HandNew14).
+                    val width = if (uses24Hour()) CLOCK_24H else CLOCK_12H
+                    Box(Modifier.size(width, 56.bp).background(Colors.TopBarBacking, Corners.Full), contentAlignment = Alignment.Center) {
+                        Clock()
+                    }
                 }
             }
         },
