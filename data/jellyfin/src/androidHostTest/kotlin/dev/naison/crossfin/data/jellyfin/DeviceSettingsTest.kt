@@ -112,7 +112,7 @@ class DeviceSettingsTest {
         assertEquals(SignInSettings(), settings.signIn.first())
         val playback = PlaybackSettings(
             playNextByItself = false,
-            upNextTime = null,
+            skipButtonTime = null,
             stillWatchingAfter = null,
             segments = PlaybackSettings().segments + (SegmentKind.Intro to SegmentAction.SkipByItself),
             maxBitrate = 1_500_000,
@@ -153,6 +153,15 @@ class DeviceSettingsTest {
         val settings = DeviceSettings(prefs)
         assertEquals(PlaybackSettings(jumpLength = 30.seconds), settings.playback.first())
         assertEquals(DisplaySettings(), settings.display.first())
+    }
+
+    @Test
+    fun theRemovedUpNextTimeIsIgnoredAndAnEightSecondSkipButtonCountsAsTheDefault() = runBlocking {
+        val prefs = PreferenceDataStoreFactory.create { file }
+        prefs.edit { it[stringPreferencesKey("settings_playback")] = """{"upNextTime":"PT30S","skipButtonTime":"PT8S"}""" }
+        assertEquals(PlaybackSettings(), DeviceSettings(prefs).playback.first())
+        prefs.edit { it[stringPreferencesKey("settings_playback")] = """{"upNextTime":null,"skipButtonTime":"PT15S"}""" }
+        assertEquals(PlaybackSettings(skipButtonTime = 15.seconds), DeviceSettings(prefs).playback.first())
     }
 
     @Test

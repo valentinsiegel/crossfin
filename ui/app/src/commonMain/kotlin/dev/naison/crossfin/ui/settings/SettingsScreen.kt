@@ -114,11 +114,13 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, focus: Focu
     Box(Modifier.fillMaxSize()) {
         TopBar(onBack = actions::back)
         BasicText(stringResource(Res.string.settings), Modifier.offset(x = 96.bp, y = 134.bp), style = Type.SettingsTitle)
-        // Left from the page goes to the category shown, not to the one beside the row (SetNav).
+        // Left from the page and Down from the top bar go to the category shown, not to the nearest one (SetNav).
         val shown = focus.requester(categoryKey(state.page))
         Column(
             Modifier.offset(x = 96.bp, y = 238.bp).width(400.bp)
-                .focusProperties { onEnter = { if (requestedFocusDirection == FocusDirection.Left) shown.requestFocus() } }
+                .focusProperties {
+                    onEnter = { if (requestedFocusDirection == FocusDirection.Left || requestedFocusDirection == FocusDirection.Down) shown.requestFocus() }
+                }
                 .focusGroup(),
         ) {
             SettingsPage.entries.forEach { page ->
@@ -192,7 +194,7 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, focus: Focu
 @Composable
 private fun SettingWindows(window: SettingWindow, state: SettingsUiState, actions: SettingsActions) {
     when (window) {
-        SettingWindow.UpNextTime, SettingWindow.StillWatching, is SettingWindow.Segment, SettingWindow.SkipButtonTime, SettingWindow.VideoQuality,
+        SettingWindow.StillWatching, is SettingWindow.Segment, SettingWindow.SkipButtonTime, SettingWindow.VideoQuality,
         SettingWindow.PictureFit, SettingWindow.JumpLength, SettingWindow.ResumeEarlier,
         -> PlaybackWindow(window, state, actions)
         SettingWindow.SubtitleLanguage, SettingWindow.TextSize, SettingWindow.TextColour, SettingWindow.Background, SettingWindow.Position,

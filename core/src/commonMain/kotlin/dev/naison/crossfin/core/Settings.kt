@@ -44,13 +44,13 @@ enum class PictureFit { Fit, AutoCrop, Stretch }
 /**
  * Settings › Playback (boards SetLay2, SetPlayEnd, SetPlaySeg, SetStill, SetSkipTime, SetQuality, SetFit, SetJump,
  * SetResume). The defaults are the values drawn, but [skipButtonTime] (10 seconds, owner's rule; the board draws 8).
- * [upNextTime] null: until the episode ends. [stillWatchingAfter]: episodes in a row; null: never.
- * [skipButtonTime] null: until the segment ends. [maxBitrate]: bits per second; null: Auto.
+ * [skipButtonTime] is the time of the Skip button and of the "Up next" card (owner's rule: one setting); null: until
+ * the segment ends, or the episode for the card. [stillWatchingAfter]: episodes in a row; null: never.
+ * [maxBitrate]: bits per second; null: Auto.
  */
 @Serializable
 data class PlaybackSettings(
     val playNextByItself: Boolean = true,
-    val upNextTime: Duration? = 10.seconds,
     val stillWatchingAfter: Int? = 3,
     val segments: Map<SegmentKind, SegmentAction> = SegmentKind.entries.associateWith { SegmentAction.ShowSkipButton },
     val skipButtonTime: Duration? = 10.seconds,

@@ -47,9 +47,6 @@ import dev.naison.crossfin.ui.resources.settings_skip_itself
 import dev.naison.crossfin.ui.resources.settings_skip_until
 import dev.naison.crossfin.ui.resources.settings_still_watching
 import dev.naison.crossfin.ui.resources.settings_still_watching_text
-import dev.naison.crossfin.ui.resources.settings_up_next
-import dev.naison.crossfin.ui.resources.settings_up_next_text
-import dev.naison.crossfin.ui.resources.settings_up_next_until
 import dev.naison.crossfin.ui.resources.settings_video
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
@@ -66,7 +63,6 @@ internal fun Playback(state: SettingsUiState, actions: SettingsActions, focus: F
         Switch(Res.string.settings_play_next, Res.string.settings_play_next_text, playback.playNextByItself, "play-next", focus) {
             actions.changePlayback { it.copy(playNextByItself = !it.playNextByItself) }
         }
-        ChoiceRow(Res.string.settings_up_next, Res.string.settings_up_next_text, upNextText(playback.upNextTime), SettingWindow.UpNextTime, "up-next", state, actions, focus)
         ChoiceRow(
             Res.string.settings_still_watching,
             Res.string.settings_still_watching_text,
@@ -115,14 +111,11 @@ internal fun Playback(state: SettingsUiState, actions: SettingsActions, focus: F
     }
 }
 
-/** The choices windows of Settings › Playback (boards SetPick2, SetStill, SetPlaySeg, SetSkipTime, SetQuality, SetFit, SetJump, SetResume). */
+/** The choices windows of Settings › Playback (boards SetStill, SetPlaySeg, SetSkipTime, SetQuality, SetFit, SetJump, SetResume). */
 @Composable
 internal fun PlaybackWindow(window: SettingWindow, state: SettingsUiState, actions: SettingsActions) {
     val playback = state.playback
     when (window) {
-        SettingWindow.UpNextTime -> Choices(Res.string.settings_up_next, Res.string.settings_up_next_text, UP_NEXT, playback.upNextTime, actions, { upNextText(it) }) { time ->
-            actions.changePlayback { it.copy(upNextTime = time) }
-        }
         SettingWindow.StillWatching -> Choices(
             Res.string.settings_still_watching,
             Res.string.settings_still_watching_text,
@@ -181,9 +174,6 @@ private fun fitName(fit: PictureFit): StringResource = when (fit) {
 }
 
 @Composable
-private fun upNextText(time: Duration?) = if (time == null) stringResource(Res.string.settings_up_next_until) else durationText(time)
-
-@Composable
 private fun skipTimeText(time: Duration?) = if (time == null) stringResource(Res.string.settings_skip_until) else durationText(time)
 
 @Composable
@@ -194,10 +184,12 @@ private fun stillWatchingText(after: Int?) =
 @Composable
 private fun qualityText(bitrate: Int?) = if (bitrate == null) stringResource(Res.string.settings_auto) else units().bitrate(bitrate)
 
-/** The choices of the boards SetPick2, SetStill, SetSkipTime, SetQuality (the player's Quality list without its 420 kbps), SetJump, SetResume. */
-private val UP_NEXT = listOf(5.seconds, 10.seconds, 15.seconds, 20.seconds, 30.seconds, null)
+/**
+ * The choices of the boards SetStill, SetQuality (the player's Quality list without its 420 kbps), SetJump, SetResume;
+ * the Skip button's are the "Up next" card's of SetPick2 (owner's rule: one setting for both).
+ */
 private val STILL_WATCHING = listOf(2, 3, 5, 8, null)
-private val SKIP_BUTTON = listOf(5.seconds, 8.seconds, 10.seconds, 15.seconds, null)
+private val SKIP_BUTTON = listOf(5.seconds, 10.seconds, 15.seconds, 20.seconds, 30.seconds, null)
 private val QUALITY = listOf(null) + QUALITIES.filter { it >= 720_000 }
 private val JUMP = listOf(5, 10, 15, 20, 25, 30).map { it.seconds }
 private val RESUME = listOf(0, 3, 5, 7, 10, 20, 30).map { it.seconds } + listOf(1, 2, 5).map { it.minutes }

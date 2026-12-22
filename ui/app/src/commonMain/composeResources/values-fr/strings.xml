@@ -358,9 +358,6 @@
     <string name="settings_next_episode">Épisode suivant</string>
     <string name="settings_play_next">Lire l’épisode suivant automatiquement</string>
     <string name="settings_play_next_text">Quand un épisode se termine, le suivant démarre sans appuyer sur rien.</string>
-    <string name="settings_up_next">Carte « À suivre »</string>
-    <string name="settings_up_next_text">Le temps pendant lequel la carte de l’épisode suivant reste à l’écran.</string>
-    <string name="settings_up_next_until">Jusqu’à la fin de l’épisode</string>
     <string name="settings_still_watching">Demander si vous regardez toujours</string>
     <string name="settings_still_watching_text">Met en pause après plusieurs épisodes d’affilée si la télécommande n’a pas été utilisée.</string>
     <string name="settings_never">Jamais</string>
@@ -379,8 +376,8 @@
     <string name="settings_skip_itself">Passer automatiquement</string>
     <string name="settings_do_nothing">Ne rien faire</string>
     <string name="settings_skip_button">Bouton Passer</string>
-    <string name="settings_skip_button_text">Le temps pendant lequel le bouton Passer reste à l’écran.</string>
-    <string name="settings_skip_until">Jusqu’à la fin du passage</string>
+    <string name="settings_skip_button_text">Le temps pendant lequel le bouton Passer et la carte « À suivre » restent à l’écran.</string>
+    <string name="settings_skip_until">Jusqu’à la fin</string>
     <string name="settings_video">Vidéo</string>
     <string name="settings_quality">Qualité vidéo</string>
     <string name="settings_quality_text">La meilleure qualité utilisée au début d’une vidéo. Baissez-la si les vidéos s’arrêtent souvent pour charger.</string>

@@ -96,6 +96,26 @@ class SettingsFocusTest {
         }
     }
 
+    /** Board SetNav: Down from the top bar's Back goes to the category shown, not to the first one. */
+    @Test(timeout = TEST_TIMEOUT)
+    fun downFromTheTopBarGoesToTheCategoryShown() {
+        val pages = mutableListOf<SettingsPage>()
+        val account = object : SettingsActions {
+            override fun showPage(page: SettingsPage) {
+                pages += page
+            }
+        }
+        ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
+            scenario.onActivity { it.setContent { Board { SettingsScreen(actions.state, account, rememberFocusMemory("category:Playback")) } } }
+            idle()
+            val remote = Remote(scenario)
+            remote.press(KeyEvent.KEYCODE_DPAD_UP)
+            pages.clear()
+            remote.press(KeyEvent.KEYCODE_DPAD_DOWN)
+            assertEquals(listOf(SettingsPage.Account), pages)
+        }
+    }
+
     /** Boards SetAnim, SetAnimPick; NavWin: OK on a choice applies it and closes the window, Back changes nothing. */
     @Test(timeout = TEST_TIMEOUT)
     fun okOnAnimationsOpensItsChoicesAndOkOnOneAppliesIt() {

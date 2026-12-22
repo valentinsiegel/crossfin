@@ -44,7 +44,6 @@ enum class SettingsPage { Playback, Subtitles, Audio, Home, Display, Advanced, A
  * their order" (SetRows1) and "Clear image cache?" (SetAdvClear).
  */
 sealed interface SettingWindow {
-    data object UpNextTime : SettingWindow
     data object StillWatching : SettingWindow
     data class Segment(val kind: SegmentKind) : SettingWindow
     data object SkipButtonTime : SettingWindow

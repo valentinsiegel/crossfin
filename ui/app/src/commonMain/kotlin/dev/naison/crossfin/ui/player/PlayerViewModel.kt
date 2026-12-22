@@ -829,7 +829,7 @@ class PlayerViewModel(
         }
     }
 
-    /** For "Skip button" time (SetSkipTime); "Until the segment ends": until playback leaves it, the fill following the position. */
+    /** For "Skip button" time (SetSkipTime); "Until the end": until playback leaves the segment, the fill following the position. */
     private fun showSkip(segment: MediaSegment) {
         skipTimer?.cancel()
         skipping = segment
@@ -853,9 +853,9 @@ class PlayerViewModel(
 
     /**
      * The "Up next" card (HandPlayer), or "Are you still watching?" in its place once the set number of
-     * episodes played in a row with no key pressed (HandNew, HandSettings). The card stays for the "Up next" card
-     * time (SetPlayEnd). "Until the episode ends": the small card stays until the end, its fill following the
-     * position; the full card, which shows after the end, has no such time and takes the default.
+     * episodes played in a row with no key pressed (HandNew, HandSettings). The card stays for the "Skip button"
+     * time (owner's rule: one setting for both). "Until the end": the small card stays until the episode ends, its
+     * fill following the position; the full card, which shows after the end, has no such time and takes the default.
      */
     private fun endOfEpisode(next: Episode, full: Boolean) {
         val first = !cardShown
@@ -868,7 +868,7 @@ class PlayerViewModel(
         if (full) hideControls()
         _state.update { it.copy(upNext = UpNext(next, show, image, full, if (auto) 0f else null)) }
         upNextTimer?.cancel()
-        val time = playbackSettings.upNextTime
+        val time = playbackSettings.skipButtonTime
         if (time == null && !full) {
             cardFrom = engine.position
             return
@@ -1358,8 +1358,8 @@ class PlayerViewModel(
         const val CHAPTER_WIDTH = 256
         const val CHAPTER_HEIGHT = 144
 
-        /** The full "Up next" card's time when the setting is "Until the episode ends", which it shows after: the default. */
-        val UNTIL_END_FULL_CARD = PlaybackSettings().upNextTime!!
+        /** The full "Up next" card's time when the setting is "Until the end", which it shows after: the default. */
+        val UNTIL_END_FULL_CARD = PlaybackSettings().skipButtonTime!!
 
         /** The language settings are awaited this long after the plan, before the item starts without them. */
         val LANGUAGES_WAIT = 1.seconds

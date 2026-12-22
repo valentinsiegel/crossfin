@@ -96,7 +96,9 @@ internal class DeviceSettings(private val store: DataStore<Preferences>) : Setti
         }
     }
 
+    /** 8 seconds, a Skip button time of earlier builds that is no longer a choice, counts as the default. */
     override val playback = group<PlaybackSettings>("playback", PlaybackSettings())
+        .map { if (it.skipButtonTime == 8.seconds) it.copy(skipButtonTime = PlaybackSettings().skipButtonTime) else it }
 
     override suspend fun setPlayback(playback: PlaybackSettings) = save("playback", playback)
 

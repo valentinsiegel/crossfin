@@ -563,7 +563,7 @@ class PlayerFocusTest {
             tv.wait(1000)
             assertTrue(vm.state.value.controls)
             assertNotNull("the card shows over the controls", tv.withActivity { it.cardBounds("Up next") })
-            tv.wait(PlaybackSettings().upNextTime!!.inWholeMilliseconds.toInt())
+            tv.wait(PlaybackSettings().skipButtonTime!!.inWholeMilliseconds.toInt())
             assertEquals("prepare e7 0s a=null s=null", playback.calls.last { it.startsWith("prepare") })
         }
     }
@@ -597,7 +597,7 @@ class PlayerFocusTest {
             tv.wait(1000)
             assertEquals(PlayerMenu.Audio, vm.state.value.menu)
             assertNotNull("the card shows over the menu", tv.withActivity { it.cardBounds("Up next") })
-            tv.wait(PlaybackSettings().upNextTime!!.inWholeMilliseconds.toInt())
+            tv.wait(PlaybackSettings().skipButtonTime!!.inWholeMilliseconds.toInt())
             assertEquals("prepare e7 0s a=null s=null", playback.calls.last { it.startsWith("prepare") })
         }
     }

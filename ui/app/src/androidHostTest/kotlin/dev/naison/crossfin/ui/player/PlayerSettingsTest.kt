@@ -138,9 +138,30 @@ class PlayerSettingsTest {
     }
 
     @Test
+    fun theSkipButtonTimeIsAlsoTheUpNextCardsTime() {
+        withNext()
+        val time = 30.seconds
+        val intro = MediaSegment(SegmentKind.Intro, 11.minutes, 13.minutes)
+        val vm = playing(segments(intro, credits), playbackSettings = PlaybackSettings(skipButtonTime = time))
+        engine.position = 11.minutes
+        run(500.milliseconds)
+        run(time - 1.seconds)
+        assertNotNull(vm.state.value.skip)
+        run(1.seconds)
+        assertNull(vm.state.value.skip)
+        engine.position = 50.minutes
+        run(500.milliseconds)
+        run(time - 1.seconds)
+        assertTrue("the card is still there", playback.calls.none { it == "item e7" })
+        assertNotNull(vm.state.value.upNext)
+        run(1.seconds)
+        assertEquals("item e7", playback.calls.last { it.startsWith("item") })
+    }
+
+    @Test
     fun upNextUntilTheEpisodeEndsStaysAndPlaysTheNextAtTheEnd() {
         withNext()
-        val vm = playing(segments(credits), playbackSettings = PlaybackSettings(upNextTime = null))
+        val vm = playing(segments(credits), playbackSettings = PlaybackSettings(skipButtonTime = null))
         engine.position = 50.minutes
         run(500.milliseconds)
         run(30.seconds)
@@ -157,11 +178,11 @@ class PlayerSettingsTest {
     @Test
     fun upNextUntilTheEpisodeEndsGivesTheFullCardTheDefaultTime() {
         withNext()
-        val vm = playing(playbackSettings = PlaybackSettings(upNextTime = null))
+        val vm = playing(playbackSettings = PlaybackSettings(skipButtonTime = null))
         engine.ended()
         run()
         assertEquals(true, vm.state.value.upNext?.full)
-        run(PlaybackSettings().upNextTime!!)
+        run(PlaybackSettings().skipButtonTime!!)
         assertEquals("item e7", playback.calls.last { it.startsWith("item") })
     }
 

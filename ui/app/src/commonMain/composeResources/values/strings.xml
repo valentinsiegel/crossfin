@@ -358,9 +358,6 @@
     <string name="settings_next_episode">Next episode</string>
     <string name="settings_play_next">Play the next episode by itself</string>
     <string name="settings_play_next_text">When an episode ends, the next one starts without pressing anything.</string>
-    <string name="settings_up_next">“Up next” card</string>
-    <string name="settings_up_next_text">How long the card for the next episode stays on screen.</string>
-    <string name="settings_up_next_until">Until the episode ends</string>
     <string name="settings_still_watching">Ask if you’re still watching</string>
     <string name="settings_still_watching_text">Pauses after several episodes in a row if the remote was not used.</string>
     <string name="settings_never">Never</string>
@@ -379,8 +376,8 @@
     <string name="settings_skip_itself">Skip by itself</string>
     <string name="settings_do_nothing">Do nothing</string>
     <string name="settings_skip_button">Skip button</string>
-    <string name="settings_skip_button_text">How long the Skip button stays on screen.</string>
-    <string name="settings_skip_until">Until the segment ends</string>
+    <string name="settings_skip_button_text">How long the Skip button and the “Up next” card stay on screen.</string>
+    <string name="settings_skip_until">Until the end</string>
     <string name="settings_video">Video</string>
     <string name="settings_quality">Video quality</string>
     <string name="settings_quality_text">The best quality used when a video starts. Lower it if videos often stop to load.</string>
