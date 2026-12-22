@@ -15,15 +15,12 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import dev.naison.crossfin.core.SoundOutput
 import dev.naison.crossfin.core.SubtitleBackground
 import dev.naison.crossfin.core.SubtitleColour
 import dev.naison.crossfin.core.SubtitlePosition
+import dev.naison.crossfin.core.SubtitleSettings
 import dev.naison.crossfin.core.SubtitleSize
 import dev.naison.crossfin.ui.FocusMemory
 import dev.naison.crossfin.ui.design.Colors
@@ -33,7 +30,9 @@ import dev.naison.crossfin.ui.design.SettingsSection
 import dev.naison.crossfin.ui.design.Type
 import dev.naison.crossfin.ui.design.bp
 import dev.naison.crossfin.ui.design.bsp
+import dev.naison.crossfin.ui.player.SubtitleText
 import dev.naison.crossfin.ui.player.subtitleColour
+import dev.naison.crossfin.ui.player.subtitleTextSize
 import dev.naison.crossfin.ui.focusMemory
 import dev.naison.crossfin.ui.player.languageName
 import dev.naison.crossfin.ui.resources.Res
@@ -121,7 +120,7 @@ internal fun Subtitles(state: SettingsUiState, actions: SettingsActions, focus: 
         }
     }
     SettingsSection(stringResource(Res.string.settings_look)) {
-        SubtitlePreview(subtitles.colour, 200, 30, Modifier.padding(bottom = 12.bp))
+        SubtitlePreview(subtitles, 200, Modifier.padding(bottom = 12.bp))
         ChoiceRow(Res.string.settings_text_size, Res.string.settings_text_size_text, stringResource(sizeName(subtitles.size)), SettingWindow.TextSize, "text-size", state, actions, focus)
         ChoiceRow(
             Res.string.settings_text_colour,
@@ -205,8 +204,8 @@ private fun LanguageSwitch(description: StringResource, on: Boolean?, key: Strin
 
 /**
  * The windows of Settings › Subtitles and Audio (boards SetSubsLang, SetSubsSize, SetSubsColour, SetSubsBg,
- * SetSubsPos, SetAudioLang, SetAudioOut). The look windows show the preview; in "Text colour" it follows the
- * focused colour.
+ * SetSubsPos, SetAudioLang, SetAudioOut). The look windows show the preview, which follows the focused size,
+ * colour or background.
  */
 @Composable
 internal fun LanguageWindow(window: SettingWindow, state: SettingsUiState, actions: SettingsActions) {
@@ -245,7 +244,7 @@ internal fun LanguageWindow(window: SettingWindow, state: SettingsUiState, actio
             subtitles.size,
             actions,
             { stringResource(sizeName(it)) },
-            preview = { SubtitlePreview(subtitles.colour, 150, 28, preview) },
+            preview = { focused -> SubtitlePreview(subtitles.copy(size = SubtitleSize.entries[focused]), 150, preview) },
         ) { size -> actions.changeSubtitles { it.copy(size = size) } }
         SettingWindow.TextColour -> Choices(
             Res.string.settings_text_colour,
@@ -255,7 +254,7 @@ internal fun LanguageWindow(window: SettingWindow, state: SettingsUiState, actio
             actions,
             { stringResource(colourName(it)) },
             swatches = SubtitleColour.entries.map { subtitleColour(it) },
-            preview = { focused -> SubtitlePreview(SubtitleColour.entries[focused], 150, 28, preview) },
+            preview = { focused -> SubtitlePreview(subtitles.copy(colour = SubtitleColour.entries[focused]), 150, preview) },
         ) { colour -> actions.changeSubtitles { it.copy(colour = colour) } }
         SettingWindow.Background -> Choices(
             Res.string.settings_background,
@@ -264,7 +263,7 @@ internal fun LanguageWindow(window: SettingWindow, state: SettingsUiState, actio
             subtitles.background,
             actions,
             { stringResource(backgroundName(it)) },
-            preview = { SubtitlePreview(subtitles.colour, 150, 28, preview) },
+            preview = { focused -> SubtitlePreview(subtitles.copy(background = SubtitleBackground.entries[focused]), 150, preview) },
         ) { background -> actions.changeSubtitles { it.copy(background = background) } }
         SettingWindow.Position -> Choices(
             Res.string.settings_position,
@@ -273,7 +272,7 @@ internal fun LanguageWindow(window: SettingWindow, state: SettingsUiState, actio
             subtitles.position,
             actions,
             { stringResource(positionName(it)) },
-            preview = { SubtitlePreview(subtitles.colour, 150, 28, preview) },
+            preview = { SubtitlePreview(subtitles, 150, preview) },
         ) { position -> actions.changeSubtitles { it.copy(position = position) } }
         else -> Choices(Res.string.settings_sound_output, Res.string.settings_sound_output_text, SoundOutput.entries, state.audio.soundOutput, actions, {
             stringResource(soundOutputName(it))
@@ -282,30 +281,24 @@ internal fun LanguageWindow(window: SettingWindow, state: SettingsUiState, actio
 }
 
 /**
- * The subtitle preview (SetSubs, SetSubsSize): the sample text in [colour], [textSize] px, on a neutral checker
- * grid, never a picture from an item (HandSettings), [height] px high. The boards draw it at the size Medium, with
- * no background and at the position Low only: the other choices do not change it.
+ * The subtitle preview (SetSubs, SetSubsSize): the sample text in [look] at 75 % of its real size, on a neutral checker
+ * grid, never a picture from an item (HandSettings), [height] px high. The position does not change it: the boards draw
+ * Low only.
  */
 @Composable
-private fun SubtitlePreview(colour: SubtitleColour, height: Int, textSize: Int, modifier: Modifier = Modifier) {
-    val shadow = with(LocalDensity.current) { Shadow(PREVIEW_SHADOW, Offset(0f, 2.bp.toPx()), 6.bp.toPx()) }
+private fun SubtitlePreview(look: SubtitleSettings, height: Int, modifier: Modifier = Modifier) {
     Box(modifier.fillMaxWidth().height(height.bp).clip(Corners.Card).background(PREVIEW_BACKING).drawBehind { checker() }) {
         BasicText(
             stringResource(Res.string.settings_preview_label),
             Modifier.offset(x = 14.bp, y = 12.bp).background(PREVIEW_LABEL, Corners.Full).padding(horizontal = 12.bp, vertical = 2.bp),
             style = Type.SettingDescription.copy(color = Colors.TextSecondary, fontSize = 18.bsp, lineHeight = 26.bsp),
         )
-        BasicText(
+        SubtitleText(
             stringResource(Res.string.settings_subtitle_sample),
+            subtitleTextSize(look.size) * PREVIEW_SCALE,
+            look.colour,
+            look.background,
             Modifier.align(Alignment.BottomCenter).padding(bottom = 18.bp),
-            style = Type.SettingName.copy(
-                color = subtitleColour(colour),
-                fontSize = textSize.bsp,
-                lineHeight = (textSize * 13 / 10).bsp,
-                fontWeight = FontWeight.Medium,
-                textAlign = TextAlign.Center,
-                shadow = shadow,
-            ),
         )
     }
 }
@@ -380,8 +373,8 @@ private fun soundOutputName(output: SoundOutput): StringResource = when (output)
     SoundOutput.Stereo -> Res.string.settings_stereo
 }
 
+private const val PREVIEW_SCALE = 0.75f
 private val PREVIEW_BACKING = Color(0xFF1A1A1A)
 private val PREVIEW_LABEL = Color(0x99000000)
-private val PREVIEW_SHADOW = Color(0xE6000000)
 private val CHECKER_LIGHT = Color(0xFF6E6E6E)
 private val CHECKER_DARK = Color(0xFF525252)

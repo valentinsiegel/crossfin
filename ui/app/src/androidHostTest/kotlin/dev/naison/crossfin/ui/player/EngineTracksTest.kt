@@ -1,6 +1,7 @@
 package dev.naison.crossfin.ui.player
 
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.text.Cue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -70,5 +71,13 @@ class EngineTracksTest {
         val shown = stackCues(CueTimeline(parseSubtitles(srt.toByteArray(), "srt")).at(2_500_000).cues)
         assertEquals(listOf("On top", "Falling objects\nLet's go"), shown.map { it.text.toString() })
         assertEquals(listOf("Alone"), stackCues(CueTimeline(parseSubtitles("1\n00:00:01,000 --> 00:00:02,000\nAlone\n".toByteArray(), "srt")).at(1_500_000).cues).map { it.text.toString() })
+    }
+
+    @Test
+    fun webVttCuesWithNoLineAreAtTheBottomToo() {
+        val vtt = "WEBVTT\n\n00:01.000 --> 00:03.000\nFirst\n\n00:02.000 --> 00:03.000\nSecond\n"
+        val shown = stackCues(CueTimeline(parseSubtitles(vtt.toByteArray(), "vtt")).at(2_500_000).cues).single()
+        assertEquals("the first one stays at the bottom, as Media3 places it", "Second\nFirst", shown.text.toString())
+        assertEquals(Cue.DIMEN_UNSET, shown.line)
     }
 }

@@ -1,35 +1,37 @@
 package dev.naison.crossfin.ui.player
 
-import android.graphics.Color
-import android.graphics.Typeface
-import android.text.SpannableStringBuilder
-import android.util.TypedValue
 import android.view.Gravity
 import android.view.SurfaceView
 import android.widget.FrameLayout
 import androidx.annotation.OptIn
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.common.text.Cue
 import androidx.media3.common.text.CueGroup
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.withFrameMillis
-import kotlinx.coroutines.delay
-import kotlin.time.Duration.Companion.milliseconds
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.AspectRatioFrameLayout
-import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.SubtitleView
 import dev.naison.crossfin.core.PictureFit
 import dev.naison.crossfin.core.SubtitleSettings
+import dev.naison.crossfin.ui.design.bp
+import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.delay
 
 /**
  * Test switch of debug builds: the player outputs no sound, for testing on a TV someone lives with.
@@ -99,14 +101,15 @@ private class VideoViews(val frame: AspectRatioFrameLayout, val surface: Surface
 internal actual fun Subtitles(engine: PlayerEngine, bottom: Int, look: SubtitleSettings, modifier: Modifier) {
     val exo = engine as ExoPlayerEngine
     val player = exo.player
-    val context = LocalContext.current
-    val view = remember { subtitleView(context) }
+    var cues by remember { mutableStateOf(emptyList<Cue>()) }
     val external = exo.externalCues
     if (external == null) {
         DisposableEffect(player) {
-            view.setCues(stackCues(player.currentCues.cues))
+            cues = stackCues(player.currentCues.cues)
             val listener = object : Player.Listener {
-                override fun onCues(cueGroup: CueGroup) = view.setCues(stackCues(cueGroup.cues))
+                override fun onCues(cueGroup: CueGroup) {
+                    cues = stackCues(cueGroup.cues)
+                }
             }
             player.addListener(listener)
             onDispose { player.removeListener(listener) }
@@ -121,58 +124,76 @@ internal actual fun Subtitles(engine: PlayerEngine, bottom: Int, look: SubtitleS
                 val time = (player.currentPosition.milliseconds - exo.subtitleDelay).inWholeMicroseconds
                 if (shown != null && time >= shown.from && time < shown.until) continue
                 shown = timeline.at(time)
-                view.setCues(stackCues(shown.cues))
+                cues = stackCues(shown.cues)
             }
         }
     }
-    AndroidView(
-        factory = { view },
-        modifier = modifier.fillMaxSize(),
-        update = {
-            it.setBottomPaddingFraction(bottom / BOARD_HEIGHT)
-            it.setLook(look)
+    Box(modifier.fillMaxSize()) {
+        val (pictures, texts) = cues.partition { it.bitmap != null }
+        AndroidView({ SubtitleView(it) }, Modifier.fillMaxSize(), update = { it.setCues(pictures) })
+        texts.forEach { TextCue(it, bottom, look) }
+    }
+}
+
+/** A text cue in the look of Settings, at the place the file gives it as Media3 reads it; [bottom] when it gives none. */
+@OptIn(UnstableApi::class)
+@Composable
+private fun TextCue(cue: Cue, bottom: Int, look: SubtitleSettings) {
+    val text = cue.text?.toString()?.trim().orEmpty()
+    if (text.isEmpty()) return
+    val textSize = subtitleTextSize(look.size)
+    SubtitleText(
+        text,
+        textSize.toFloat(),
+        look.colour,
+        look.background,
+        Modifier.layout { measurable, constraints ->
+            val width = constraints.maxWidth
+            val height = constraints.maxHeight
+            val share = if (cue.size == Cue.DIMEN_UNSET) 1f else cue.size
+            val placeable = measurable.measure(Constraints(maxWidth = (width * share).roundToInt()))
+            val x = if (cue.position == Cue.DIMEN_UNSET) {
+                (width - placeable.width) / 2f
+            } else {
+                width * cue.position - placeable.width * anchorShare(cue.positionAnchor, unset = 0.5f)
+            }
+            val y = when {
+                cue.line == Cue.DIMEN_UNSET -> height - bottom.bp.toPx() - placeable.height
+                cue.lineType == Cue.LINE_TYPE_NUMBER -> cue.line * textSize.bp.toPx() * SUBTITLE_LINE_HEIGHT
+                else -> height * cue.line - placeable.height * anchorShare(cue.lineAnchor, unset = 0f)
+            }
+            layout(width, height) {
+                placeable.place(
+                    x.roundToInt().coerceIn(0, maxOf(0, width - placeable.width)),
+                    y.roundToInt().coerceIn(0, maxOf(0, height - placeable.height)),
+                )
+            }
         },
     )
 }
 
+/** How much of a cue is before its anchor. */
+private fun anchorShare(anchor: Int, unset: Float) = when (anchor) {
+    Cue.ANCHOR_TYPE_START -> 0f
+    Cue.ANCHOR_TYPE_MIDDLE -> 0.5f
+    Cue.ANCHOR_TYPE_END -> 1f
+    else -> unset
+}
+
 /**
- * Cues with no line of their own (SubRip, most text subtitles) are all drawn at the bottom, over each
- * other, by Media3. Shown at the same time, such as a dialogue and a sign, they are joined into one cue,
- * one under the other, in their order.
+ * Cues at the bottom: with no line of their own (SubRip, most text subtitles), or with a line counted from the bottom,
+ * as Media3 gives WebVTT cues with no line. Shown at the same time, such as a dialogue and a sign, they are joined
+ * into one cue with no line, one under the other, in their order.
  */
 @OptIn(UnstableApi::class)
 internal fun stackCues(cues: List<Cue>): List<Cue> {
-    val (bottom, placed) = cues.partition { it.line == Cue.DIMEN_UNSET && it.bitmap == null && it.text != null }
-    if (bottom.size < 2) return cues
-    val text = SpannableStringBuilder()
-    bottom.forEachIndexed { i, cue ->
-        if (i > 0) text.append('\n')
-        text.append(cue.text)
+    val (bottom, placed) = cues.partition {
+        it.text != null && it.bitmap == null && (it.line == Cue.DIMEN_UNSET || (it.lineType == Cue.LINE_TYPE_NUMBER && it.line < 0))
     }
-    return placed + bottom.first().buildUpon().setText(text).build()
+    if (bottom.isEmpty()) return cues
+    // Line -1 is the last one, -2 the one above it.
+    val text = bottom.sortedBy { it.line }.joinToString("\n") { it.text.toString() }
+    return placed + bottom.first().buildUpon().setText(text).setLine(Cue.DIMEN_UNSET, Cue.TYPE_UNSET).build()
 }
-
-/** The text subtitles in Noto Sans 500, with a shadow; their size, colour and box are those of [setLook]. */
-@OptIn(UnstableApi::class)
-private fun subtitleView(context: android.content.Context) = SubtitleView(context).apply {
-    setApplyEmbeddedStyles(false)
-    setApplyEmbeddedFontSizes(false)
-    tag = Typeface.Builder(context.assets, "composeResources/dev.naison.crossfin.ui.resources/font/noto_sans.ttf")
-        .setFontVariationSettings("'wght' 500")
-        .build() ?: Typeface.DEFAULT
-}
-
-/** The subtitle look of Settings ([subtitleTextSize], [subtitleColour], [subtitleBackground]). */
-@OptIn(UnstableApi::class)
-private fun SubtitleView.setLook(look: SubtitleSettings) {
-    val font = tag as Typeface
-    val text = subtitleColour(look.colour).toArgb()
-    val box = subtitleBackground(look.background).toArgb()
-    setStyle(CaptionStyleCompat(text, box, Color.TRANSPARENT, CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW, Color.BLACK, font))
-    // 1 board px is 0.5 dp.
-    setFixedTextSize(TypedValue.COMPLEX_UNIT_DIP, subtitleTextSize(look.size) / 2f)
-}
-
-private const val BOARD_HEIGHT = 1080f
 
 private val PAUSED_CHECK = 100.milliseconds
