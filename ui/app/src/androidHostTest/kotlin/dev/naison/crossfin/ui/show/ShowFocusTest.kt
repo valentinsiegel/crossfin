@@ -1,37 +1,37 @@
 package dev.naison.crossfin.ui.show
 
-import dev.naison.crossfin.ui.newViewModel
-import dev.naison.crossfin.ui.played
-import android.view.KeyEvent
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import dev.naison.crossfin.core.Episode
+import dev.naison.crossfin.core.Outcome
+import dev.naison.crossfin.ui.FakeImages
+import dev.naison.crossfin.ui.Screen
 import dev.naison.crossfin.ui.TEST_TIMEOUT
 import dev.naison.crossfin.ui.TV_1080P
-import dev.naison.crossfin.ui.detail.PersonEntry
 import dev.naison.crossfin.ui.design.Board
 import dev.naison.crossfin.ui.design.EpisodeAction
 import dev.naison.crossfin.ui.design.registerActivity
+import dev.naison.crossfin.ui.detail.PersonEntry
 import dev.naison.crossfin.ui.idle
+import dev.naison.crossfin.ui.newViewModel
+import dev.naison.crossfin.ui.played
 import dev.naison.crossfin.ui.rememberFocusMemory
 import dev.naison.crossfin.ui.show.ShowBoardsScreenshotTest.Companion.NEW_GIRL
 import dev.naison.crossfin.ui.show.ShowBoardsScreenshotTest.Companion.WHEN_THEY_SEE_US
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.saveable.rememberSaveableStateHolder
-import dev.naison.crossfin.core.Episode
-import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.ui.signin.FakeAccounts
-import dev.naison.crossfin.ui.FakeImages
-import dev.naison.crossfin.ui.Screen
-import kotlinx.coroutines.CompletableDeferred
 import kotlin.time.Duration.Companion.minutes
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
@@ -47,45 +47,55 @@ import org.robolectric.annotation.GraphicsMode
 class ShowFocusTest {
     private val clicks = mutableListOf<String>()
 
-    private val actions = object : ShowActions {
-        var state by mutableStateOf(NEW_GIRL)
+    private val actions =
+        object : ShowActions {
+            var state by mutableStateOf(NEW_GIRL)
 
-        override fun focusEpisode(episode: EpisodeEntry) {
-            state = state.copy(current = episode, rowFocus = episode.id)
-        }
+            override fun focusEpisode(episode: EpisodeEntry) {
+                state = state.copy(current = episode, rowFocus = episode.id)
+            }
 
-        override fun openSeason(index: Int) {
-            clicks += "season ${index + 1}"
-            // Season 5 opens at its second episode, its first unwatched one.
-            val episodes = (1..6).map { ShowBoardsScreenshotTest.episode(it).copy(id = "s5e$it", played = it == 1, position = kotlin.time.Duration.ZERO) }
-            state = state.copy(season = index, episodes = episodes, rowFocus = "s5e2", rowStart = 1)
-        }
+            override fun openSeason(index: Int) {
+                clicks += "season ${index + 1}"
+                // Season 5 opens at its second episode, its first unwatched one.
+                val episodes =
+                    (1..6).map {
+                        ShowBoardsScreenshotTest.episode(it)
+                            .copy(
+                                id = "s5e$it",
+                                played = it == 1,
+                                position = kotlin.time.Duration.ZERO,
+                            )
+                    }
+                state =
+                    state.copy(season = index, episodes = episodes, rowFocus = "s5e2", rowStart = 1)
+            }
 
-        override fun play(episode: EpisodeEntry) {
-            clicks += episode.id
-        }
+            override fun play(episode: EpisodeEntry) {
+                clicks += episode.id
+            }
 
-        override fun hold(episode: EpisodeEntry) {
-            state = state.copy(holding = episode)
-        }
+            override fun hold(episode: EpisodeEntry) {
+                state = state.copy(holding = episode)
+            }
 
-        override fun closeWindow() {
-            state = state.copy(holding = null)
-        }
+            override fun closeWindow() {
+                state = state.copy(holding = null)
+            }
 
-        override fun apply(episode: EpisodeEntry, action: EpisodeAction) {
-            clicks += "${action.name} ${episode.id}"
-            closeWindow()
-        }
+            override fun apply(episode: EpisodeEntry, action: EpisodeAction) {
+                clicks += "${action.name} ${episode.id}"
+                closeWindow()
+            }
 
-        override fun openPerson(person: PersonEntry) {
-            clicks += person.personId
-        }
+            override fun openPerson(person: PersonEntry) {
+                clicks += person.personId
+            }
 
-        override fun back() {
-            clicks += "back"
+            override fun back() {
+                clicks += "back"
+            }
         }
-    }
 
     @Before
     fun setUp() {
@@ -156,30 +166,42 @@ class ShowFocusTest {
     }
 
     @Test(timeout = TEST_TIMEOUT)
-    fun oneSeasonUpGoesToBack() = show(WHEN_THEY_SEE_US) {
-        press(KeyEvent.KEYCODE_DPAD_CENTER)
-        press(KeyEvent.KEYCODE_DPAD_UP)
-        press(KeyEvent.KEYCODE_DPAD_CENTER)
-        assertEquals(listOf("w1", "back"), clicks)
-    }
+    fun oneSeasonUpGoesToBack() =
+        show(WHEN_THEY_SEE_US) {
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            press(KeyEvent.KEYCODE_DPAD_UP)
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            assertEquals(listOf("w1", "back"), clicks)
+        }
 
     @Test(timeout = TEST_TIMEOUT)
-    fun noCardToOpenOnGoesToTheFirstCard() = show(NEW_GIRL.copy(rowFocus = "gone", current = null, rowStart = 0)) {
-        press(KeyEvent.KEYCODE_DPAD_CENTER)
-        assertEquals(listOf("s4e1"), clicks)
-    }
+    fun noCardToOpenOnGoesToTheFirstCard() =
+        show(NEW_GIRL.copy(rowFocus = "gone", current = null, rowStart = 0)) {
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            assertEquals(listOf("s4e1"), clicks)
+        }
 
     @Test(timeout = TEST_TIMEOUT)
-    fun noEpisodeGoesToTheOpenSeason() = show(NEW_GIRL.copy(episodes = emptyList(), rowFocus = null, current = null)) {
-        press(KeyEvent.KEYCODE_DPAD_CENTER)
-        assertEquals(listOf("season 4"), clicks)
-    }
+    fun noEpisodeGoesToTheOpenSeason() =
+        show(NEW_GIRL.copy(episodes = emptyList(), rowFocus = null, current = null)) {
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            assertEquals(listOf("season 4"), clicks)
+        }
 
     @Test(timeout = TEST_TIMEOUT)
-    fun noSeasonGoesToBack() = show(NEW_GIRL.copy(seasons = emptyList(), episodes = emptyList(), rowFocus = null, current = null, cast = emptyList())) {
-        press(KeyEvent.KEYCODE_DPAD_CENTER)
-        assertEquals(listOf("back"), clicks)
-    }
+    fun noSeasonGoesToBack() =
+        show(
+            NEW_GIRL.copy(
+                seasons = emptyList(),
+                episodes = emptyList(),
+                rowFocus = null,
+                current = null,
+                cast = emptyList(),
+            ),
+        ) {
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            assertEquals(listOf("back"), clicks)
+        }
 
     // With the view model: the show answers first, its episodes later.
 
@@ -195,7 +217,22 @@ class ShowFocusTest {
 
     private fun real(test: Keys.(ShowViewModel, (Boolean) -> Unit) -> Unit) {
         details.episodesAnswer = { id -> waiting.getOrPut(id) { CompletableDeferred() }.await() }
-        val vm = newViewModel { ShowViewModel(details, FakeAccounts(), FakeImages, "show", null, null, null, null, true, { opened += it }, {}, { left++ }) }
+        val vm = newViewModel {
+            ShowViewModel(
+                details,
+                FakeAccounts(),
+                FakeImages,
+                "show",
+                null,
+                null,
+                null,
+                null,
+                true,
+                { opened += it },
+                {},
+                { left++ },
+            )
+        }
         var shown by mutableStateOf(true)
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
             scenario.onActivity {
@@ -208,7 +245,9 @@ class ShowFocusTest {
                                 val state by vm.state.collectAsState()
                                 val memory = rememberFocusMemory("")
                                 ShowScreen(state, vm, memory)
-                                LaunchedEffect(target) { if (target.isNotEmpty()) memory.focus(target) }
+                                LaunchedEffect(target) {
+                                    if (target.isNotEmpty()) memory.focus(target)
+                                }
                             }
                         }
                     }
@@ -220,7 +259,9 @@ class ShowFocusTest {
     }
 
     private fun Keys.answer(seasonId: String, vararg episodes: Episode) {
-        waiting.getOrPut(seasonId) { CompletableDeferred() }.complete(Outcome.Success(episodes.toList()))
+        waiting
+            .getOrPut(seasonId) { CompletableDeferred() }
+            .complete(Outcome.Success(episodes.toList()))
         draw()
     }
 
@@ -246,7 +287,10 @@ class ShowFocusTest {
         assertEquals(1, left)
     }
 
-    /** The focus moved to Back while the show itself loads: it stays there when the show and the episodes arrive. */
+    /**
+     * The focus moved to Back while the show itself loads: it stays there when the show and the
+     * episodes arrive.
+     */
     @Test(timeout = TEST_TIMEOUT)
     fun theFocusMovedWhileTheShowLoadsStays() = real { _, _ ->
         draw()
@@ -279,7 +323,9 @@ class ShowFocusTest {
         press(KeyEvent.KEYCODE_DPAD_UP)
         press(KeyEvent.KEYCODE_DPAD_LEFT)
         press(KeyEvent.KEYCODE_DPAD_CENTER) // Season 1
-        waiting.getValue("s1").complete(Outcome.Failure(dev.naison.crossfin.core.DataError.Unexpected))
+        waiting
+            .getValue("s1")
+            .complete(Outcome.Failure(dev.naison.crossfin.core.DataError.Unexpected))
         draw()
         // Board SdEpisodesErr: the focus on "Try again", whose OK asks the season again.
         waiting.remove("s1")
@@ -303,10 +349,14 @@ class ShowFocusTest {
         press(KeyEvent.KEYCODE_DPAD_UP)
         press(KeyEvent.KEYCODE_DPAD_LEFT)
         press(KeyEvent.KEYCODE_DPAD_CENTER) // Season 1
-        waiting.remove("s1")!!.complete(Outcome.Failure(dev.naison.crossfin.core.DataError.Unexpected))
+        waiting
+            .remove("s1")!!
+            .complete(Outcome.Failure(dev.naison.crossfin.core.DataError.Unexpected))
         draw()
         press(KeyEvent.KEYCODE_DPAD_CENTER) // Try again, which fails too
-        waiting.remove("s1")!!.complete(Outcome.Failure(dev.naison.crossfin.core.DataError.Unexpected))
+        waiting
+            .remove("s1")!!
+            .complete(Outcome.Failure(dev.naison.crossfin.core.DataError.Unexpected))
         draw()
         press(KeyEvent.KEYCODE_DPAD_UP) // Season 1's pill
         press(KeyEvent.KEYCODE_DPAD_RIGHT)
@@ -333,16 +383,26 @@ class ShowFocusTest {
         vm.onShown()
         answer("s2", ep(2, 1), ep(2, 2), ep(2, 3), ep(2, 4, position = 3.minutes))
         press(KeyEvent.KEYCODE_DPAD_CENTER)
-        assertEquals(listOf(("s2e4" to kotlin.time.Duration.ZERO), ("s2e4" to 3.minutes)), opened.played())
+        assertEquals(
+            listOf(("s2e4" to kotlin.time.Duration.ZERO), ("s2e4" to 3.minutes)),
+            opened.played(),
+        )
     }
 
-        /** Removed on the server while it has the focus: the view model gives its place to another one. */
+    /**
+     * Removed on the server while it has the focus: the view model gives its place to another one.
+     */
     @Test(timeout = TEST_TIMEOUT)
     fun theFocusedEpisodeRemovedGivesTheFocusToTheOneAtItsPlace() = show {
         val episodes = actions.state.episodes!!
         val at = episodes.indexOfFirst { it.id == "s4e10" }
         val next = episodes[at + 1]
-        actions.state = actions.state.copy(episodes = episodes - episodes[at], current = next, rowFocus = next.id)
+        actions.state =
+            actions.state.copy(
+                episodes = episodes - episodes[at],
+                current = next,
+                rowFocus = next.id,
+            )
         draw()
         press(KeyEvent.KEYCODE_DPAD_CENTER)
         assertEquals(listOf(next.id), clicks)
@@ -351,7 +411,11 @@ class ShowFocusTest {
     @Test(timeout = TEST_TIMEOUT)
     fun aSeasonAddedBeforeTheOpenOneMovesNothing() = show {
         press(KeyEvent.KEYCODE_DPAD_RIGHT) // 11
-        actions.state = actions.state.copy(seasons = listOf(SeasonPill("s0", "Specials")) + actions.state.seasons, season = actions.state.season + 1)
+        actions.state =
+            actions.state.copy(
+                seasons = listOf(SeasonPill("s0", "Specials")) + actions.state.seasons,
+                season = actions.state.season + 1,
+            )
         draw()
         press(KeyEvent.KEYCODE_DPAD_CENTER)
         assertEquals(listOf("s4e11"), clicks)
@@ -360,7 +424,11 @@ class ShowFocusTest {
     private fun show(state: ShowUiState = NEW_GIRL, test: Keys.() -> Unit) {
         actions.state = state
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
-            scenario.onActivity { it.setContent { Board { ShowScreen(actions.state, actions, rememberFocusMemory("")) } } }
+            scenario.onActivity {
+                it.setContent {
+                    Board { ShowScreen(actions.state, actions, rememberFocusMemory("")) }
+                }
+            }
             idle()
             Keys(scenario).test()
         }
@@ -382,11 +450,16 @@ class ShowFocusTest {
             draw()
         }
 
-        /** Robolectric lays out a screen that changed only when something draws it; on a TV the next frame does. */
+        /**
+         * Robolectric lays out a screen that changed only when something draws it; on a TV the next
+         * frame does.
+         */
         fun draw() {
             scenario.onActivity {
                 val view = it.window.decorView
-                view.draw(Canvas(Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)))
+                view.draw(
+                    Canvas(Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)),
+                )
             }
             idle()
         }

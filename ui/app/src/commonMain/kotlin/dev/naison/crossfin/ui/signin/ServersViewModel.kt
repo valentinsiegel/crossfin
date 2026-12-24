@@ -31,7 +31,10 @@ class ServersViewModel(private val accounts: AccountRepository) : ViewModel() {
         _state.update { it.copy(searched = false) }
         search = viewModelScope.launch {
             accounts.findServers().collect { server ->
-                _state.update { s -> if (s.servers.any { it.id == server.id }) s else s.copy(servers = s.servers + server) }
+                _state.update { s ->
+                    if (s.servers.any { it.id == server.id }) s
+                    else s.copy(servers = s.servers + server)
+                }
             }
             _state.update { it.copy(searched = true) }
         }

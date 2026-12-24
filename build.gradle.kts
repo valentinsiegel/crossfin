@@ -21,8 +21,10 @@ allprojects {
     }
 }
 
-// A test that hangs or eats memory fails its task, with its name in the log, instead of the CI runner dying.
+// A test that hangs or eats memory fails its task, with its name in the log, instead of the CI
+// runner dying.
 val onCi = providers.environmentVariable("CI").isPresent
+
 subprojects {
     tasks.withType<Test>().configureEach {
         timeout = java.time.Duration.ofMinutes(20)

@@ -10,12 +10,12 @@ import dev.naison.crossfin.core.Library
 import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.core.Show
 import dev.naison.crossfin.core.WatchState
-import kotlinx.coroutines.CompletableDeferred
 import kotlin.time.Duration
+import kotlinx.coroutines.CompletableDeferred
 
 /**
- * [HomeRepository] for view model tests. [librariesAnswer] keeps the load waiting until completed; the
- * other parts wait for their gate. [calls]: the requests made, in order.
+ * [HomeRepository] for view model tests. [librariesAnswer] keeps the load waiting until completed;
+ * the other parts wait for their gate. [calls]: the requests made, in order.
  */
 class FakeHome : HomeRepository {
     var librariesAnswer = CompletableDeferred<Outcome<List<Library>>>()
@@ -58,15 +58,41 @@ class FakeHome : HomeRepository {
 }
 
 fun featured(item: Item, logo: Boolean = false) =
-    FeaturedTitle(item, "Summary", listOf("Adventure"), if (logo) Image(item.id, ImageType.Logo, "t") else null)
+    FeaturedTitle(
+        item,
+        "Summary",
+        listOf("Adventure"),
+        if (logo) Image(item.id, ImageType.Logo, "t") else null,
+    )
 
-fun show(id: String, startEpisode: Episode?) = Show(
-    id = id, name = id, startYear = null, endYear = null, genres = emptyList(), officialRating = null, overview = null,
-    watch = WatchState(false, Duration.ZERO, null, null), primaryImage = null, backdropImage = null, logo = null,
-    seasons = emptyList(), cast = emptyList(), startEpisode = startEpisode,
-)
+fun show(id: String, startEpisode: Episode?) =
+    Show(
+        id = id,
+        name = id,
+        startYear = null,
+        endYear = null,
+        genres = emptyList(),
+        officialRating = null,
+        overview = null,
+        watch = WatchState(false, Duration.ZERO, null, null),
+        primaryImage = null,
+        backdropImage = null,
+        logo = null,
+        seasons = emptyList(),
+        cast = emptyList(),
+        startEpisode = startEpisode,
+    )
 
-fun episode(id: String, position: Duration) = Episode(
-    id = id, name = id, seasonId = null, seasonNumber = 1, number = 1, runtime = null, overview = null,
-    watch = WatchState(false, position, null, null), image = null, guestStars = emptyList(),
-)
+fun episode(id: String, position: Duration) =
+    Episode(
+        id = id,
+        name = id,
+        seasonId = null,
+        seasonNumber = 1,
+        number = 1,
+        runtime = null,
+        overview = null,
+        watch = WatchState(false, position, null, null),
+        image = null,
+        guestStars = emptyList(),
+    )

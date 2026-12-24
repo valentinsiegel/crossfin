@@ -12,7 +12,11 @@ import androidx.compose.ui.unit.IntSize
 internal actual fun screenMode(): IntSize? {
     val context = LocalContext.current
     return remember(context) {
-        val mode = context.getSystemService(DisplayManager::class.java)?.getDisplay(Display.DEFAULT_DISPLAY)?.mode
+        val mode =
+            context
+                .getSystemService(DisplayManager::class.java)
+                ?.getDisplay(Display.DEFAULT_DISPLAY)
+                ?.mode
         mode?.let { IntSize(it.physicalWidth, it.physicalHeight) }
     }
 }

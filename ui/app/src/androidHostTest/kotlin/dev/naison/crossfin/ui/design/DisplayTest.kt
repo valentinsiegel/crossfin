@@ -25,6 +25,7 @@ import coil3.compose.LocalAsyncImagePreviewHandler
 import dev.naison.crossfin.core.ClockSetting
 import dev.naison.crossfin.core.DisplaySettings
 import dev.naison.crossfin.ui.TV_1080P
+import java.time.Duration
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -34,9 +35,11 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.time.Duration
 
-/** Settings › Display › On screen on the top bar clock, the cards' badges and the detail backdrop; a change shows at once. */
+/**
+ * Settings › Display › On screen on the top bar clock, the cards' badges and the detail backdrop; a
+ * change shows at once.
+ */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = TV_1080P)
@@ -47,35 +50,37 @@ class DisplayTest {
     private val pictures = mutableListOf<String>()
 
     @Test
-    fun topBarClockFollowsClockAndTimeFormat() = screen({ TopBar(onSearch = {}, onSettings = {}) }) { texts ->
-        assertTrue("21:47" in texts())
-        display.value = display.value.copy(timeFormat = TimeFormat.Hours12)
-        assertTrue("9:47 PM" in texts())
-        display.value = display.value.copy(clock = ClockSetting.Always)
-        assertTrue("9:47 PM" in texts())
-        display.value = display.value.copy(clock = ClockSetting.DuringPlayback)
-        assertFalse(texts().any { "9:47" in it })
-        display.value = display.value.copy(clock = ClockSetting.Never)
-        assertFalse(texts().any { "9:47" in it })
-    }
+    fun topBarClockFollowsClockAndTimeFormat() =
+        screen({ TopBar(onSearch = {}, onSettings = {}) }) { texts ->
+            assertTrue("21:47" in texts())
+            display.value = display.value.copy(timeFormat = TimeFormat.Hours12)
+            assertTrue("9:47 PM" in texts())
+            display.value = display.value.copy(clock = ClockSetting.Always)
+            assertTrue("9:47 PM" in texts())
+            display.value = display.value.copy(clock = ClockSetting.DuringPlayback)
+            assertFalse(texts().any { "9:47" in it })
+            display.value = display.value.copy(clock = ClockSetting.Never)
+            assertFalse(texts().any { "9:47" in it })
+        }
 
     @Test
-    fun badgesFollowTheirSettings() = screen({
-        Row {
-            PosterCard("Film", null, ImageKind.Film, {}, watched = true)
-            PosterCard("Show", null, ImageKind.Show, {}, remaining = 3)
-            EpisodeCard("Episode", null, null, {}, watched = true)
+    fun badgesFollowTheirSettings() =
+        screen({
+            Row {
+                PosterCard("Film", null, ImageKind.Film, {}, watched = true)
+                PosterCard("Show", null, ImageKind.Show, {}, remaining = 3)
+                EpisodeCard("Episode", null, null, {}, watched = true)
+            }
+        }) { texts ->
+            assertEquals(2, texts().count { it == "Watched" })
+            assertTrue("3 episodes left" in texts())
+            display.value = display.value.copy(watchedBadges = false)
+            assertFalse("Watched" in texts())
+            assertTrue("3 episodes left" in texts())
+            display.value = display.value.copy(watchedBadges = true, episodeCountBadge = false)
+            assertEquals(2, texts().count { it == "Watched" })
+            assertFalse("3 episodes left" in texts())
         }
-    }) { texts ->
-        assertEquals(2, texts().count { it == "Watched" })
-        assertTrue("3 episodes left" in texts())
-        display.value = display.value.copy(watchedBadges = false)
-        assertFalse("Watched" in texts())
-        assertTrue("3 episodes left" in texts())
-        display.value = display.value.copy(watchedBadges = true, episodeCountBadge = false)
-        assertEquals(2, texts().count { it == "Watched" })
-        assertFalse("3 episodes left" in texts())
-    }
 
     @Test
     fun backgroundImagesOffLoadsNoBackdrop() {
@@ -89,9 +94,15 @@ class DisplayTest {
         }
     }
 
-    /** Shows [content] with [display]; [check] gets the texts and content descriptions on screen, read after the frames. */
+    /**
+     * Shows [content] with [display]; [check] gets the texts and content descriptions on screen,
+     * read after the frames.
+     */
     @OptIn(ExperimentalCoilApi::class)
-    private fun screen(content: @Composable () -> Unit, check: (texts: () -> List<String>) -> Unit) {
+    private fun screen(
+        content: @Composable () -> Unit,
+        check: (texts: () -> List<String>) -> Unit,
+    ) {
         registerActivity()
         val preview = AsyncImagePreviewHandler { request ->
             pictures += request.data.toString()
@@ -101,7 +112,12 @@ class DisplayTest {
             scenario.onActivity {
                 it.setContent {
                     Board {
-                        CompositionLocalProvider(LocalDisplay provides display.value, LocalAsyncImagePreviewHandler provides preview) { content() }
+                        CompositionLocalProvider(
+                            LocalDisplay provides display.value,
+                            LocalAsyncImagePreviewHandler provides preview,
+                        ) {
+                            content()
+                        }
                     }
                 }
             }
@@ -109,17 +125,25 @@ class DisplayTest {
                 shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
                 val texts = mutableListOf<String>()
                 scenario.onActivity { activity ->
-                    fun roots(view: View): List<ViewRootForTest> = when {
-                        view is ViewRootForTest -> listOf(view)
-                        view is ViewGroup -> (0 until view.childCount).flatMap { roots(view.getChildAt(it)) }
-                        else -> emptyList()
-                    }
+                    fun roots(view: View): List<ViewRootForTest> =
+                        when {
+                            view is ViewRootForTest -> listOf(view)
+                            view is ViewGroup ->
+                                (0 until view.childCount).flatMap { roots(view.getChildAt(it)) }
+                            else -> emptyList()
+                        }
                     fun collect(node: SemanticsNode) {
-                        node.config.getOrNull(SemanticsProperties.Text)?.forEach { texts += it.text }
-                        node.config.getOrNull(SemanticsProperties.ContentDescription)?.let { texts += it }
+                        node.config.getOrNull(SemanticsProperties.Text)?.forEach {
+                            texts += it.text
+                        }
+                        node.config.getOrNull(SemanticsProperties.ContentDescription)?.let {
+                            texts += it
+                        }
                         node.children.forEach(::collect)
                     }
-                    roots(activity.window.decorView).forEach { collect(it.semanticsOwner.unmergedRootSemanticsNode) }
+                    roots(activity.window.decorView).forEach {
+                        collect(it.semanticsOwner.unmergedRootSemanticsNode)
+                    }
                 }
                 texts
             }

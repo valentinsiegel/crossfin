@@ -30,7 +30,10 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** "Open-source licences" (boards SetLic, SetLicText), with real key events. OK tells what has the focus. */
+/**
+ * "Open-source licences" (boards SetLic, SetLicText), with real key events. OK tells what has the
+ * focus.
+ */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = TV_1080P)
@@ -44,23 +47,28 @@ class LicencesTest {
         InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
     }
 
-    @Test
-    fun setLic() = captureBoard { LicencesScreen(PROJECTS, {}, {}) }
+    @Test fun setLic() = captureBoard { LicencesScreen(PROJECTS, {}, {}) }
 
     @Test
-    fun setLicEnd() = captureBoard { LicencesScreen(PROJECTS, {}, {}, rememberFocusMemory(PROJECTS.last().name)) }
+    fun setLicEnd() = captureBoard {
+        LicencesScreen(PROJECTS, {}, {}, rememberFocusMemory(PROJECTS.last().name))
+    }
 
-    @Test
-    fun setLicText() = captureBoard { LicenceScreen(PROJECTS.first(), {}) }
+    @Test fun setLicText() = captureBoard { LicenceScreen(PROJECTS.first(), {}) }
 
     @Test
     fun setAbout() = captureBoard {
-        SettingsScreen(SettingsUiState("Alex", "Home", SettingsPage.About, version = "0.2.60"), object : SettingsActions {}, rememberFocusMemory("licences"))
+        SettingsScreen(
+            SettingsUiState("Alex", "Home", SettingsPage.About, version = "0.2.60"),
+            object : SettingsActions {},
+            rememberFocusMemory("licences"),
+        )
     }
 
     @Test
     fun aLineGivesItsLicenceAndProjectsShareTheTexts() {
-        val json = """{"projects":[{"name":"Coil","licence":"Apache","text":1},{"name":"Font","licence":"OFL","text":0},{"name":"Okio","licence":"Apache","text":1}],"texts":[["font"],["a","b"]]}"""
+        val json =
+            """{"projects":[{"name":"Coil","licence":"Apache","text":1},{"name":"Font","licence":"OFL","text":0},{"name":"Okio","licence":"Apache","text":1}],"texts":[["font"],["a","b"]]}"""
         assertEquals(
             listOf(
                 LicensedProject("Coil", "Apache", listOf("a", "b")),
@@ -73,13 +81,24 @@ class LicencesTest {
 
     @Test(timeout = TEST_TIMEOUT)
     fun theLicencesRowOfAboutOpensThem() {
-        val actions = object : SettingsActions {
-            override fun openLicences() {
-                opened += "licences"
+        val actions =
+            object : SettingsActions {
+                override fun openLicences() {
+                    opened += "licences"
+                }
             }
-        }
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
-            scenario.onActivity { it.setContent { Board { SettingsScreen(SettingsUiState("Alex", "Home", SettingsPage.About), actions, rememberFocusMemory("version")) } } }
+            scenario.onActivity {
+                it.setContent {
+                    Board {
+                        SettingsScreen(
+                            SettingsUiState("Alex", "Home", SettingsPage.About),
+                            actions,
+                            rememberFocusMemory("version"),
+                        )
+                    }
+                }
+            }
             idle()
             Remote(scenario).press(KeyEvent.KEYCODE_DPAD_DOWN)
             Remote(scenario).press(KeyEvent.KEYCODE_DPAD_CENTER)
@@ -92,7 +111,11 @@ class LicencesTest {
     fun theFocusStartsOnTheFirstLineAndGoesDownToTheLastAndUpToBack() {
         var projects by mutableStateOf(emptyList<LicensedProject>())
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
-            scenario.onActivity { it.setContent { Board { LicencesScreen(projects, { opened += it.name }, { left++ }) } } }
+            scenario.onActivity {
+                it.setContent {
+                    Board { LicencesScreen(projects, { opened += it.name }, { left++ }) }
+                }
+            }
             idle()
             val remote = Remote(scenario)
             projects = PROJECTS
@@ -116,7 +139,9 @@ class LicencesTest {
     @Test(timeout = TEST_TIMEOUT)
     fun upAndDownScrollTheTextAndTheFocusStaysOnBack() {
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
-            scenario.onActivity { it.setContent { Board { LicenceScreen(PROJECTS.first()) { left++ } } } }
+            scenario.onActivity {
+                it.setContent { Board { LicenceScreen(PROJECTS.first()) { left++ } } }
+            }
             idle()
             val remote = Remote(scenario)
             fun top(): Float {
@@ -138,8 +163,24 @@ class LicencesTest {
     }
 
     private companion object {
-        val TEXT = listOf("Apache License\nVersion 2.0, January 2004") + List(20) { "$it. " + "You may obtain a copy of the License. ".repeat(6) }
-        val PROJECTS = listOf("Accompanist", "AndroidX", "AndroidX Media3", "Coil", "Compose Multiplatform", "Guava", "Jellyfin SDK for Kotlin", "Kotlin", "kotlinx.coroutines", "Noto Sans", "OkHttp", "Quicksand")
-            .map { LicensedProject(it, "Apache License 2.0", TEXT) }
+        val TEXT =
+            listOf("Apache License\nVersion 2.0, January 2004") +
+                List(20) { "$it. " + "You may obtain a copy of the License. ".repeat(6) }
+        val PROJECTS =
+            listOf(
+                    "Accompanist",
+                    "AndroidX",
+                    "AndroidX Media3",
+                    "Coil",
+                    "Compose Multiplatform",
+                    "Guava",
+                    "Jellyfin SDK for Kotlin",
+                    "Kotlin",
+                    "kotlinx.coroutines",
+                    "Noto Sans",
+                    "OkHttp",
+                    "Quicksand",
+                )
+                .map { LicensedProject(it, "Apache License 2.0", TEXT) }
     }
 }

@@ -48,23 +48,24 @@ class FilmFocusTest {
     private var target by mutableStateOf("")
     private lateinit var scenario: ActivityScenario<ComponentActivity>
 
-    private val actions = object : FilmActions {
-        override fun resume() {
-            clicks += "resume"
-        }
+    private val actions =
+        object : FilmActions {
+            override fun resume() {
+                clicks += "resume"
+            }
 
-        override fun toggleWatched() {
-            clicks += "mark"
-        }
+            override fun toggleWatched() {
+                clicks += "mark"
+            }
 
-        override fun openPerson(person: PersonEntry) {
-            clicks += person.personId
-        }
+            override fun openPerson(person: PersonEntry) {
+                clicks += person.personId
+            }
 
-        override fun back() {
-            clicks += "back"
+            override fun back() {
+                clicks += "back"
+            }
         }
-    }
 
     @Before
     fun setUp() {
@@ -111,15 +112,27 @@ class FilmFocusTest {
     private fun besideBack(): Boolean {
         var found = false
         scenario.onActivity { activity ->
-            fun roots(view: View): List<ViewRootForTest> = when {
-                view is ViewRootForTest -> listOf(view)
-                view is ViewGroup -> (0 until view.childCount).flatMap { roots(view.getChildAt(it)) }
-                else -> emptyList()
-            }
+            fun roots(view: View): List<ViewRootForTest> =
+                when {
+                    view is ViewRootForTest -> listOf(view)
+                    view is ViewGroup ->
+                        (0 until view.childCount).flatMap { roots(view.getChildAt(it)) }
+                    else -> emptyList()
+                }
             fun texts(node: SemanticsNode): List<SemanticsNode> =
-                listOfNotNull(node.takeIf { it.config.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text == ODYSSEY.name }) + node.children.flatMap { texts(it) }
-            found = roots(activity.window.decorView).flatMap { texts(it.semanticsOwner.unmergedRootSemanticsNode) }
-                .any { it.positionInRoot.x in 160f..180f && it.positionInRoot.y + it.size.height <= 126f }
+                listOfNotNull(
+                    node.takeIf {
+                        it.config.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text ==
+                            ODYSSEY.name
+                    },
+                ) + node.children.flatMap { texts(it) }
+            found =
+                roots(activity.window.decorView)
+                    .flatMap { texts(it.semanticsOwner.unmergedRootSemanticsNode) }
+                    .any {
+                        it.positionInRoot.x in 160f..180f &&
+                            it.positionInRoot.y + it.size.height <= 126f
+                    }
         }
         return found
     }
@@ -172,7 +185,9 @@ class FilmFocusTest {
                             holder.SaveableStateProvider("film") {
                                 val memory = rememberFocusMemory("")
                                 FilmScreen(state, actions, memory)
-                                LaunchedEffect(target) { if (target.isNotEmpty()) memory.focus(target) }
+                                LaunchedEffect(target) {
+                                    if (target.isNotEmpty()) memory.focus(target)
+                                }
                             }
                         }
                     }

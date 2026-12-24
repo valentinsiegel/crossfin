@@ -1,8 +1,5 @@
 package dev.naison.crossfin.ui.film
 
-import dev.naison.crossfin.ui.newViewModel
-import dev.naison.crossfin.ui.played
-import dev.naison.crossfin.ui.WatchChanges
 import dev.naison.crossfin.core.CreditType
 import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.Film
@@ -10,15 +7,20 @@ import dev.naison.crossfin.core.HdrFormat
 import dev.naison.crossfin.core.MediaFacts
 import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.core.WatchState
+import dev.naison.crossfin.ui.FakeImages
+import dev.naison.crossfin.ui.Screen
+import dev.naison.crossfin.ui.WatchChanges
+import dev.naison.crossfin.ui.detail.WatchToast
+import dev.naison.crossfin.ui.idle
+import dev.naison.crossfin.ui.newViewModel
+import dev.naison.crossfin.ui.played
+import dev.naison.crossfin.ui.show.FakeDetailsRepository
+import dev.naison.crossfin.ui.show.credit
 import dev.naison.crossfin.ui.signin.ACCOUNT
 import dev.naison.crossfin.ui.signin.FakeAccounts
-import dev.naison.crossfin.ui.FakeImages
 import dev.naison.crossfin.ui.signin.SERVER
-import dev.naison.crossfin.ui.Screen
-import dev.naison.crossfin.ui.idle
-import dev.naison.crossfin.ui.show.FakeDetailsRepository
-import dev.naison.crossfin.ui.detail.WatchToast
-import dev.naison.crossfin.ui.show.credit
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -27,25 +29,27 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.minutes
 
-fun testFilm(watch: WatchState = WatchState(false, Duration.ZERO, null, null), media: MediaFacts? = MEDIA) = Film(
-    id = "film",
-    name = "L'Odyssée",
-    year = 2026,
-    officialRating = "12",
-    runtime = 172.minutes,
-    genres = listOf("Adventure"),
-    overview = "Summary",
-    watch = watch,
-    primaryImage = null,
-    backdropImage = null,
-    logo = null,
-    media = media,
-    directors = listOf(credit("d1", CreditType.Director)),
-    cast = listOf(credit("a1"), credit("a2")),
-)
+fun testFilm(
+    watch: WatchState = WatchState(false, Duration.ZERO, null, null),
+    media: MediaFacts? = MEDIA,
+) =
+    Film(
+        id = "film",
+        name = "L'Odyssée",
+        year = 2026,
+        officialRating = "12",
+        runtime = 172.minutes,
+        genres = listOf("Adventure"),
+        overview = "Summary",
+        watch = watch,
+        primaryImage = null,
+        backdropImage = null,
+        logo = null,
+        media = media,
+        directors = listOf(credit("d1", CreditType.Director)),
+        cast = listOf(credit("a1"), credit("a2")),
+    )
 
 val MEDIA = MediaFacts(3840, 1600, HdrFormat.Hdr10, "dts", "DTS-HD MA", "5.1")
 
@@ -56,9 +60,23 @@ class FilmViewModelTest {
     private val opened = mutableListOf<Screen>()
     private var replaced: List<Screen>? = null
 
-    private val vm = newViewModel { FilmViewModel(details, accounts, FakeImages, "film", null, null, 0, { opened += it }, { replaced = it }, {}) }
+    private val vm = newViewModel {
+        FilmViewModel(
+            details,
+            accounts,
+            FakeImages,
+            "film",
+            null,
+            null,
+            0,
+            { opened += it },
+            { replaced = it },
+            {},
+        )
+    }
 
-    private val state get() = vm.state.value
+    private val state
+        get() = vm.state.value
 
     private fun load(watch: WatchState) {
         details.filmAnswer.complete(Outcome.Success(testFilm(watch)))
@@ -78,18 +96,39 @@ class FilmViewModelTest {
 
     @Test
     fun whatTheCardKnowsShowsWhileTheFilmLoadsAndItsButtonsWork() {
-        val card = dev.naison.crossfin.ui.item("film", name = "L'Odyssée", position = 60.minutes).copy(officialRating = "12")
-        val vm = newViewModel { FilmViewModel(details, accounts, FakeImages, "film", card, "Summary", WatchChanges.count, { opened += it }, { replaced = it }, {}) }
+        val card =
+            dev.naison.crossfin.ui
+                .item("film", name = "L'Odyssée", position = 60.minutes)
+                .copy(officialRating = "12")
+        val vm = newViewModel {
+            FilmViewModel(
+                details,
+                accounts,
+                FakeImages,
+                "film",
+                card,
+                "Summary",
+                WatchChanges.count,
+                { opened += it },
+                { replaced = it },
+                {},
+            )
+        }
         idle()
         // Board FiLoadKnown: everything but the badges, the director and the cast.
         val known = vm.state.value.film!!
         assertFalse(known.complete)
-        assertEquals(listOf("L'Odyssée", "12", "Summary", "url:film"), listOf(known.name, known.rating, known.overview, known.backdrop))
+        assertEquals(
+            listOf("L'Odyssée", "12", "Summary", "url:film"),
+            listOf(known.name, known.rating, known.overview, known.backdrop),
+        )
         assertTrue(known.inProgress)
         // Resume works before the film is there: nothing waits on the request.
         vm.resume()
         assertEquals(listOf("film" to 60.minutes), opened.played())
-        details.filmAnswer.complete(Outcome.Success(testFilm(WatchState(false, 60.minutes, null, null))))
+        details.filmAnswer.complete(
+            Outcome.Success(testFilm(WatchState(false, 60.minutes, null, null))),
+        )
         idle()
         assertTrue(vm.state.value.film!!.complete)
         assertEquals(listOf("Name d1"), vm.state.value.film?.directors)
@@ -97,7 +136,21 @@ class FilmViewModelTest {
 
     private fun preview(knownAt: Int = WatchChanges.count): FilmViewModel {
         val card = dev.naison.crossfin.ui.item("film", name = "L'Odyssée", position = 60.minutes)
-        return newViewModel { FilmViewModel(details, accounts, FakeImages, "film", card, null, knownAt, { opened += it }, { replaced = it }, {}) }.also { idle() }
+        return newViewModel {
+            FilmViewModel(
+                details,
+                accounts,
+                FakeImages,
+                "film",
+                card,
+                null,
+                knownAt,
+                { opened += it },
+                { replaced = it },
+                {},
+            )
+        }
+            .also { idle() }
     }
 
     @Test
@@ -105,8 +158,11 @@ class FilmViewModelTest {
         val vm = preview()
         vm.toggleWatched()
         assertTrue(vm.state.value.film!!.played)
-        // The film's answer was asked before the mark, and comes while the mark is still being sent.
-        details.filmAnswer.complete(Outcome.Success(testFilm(WatchState(false, 60.minutes, null, null))))
+        // The film's answer was asked before the mark, and comes while the mark is still being
+        // sent.
+        details.filmAnswer.complete(
+            Outcome.Success(testFilm(WatchState(false, 60.minutes, null, null))),
+        )
         idle()
         assertTrue(vm.state.value.film!!.complete)
         assertTrue(vm.state.value.film!!.played)
@@ -124,7 +180,9 @@ class FilmViewModelTest {
         vm.toggleWatched()
         assertEquals(emptyList<Screen>(), opened)
         assertFalse(details.calls.any { it.startsWith("watched") })
-        details.filmAnswer.complete(Outcome.Success(testFilm(WatchState(false, 70.minutes, null, null))))
+        details.filmAnswer.complete(
+            Outcome.Success(testFilm(WatchState(false, 70.minutes, null, null))),
+        )
         idle()
         assertTrue(vm.state.value.film!!.watchKnown)
         vm.resume()
@@ -137,7 +195,9 @@ class FilmViewModelTest {
         vm.resume()
         vm.onShown()
         val before = details.calls.count { it == "film film" }
-        details.filmAnswer.complete(Outcome.Success(testFilm(WatchState(false, 60.minutes, null, null))))
+        details.filmAnswer.complete(
+            Outcome.Success(testFilm(WatchState(false, 60.minutes, null, null))),
+        )
         idle()
         assertEquals(before + 1, details.calls.count { it == "film film" })
     }
@@ -225,7 +285,14 @@ class FilmViewModelTest {
     fun sessionEndedOpensThePasswordForm() {
         details.filmAnswer.complete(Outcome.Failure(DataError.Unauthorized))
         idle()
-        assertEquals(listOf(Screen.Servers, Screen.Users(SERVER), Screen.Password(SERVER, "Alex", expired = true)), replaced)
+        assertEquals(
+            listOf(
+                Screen.Servers,
+                Screen.Users(SERVER),
+                Screen.Password(SERVER, "Alex", expired = true),
+            ),
+            replaced,
+        )
     }
 
     @Test
@@ -242,7 +309,10 @@ class FilmViewModelTest {
         idle()
         assertEquals(1, details.calls.size)
         vm.resume()
-        details.filmAnswer = CompletableDeferred(Outcome.Success(testFilm(WatchState(false, 70.minutes, null, null))))
+        details.filmAnswer =
+            CompletableDeferred(
+                Outcome.Success(testFilm(WatchState(false, 70.minutes, null, null))),
+            )
         vm.onShown()
         idle()
         assertEquals(70.minutes, state.film?.position)
@@ -254,36 +324,55 @@ class FilmViewModelTest {
     @Test
     fun resolutionAndHdrBadges() {
         assertEquals(emptyList<String>(), qualityBadges(null))
-        assertEquals(listOf("4K", "HDR10+"), qualityBadges(MediaFacts(3840, 2160, HdrFormat.Hdr10Plus, null, null, null)))
+        assertEquals(
+            listOf("4K", "HDR10+"),
+            qualityBadges(MediaFacts(3840, 2160, HdrFormat.Hdr10Plus, null, null, null)),
+        )
         assertEquals(listOf("1080p"), qualityBadges(MediaFacts(1920, 800, null, null, null, null)))
-        assertEquals(listOf("720p", "Dolby Vision"), qualityBadges(MediaFacts(1280, 720, HdrFormat.DolbyVision, null, null, null)))
-        assertEquals(listOf("SD", "HLG"), qualityBadges(MediaFacts(720, 576, HdrFormat.Hlg, null, null, null)))
+        assertEquals(
+            listOf("720p", "Dolby Vision"),
+            qualityBadges(MediaFacts(1280, 720, HdrFormat.DolbyVision, null, null, null)),
+        )
+        assertEquals(
+            listOf("SD", "HLG"),
+            qualityBadges(MediaFacts(720, 576, HdrFormat.Hlg, null, null, null)),
+        )
     }
 
-    /** Codec, profile and layout as ffprobe gives them to the server, and the badge (server labels, v12.4). */
+    /**
+     * Codec, profile and layout as ffprobe gives them to the server, and the badge (server labels,
+     * v12.4).
+     */
     @Test
     fun soundBadge() {
-        val cases = listOf(
-            Triple("dts", "DTS-HD MA", "5.1(side)") to "DTS-HD MA 5.1",
-            Triple("dts", "DTS-HD MA + DTS:X", "7.1") to "DTS-HD MA + DTS:X 7.1",
-            Triple("dts", "DTS", "5.1") to "DTS 5.1",
-            Triple("dca", null, "5.1") to "DTS 5.1",
-            Triple("truehd", "Dolby TrueHD + Dolby Atmos", "7.1") to "Dolby TrueHD + Dolby Atmos 7.1",
-            Triple("truehd", null, "7.1") to "TRUEHD 7.1",
-            Triple("eac3", "Dolby Digital Plus + Dolby Atmos", "5.1(side)") to "Dolby Digital Plus + Dolby Atmos 5.1",
-            Triple("eac3", null, "5.1") to "Dolby Digital+ 5.1",
-            Triple("ac3", null, "5.1(side)") to "Dolby Digital 5.1",
-            Triple("aac", "LC", "stereo") to "AAC 2.0",
-            Triple("aac", "HE-AAC", "5.1") to "HE-AAC 5.1",
-            Triple("mp3", null, "mono") to "MP3 1.0",
-            Triple("flac", null, "quad") to "FLAC 4.0",
-            Triple("opus", null, null) to "OPUS",
-            Triple(null, null, "stereo") to "2.0",
-            Triple("aac", "LC", "hexagonal") to "AAC",
-        )
+        val cases =
+            listOf(
+                Triple("dts", "DTS-HD MA", "5.1(side)") to "DTS-HD MA 5.1",
+                Triple("dts", "DTS-HD MA + DTS:X", "7.1") to "DTS-HD MA + DTS:X 7.1",
+                Triple("dts", "DTS", "5.1") to "DTS 5.1",
+                Triple("dca", null, "5.1") to "DTS 5.1",
+                Triple("truehd", "Dolby TrueHD + Dolby Atmos", "7.1") to
+                    "Dolby TrueHD + Dolby Atmos 7.1",
+                Triple("truehd", null, "7.1") to "TRUEHD 7.1",
+                Triple("eac3", "Dolby Digital Plus + Dolby Atmos", "5.1(side)") to
+                    "Dolby Digital Plus + Dolby Atmos 5.1",
+                Triple("eac3", null, "5.1") to "Dolby Digital+ 5.1",
+                Triple("ac3", null, "5.1(side)") to "Dolby Digital 5.1",
+                Triple("aac", "LC", "stereo") to "AAC 2.0",
+                Triple("aac", "HE-AAC", "5.1") to "HE-AAC 5.1",
+                Triple("mp3", null, "mono") to "MP3 1.0",
+                Triple("flac", null, "quad") to "FLAC 4.0",
+                Triple("opus", null, null) to "OPUS",
+                Triple(null, null, "stereo") to "2.0",
+                Triple("aac", "LC", "hexagonal") to "AAC",
+            )
         cases.forEach { (stream, badge) ->
             val (codec, profile, layout) = stream
-            assertEquals(stream.toString(), listOf(badge), qualityBadges(MediaFacts(null, null, null, codec, profile, layout)))
+            assertEquals(
+                stream.toString(),
+                listOf(badge),
+                qualityBadges(MediaFacts(null, null, null, codec, profile, layout)),
+            )
         }
     }
 
@@ -298,7 +387,8 @@ class FilmViewModelTest {
         load(WatchState(false, 30.minutes, null, null))
         assertTrue(state.film!!.inProgress)
         val before = state
-        details.filmAnswer = kotlinx.coroutines.CompletableDeferred(Outcome.Failure(DataError.NotFound))
+        details.filmAnswer =
+            kotlinx.coroutines.CompletableDeferred(Outcome.Failure(DataError.NotFound))
         vm.refresh()
         repeat(10) { idle() }
         assertEquals("a failure keeps it", before, state)

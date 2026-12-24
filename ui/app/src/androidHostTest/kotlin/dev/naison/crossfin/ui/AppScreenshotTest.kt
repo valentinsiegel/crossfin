@@ -31,10 +31,18 @@ class AppScreenshotTest {
     fun fonts() = captureRoboImage {
         Column(Modifier.fillMaxSize().background(Color.Black).padding(40.dp)) {
             listOf(FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold).forEach { weight ->
-                Sample("Quicksand ${weight.weight} — Éléments déjà vus à côté", FontFamily(Font(Res.font.quicksand, weight)), weight)
+                Sample(
+                    "Quicksand ${weight.weight} — Éléments déjà vus à côté",
+                    FontFamily(Font(Res.font.quicksand, weight)),
+                    weight,
+                )
             }
             listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold).forEach { weight ->
-                Sample("Noto Sans ${weight.weight} — Éléments déjà vus à côté", FontFamily(Font(Res.font.noto_sans, weight)), weight)
+                Sample(
+                    "Noto Sans ${weight.weight} — Éléments déjà vus à côté",
+                    FontFamily(Font(Res.font.noto_sans, weight)),
+                    weight,
+                )
             }
         }
     }
@@ -42,5 +50,14 @@ class AppScreenshotTest {
 
 @androidx.compose.runtime.Composable
 private fun Sample(text: String, family: FontFamily, weight: FontWeight) {
-    BasicText(text, style = TextStyle(color = Color.White, fontSize = 32.sp, fontFamily = family, fontWeight = weight))
+    BasicText(
+        text,
+        style =
+            TextStyle(
+                color = Color.White,
+                fontSize = 32.sp,
+                fontFamily = family,
+                fontWeight = weight,
+            ),
+    )
 }

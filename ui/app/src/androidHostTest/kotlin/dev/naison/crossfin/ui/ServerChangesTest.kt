@@ -32,25 +32,32 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** The app when the server announces a change: the screen shown asks again, the ones below once they show again. */
+/**
+ * The app when the server announces a change: the screen shown asks again, the ones below once they
+ * show again.
+ */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = TV_1080P)
 class ServerChangesTest {
-    private val resolver get() = RuntimeEnvironment.getApplication().contentResolver
+    private val resolver
+        get() = RuntimeEnvironment.getApplication().contentResolver
+
     private val home = FakeHome().apply { librariesAnswer.complete(Outcome.Success(listOf(FILMS))) }
-    private val details = FakeDetailsRepository().apply {
-        showAnswer.complete(Outcome.Success(testShow(ep(1, 2), seasons = 1)))
-        episodesAnswer = { Outcome.Success((1..3).map { ep(1, it) }) }
-    }
-    private val repositories = FakeRepositories(
-        FakeAccounts().apply {
-            last = ACCOUNT
-            currentAccount.value = ACCOUNT
-        },
-        home,
-        details,
-    )
+    private val details =
+        FakeDetailsRepository().apply {
+            showAnswer.complete(Outcome.Success(testShow(ep(1, 2), seasons = 1)))
+            episodesAnswer = { Outcome.Success((1..3).map { ep(1, it) }) }
+        }
+    private val repositories =
+        FakeRepositories(
+            FakeAccounts().apply {
+                last = ACCOUNT
+                currentAccount.value = ACCOUNT
+            },
+            home,
+            details,
+        )
 
     @Before
     fun setUp() {
@@ -70,7 +77,9 @@ class ServerChangesTest {
         idle()
     }
 
-    private fun app(test: Remote.(ActivityScenario<ComponentActivity>, SnapshotStateList<Screen>) -> Unit) {
+    private fun app(
+        test: Remote.(ActivityScenario<ComponentActivity>, SnapshotStateList<Screen>) -> Unit,
+    ) {
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
             scenario.onActivity { it.setContent { App(repositories, onExit = {}) } }
             idle()
@@ -97,7 +106,11 @@ class ServerChangesTest {
         scenario.onActivity { assertNotNull(it.cardBounds("Season 2")) }
         assertEquals("Home is hidden", emptyList<String>(), home.calls)
         press(KeyEvent.KEYCODE_DPAD_CENTER)
-        assertEquals("the focus stayed on its episode", "s1e2", (stack.last() as Screen.Player).itemId)
+        assertEquals(
+            "the focus stayed on its episode",
+            "s1e2",
+            (stack.last() as Screen.Player).itemId,
+        )
         stack.removeAt(stack.lastIndex)
         draw()
         stack.removeAt(stack.lastIndex)
@@ -126,13 +139,18 @@ class ServerChangesTest {
         }
         idle()
         idle()
-        assertEquals("at once, then for all the others", 2, home.calls.count { it == "latest films" })
+        assertEquals(
+            "at once, then for all the others",
+            2,
+            home.calls.count { it == "latest films" },
+        )
     }
 
     @Suppress("UNCHECKED_CAST")
     private fun backStackOf(activity: ComponentActivity): SnapshotStateList<Screen> {
         val store = activity.viewModelStore
-        val vm: ViewModel = store.keys().map { store[it]!! }.single { it.javaClass.simpleName == "BackStack" }
+        val vm: ViewModel =
+            store.keys().map { store[it]!! }.single { it.javaClass.simpleName == "BackStack" }
         return vm.javaClass.getDeclaredMethod("getScreens").invoke(vm) as SnapshotStateList<Screen>
     }
 }

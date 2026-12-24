@@ -10,13 +10,16 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.naison.crossfin.core.ChangesRepository
 import dev.naison.crossfin.ui.design.mainDelay
 import dev.zacsweers.metro.Inject
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.conflate
-import kotlin.time.Duration.Companion.seconds
 
-/** Counts the changes the server announces. A screen shown asks the server again when the count moved: [OnServerChange]. */
+/**
+ * Counts the changes the server announces. A screen shown asks the server again when the count
+ * moved: [OnServerChange].
+ */
 @Inject
 internal class ServerChanges(private val repository: ChangesRepository) : ViewModel() {
     private val _count = MutableStateFlow(0)
@@ -24,8 +27,9 @@ internal class ServerChanges(private val repository: ChangesRepository) : ViewMo
     private var followed = false
 
     /**
-     * Follows the server until cancelled. Followed again (the app comes back in front), it counts one change: what
-     * the server announced meanwhile is unknown. Changes less than [PAUSE] apart count as one.
+     * Follows the server until cancelled. Followed again (the app comes back in front), it counts
+     * one change: what the server announced meanwhile is unknown. Changes less than [PAUSE] apart
+     * count as one.
      */
     suspend fun follow() {
         if (followed) _count.value++
@@ -41,10 +45,15 @@ internal class ServerChanges(private val repository: ChangesRepository) : ViewMo
     }
 }
 
-/** The [ServerChanges.count] a screen has asked the server for; kept with the screen's view model. */
+/**
+ * The [ServerChanges.count] a screen has asked the server for; kept with the screen's view model.
+ */
 private class SeenChanges(var count: Int) : ViewModel()
 
-/** Calls [refresh] for the changes since the screen was opened or last refreshed: at once on screen, else when it shows again. */
+/**
+ * Calls [refresh] for the changes since the screen was opened or last refreshed: at once on screen,
+ * else when it shows again.
+ */
 @Composable
 internal fun OnServerChange(changes: ServerChanges, refresh: () -> Unit) {
     val seen = viewModel { SeenChanges(changes.count.value) }

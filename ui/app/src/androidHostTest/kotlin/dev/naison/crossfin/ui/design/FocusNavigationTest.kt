@@ -12,12 +12,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.test.core.app.ActivityScenario
@@ -47,103 +47,147 @@ class FocusNavigationTest {
     fun setUp() {
         registerActivity()
         // The clock in 24-hour format, as on the boards: its width sets where the tabs end.
-        Settings.System.putString(RuntimeEnvironment.getApplication().contentResolver, Settings.System.TIME_12_24, "24")
+        Settings.System.putString(
+            RuntimeEnvironment.getApplication().contentResolver,
+            Settings.System.TIME_12_24,
+            "24",
+        )
         InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
     }
 
     @Test
-    fun rightAndLeftInARow() = screen(rowsScreen()) { press ->
-        assertEquals("A0", focused)
-        press(KeyEvent.KEYCODE_DPAD_RIGHT)
-        press(KeyEvent.KEYCODE_DPAD_RIGHT)
-        assertEquals("A2", focused)
-        press(KeyEvent.KEYCODE_DPAD_LEFT)
-        assertEquals("A1", focused)
-    }
-
-    @Test
-    fun backUpLandsOnTheCardFocusedBefore() = screen(rowsScreen()) { press ->
-        repeat(3) { press(KeyEvent.KEYCODE_DPAD_RIGHT) }
-        assertEquals("A3", focused)
-        press(KeyEvent.KEYCODE_DPAD_DOWN)
-        assertEquals("B", focused?.take(1))
-        repeat(4) { press(KeyEvent.KEYCODE_DPAD_RIGHT) }
-        val inSecondRow = focused
-        press(KeyEvent.KEYCODE_DPAD_UP)
-        assertEquals("A3", focused)
-        press(KeyEvent.KEYCODE_DPAD_DOWN)
-        assertEquals(inSecondRow, focused)
-    }
-
-    @Test
-    fun okClicksAButton() = screen({
-        Button("Try again", { clicks += "Try again" }, Modifier.focusedAtStart())
-    }) { press ->
-        press(KeyEvent.KEYCODE_DPAD_CENTER)
-        press(KeyEvent.KEYCODE_ENTER)
-        assertEquals(listOf("Try again", "Try again"), clicks)
-    }
-
-    @Test
-    fun tabsScrollWithTheFocus() = screen({
-        TopBar(tabs = TABS, tabFocus = focusAtStart(), onTab = { clicks += TABS[it] }, onSearch = { clicks += "Search" }, onSettings = {})
-    }) { press ->
-        repeat(TABS.size - 1) { press(KeyEvent.KEYCODE_DPAD_RIGHT) }
-        press(KeyEvent.KEYCODE_DPAD_CENTER)
-        assertEquals(listOf(TABS.last()), clicks)
-        // Scrolled: the focused last tab (white fill) sits at the strip's right edge, where the
-        // unscrolled strip shows an unfocused tab.
-        assertEquals(Color.WHITE, pixel(1520, 83))
-    }
-
-    @Test
-    fun focusOnSelectedTab() = screen({
-        TopBar(tabs = TABS, selectedTab = TABS.lastIndex, tabFocus = focusAtStart(), onTab = { clicks += TABS[it] }, onSearch = { clicks += "Search" }, onSettings = { clicks += "Settings" })
-    }) { press ->
-        press(KeyEvent.KEYCODE_DPAD_CENTER)
-        assertEquals(listOf(TABS.last()), clicks)
-    }
-
-    @Test
-    fun focusSkipsUnavailableButtons() = screen({
-        Row {
-            Button("One", { clicks += "One" }, Modifier.focusedAtStart())
-            Button("Two", { clicks += "Two" }, enabled = false)
-            Button("Three", { clicks += "Three" })
+    fun rightAndLeftInARow() =
+        screen(rowsScreen()) { press ->
+            assertEquals("A0", focused)
+            press(KeyEvent.KEYCODE_DPAD_RIGHT)
+            press(KeyEvent.KEYCODE_DPAD_RIGHT)
+            assertEquals("A2", focused)
+            press(KeyEvent.KEYCODE_DPAD_LEFT)
+            assertEquals("A1", focused)
         }
-    }) { press ->
-        press(KeyEvent.KEYCODE_DPAD_RIGHT)
-        press(KeyEvent.KEYCODE_DPAD_CENTER)
-        assertEquals(listOf("Three"), clicks)
-    }
 
     @Test
-    fun windowKeepsTheFocus() = screen({
-        Box(Modifier.fillMaxSize()) {
-            Button("Behind", { clicks += "Behind" }, Modifier.align(Alignment.CenterStart))
-            ExitWindow({ clicks += "Leave" }, { clicks += "Cancel" })
+    fun backUpLandsOnTheCardFocusedBefore() =
+        screen(rowsScreen()) { press ->
+            repeat(3) { press(KeyEvent.KEYCODE_DPAD_RIGHT) }
+            assertEquals("A3", focused)
+            press(KeyEvent.KEYCODE_DPAD_DOWN)
+            assertEquals("B", focused?.take(1))
+            repeat(4) { press(KeyEvent.KEYCODE_DPAD_RIGHT) }
+            val inSecondRow = focused
+            press(KeyEvent.KEYCODE_DPAD_UP)
+            assertEquals("A3", focused)
+            press(KeyEvent.KEYCODE_DPAD_DOWN)
+            assertEquals(inSecondRow, focused)
         }
-    }) { press ->
-        listOf(KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN).forEach { press(it) }
-        press(KeyEvent.KEYCODE_DPAD_CENTER)
-        assertEquals(listOf("Cancel"), clicks)
-    }
 
     @Test
-    fun holdingOkOpensTheWindowAndClicksNothingElse() = screen({
-        var open by remember { mutableStateOf(false) }
-        EpisodeCard("10 · Girl Fight", "22 min", null, { clicks += "card" }, Modifier.focusedAtStart(), onLongClick = { open = true })
-        if (open) EpisodeActionsWindow("S4 E10 · Girl Fight", EpisodeState.InProgress, { clicks += it.name }, resumeAt = "9:14")
-    }) {
-        down(KeyEvent.KEYCODE_DPAD_CENTER)
-        Thread.sleep(LONG_PRESS_WAIT_MILLIS) // the long press timer runs on the real clock
-        idle()
-        (1..5).forEach { down(KeyEvent.KEYCODE_DPAD_CENTER, repeat = it) }
-        up(KeyEvent.KEYCODE_DPAD_CENTER)
-        assertEquals(emptyList<String>(), clicks)
-        press(KeyEvent.KEYCODE_DPAD_CENTER)
-        assertEquals(listOf("Resume"), clicks)
-    }
+    fun okClicksAButton() =
+        screen({
+            Button("Try again", { clicks += "Try again" }, Modifier.focusedAtStart())
+        }) { press ->
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            press(KeyEvent.KEYCODE_ENTER)
+            assertEquals(listOf("Try again", "Try again"), clicks)
+        }
+
+    @Test
+    fun tabsScrollWithTheFocus() =
+        screen({
+            TopBar(
+                tabs = TABS,
+                tabFocus = focusAtStart(),
+                onTab = { clicks += TABS[it] },
+                onSearch = { clicks += "Search" },
+                onSettings = {},
+            )
+        }) { press ->
+            repeat(TABS.size - 1) { press(KeyEvent.KEYCODE_DPAD_RIGHT) }
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            assertEquals(listOf(TABS.last()), clicks)
+            // Scrolled: the focused last tab (white fill) sits at the strip's right edge, where the
+            // unscrolled strip shows an unfocused tab.
+            assertEquals(Color.WHITE, pixel(1520, 83))
+        }
+
+    @Test
+    fun focusOnSelectedTab() =
+        screen({
+            TopBar(
+                tabs = TABS,
+                selectedTab = TABS.lastIndex,
+                tabFocus = focusAtStart(),
+                onTab = { clicks += TABS[it] },
+                onSearch = { clicks += "Search" },
+                onSettings = { clicks += "Settings" },
+            )
+        }) { press ->
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            assertEquals(listOf(TABS.last()), clicks)
+        }
+
+    @Test
+    fun focusSkipsUnavailableButtons() =
+        screen({
+            Row {
+                Button("One", { clicks += "One" }, Modifier.focusedAtStart())
+                Button("Two", { clicks += "Two" }, enabled = false)
+                Button("Three", { clicks += "Three" })
+            }
+        }) { press ->
+            press(KeyEvent.KEYCODE_DPAD_RIGHT)
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            assertEquals(listOf("Three"), clicks)
+        }
+
+    @Test
+    fun windowKeepsTheFocus() =
+        screen({
+            Box(Modifier.fillMaxSize()) {
+                Button("Behind", { clicks += "Behind" }, Modifier.align(Alignment.CenterStart))
+                ExitWindow({ clicks += "Leave" }, { clicks += "Cancel" })
+            }
+        }) { press ->
+            listOf(
+                    KeyEvent.KEYCODE_DPAD_LEFT,
+                    KeyEvent.KEYCODE_DPAD_LEFT,
+                    KeyEvent.KEYCODE_DPAD_UP,
+                    KeyEvent.KEYCODE_DPAD_DOWN,
+                )
+                .forEach { press(it) }
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            assertEquals(listOf("Cancel"), clicks)
+        }
+
+    @Test
+    fun holdingOkOpensTheWindowAndClicksNothingElse() =
+        screen({
+            var open by remember { mutableStateOf(false) }
+            EpisodeCard(
+                "10 · Girl Fight",
+                "22 min",
+                null,
+                { clicks += "card" },
+                Modifier.focusedAtStart(),
+                onLongClick = { open = true },
+            )
+            if (open)
+                EpisodeActionsWindow(
+                    "S4 E10 · Girl Fight",
+                    EpisodeState.InProgress,
+                    { clicks += it.name },
+                    resumeAt = "9:14",
+                )
+        }) {
+            down(KeyEvent.KEYCODE_DPAD_CENTER)
+            Thread.sleep(LONG_PRESS_WAIT_MILLIS) // the long press timer runs on the real clock
+            idle()
+            (1..5).forEach { down(KeyEvent.KEYCODE_DPAD_CENTER, repeat = it) }
+            up(KeyEvent.KEYCODE_DPAD_CENTER)
+            assertEquals(emptyList<String>(), clicks)
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            assertEquals(listOf("Resume"), clicks)
+        }
 
     @Test
     fun toastHidesAfterThreeSeconds() {
@@ -169,7 +213,10 @@ class FocusNavigationTest {
             listOf("A", "B").forEach { row ->
                 TitledRow(row, (0 until 12).map { "$row$it" }, { it }) { id ->
                     PosterCard(
-                        id, null, ImageKind.Film, {},
+                        id,
+                        null,
+                        ImageKind.Film,
+                        {},
                         Modifier.onFocusChanged { if (it.isFocused) focused = id }
                             .then(if (id == "A0") Modifier.focusedAtStart() else Modifier),
                     )
@@ -198,7 +245,8 @@ class FocusNavigationTest {
             return color
         }
 
-        fun down(code: Int, repeat: Int = 0) = send(KeyEvent(0, 0, KeyEvent.ACTION_DOWN, code, repeat))
+        fun down(code: Int, repeat: Int = 0) =
+            send(KeyEvent(0, 0, KeyEvent.ACTION_DOWN, code, repeat))
 
         fun up(code: Int) = send(KeyEvent(KeyEvent.ACTION_UP, code))
 
@@ -221,7 +269,18 @@ class FocusNavigationTest {
 /** Longer than the system long press timeout (500 ms). */
 private const val LONG_PRESS_WAIT_MILLIS = 700L
 
-private val TABS = listOf(
-    "Films", "Séries", "Animés", "True crime", "Documentaires", "Concerts", "Enfants", "Stand-up",
-    "Courts métrages", "Classiques", "Sport", "Musique",
-)
+private val TABS =
+    listOf(
+        "Films",
+        "Séries",
+        "Animés",
+        "True crime",
+        "Documentaires",
+        "Concerts",
+        "Enfants",
+        "Stand-up",
+        "Courts métrages",
+        "Classiques",
+        "Sport",
+        "Musique",
+    )

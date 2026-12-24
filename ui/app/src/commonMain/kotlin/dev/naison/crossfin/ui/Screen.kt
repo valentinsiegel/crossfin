@@ -1,8 +1,8 @@
 package dev.naison.crossfin.ui
 
 import dev.naison.crossfin.core.Item
-import dev.naison.crossfin.core.Server
 import dev.naison.crossfin.core.Library as LibraryTab
+import dev.naison.crossfin.core.Server
 import dev.naison.crossfin.ui.licences.LicensedProject
 import dev.naison.crossfin.ui.player.PlayerOpening
 import kotlin.time.Duration
@@ -23,9 +23,11 @@ sealed interface Screen {
 
     /**
      * Password form of [userName] (boards SignPass…), or with a null [userName] the username and
-     * password form of "Another account" (boards SignCredEmpty, SignCred). [expired]: board SignExpired.
+     * password form of "Another account" (boards SignCredEmpty, SignCred). [expired]: board
+     * SignExpired.
      */
-    data class Password(val server: Server, val userName: String?, val expired: Boolean = false) : Screen
+    data class Password(val server: Server, val userName: String?, val expired: Boolean = false) :
+        Screen
 
     /** Boards SignQuick… */
     data class QuickConnect(val server: Server) : Screen
@@ -47,11 +49,12 @@ sealed interface Screen {
     data class Licence(val project: LicensedProject) : Screen
 
     /**
-     * Show detail, on the episode [episodeId] of season [seasonId] (else of season number [seasonNumber])
-     * when given (after playback, board HandPlayer; an episode card, HandNew14), else on the show's start
-     * episode (board NavBack). [known]: the show as the card that opens it knows it, shown while it loads
-     * (HandNew13). [logoKnown] false: the opener does not know whether the show has a logo (a season or an
-     * episode card), so the title keeps its placeholder until the show is there.
+     * Show detail, on the episode [episodeId] of season [seasonId] (else of season number
+     * [seasonNumber]) when given (after playback, board HandPlayer; an episode card, HandNew14),
+     * else on the show's start episode (board NavBack). [known]: the show as the card that opens it
+     * knows it, shown while it loads (HandNew13). [logoKnown] false: the opener does not know
+     * whether the show has a logo (a season or an episode card), so the title keeps its placeholder
+     * until the show is there.
      */
     data class Show(
         val showId: String,
@@ -63,15 +66,27 @@ sealed interface Screen {
     ) : Screen
 
     /**
-     * Film detail. [known] and [overview]: what the card or slide that opens it knows, shown while it loads
-     * (HandNew13). [knownAt]: [WatchChanges.count] when the opener got [known]; if it moved since, its watch
-     * state may be old and the buttons wait for the film.
+     * Film detail. [known] and [overview]: what the card or slide that opens it knows, shown while
+     * it loads (HandNew13). [knownAt]: [WatchChanges.count] when the opener got [known]; if it
+     * moved since, its watch state may be old and the buttons wait for the film.
      */
-    data class Film(val filmId: String, val known: Item? = null, val overview: String? = null, val knownAt: Int = WatchChanges.count) : Screen
+    data class Film(
+        val filmId: String,
+        val known: Item? = null,
+        val overview: String? = null,
+        val knownAt: Int = WatchChanges.count,
+    ) : Screen
 
-    /** Cast detail. [name] and [image] (picture URL): what the card that opens it knows, shown while it loads (HandNew13). */
-    data class Person(val personId: String, val name: String? = null, val image: String? = null) : Screen
+    /**
+     * Cast detail. [name] and [image] (picture URL): what the card that opens it knows, shown while
+     * it loads (HandNew13).
+     */
+    data class Person(val personId: String, val name: String? = null, val image: String? = null) :
+        Screen
 
-    /** Plays a film or an episode from [start]. [opening]: what the opener knows, shown while it loads. */
+    /**
+     * Plays a film or an episode from [start]. [opening]: what the opener knows, shown while it
+     * loads.
+     */
     data class Player(val itemId: String, val start: Duration, val opening: PlayerOpening) : Screen
 }

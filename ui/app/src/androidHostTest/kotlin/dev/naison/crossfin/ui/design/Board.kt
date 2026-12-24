@@ -5,11 +5,6 @@ import android.graphics.drawable.ColorDrawable
 import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.test.core.app.ActivityScenario
-import com.github.takahirom.roborazzi.captureRoboImage
-import org.robolectric.RuntimeEnvironment
-import org.robolectric.Shadows.shadowOf
-import java.time.Duration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -26,10 +21,15 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.test.core.app.ActivityScenario
 import coil3.annotation.ExperimentalCoilApi
 import coil3.asImage
 import coil3.compose.AsyncImagePreviewHandler
 import coil3.compose.LocalAsyncImagePreviewHandler
+import com.github.takahirom.roborazzi.captureRoboImage
+import java.time.Duration
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 
 /** Stands for a server picture in screenshots: Coil returns this colour for any request. */
 const val PICTURE = "picture"
@@ -50,13 +50,14 @@ fun captureBoard(content: @Composable BoxScope.() -> Unit) {
 /** Declares the test activity, full screen with no title bar. */
 fun registerActivity() {
     val app = RuntimeEnvironment.getApplication()
-    shadowOf(app.packageManager).addOrUpdateActivity(
-        ActivityInfo().apply {
-            name = ComponentActivity::class.java.name
-            packageName = app.packageName
-            theme = android.R.style.Theme_Material_NoActionBar_Fullscreen
-        },
-    )
+    shadowOf(app.packageManager)
+        .addOrUpdateActivity(
+            ActivityInfo().apply {
+                name = ComponentActivity::class.java.name
+                packageName = app.packageName
+                theme = android.R.style.Theme_Material_NoActionBar_Fullscreen
+            },
+        )
 }
 
 /** A 1920×1080 black board. Pictures load at once as a flat colour. */
@@ -65,7 +66,8 @@ fun registerActivity() {
 fun Board(content: @Composable BoxScope.() -> Unit) {
     CompositionLocalProvider(
         LocalInspectionMode provides true,
-        LocalAsyncImagePreviewHandler provides AsyncImagePreviewHandler { ColorDrawable(0xFF34404C.toInt()).asImage() },
+        LocalAsyncImagePreviewHandler provides
+            AsyncImagePreviewHandler { ColorDrawable(0xFF34404C.toInt()).asImage() },
         LocalClockMinute provides 21 * 60 + 47,
     ) {
         ProvideTextStyles { Box(Modifier.fillMaxSize().background(Color.Black), content = content) }
@@ -77,14 +79,17 @@ fun Board(content: @Composable BoxScope.() -> Unit) {
  * focus [moves] times in [direction].
  */
 @Composable
-fun Modifier.focusedAtStart(moves: Int = 0, direction: FocusDirection = FocusDirection.Right): Modifier {
+fun Modifier.focusedAtStart(
+    moves: Int = 0,
+    direction: FocusDirection = FocusDirection.Right,
+): Modifier {
     val requester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     LaunchedEffect(Unit) {
-        withFrameNanos { }
+        withFrameNanos {}
         requester.requestFocus()
         repeat(moves) {
-            repeat(10) { withFrameNanos { } } // frames follow the test clock; delay() would not
+            repeat(10) { withFrameNanos {} } // frames follow the test clock; delay() would not
             focusManager.moveFocus(direction)
         }
     }
@@ -96,7 +101,8 @@ fun Modifier.focusedAtStart(moves: Int = 0, direction: FocusDirection = FocusDir
 fun focusAtStart(): FocusRequester {
     val requester = remember { FocusRequester() }
     LaunchedEffect(Unit) {
-        withFrameNanos { } // after the first layout, so that a scrolling parent can bring it into view
+        withFrameNanos {} // after the first layout, so that a scrolling parent can bring it into
+        // view
         requester.requestFocus()
     }
     return requester

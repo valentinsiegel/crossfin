@@ -1,10 +1,5 @@
 package dev.naison.crossfin.ui.search
 
-import dev.naison.crossfin.ui.withoutKnown
-import dev.naison.crossfin.ui.runQueued
-import dev.naison.crossfin.ui.newViewModel
-import dev.naison.crossfin.ui.design.ImageKind
-import dev.naison.crossfin.ui.ItemCard
 import androidx.lifecycle.ViewModelStore
 import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.Item
@@ -13,12 +8,17 @@ import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.core.Page
 import dev.naison.crossfin.core.SearchKind
 import dev.naison.crossfin.core.SearchRepository
+import dev.naison.crossfin.ui.FakeImages
+import dev.naison.crossfin.ui.ItemCard
+import dev.naison.crossfin.ui.Screen
+import dev.naison.crossfin.ui.design.ImageKind
+import dev.naison.crossfin.ui.item
+import dev.naison.crossfin.ui.newViewModel
+import dev.naison.crossfin.ui.runQueued
 import dev.naison.crossfin.ui.signin.ACCOUNT
 import dev.naison.crossfin.ui.signin.FakeAccounts
-import dev.naison.crossfin.ui.FakeImages
 import dev.naison.crossfin.ui.signin.SERVER
-import dev.naison.crossfin.ui.Screen
-import dev.naison.crossfin.ui.item
+import dev.naison.crossfin.ui.withoutKnown
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -31,7 +31,8 @@ import org.robolectric.RobolectricTestRunner
 /** [SearchRepository] whose calls wait until the test answers them. */
 class FakeSearch : SearchRepository {
     val calls = mutableListOf<Pair<String, SearchKind>>()
-    private val waiting = mutableListOf<Pair<Pair<String, SearchKind>, CompletableDeferred<Outcome<Page<Item>>>>>()
+    private val waiting =
+        mutableListOf<Pair<Pair<String, SearchKind>, CompletableDeferred<Outcome<Page<Item>>>>>()
 
     override suspend fun search(text: String, kind: SearchKind, limit: Int): Outcome<Page<Item>> {
         calls += text to kind
@@ -42,11 +43,14 @@ class FakeSearch : SearchRepository {
 
     /** Answers the calls waiting for [text], for every kind. */
     fun reply(text: String, answer: (SearchKind) -> Outcome<Page<Item>>) {
-        waiting.removeAll { (call, deferred) -> (call.first == text).also { if (it) deferred.complete(answer(call.second)) } }
+        waiting.removeAll { (call, deferred) ->
+            (call.first == text).also { if (it) deferred.complete(answer(call.second)) }
+        }
     }
 }
 
-fun page(vararg items: Item, total: Int = items.size): Outcome<Page<Item>> = Outcome.Success(Page(items.toList(), 0, total))
+fun page(vararg items: Item, total: Int = items.size): Outcome<Page<Item>> =
+    Outcome.Success(Page(items.toList(), 0, total))
 
 @RunWith(RobolectricTestRunner::class)
 class SearchViewModelTest {
@@ -56,14 +60,20 @@ class SearchViewModelTest {
     private val opened = mutableListOf<Screen>()
     private var replaced: List<Screen>? = null
 
-    private val vm = newViewModel(store) { SearchViewModel(search, accounts, FakeImages, { opened += it }, { replaced = it }, {}) }
+    private val vm =
+        newViewModel(store) {
+            SearchViewModel(search, accounts, FakeImages, { opened += it }, { replaced = it }, {})
+        }
 
-    private val state get() = vm.state.value
+    private val state
+        get() = vm.state.value
 
     private fun searched(text: String) = search.calls.filter { it.first == text }.map { it.second }
 
     /** A film for every kind but people, which find nobody. */
-    private val oneFilm: (SearchKind) -> Outcome<Page<Item>> = { if (it == SearchKind.Movies) page(item("f1"), total = 8) else page() }
+    private val oneFilm: (SearchKind) -> Outcome<Page<Item>> = {
+        if (it == SearchKind.Movies) page(item("f1"), total = 8) else page()
+    }
 
     @Test
     fun typingSearchesEveryKindAndDeletingSearchesAgain() {
@@ -75,7 +85,24 @@ class SearchViewModelTest {
         assertEquals(SearchKind.entries, searched("bl"))
         search.reply("bl", oneFilm)
         runQueued()
-        assertEquals(listOf(ResultRow(SearchKind.Movies, 8, listOf(ItemCard("f1", "f1", "url:f1", ImageKind.Film, open = Screen.Film("f1", known = item("f1")))))), state.rows)
+        assertEquals(
+            listOf(
+                ResultRow(
+                    SearchKind.Movies,
+                    8,
+                    listOf(
+                        ItemCard(
+                            "f1",
+                            "f1",
+                            "url:f1",
+                            ImageKind.Film,
+                            open = Screen.Film("f1", known = item("f1")),
+                        ),
+                    ),
+                ),
+            ),
+            state.rows,
+        )
 
         vm.delete()
         runQueued()
@@ -95,7 +122,11 @@ class SearchViewModelTest {
         runQueued()
         assertEquals(" a ", state.query)
         assertEquals(SearchKind.entries, searched("a"))
-        assertEquals("the trailing space starts no search", SearchKind.entries.size, search.calls.size)
+        assertEquals(
+            "the trailing space starts no search",
+            SearchKind.entries.size,
+            search.calls.size,
+        )
         vm.type("b")
         runQueued()
         assertEquals(SearchKind.entries, searched("a b"))
@@ -173,7 +204,9 @@ class SearchViewModelTest {
     fun someKindsFailingWithNoResultShowNoResult() {
         vm.type("x")
         runQueued()
-        search.reply("x") { if (it == SearchKind.People) page() else Outcome.Failure(DataError.Unexpected) }
+        search.reply("x") {
+            if (it == SearchKind.People) page() else Outcome.Failure(DataError.Unexpected)
+        }
         runQueued()
         assertFalse(state.failed)
         assertEquals(emptyList<ResultRow>(), state.rows)
@@ -183,9 +216,18 @@ class SearchViewModelTest {
     fun anEndedSignInOpensThePasswordForm() {
         vm.type("x")
         runQueued()
-        search.reply("x") { if (it == SearchKind.People) Outcome.Failure(DataError.Unauthorized) else page() }
+        search.reply("x") {
+            if (it == SearchKind.People) Outcome.Failure(DataError.Unauthorized) else page()
+        }
         runQueued()
-        assertEquals(listOf(Screen.Servers, Screen.Users(SERVER), Screen.Password(SERVER, "Alex", expired = true)), replaced)
+        assertEquals(
+            listOf(
+                Screen.Servers,
+                Screen.Users(SERVER),
+                Screen.Password(SERVER, "Alex", expired = true),
+            ),
+            replaced,
+        )
     }
 
     @Test
@@ -210,7 +252,11 @@ class SearchViewModelTest {
         assertEquals(emptyList<ResultRow>(), state.rows)
         vm.delete()
         runQueued()
-        assertEquals("Delete on an empty text does nothing", SearchKind.entries.size, search.calls.size)
+        assertEquals(
+            "Delete on an empty text does nothing",
+            SearchKind.entries.size,
+            search.calls.size,
+        )
     }
 
     @Test
@@ -221,20 +267,40 @@ class SearchViewModelTest {
             when (it) {
                 SearchKind.Movies -> page(item("f1"))
                 SearchKind.Shows -> page(item("s1", ItemKind.Series))
-                SearchKind.Episodes -> page(item("e1", ItemKind.Episode, seriesId = "s1", season = 1, episode = 3, seasonId = "season1"))
+                SearchKind.Episodes ->
+                    page(
+                        item(
+                            "e1",
+                            ItemKind.Episode,
+                            seriesId = "s1",
+                            season = 1,
+                            episode = 3,
+                            seasonId = "season1",
+                        ),
+                    )
                 SearchKind.People -> page(item("p1", ItemKind.Person))
             }
         }
         runQueued()
         val cards = state.rows!!.map { it.cards.single() }
         cards.forEach(vm::open)
-        // Each screen gets what the card knows (HandNew13); an episode opens its show on it (HandNew14).
-        val screens = listOf(Screen.Film("f1", knownAt = 0), Screen.Show("s1"), Screen.Show("s1", "e1", "season1", 1, logoKnown = false), Screen.Person("p1"))
+        // Each screen gets what the card knows (HandNew13); an episode opens its show on it
+        // (HandNew14).
+        val screens =
+            listOf(
+                Screen.Film("f1", knownAt = 0),
+                Screen.Show("s1"),
+                Screen.Show("s1", "e1", "season1", 1, logoKnown = false),
+                Screen.Person("p1"),
+            )
         assertEquals(screens, opened.map { it.withoutKnown() })
         assertEquals("f1", (opened[0] as Screen.Film).known?.id)
         assertEquals(Screen.Person("p1", "p1", "url:p1"), opened[3])
         val episode = cards[2]
-        assertEquals(Triple(1, 3, "Show s1"), Triple(episode.season, episode.episode, episode.showName))
+        assertEquals(
+            Triple(1, 3, "Show s1"),
+            Triple(episode.season, episode.episode, episode.showName),
+        )
     }
 
     @Test

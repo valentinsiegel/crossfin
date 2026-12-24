@@ -13,6 +13,7 @@ import dev.naison.crossfin.ui.home.FakeHome
 import dev.naison.crossfin.ui.runQueued
 import dev.naison.crossfin.ui.settings.FakeScreensaver
 import dev.naison.crossfin.ui.settings.FakeSettings
+import java.time.Duration
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -22,9 +23,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
-import java.time.Duration
 
-/** Clock corners, the choice of pictures, and the screensaver's timing on the main looper's clock. */
+/**
+ * Clock corners, the choice of pictures, and the screensaver's timing on the main looper's clock.
+ */
 @RunWith(RobolectricTestRunner::class)
 class ScreensaverTest {
     @Test
@@ -38,7 +40,15 @@ class ScreensaverTest {
 
     @Test
     fun onlyPicturesAsLargeAsTheScreenOnePerTitle() {
-        val chosen = choosePictures(listOf(picture("a", 1920, 1080), picture("a", 3840, 2160, 1), picture("b", 3840, 1600)), UHD)
+        val chosen =
+            choosePictures(
+                listOf(
+                    picture("a", 1920, 1080),
+                    picture("a", 3840, 2160, 1),
+                    picture("b", 3840, 1600),
+                ),
+                UHD,
+            )
         assertEquals(listOf(picture("a", 3840, 2160, 1)), chosen)
     }
 
@@ -58,14 +68,26 @@ class ScreensaverTest {
 
     @Test
     fun aPictureEvery30SecondsAndTheClockMovesEvery5Minutes() {
-        val settings = FakeSettings().apply { screensaver.value = screensaver.value.copy(logo = true, excludedLibraries = setOf(SHOWS.id)) }
-        val home = FakeHome().apply { librariesAnswer.complete(Outcome.Success(listOf(FILMS, SHOWS))) }
-        val saver = FakeScreensaver(Outcome.Success(listOf(picture("a", 3840, 2160), picture("b", 3840, 2160))))
+        val settings =
+            FakeSettings().apply {
+                screensaver.value =
+                    screensaver.value.copy(logo = true, excludedLibraries = setOf(SHOWS.id))
+            }
+        val home =
+            FakeHome().apply { librariesAnswer.complete(Outcome.Success(listOf(FILMS, SHOWS))) }
+        val saver =
+            FakeScreensaver(
+                Outcome.Success(listOf(picture("a", 3840, 2160), picture("b", 3840, 2160))),
+            )
         val model = ScreensaverModel(home, saver, settings, FakeImages, UHD)
         val scope = CoroutineScope(Dispatchers.Main)
         scope.launch { model.run() }
         runQueued()
-        assertEquals("Only the libraries used, up to the age chosen", listOf(listOf(FILMS.id) to 12), saver.requests)
+        assertEquals(
+            "Only the libraries used, up to the age chosen",
+            listOf(listOf(FILMS.id) to 12),
+            saver.requests,
+        )
         val first = model.state.value.slide!!.name
         advance(Duration.ofSeconds(30))
         val second = model.state.value.slide!!.name
@@ -76,13 +98,18 @@ class ScreensaverTest {
         advance(Duration.ofMinutes(4))
         assertEquals(ClockCorner.BottomRight, model.state.value.corner)
         advance(Duration.ofMinutes(5))
-        assertEquals("Bottom left is skipped: the logo shows", ClockCorner.TopLeft, model.state.value.corner)
+        assertEquals(
+            "Bottom left is skipped: the logo shows",
+            ClockCorner.TopLeft,
+            model.state.value.corner,
+        )
         scope.cancel()
     }
 
     @Test
     fun theClockStaysWhenItDoesNotMove() {
-        val settings = FakeSettings().apply { screensaver.value = screensaver.value.copy(moveClock = false) }
+        val settings =
+            FakeSettings().apply { screensaver.value = screensaver.value.copy(moveClock = false) }
         val home = FakeHome().apply { librariesAnswer.complete(Outcome.Success(listOf(FILMS))) }
         val model = ScreensaverModel(home, FakeScreensaver(), settings, FakeImages, UHD)
         val scope = CoroutineScope(Dispatchers.Main)

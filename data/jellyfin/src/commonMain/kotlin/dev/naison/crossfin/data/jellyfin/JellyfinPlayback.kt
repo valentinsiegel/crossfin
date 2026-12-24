@@ -3,16 +3,16 @@ package dev.naison.crossfin.data.jellyfin
 import dev.naison.crossfin.core.AudioTrack
 import dev.naison.crossfin.core.Conversion
 import dev.naison.crossfin.core.DataError
-import dev.naison.crossfin.core.Outcome
-import dev.naison.crossfin.core.PlayMethod
-import dev.naison.crossfin.core.PlaybackPlan
 import dev.naison.crossfin.core.Item
 import dev.naison.crossfin.core.ItemKind
 import dev.naison.crossfin.core.MediaSegment
 import dev.naison.crossfin.core.Neighbours
-import dev.naison.crossfin.core.PlayerItem
+import dev.naison.crossfin.core.Outcome
+import dev.naison.crossfin.core.PlayMethod
+import dev.naison.crossfin.core.PlaybackPlan
 import dev.naison.crossfin.core.PlaybackRepository
 import dev.naison.crossfin.core.PlayerCapabilities
+import dev.naison.crossfin.core.PlayerItem
 import dev.naison.crossfin.core.SettingsRepository
 import dev.naison.crossfin.core.SubtitleDelivery
 import dev.naison.crossfin.core.SubtitleTrack
@@ -22,11 +22,11 @@ import dev.naison.crossfin.core.TranscodeReport
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
+import kotlin.time.Duration
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import org.jellyfin.sdk.api.client.ApiClient
-import org.jellyfin.sdk.model.UUID
 import org.jellyfin.sdk.api.client.extensions.libraryApi
 import org.jellyfin.sdk.api.client.extensions.mediaInfoApi
 import org.jellyfin.sdk.api.client.extensions.mediaSegmentApi
@@ -34,6 +34,7 @@ import org.jellyfin.sdk.api.client.extensions.sessionApi
 import org.jellyfin.sdk.api.client.extensions.showApi
 import org.jellyfin.sdk.api.client.extensions.subtitleApi
 import org.jellyfin.sdk.api.client.extensions.videoApi
+import org.jellyfin.sdk.model.UUID
 import org.jellyfin.sdk.model.api.ItemFields
 import org.jellyfin.sdk.model.api.MediaSourceInfo
 import org.jellyfin.sdk.model.api.MediaStream
@@ -49,58 +50,87 @@ import org.jellyfin.sdk.model.api.RepeatMode
 import org.jellyfin.sdk.model.api.SubtitleDeliveryMethod
 import org.jellyfin.sdk.model.serializer.toUUID
 import org.jellyfin.sdk.model.serializer.toUUIDOrNull
-import kotlin.time.Duration
 
 /** Jellyfin's subtitle index for "no subtitles". */
 private const val NO_SUBTITLES = -1
 
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-internal class JellyfinPlayback(private val connection: Connection, private val settings: SettingsRepository) : PlaybackRepository {
+internal class JellyfinPlayback(
+    private val connection: Connection,
+    private val settings: SettingsRepository,
+) : PlaybackRepository {
     override suspend fun playerItem(itemId: String): Outcome<PlayerItem> = connection.withUser {
         val id = itemId.toUUID()
         coroutineScope {
             val segments = async { segmentsOrNone(id) }
-            // The full item: chapters and the trickplay manifest come with it (DtoOptions() has every field, 12.4).
+            // The full item: chapters and the trickplay manifest come with it (DtoOptions() has
+            // every field, 12.4).
             val item = api.libraryApi.getItem(id, userId).content
             // The manifest is keyed by media source id; the item's own file has the item's id.
-            val trickplay = item.trickplay.orEmpty().entries.firstOrNull { it.key.toUUIDOrNull() == id }?.value.orEmpty()
+            val trickplay =
+                item.trickplay
+                    .orEmpty()
+                    .entries
+                    .firstOrNull { it.key.toUUIDOrNull() == id }
+                    ?.value
+                    .orEmpty()
             PlayerItem(
                 item = item.toItem(),
-                chapters = item.chapters.orEmpty().mapIndexed { index, chapter -> chapter.toChapter(item.id.toString(), index) },
-                trickplay = trickplay.values.sortedBy { it.width }.map { info ->
-                    info.toTrickplay { sheet ->
-                        // Tile sheets need authentication (TrickplayController, [Authorize]); ApiKey is always read.
-                        api.createUrl(
-                            "/Videos/{itemId}/Trickplay/{width}/{index}.jpg",
-                            mapOf("itemId" to id, "width" to info.width, "index" to sheet),
-                            mapOf(ApiClient.QUERY_ACCESS_TOKEN to account.token),
-                        )
-                    }
-                },
+                chapters =
+                    item.chapters.orEmpty().mapIndexed { index, chapter ->
+                        chapter.toChapter(item.id.toString(), index)
+                    },
+                trickplay =
+                    trickplay.values
+                        .sortedBy { it.width }
+                        .map { info ->
+                            info.toTrickplay { sheet ->
+                                // Tile sheets need authentication (TrickplayController,
+                                // [Authorize]); ApiKey is always read.
+                                api.createUrl(
+                                    "/Videos/{itemId}/Trickplay/{width}/{index}.jpg",
+                                    mapOf("itemId" to id, "width" to info.width, "index" to sheet),
+                                    mapOf(ApiClient.QUERY_ACCESS_TOKEN to account.token),
+                                )
+                            }
+                        },
                 segments = segments.await(),
             )
         }
     }
 
-    private suspend fun Connection.Signed.segmentsOrNone(id: UUID): List<MediaSegment> = secondary(emptyList()) {
-        api.mediaSegmentApi.getItemSegments(id).content.items.mapNotNull { it.toMediaSegment() }.sortedBy { it.start }
-    }
+    private suspend fun Connection.Signed.segmentsOrNone(id: UUID): List<MediaSegment> =
+        secondary(emptyList()) {
+            api.mediaSegmentApi
+                .getItemSegments(id)
+                .content
+                .items
+                .mapNotNull { it.toMediaSegment() }
+                .sortedBy { it.start }
+        }
 
     override suspend fun neighbours(item: Item): Outcome<Neighbours> {
-        val seriesId = item.seriesId?.takeIf { item.kind == ItemKind.Episode }
-            ?: return Outcome.Success(Neighbours(null, null))
+        val seriesId =
+            item.seriesId?.takeIf { item.kind == ItemKind.Episode }
+                ?: return Outcome.Success(Neighbours(null, null))
         return connection.withUser {
             val id = item.id.toUUID()
-            val (previous, next) = api.showApi.getEpisodes(
-                seriesId = seriesId.toUUID(),
-                userId = userId,
-                // The server returns the episode with the one before and after it, across seasons.
-                adjacentTo = id,
-                isMissing = false,
-                fields = episodeFields,
-                enableUserData = true,
-            ).content.items.around { it.id == id }
+            val (previous, next) =
+                api.showApi
+                    .getEpisodes(
+                        seriesId = seriesId.toUUID(),
+                        userId = userId,
+                        // The server returns the episode with the one before and after it, across
+                        // seasons.
+                        adjacentTo = id,
+                        isMissing = false,
+                        fields = episodeFields,
+                        enableUserData = true,
+                    )
+                    .content
+                    .items
+                    .around { it.id == id }
             Neighbours(previous?.toEpisode(), next?.toEpisode())
         }
     }
@@ -118,62 +148,80 @@ internal class JellyfinPlayback(private val connection: Connection, private val 
         val device = capabilities.following(advanced, settings.audio.first())
         val result = connection.withUser {
             coroutineScope {
-                // The server's own pick for this user is on the item's media sources; PlaybackInfo replaces it with
+                // The server's own pick for this user is on the item's media sources; PlaybackInfo
+                // replaces it with
                 // the indexes asked (MediaInfoHelper.SetDeviceSpecificSubtitleInfo, 12.4).
                 val sources = async {
                     secondary(null) {
-                        api.libraryApi.getItems(
-                            userId = userId,
-                            ids = listOf(itemId.toUUID()),
-                            fields = listOf(ItemFields.MEDIA_SOURCES),
-                            enableImages = false,
-                            enableUserData = false,
-                        ).content.items.firstOrNull()?.mediaSources
+                        api.libraryApi
+                            .getItems(
+                                userId = userId,
+                                ids = listOf(itemId.toUUID()),
+                                fields = listOf(ItemFields.MEDIA_SOURCES),
+                                enableImages = false,
+                                enableUserData = false,
+                            )
+                            .content
+                            .items
+                            .firstOrNull()
+                            ?.mediaSources
                     }
                 }
-                val info = api.mediaInfoApi.getPostedPlaybackInfo(
-                    itemId = itemId.toUUID(),
-                    data = PlaybackInfoDto(
-                        userId = userId,
-                        maxStreamingBitrate = device.maxBitrate,
-                        startTimeTicks = start.toTicks(),
-                        audioStreamIndex = audioIndex,
-                        subtitleStreamIndex = subtitleIndex ?: NO_SUBTITLES,
-                        maxAudioChannels = device.maxAudioChannels,
-                        deviceProfile = device.toDeviceProfile(hdr),
-                        // Turning off direct play and direct stream alone still gives a stream that copies what the
-                        // transcoding profile names: the copy flags go into the transcoding URL (MediaInfoHelper,
-                        // 12.4), where the server reads them before copying a stream.
-                        enableDirectPlay = convert == null,
-                        enableDirectStream = convert == null,
-                        allowVideoStreamCopy = convert != Conversion.All,
-                        allowAudioStreamCopy = convert == null,
-                        enableTranscoding = true,
-                        // "Burn subtitles into the video", as jellyfin-androidtv's subtitlesBurnDuringTranscode.
-                        alwaysBurnInSubtitleWhenTranscoding = advanced.burnSubtitles,
-                    ),
-                ).content
+                val info =
+                    api.mediaInfoApi
+                        .getPostedPlaybackInfo(
+                            itemId = itemId.toUUID(),
+                            data =
+                                PlaybackInfoDto(
+                                    userId = userId,
+                                    maxStreamingBitrate = device.maxBitrate,
+                                    startTimeTicks = start.toTicks(),
+                                    audioStreamIndex = audioIndex,
+                                    subtitleStreamIndex = subtitleIndex ?: NO_SUBTITLES,
+                                    maxAudioChannels = device.maxAudioChannels,
+                                    deviceProfile = device.toDeviceProfile(hdr),
+                                    // Turning off direct play and direct stream alone still gives a
+                                    // stream that copies what the
+                                    // transcoding profile names: the copy flags go into the
+                                    // transcoding URL (MediaInfoHelper,
+                                    // 12.4), where the server reads them before copying a stream.
+                                    enableDirectPlay = convert == null,
+                                    enableDirectStream = convert == null,
+                                    allowVideoStreamCopy = convert != Conversion.All,
+                                    allowAudioStreamCopy = convert == null,
+                                    enableTranscoding = true,
+                                    // "Burn subtitles into the video", as jellyfin-androidtv's
+                                    // subtitlesBurnDuringTranscode.
+                                    alwaysBurnInSubtitleWhenTranscoding = advanced.burnSubtitles,
+                                ),
+                        )
+                        .content
                 when (info.errorCode) {
                     null -> Unit
-                    PlaybackErrorCode.NOT_ALLOWED -> return@coroutineScope Outcome.Failure(DataError.Forbidden)
+                    PlaybackErrorCode.NOT_ALLOWED ->
+                        return@coroutineScope Outcome.Failure(DataError.Forbidden)
                     else -> return@coroutineScope Outcome.Failure(DataError.Unexpected)
                 }
-                val source = info.mediaSources.firstOrNull()
-                    ?: return@coroutineScope Outcome.Failure(DataError.Unexpected)
+                val source =
+                    info.mediaSources.firstOrNull()
+                        ?: return@coroutineScope Outcome.Failure(DataError.Unexpected)
                 val transcodingUrl = source.transcodingUrl
-                val url = when {
-                    source.supportsDirectPlay -> api.videoApi.getVideoStreamUrl(
-                        itemId = itemId.toUUID(),
-                        container = source.container,
-                        static = true,
-                        mediaSourceId = source.id,
-                        playSessionId = info.playSessionId,
-                        tag = source.eTag,
-                    ) + "&${ApiClient.QUERY_ACCESS_TOKEN}=${account.token}"
-                    // Remux or transcode; the server puts the token in this URL.
-                    transcodingUrl != null -> api.createUrl(transcodingUrl, ignorePathParameters = true)
-                    else -> return@coroutineScope Outcome.Failure(DataError.Unexpected)
-                }
+                val url =
+                    when {
+                        source.supportsDirectPlay ->
+                            api.videoApi.getVideoStreamUrl(
+                                itemId = itemId.toUUID(),
+                                container = source.container,
+                                static = true,
+                                mediaSourceId = source.id,
+                                playSessionId = info.playSessionId,
+                                tag = source.eTag,
+                            ) + "&${ApiClient.QUERY_ACCESS_TOKEN}=${account.token}"
+                        // Remux or transcode; the server puts the token in this URL.
+                        transcodingUrl != null ->
+                            api.createUrl(transcodingUrl, ignorePathParameters = true)
+                        else -> return@coroutineScope Outcome.Failure(DataError.Unexpected)
+                    }
                 val streams = source.mediaStreams.orEmpty()
                 Outcome.Success(
                     PlaybackPlan(
@@ -182,18 +230,34 @@ internal class JellyfinPlayback(private val connection: Connection, private val 
                         playSessionId = info.playSessionId ?: unusable("no play session id"),
                         url = url,
                         isTranscoded = !source.supportsDirectPlay,
-                        container = if (source.supportsDirectPlay) source.container else source.transcodingContainer,
+                        container =
+                            if (source.supportsDirectPlay) source.container
+                            else source.transcodingContainer,
                         duration = source.runTimeTicks?.ticksToDuration(),
-                        audioTracks = streams.filter { it.type == MediaStreamType.AUDIO }.map { it.toAudioTrack() },
-                        subtitleTracks = streams.filter { it.type == MediaStreamType.SUBTITLE }.map { stream ->
-                            stream.toSubtitleTrack(api, subtitleFile(itemId, source, stream))
-                        },
+                        audioTracks =
+                            streams
+                                .filter { it.type == MediaStreamType.AUDIO }
+                                .map { it.toAudioTrack() },
+                        subtitleTracks =
+                            streams
+                                .filter { it.type == MediaStreamType.SUBTITLE }
+                                .map { stream ->
+                                    stream.toSubtitleTrack(
+                                        api,
+                                        subtitleFile(itemId, source, stream),
+                                    )
+                                },
                         audioIndex = audioIndex ?: source.defaultAudioStreamIndex,
                         subtitleIndex = subtitleIndex,
                         source = source.toSourceFacts(),
-                        serverChoice = sources.await()?.firstOrNull { it.id == source.id }?.toTrackChoice(),
+                        serverChoice =
+                            sources.await()?.firstOrNull { it.id == source.id }?.toTrackChoice(),
                         method = source.playMethod(),
-                        reasons = transcodingUrl?.takeUnless { source.supportsDirectPlay }?.let(::urlReasons).orEmpty(),
+                        reasons =
+                            transcodingUrl
+                                ?.takeUnless { source.supportsDirectPlay }
+                                ?.let(::urlReasons)
+                                .orEmpty(),
                     ),
                 )
             }
@@ -204,130 +268,154 @@ internal class JellyfinPlayback(private val connection: Connection, private val 
         }
     }
 
-    override suspend fun transcodeReport(plan: PlaybackPlan): Outcome<TranscodeReport?> = connection.withUser {
-        // A user who is not an administrator reads its own sessions only (SessionManager.GetSessions, 12.4).
-        val session = api.sessionApi.getSessions(deviceId = api.deviceInfo.id).content
-            .firstOrNull { it.playState?.mediaSourceId == plan.mediaSourceId && it.transcodingInfo != null }
-        session?.transcodingInfo?.let { info ->
-            TranscodeReport(
-                videoCodec = info.videoCodec,
-                audioCodec = info.audioCodec,
-                videoDirect = info.isVideoDirect,
-                audioDirect = info.isAudioDirect,
-                reasons = info.transcodeReasons.mapNotNull { reasonOf(it.serialName) },
-                bitrate = info.bitrate,
-                audioChannels = info.audioChannels,
-                progress = info.completionPercentage,
-                frameRate = info.framerate,
-            )
+    override suspend fun transcodeReport(plan: PlaybackPlan): Outcome<TranscodeReport?> =
+        connection.withUser {
+            // A user who is not an administrator reads its own sessions only
+            // (SessionManager.GetSessions, 12.4).
+            val session =
+                api.sessionApi.getSessions(deviceId = api.deviceInfo.id).content.firstOrNull {
+                    it.playState?.mediaSourceId == plan.mediaSourceId && it.transcodingInfo != null
+                }
+            session?.transcodingInfo?.let { info ->
+                TranscodeReport(
+                    videoCodec = info.videoCodec,
+                    audioCodec = info.audioCodec,
+                    videoDirect = info.isVideoDirect,
+                    audioDirect = info.isAudioDirect,
+                    reasons = info.transcodeReasons.mapNotNull { reasonOf(it.serialName) },
+                    bitrate = info.bitrate,
+                    audioChannels = info.audioChannels,
+                    progress = info.completionPercentage,
+                    frameRate = info.framerate,
+                )
+            }
         }
-    }
 
-    override suspend fun reportStart(plan: PlaybackPlan, position: Duration, paused: Boolean) = connection.withUser {
-        api.sessionApi.reportPlaybackStart(
-            PlaybackStartInfo(
-                canSeek = true,
-                itemId = plan.itemId.toUUID(),
-                mediaSourceId = plan.mediaSourceId,
-                audioStreamIndex = plan.audioIndex,
-                subtitleStreamIndex = plan.subtitleIndex ?: NO_SUBTITLES,
-                isPaused = paused,
-                isMuted = false,
-                positionTicks = position.toTicks(),
-                playMethod = plan.playMethod,
-                playSessionId = plan.playSessionId,
-                repeatMode = RepeatMode.REPEAT_NONE,
-                playbackOrder = PlaybackOrder.DEFAULT,
-            ),
-        )
-        Unit
-    }
+    override suspend fun reportStart(plan: PlaybackPlan, position: Duration, paused: Boolean) =
+        connection.withUser {
+            api.sessionApi.reportPlaybackStart(
+                PlaybackStartInfo(
+                    canSeek = true,
+                    itemId = plan.itemId.toUUID(),
+                    mediaSourceId = plan.mediaSourceId,
+                    audioStreamIndex = plan.audioIndex,
+                    subtitleStreamIndex = plan.subtitleIndex ?: NO_SUBTITLES,
+                    isPaused = paused,
+                    isMuted = false,
+                    positionTicks = position.toTicks(),
+                    playMethod = plan.playMethod,
+                    playSessionId = plan.playSessionId,
+                    repeatMode = RepeatMode.REPEAT_NONE,
+                    playbackOrder = PlaybackOrder.DEFAULT,
+                ),
+            )
+            Unit
+        }
 
-    override suspend fun reportProgress(plan: PlaybackPlan, position: Duration, paused: Boolean) = connection.withUser {
-        api.sessionApi.reportPlaybackProgress(
-            PlaybackProgressInfo(
-                canSeek = true,
-                itemId = plan.itemId.toUUID(),
-                mediaSourceId = plan.mediaSourceId,
-                audioStreamIndex = plan.audioIndex,
-                subtitleStreamIndex = plan.subtitleIndex ?: NO_SUBTITLES,
-                isPaused = paused,
-                isMuted = false,
-                positionTicks = position.toTicks(),
-                playMethod = plan.playMethod,
-                playSessionId = plan.playSessionId,
-                repeatMode = RepeatMode.REPEAT_NONE,
-                playbackOrder = PlaybackOrder.DEFAULT,
-            ),
-        )
-        Unit
-    }
+    override suspend fun reportProgress(plan: PlaybackPlan, position: Duration, paused: Boolean) =
+        connection.withUser {
+            api.sessionApi.reportPlaybackProgress(
+                PlaybackProgressInfo(
+                    canSeek = true,
+                    itemId = plan.itemId.toUUID(),
+                    mediaSourceId = plan.mediaSourceId,
+                    audioStreamIndex = plan.audioIndex,
+                    subtitleStreamIndex = plan.subtitleIndex ?: NO_SUBTITLES,
+                    isPaused = paused,
+                    isMuted = false,
+                    positionTicks = position.toTicks(),
+                    playMethod = plan.playMethod,
+                    playSessionId = plan.playSessionId,
+                    repeatMode = RepeatMode.REPEAT_NONE,
+                    playbackOrder = PlaybackOrder.DEFAULT,
+                ),
+            )
+            Unit
+        }
 
-    override suspend fun reportStop(plan: PlaybackPlan, position: Duration) = reportStop(plan, position, failed = false)
+    override suspend fun reportStop(plan: PlaybackPlan, position: Duration) =
+        reportStop(plan, position, failed = false)
 
-    override suspend fun reportStop(plan: PlaybackPlan, position: Duration, failed: Boolean) = connection.withUser {
-        api.sessionApi.reportPlaybackStopped(
-            PlaybackStopInfo(
-                itemId = plan.itemId.toUUID(),
-                mediaSourceId = plan.mediaSourceId,
-                positionTicks = position.toTicks(),
-                playSessionId = plan.playSessionId,
-                failed = failed,
-            ),
-        )
-        Unit
-    }
+    override suspend fun reportStop(plan: PlaybackPlan, position: Duration, failed: Boolean) =
+        connection.withUser {
+            api.sessionApi.reportPlaybackStopped(
+                PlaybackStopInfo(
+                    itemId = plan.itemId.toUUID(),
+                    mediaSourceId = plan.mediaSourceId,
+                    positionTicks = position.toTicks(),
+                    playSessionId = plan.playSessionId,
+                    failed = failed,
+                ),
+            )
+            Unit
+        }
 
     /**
-     * A text track inside the file as a separate SRT file: the server extracts and converts it on request, from the
-     * item's file, so it fits direct play and transcodes alike, whose stream starts at 0 (SubtitleController and
-     * SubtitleEncoder.GetSubtitles, 12.4). ApiKey as the server adds it to its own subtitle URLs (StreamInfo).
+     * A text track inside the file as a separate SRT file: the server extracts and converts it on
+     * request, from the item's file, so it fits direct play and transcodes alike, whose stream
+     * starts at 0 (SubtitleController and SubtitleEncoder.GetSubtitles, 12.4). ApiKey as the server
+     * adds it to its own subtitle URLs (StreamInfo).
      */
-    private fun Connection.Signed.subtitleFile(itemId: String, source: MediaSourceInfo, stream: MediaStream): String? {
+    private fun Connection.Signed.subtitleFile(
+        itemId: String,
+        source: MediaSourceInfo,
+        stream: MediaStream,
+    ): String? {
         if (stream.isExternal || !stream.isTextSubtitleStream) return null
         val sourceId = source.id ?: return null
-        return api.subtitleApi.getSubtitleUrl(itemId.toUUID(), sourceId, stream.index, "srt") + "&${ApiClient.QUERY_ACCESS_TOKEN}=${account.token}"
+        return api.subtitleApi.getSubtitleUrl(itemId.toUUID(), sourceId, stream.index, "srt") +
+            "&${ApiClient.QUERY_ACCESS_TOKEN}=${account.token}"
     }
 
     /**
-     * As jellyfin-web's playbackmanager.js: whatever plays the transcoding URL is reported as Transcode (its
-     * DirectStream is the static file URL, which this app never plays). Any other method makes the server drop
-     * the session's TranscodingInfo (SessionManager.OnPlaybackStart and OnPlaybackProgress, 12.4), which
-     * [transcodeReport] reads.
+     * As jellyfin-web's playbackmanager.js: whatever plays the transcoding URL is reported as
+     * Transcode (its DirectStream is the static file URL, which this app never plays). Any other
+     * method makes the server drop the session's TranscodingInfo (SessionManager.OnPlaybackStart
+     * and OnPlaybackProgress, 12.4), which [transcodeReport] reads.
      */
-    private val PlaybackPlan.playMethod get() = if (isTranscoded) SdkPlayMethod.TRANSCODE else SdkPlayMethod.DIRECT_PLAY
+    private val PlaybackPlan.playMethod
+        get() = if (isTranscoded) SdkPlayMethod.TRANSCODE else SdkPlayMethod.DIRECT_PLAY
 }
 
-internal fun MediaStream.toAudioTrack() = AudioTrack(
-    index = index,
-    language = language,
-    title = title,
-    codec = codec,
-    profile = profile,
-    channelLayout = channelLayout,
-    isDefault = isDefault,
-    serverLabel = displayTitle,
-    channels = channels,
-    bitrate = bitRate,
-    sampleRate = sampleRate,
-)
+internal fun MediaStream.toAudioTrack() =
+    AudioTrack(
+        index = index,
+        language = language,
+        title = title,
+        codec = codec,
+        profile = profile,
+        channelLayout = channelLayout,
+        isDefault = isDefault,
+        serverLabel = displayTitle,
+        channels = channels,
+        bitrate = bitRate,
+        sampleRate = sampleRate,
+    )
 
 /**
- * As jellyfin-androidtv's PlaybackManager: SupportsDirectStream is only true when the server's own pick was direct
- * play or a remux, and then the transcoding URL copies the streams (MediaInfoHelper, 12.4).
+ * As jellyfin-androidtv's PlaybackManager: SupportsDirectStream is only true when the server's own
+ * pick was direct play or a remux, and then the transcoding URL copies the streams
+ * (MediaInfoHelper, 12.4).
  */
-internal fun MediaSourceInfo.playMethod(): PlayMethod = when {
-    supportsDirectPlay -> PlayMethod.DirectPlay
-    supportsDirectStream -> PlayMethod.DirectStream
-    else -> PlayMethod.Transcode
-}
+internal fun MediaSourceInfo.playMethod(): PlayMethod =
+    when {
+        supportsDirectPlay -> PlayMethod.DirectPlay
+        supportsDirectStream -> PlayMethod.DirectStream
+        else -> PlayMethod.Transcode
+    }
 
 /** The server's reason names, as TranscodeReason has them. */
-internal fun reasonOf(name: String): TranscodeReason? = TranscodeReason.entries.firstOrNull { it.name == name }
+internal fun reasonOf(name: String): TranscodeReason? =
+    TranscodeReason.entries.firstOrNull { it.name == name }
 
-/** The TranscodeReasons parameter of a transcoding URL: names joined with commas (StreamInfo.ToUrl, 12.4). */
+/**
+ * The TranscodeReasons parameter of a transcoding URL: names joined with commas (StreamInfo.ToUrl,
+ * 12.4).
+ */
 internal fun urlReasons(url: String): List<TranscodeReason> =
-    url.substringAfter("TranscodeReasons=", "").substringBefore('&').split(',').mapNotNull { reasonOf(it.trim()) }
+    url.substringAfter("TranscodeReasons=", "").substringBefore('&').split(',').mapNotNull {
+        reasonOf(it.trim())
+    }
 
 /** Jellyfin's -1 is "no subtitles". */
 internal fun MediaSourceInfo.toTrackChoice() =
@@ -335,11 +423,13 @@ internal fun MediaSourceInfo.toTrackChoice() =
 
 /** [fileUrl]: [SubtitleTrack.fileUrl]. */
 internal fun MediaStream.toSubtitleTrack(api: ApiClient, fileUrl: String? = null): SubtitleTrack {
-    val delivery = when (deliveryMethod) {
-        SubtitleDeliveryMethod.EXTERNAL -> SubtitleDelivery.External
-        SubtitleDeliveryMethod.EMBED, SubtitleDeliveryMethod.HLS -> SubtitleDelivery.Embedded
-        else -> SubtitleDelivery.BurnedIn
-    }
+    val delivery =
+        when (deliveryMethod) {
+            SubtitleDeliveryMethod.EXTERNAL -> SubtitleDelivery.External
+            SubtitleDeliveryMethod.EMBED,
+            SubtitleDeliveryMethod.HLS -> SubtitleDelivery.Embedded
+            else -> SubtitleDelivery.BurnedIn
+        }
     val path = deliveryUrl?.takeIf { delivery == SubtitleDelivery.External }
     return SubtitleTrack(
         index = index,
@@ -350,7 +440,10 @@ internal fun MediaStream.toSubtitleTrack(api: ApiClient, fileUrl: String? = null
         isForced = isForced,
         isExternalFile = isExternal,
         delivery = delivery,
-        url = path?.let { if (isExternalUrl == true) it else api.createUrl(it, ignorePathParameters = true) },
+        url =
+            path?.let {
+                if (isExternalUrl == true) it else api.createUrl(it, ignorePathParameters = true)
+            },
         // DeliveryUrl ends with "Stream.<format>".
         urlFormat = path?.substringBefore('?')?.substringAfterLast('.', "")?.ifEmpty { null },
         serverLabel = displayTitle,

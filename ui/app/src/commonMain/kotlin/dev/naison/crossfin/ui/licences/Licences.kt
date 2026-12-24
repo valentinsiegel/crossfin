@@ -12,7 +12,10 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** A piece of software or a font the app is built with, its [licence] and the [paragraphs] of the licence's text. */
+/**
+ * A piece of software or a font the app is built with, its [licence] and the [paragraphs] of the
+ * licence's text.
+ */
 data class LicensedProject(val name: String, val licence: String, val paragraphs: List<String>)
 
 /** Reads the open-source licences of the installed build. */
@@ -29,17 +32,21 @@ fun parseLicences(json: String): List<LicensedProject> {
 @Serializable
 private class LicencesFile(val projects: List<Project>, val texts: List<List<String>>) {
     /** [text]: its place in [texts]; projects share the text of a licence. */
-    @Serializable
-    class Project(val name: String, val licence: String, val text: Int)
+    @Serializable class Project(val name: String, val licence: String, val text: Int)
 }
 
-/** The list of the screen "Open-source licences", empty until [reader] has read it, off the main thread. */
+/**
+ * The list of the screen "Open-source licences", empty until [reader] has read it, off the main
+ * thread.
+ */
 @Inject
 class LicencesViewModel(reader: LicencesReader) : ViewModel() {
     private val _projects = MutableStateFlow<List<LicensedProject>>(emptyList())
     val projects: StateFlow<List<LicensedProject>> = _projects.asStateFlow()
 
     init {
-        viewModelScope.launch { _projects.value = withContext(Dispatchers.Default) { reader.read() } }
+        viewModelScope.launch {
+            _projects.value = withContext(Dispatchers.Default) { reader.read() }
+        }
     }
 }

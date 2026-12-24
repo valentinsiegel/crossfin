@@ -22,7 +22,10 @@ import dev.zacsweers.metro.DependencyGraph
 import dev.zacsweers.metro.Includes
 import dev.zacsweers.metro.Provides
 
-/** Makes the view models of the screens, a new one at each call: call it in `viewModel { }`, which keeps them. */
+/**
+ * Makes the view models of the screens, a new one at each call: call it in `viewModel { }`, which
+ * keeps them.
+ */
 @DependencyGraph
 internal interface UiGraph {
     val knownSettings: KnownSettings

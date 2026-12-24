@@ -9,9 +9,9 @@ import kotlinx.coroutines.runBlocking
 import okio.FileSystem
 
 /**
- * Makes the app's image loader (Coil) keep up to "Image cache size" of pictures on disk, in the folder of Coil's
- * default cache. Call it before the first picture. Coil's disk cache has a fixed size, and two caches on one folder
- * corrupt it: a new size applies at the next start of the app.
+ * Makes the app's image loader (Coil) keep up to "Image cache size" of pictures on disk, in the
+ * folder of Coil's default cache. Call it before the first picture. Coil's disk cache has a fixed
+ * size, and two caches on one folder corrupt it: a new size applies at the next start of the app.
  */
 fun useImageCacheSize(settings: SettingsRepository) = SingletonImageLoader.setSafe { context ->
     ImageLoader.Builder(context)

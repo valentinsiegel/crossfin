@@ -1,5 +1,7 @@
 package dev.naison.crossfin.ui.design
 
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,7 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -28,7 +29,6 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
-import androidx.compose.foundation.background
 import androidx.compose.ui.unit.offset
 import dev.naison.crossfin.ui.resources.Res
 import dev.naison.crossfin.ui.resources.back
@@ -38,11 +38,11 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * Top bar of Home, libraries, detail screens and Search: Back at the left, library tabs in the
- * centre, Search, Settings and the clock at the right. Each part shows only when given; the clock as the
- * setting "Clock" says.
- * [tabsLoading]: grey blocks in place of the tabs. [selectedTab]: the library on screen, if any.
- * [tabFocus] is attached to the selected tab, or the first one, so that a screen can put the focus there.
- * [tabModifier], [searchModifier] and [settingsModifier] are added to those elements, to follow their focus.
+ * centre, Search, Settings and the clock at the right. Each part shows only when given; the clock
+ * as the setting "Clock" says. [tabsLoading]: grey blocks in place of the tabs. [selectedTab]: the
+ * library on screen, if any. [tabFocus] is attached to the selected tab, or the first one, so that
+ * a screen can put the focus there. [tabModifier], [searchModifier] and [settingsModifier] are
+ * added to those elements, to follow their focus.
  *
  * Dark pills behind the tabs and the clock, and a dark fill on the buttons, keep them readable on a
  * light picture (board HoLight). The tabs are centred; when there are more than fit, their strip
@@ -66,41 +66,90 @@ fun TopBar(
     Layout(
         content = {
             Box {
-                if (onBack != null) IconButton(Icons.Back, stringResource(Res.string.back), onBack, NO_UP, fill = Colors.TopBarButton)
+                if (onBack != null)
+                    IconButton(
+                        Icons.Back,
+                        stringResource(Res.string.back),
+                        onBack,
+                        NO_UP,
+                        fill = Colors.TopBarButton,
+                    )
             }
             Box {
                 when {
-                    tabsLoading -> Row(Modifier.background(Colors.TopBarBacking, Corners.Full).padding(horizontal = 6.bp), horizontalArrangement = Arrangement.spacedBy(8.bp)) {
-                        TAB_PLACEHOLDERS.forEach { Placeholder(it.bp, 18.bp, Modifier.padding(horizontal = 26.bp, vertical = 17.bp), band = false) }
-                    }
+                    tabsLoading ->
+                        Row(
+                            Modifier.background(Colors.TopBarBacking, Corners.Full)
+                                .padding(horizontal = 6.bp),
+                            horizontalArrangement = Arrangement.spacedBy(8.bp),
+                        ) {
+                            TAB_PLACEHOLDERS.forEach {
+                                Placeholder(
+                                    it.bp,
+                                    18.bp,
+                                    Modifier.padding(horizontal = 26.bp, vertical = 17.bp),
+                                    band = false,
+                                )
+                            }
+                        }
                     tabs.isNotEmpty() -> Tabs(tabs, selectedTab, onTab, tabFocus, tabModifier)
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.bp), verticalAlignment = Alignment.CenterVertically) {
-                if (onSearch != null) IconButton(Icons.Search, stringResource(Res.string.search), onSearch, NO_UP.then(searchModifier), Colors.TopBarButton)
-                if (onSettings != null) IconButton(Icons.Settings, stringResource(Res.string.settings), onSettings, NO_UP.then(settingsModifier), Colors.TopBarButton)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.bp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (onSearch != null)
+                    IconButton(
+                        Icons.Search,
+                        stringResource(Res.string.search),
+                        onSearch,
+                        NO_UP.then(searchModifier),
+                        Colors.TopBarButton,
+                    )
+                if (onSettings != null)
+                    IconButton(
+                        Icons.Settings,
+                        stringResource(Res.string.settings),
+                        onSettings,
+                        NO_UP.then(settingsModifier),
+                        Colors.TopBarButton,
+                    )
                 if (LocalDisplay.current.clock.whileBrowsing) {
                     if (onSearch != null || onSettings != null) Box(Modifier.width(8.bp))
-                    // A fixed width, so that the bar does not move when the digits change (HandNew14).
+                    // A fixed width, so that the bar does not move when the digits change
+                    // (HandNew14).
                     val width = if (uses24Hour()) CLOCK_24H else CLOCK_12H
-                    Box(Modifier.size(width, 56.bp).background(Colors.TopBarBacking, Corners.Full), contentAlignment = Alignment.Center) {
+                    Box(
+                        Modifier.size(width, 56.bp).background(Colors.TopBarBacking, Corners.Full),
+                        contentAlignment = Alignment.Center,
+                    ) {
                         Clock()
                     }
                 }
             }
         },
-        modifier = modifier.fillMaxWidth().padding(start = ScreenMargin, top = 54.bp, end = ScreenMargin).height(56.bp),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(start = ScreenMargin, top = 54.bp, end = ScreenMargin)
+                .height(56.bp),
     ) { (back, tabStrip, right), constraints ->
         val loose = Constraints(maxWidth = constraints.maxWidth, maxHeight = constraints.maxHeight)
         val backPlaced = back.measure(loose)
         val rightPlaced = right.measure(loose)
         val stripStart = TAB_STRIP_START.roundToPx()
         val stripEnd = constraints.maxWidth - rightPlaced.width
-        val strip = tabStrip.measure(Constraints(maxWidth = (stripEnd - stripStart).coerceAtLeast(0)))
+        val strip =
+            tabStrip.measure(Constraints(maxWidth = (stripEnd - stripStart).coerceAtLeast(0)))
         layout(constraints.maxWidth, constraints.maxHeight) {
             val centre = { height: Int -> (constraints.maxHeight - height) / 2 }
             backPlaced.place(0, centre(backPlaced.height))
-            val x = ((constraints.maxWidth - strip.width) / 2).coerceIn(stripStart, (stripEnd - strip.width).coerceAtLeast(stripStart))
+            val x =
+                ((constraints.maxWidth - strip.width) / 2).coerceIn(
+                    stripStart,
+                    (stripEnd - strip.width).coerceAtLeast(stripStart),
+                )
             strip.place(x, centre(strip.height))
             rightPlaced.place(stripEnd, centre(rightPlaced.height))
         }
@@ -122,19 +171,28 @@ private fun Tabs(
     tabModifier: (Int) -> Modifier,
 ) {
     val scroll = rememberScrollState()
-    // The scroll range does not depend on the room: the strip and its content grow by the same width.
+    // The scroll range does not depend on the room: the strip and its content grow by the same
+    // width.
     val room = if (scroll.maxValue > 0) 0.bp else GLOW_ROOM
     Box(
-        Modifier
-            .layout { measurable, constraints ->
+        Modifier.layout { measurable, constraints ->
                 val roomPx = room.roundToPx()
-                val placeable = measurable.measure(constraints.offset(horizontal = 2 * roomPx, vertical = 2 * roomPx))
-                layout(placeable.width - 2 * roomPx, placeable.height - 2 * roomPx) { placeable.place(-roomPx, -roomPx) }
+                val placeable =
+                    measurable.measure(
+                        constraints.offset(horizontal = 2 * roomPx, vertical = 2 * roomPx),
+                    )
+                layout(placeable.width - 2 * roomPx, placeable.height - 2 * roomPx) {
+                    placeable.place(-roomPx, -roomPx)
+                }
             }
             // Only the strip's padding and the pill's end hidden on a side: no tab is hidden there.
             .edgeFade(scroll, hiddenAtLeast = 22.bp),
     ) {
-        Row(Modifier.focusRestorer().horizontalScroll(scroll).padding(horizontal = 16.bp + room, vertical = 24.bp + room)) {
+        Row(
+            Modifier.focusRestorer()
+                .horizontalScroll(scroll)
+                .padding(horizontal = 16.bp + room, vertical = 24.bp + room),
+        ) {
             Row(
                 Modifier.background(Colors.TopBarBacking, Corners.Full).padding(horizontal = 6.bp),
                 horizontalArrangement = Arrangement.spacedBy(8.bp),
@@ -142,7 +200,13 @@ private fun Tabs(
             ) {
                 tabs.forEachIndexed { i, name ->
                     val focusHere = focus != null && i == (selected ?: 0)
-                    Tab(name, i == selected, { onTab(i) }, NO_UP.then(tabModifier(i)).then(if (focusHere) Modifier.focusRequester(focus) else Modifier))
+                    Tab(
+                        name,
+                        i == selected,
+                        { onTab(i) },
+                        NO_UP.then(tabModifier(i))
+                            .then(if (focusHere) Modifier.focusRequester(focus) else Modifier),
+                    )
                 }
             }
         }
@@ -159,10 +223,20 @@ fun Modifier.edgeFade(scroll: ScrollState, hiddenAtLeast: Dp = 0.bp): Modifier =
         val fade = size.width * EDGE_FADE
         val edge = hiddenAtLeast.toPx()
         if (scroll.value > edge) {
-            drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), 0f, fade), blendMode = BlendMode.DstIn)
+            drawRect(
+                Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), 0f, fade),
+                blendMode = BlendMode.DstIn,
+            )
         }
         if (scroll.maxValue - scroll.value > edge) {
-            drawRect(Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), size.width - fade, size.width), blendMode = BlendMode.DstIn)
+            drawRect(
+                Brush.horizontalGradient(
+                    listOf(Color.Black, Color.Transparent),
+                    size.width - fade,
+                    size.width,
+                ),
+                blendMode = BlendMode.DstIn,
+            )
         }
     }
 
@@ -182,7 +256,9 @@ private val TAB_PLACEHOLDERS = listOf(62, 74, 88, 118)
 /** Room for the focus glow of a tab (36 px blur, 5 px ring). */
 private val GLOW_ROOM = 44.bp
 
-/** Where the tab strip starts when the tabs do not fit: 340 px from the screen's edge (HandNew6). */
+/**
+ * Where the tab strip starts when the tabs do not fit: 340 px from the screen's edge (HandNew6).
+ */
 private val TAB_STRIP_START = 244.bp
 
 /** Share of a strip that fades at a hidden edge: 9 % (boards HoTabsMany, SdSeasonsMany). */

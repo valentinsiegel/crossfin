@@ -12,12 +12,12 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import dev.naison.crossfin.core.Trickplay
 import dev.naison.crossfin.core.picture
+import kotlin.time.Duration.Companion.seconds
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.GraphicsMode
-import kotlin.time.Duration.Companion.seconds
 
 /** The preview picture is cut by proportion, whatever size the sheet was decoded at. */
 @RunWith(RobolectricTestRunner::class)
@@ -34,7 +34,13 @@ class TrickplayCropTest {
         colours.forEachIndexed { i, colour ->
             val left = (i % 2) * width / 2f
             val top = (i / 2) * height / 2f
-            canvas.drawRect(left, top, left + width / 2f, top + height / 2f, Paint().apply { color = colour })
+            canvas.drawRect(
+                left,
+                top,
+                left + width / 2f,
+                top + height / 2f,
+                Paint().apply { color = colour },
+            )
         }
         return bitmap
     }
@@ -53,7 +59,9 @@ class TrickplayCropTest {
     @Test
     fun eachPictureAtFullSizeAndScaledDown() {
         for (scale in listOf(1f, 0.4f)) {
-            colours.forEachIndexed { index, colour -> assertEquals("picture $index at $scale", colour, draw(sheet(scale), index)) }
+            colours.forEachIndexed { index, colour ->
+                assertEquals("picture $index at $scale", colour, draw(sheet(scale), index))
+            }
         }
     }
 }

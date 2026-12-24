@@ -19,6 +19,7 @@ import dev.naison.crossfin.core.parseRelease
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import kotlin.coroutines.resume
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -27,11 +28,10 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import kotlin.coroutines.resume
 
 /**
- * Updates from the GitHub Releases of the repository, at [BuildConfig.UPDATE_URL] (a local server for tests),
- * installed with a PackageInstaller session.
+ * Updates from the GitHub Releases of the repository, at [BuildConfig.UPDATE_URL] (a local server
+ * for tests), installed with a PackageInstaller session.
  */
 class AndroidUpdater(private val context: Context) : Updater {
     private val preferences = context.getSharedPreferences("updates", Context.MODE_PRIVATE)
@@ -60,7 +60,11 @@ class AndroidUpdater(private val context: Context) : Updater {
     override fun canInstall() = context.packageManager.canRequestPackageInstalls()
 
     override fun openInstallSettings() {
-        val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
+        val intent =
+            Intent(
+                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                Uri.parse("package:${context.packageName}"),
+            )
         context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
@@ -68,41 +72,52 @@ class AndroidUpdater(private val context: Context) : Updater {
 
     override suspend fun installedRelease() = fetchRelease("tags/v$versionName")
 
-    private suspend fun fetchRelease(path: String): Outcome<AppRelease> = request("${BuildConfig.UPDATE_URL}/repos/$REPOSITORY/releases/$path", "application/vnd.github+json") { connection ->
-        parseRelease(connection.inputStream.bufferedReader().use { it.readText() })?.let { Outcome.Success(it) } ?: Outcome.Failure(DataError.Unexpected)
-    }
+    private suspend fun fetchRelease(path: String): Outcome<AppRelease> =
+        request(
+            "${BuildConfig.UPDATE_URL}/repos/$REPOSITORY/releases/$path",
+            "application/vnd.github+json",
+        ) { connection ->
+            parseRelease(connection.inputStream.bufferedReader().use { it.readText() })?.let {
+                Outcome.Success(it)
+            } ?: Outcome.Failure(DataError.Unexpected)
+        }
 
-    override suspend fun download(release: AppRelease, progress: (Int) -> Unit): Outcome<Unit> = request(release.apk) { connection ->
-        var done = 0L
-        var shown = -1
-        connection.inputStream.use { input ->
-            apk.outputStream().use { output ->
-                val buffer = ByteArray(64 * 1024)
-                while (true) {
-                    ensureActive()
-                    val read = input.read(buffer).takeIf { it >= 0 } ?: break
-                    output.write(buffer, 0, read)
-                    done += read
-                    val percent = (done * 100 / release.size).toInt().coerceAtMost(100)
-                    if (percent != shown) {
-                        shown = percent
-                        progress(percent)
+    override suspend fun download(release: AppRelease, progress: (Int) -> Unit): Outcome<Unit> =
+        request(release.apk) { connection ->
+            var done = 0L
+            var shown = -1
+            connection.inputStream.use { input ->
+                apk.outputStream().use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        ensureActive()
+                        val read = input.read(buffer).takeIf { it >= 0 } ?: break
+                        output.write(buffer, 0, read)
+                        done += read
+                        val percent = (done * 100 / release.size).toInt().coerceAtMost(100)
+                        if (percent != shown) {
+                            shown = percent
+                            progress(percent)
+                        }
                     }
                 }
             }
+            if (done == release.size) Outcome.Success(Unit)
+            else Outcome.Failure(DataError.Unreachable)
         }
-        if (done == release.size) Outcome.Success(Unit) else Outcome.Failure(DataError.Unreachable)
-    }
 
-    // In its own scope: Back on Home starts the installation and closes the activity, which must not stop it.
+    // In its own scope: Back on Home starts the installation and closes the activity, which must
+    // not stop it.
     override suspend fun install(): Boolean = installs.async { installNow() }.await()
 
     private suspend fun installNow(): Boolean {
         val installer = context.packageManager.packageInstaller
-        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
-            setAppPackageName(context.packageName)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
-        }
+        val params =
+            PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
+                setAppPackageName(context.packageName)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+                    setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+            }
         var session: PackageInstaller.Session? = null
         var installed = false
         try {
@@ -122,50 +137,76 @@ class AndroidUpdater(private val context: Context) : Updater {
     }
 
     /**
-     * Commits [session] and waits for its result. The TV's confirmation opens when it asks for one, with
-     * Crossfin in front; in the background Android does not let it open, and the installation stops.
+     * Commits [session] and waits for its result. The TV's confirmation opens when it asks for one,
+     * with Crossfin in front; in the background Android does not let it open, and the installation
+     * stops.
      */
-    private suspend fun commitAndWait(session: PackageInstaller.Session): Boolean = suspendCancellableCoroutine { continuation ->
-        val action = "${context.packageName}.INSTALL_RESULT"
-        val receiver = object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) {
-                val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
-                if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
-                    val confirmation = confirmation(intent)?.takeIf { inFront() }
-                    if (confirmation != null) {
-                        context.startActivity(confirmation.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                        return
+    private suspend fun commitAndWait(session: PackageInstaller.Session): Boolean =
+        suspendCancellableCoroutine { continuation ->
+            val action = "${context.packageName}.INSTALL_RESULT"
+            val receiver =
+                object : BroadcastReceiver() {
+                    override fun onReceive(context: Context, intent: Intent) {
+                        val status =
+                            intent.getIntExtra(
+                                PackageInstaller.EXTRA_STATUS,
+                                PackageInstaller.STATUS_FAILURE,
+                            )
+                        if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+                            val confirmation = confirmation(intent)?.takeIf { inFront() }
+                            if (confirmation != null) {
+                                context.startActivity(
+                                    confirmation.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                )
+                                return
+                            }
+                        }
+                        context.unregisterReceiver(this)
+                        if (continuation.isActive)
+                            continuation.resume(status == PackageInstaller.STATUS_SUCCESS)
                     }
                 }
-                context.unregisterReceiver(this)
-                if (continuation.isActive) continuation.resume(status == PackageInstaller.STATUS_SUCCESS)
+            // Not exported: only the installer's result, sent as Crossfin, reaches it.
+            ContextCompat.registerReceiver(
+                context,
+                receiver,
+                IntentFilter(action),
+                ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
+            continuation.invokeOnCancellation {
+                runCatching { context.unregisterReceiver(receiver) }
             }
+            // Mutable: the installer adds the result to the intent.
+            val result =
+                PendingIntent.getBroadcast(
+                    context,
+                    0,
+                    Intent(action).setPackage(context.packageName),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
+                )
+            session.commit(result.intentSender)
         }
-        // Not exported: only the installer's result, sent as Crossfin, reaches it.
-        ContextCompat.registerReceiver(context, receiver, IntentFilter(action), ContextCompat.RECEIVER_NOT_EXPORTED)
-        continuation.invokeOnCancellation { runCatching { context.unregisterReceiver(receiver) } }
-        // Mutable: the installer adds the result to the intent.
-        val result = PendingIntent.getBroadcast(
-            context,
-            0,
-            Intent(action).setPackage(context.packageName),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
-        )
-        session.commit(result.intentSender)
-    }
 
-    private fun inFront() = ActivityManager.RunningAppProcessInfo().also { ActivityManager.getMyMemoryState(it) }.importance ==
-        ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+    private fun inFront() =
+        ActivityManager.RunningAppProcessInfo()
+            .also { ActivityManager.getMyMemoryState(it) }
+            .importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
 
-    private fun confirmation(intent: Intent): Intent? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
-    } else {
-        @Suppress("DEPRECATION")
-        intent.getParcelableExtra(Intent.EXTRA_INTENT)
-    }
+    private fun confirmation(intent: Intent): Intent? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
+        } else {
+            @Suppress("DEPRECATION") intent.getParcelableExtra(Intent.EXTRA_INTENT)
+        }
 
-    /** Opens [address] off the main thread; no answer or an error status is [DataError.Unreachable]. */
-    private suspend fun <T> request(address: String, accept: String? = null, read: suspend kotlinx.coroutines.CoroutineScope.(HttpURLConnection) -> Outcome<T>): Outcome<T> =
+    /**
+     * Opens [address] off the main thread; no answer or an error status is [DataError.Unreachable].
+     */
+    private suspend fun <T> request(
+        address: String,
+        accept: String? = null,
+        read: suspend kotlinx.coroutines.CoroutineScope.(HttpURLConnection) -> Outcome<T>,
+    ): Outcome<T> =
         withContext(Dispatchers.IO) {
             val connection = URL(address).openConnection() as HttpURLConnection
             try {
@@ -173,11 +214,14 @@ class AndroidUpdater(private val context: Context) : Updater {
                 connection.readTimeout = TIMEOUT
                 connection.setRequestProperty("User-Agent", "Crossfin")
                 if (accept != null) connection.setRequestProperty("Accept", accept)
-                if (connection.responseCode != HttpURLConnection.HTTP_OK) Outcome.Failure(DataError.Unreachable) else read(connection)
+                if (connection.responseCode != HttpURLConnection.HTTP_OK)
+                    Outcome.Failure(DataError.Unreachable)
+                else read(connection)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                // I/O failures, and whatever else the connection throws: an update never stops the app.
+                // I/O failures, and whatever else the connection throws: an update never stops the
+                // app.
                 Outcome.Failure(DataError.Unreachable)
             } finally {
                 connection.disconnect()

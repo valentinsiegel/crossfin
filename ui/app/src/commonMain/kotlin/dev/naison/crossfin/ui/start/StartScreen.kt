@@ -38,8 +38,8 @@ import dev.naison.crossfin.ui.design.Type
 import dev.naison.crossfin.ui.design.bp
 import dev.naison.crossfin.ui.resources.Res
 import dev.naison.crossfin.ui.resources.app_name
-import org.jetbrains.compose.resources.stringResource
 import kotlin.coroutines.coroutineContext
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Start screen (boards StartScreen, StartAnim): the icon and the name, centred. Plays the start
@@ -104,7 +104,13 @@ fun StartLogo(millis: Long, modifier: Modifier = Modifier) {
 const val STILL = Long.MAX_VALUE
 
 /** Positions at one moment of board StartAnim. */
-private class Frame(val lineScale: Float, val finDrop: Float, val nameAlpha: Float, val nameDrop: Float, val k: Float) {
+private class Frame(
+    val lineScale: Float,
+    val finDrop: Float,
+    val nameAlpha: Float,
+    val nameDrop: Float,
+    val k: Float,
+) {
     companion object {
         val Still = Frame(1f, 0f, 1f, 0f, 0f)
 
@@ -132,12 +138,13 @@ private fun Easing.at(t: Long, from: Long, to: Long): Float =
     transform(((t - from).toFloat() / (to - from)).coerceIn(0f, 1f))
 
 /** Board StartAnim: M15 74 C 33−3k 56, 45−5k 30, 69+5k 13 C 66+3k 37, 71−4k 57, 86 74 Z. */
-private fun finPath(k: Float) = Path().apply {
-    moveTo(15f, 74f)
-    cubicTo(33 - 3 * k, 56f, 45 - 5 * k, 30f, 69 + 5 * k, 13f)
-    cubicTo(66 + 3 * k, 37f, 71 - 4 * k, 57f, 86f, 74f)
-    close()
-}
+private fun finPath(k: Float) =
+    Path().apply {
+        moveTo(15f, 74f)
+        cubicTo(33 - 3 * k, 56f, 45 - 5 * k, 30f, 69 + 5 * k, 13f)
+        cubicTo(66 + 3 * k, 37f, 71 - 4 * k, 57f, 86f, 74f)
+        close()
+    }
 
 /**
  * SVG linearGradient x1=0 y1=0 x2=1 y2=1 over the shape's box: the colour is constant along the
@@ -147,7 +154,11 @@ private fun boxGradient(box: Rect): Brush {
     val w = box.width
     val h = box.height
     val s = 2f / (1f / (w * w) + 1f / (h * h))
-    return Brush.linearGradient(RingColors, start = box.topLeft, end = Offset(box.left + s / w, box.top + s / h))
+    return Brush.linearGradient(
+        RingColors,
+        start = box.topLeft,
+        end = Offset(box.left + s / w, box.top + s / h),
+    )
 }
 
 /** The icon is drawn in a square of 100 units. */

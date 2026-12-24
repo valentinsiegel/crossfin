@@ -49,11 +49,11 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import dev.naison.crossfin.ui.resources.Res
 import dev.naison.crossfin.ui.resources.show_password
@@ -79,13 +79,21 @@ fun TextField(
     onKeyboardClosed: (() -> Unit)? = null,
 ) {
     FieldLayout(label, modifier, enabled) {
-        Field(value, onValueChange, icon, placeholder, enabled, keyboardType, VisualTransformation.None, endPadding = 22, onKeyboardClosed)
+        Field(
+            value,
+            onValueChange,
+            icon,
+            placeholder,
+            enabled,
+            keyboardType,
+            VisualTransformation.None,
+            endPadding = 22,
+            onKeyboardClosed,
+        )
     }
 }
 
-/**
- * Password field with the eye button that shows or hides the password ([shown]).
- */
+/** Password field with the eye button that shows or hides the password ([shown]). */
 @Suppress("DEPRECATION")
 @Composable
 fun PasswordField(
@@ -98,8 +106,19 @@ fun PasswordField(
     enabled: Boolean = true,
 ) {
     FieldLayout(label, modifier, enabled) {
-        val transformation = if (shown) VisualTransformation.None else PasswordVisualTransformation('•')
-        Field(value, onValueChange, Icons.Lock, "", enabled, KeyboardType.Password, transformation, endPadding = 9, onKeyboardClosed = null) {
+        val transformation =
+            if (shown) VisualTransformation.None else PasswordVisualTransformation('•')
+        Field(
+            value,
+            onValueChange,
+            Icons.Lock,
+            "",
+            enabled,
+            KeyboardType.Password,
+            transformation,
+            endPadding = 9,
+            onKeyboardClosed = null,
+        ) {
             PasswordToggle(shown, onShownChange, enabled)
         }
     }
@@ -108,7 +127,11 @@ fun PasswordField(
 /** Line under a field: an error in red, or a grey information line. */
 @Composable
 fun FormMessage(text: String, modifier: Modifier = Modifier, error: Boolean = true) {
-    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.bp)) {
+    Row(
+        modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.bp),
+    ) {
         val color = if (error) Colors.Error else Colors.TextSecondary
         Icon(if (error) Icons.FormError else Icons.FormInfo, 26.bp, color)
         val style = if (error) Type.FormLine else Type.FormLine.copy(fontWeight = FontWeight.Normal)
@@ -119,7 +142,11 @@ fun FormMessage(text: String, modifier: Modifier = Modifier, error: Boolean = tr
 /** "Connecting to …", "Signing in…": white line with a wait icon. */
 @Composable
 fun FormWaiting(text: String, modifier: Modifier = Modifier, spinning: Boolean = false) {
-    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.bp)) {
+    Row(
+        modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.bp),
+    ) {
         Icon(Icons.FormWaiting, 26.bp, Colors.Text, if (spinning) Modifier.spin() else Modifier)
         BasicText(text, style = Type.FormLine)
     }
@@ -132,7 +159,12 @@ fun FormNote(text: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun FieldLayout(label: String, modifier: Modifier, enabled: Boolean, field: @Composable () -> Unit) {
+private fun FieldLayout(
+    label: String,
+    modifier: Modifier,
+    enabled: Boolean,
+    field: @Composable () -> Unit,
+) {
     Column(
         modifier.width(640.bp).alpha(if (enabled) 1f else WAITING_ALPHA),
         verticalArrangement = Arrangement.spacedBy(8.bp),
@@ -143,13 +175,13 @@ private fun FieldLayout(label: String, modifier: Modifier, enabled: Boolean, fie
 }
 
 /**
- * The field box. The text area takes the space between the icon and [end] (the eye button), so
- * that Right moves the focus from the text to the button.
+ * The field box. The text area takes the space between the icon and [end] (the eye button), so that
+ * Right moves the focus from the text to the button.
  *
- * On the TV the D-pad focus and the typing are two steps (boards SignAddr, SignAddrKb, SignPass): the
- * text area takes the focus without the keyboard, OK opens it, and when the keyboard closes the focus
- * comes back to the text area. The value-based BasicTextField opens the keyboard as soon as it has
- * the focus (it ignores showKeyboardOnFocus), so it can take the focus only after OK.
+ * On the TV the D-pad focus and the typing are two steps (boards SignAddr, SignAddrKb, SignPass):
+ * the text area takes the focus without the keyboard, OK opens it, and when the keyboard closes the
+ * focus comes back to the text area. The value-based BasicTextField opens the keyboard as soon as
+ * it has the focus (it ignores showKeyboardOnFocus), so it can take the focus only after OK.
  */
 @Suppress("DEPRECATION")
 @Composable
@@ -184,8 +216,7 @@ private fun Field(
     KeyboardClosedEffect(::keyboardClosed)
     val password = transformation != VisualTransformation.None
     Row(
-        Modifier
-            .size(640.bp, 72.bp)
+        Modifier.size(640.bp, 72.bp)
             .focusRing(focused, Corners.Card, ring = 5.bp)
             .background(if (focused) Colors.FieldFocused else Colors.Field, Corners.Card)
             .padding(start = 22.bp, end = endPadding.bp),
@@ -194,8 +225,7 @@ private fun Field(
     ) {
         Icon(icon, 30.bp, Colors.Text)
         Box(
-            Modifier
-                .weight(1f)
+            Modifier.weight(1f)
                 .focusRequester(area)
                 .onFocusChanged { areaFocused = it.isFocused }
                 .onKeyEvent {
@@ -205,7 +235,8 @@ private fun Field(
                 }
                 .focusable(enabled),
         ) {
-            // The cursor at the end, also for a value set from outside: a text longer than the field
+            // The cursor at the end, also for a value set from outside: a text longer than the
+            // field
             // shows its end (board SignPassLong).
             var field by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
             if (field.text != value) field = TextFieldValue(value, TextRange(value.length))
@@ -215,27 +246,31 @@ private fun Field(
                     field = it
                     if (it.text != value) onValueChange(it.text)
                 },
-                modifier = Modifier
-                    .focusRequester(text)
-                    .focusProperties { canFocus = typing }
-                    // A keyboard that reports no insets closes unseen, and the text keeps the focus. Up and Down
-                    // then reach it, which an open keyboard keeps for itself: they leave the field.
-                    .onPreviewKeyEvent {
-                        val direction = when (it.key) {
-                            Key.DirectionUp -> FocusDirection.Up
-                            Key.DirectionDown -> FocusDirection.Down
-                            else -> return@onPreviewKeyEvent false
+                modifier =
+                    Modifier.focusRequester(text)
+                        .focusProperties { canFocus = typing }
+                        // A keyboard that reports no insets closes unseen, and the text keeps the
+                        // focus. Up and Down
+                        // then reach it, which an open keyboard keeps for itself: they leave the
+                        // field.
+                        .onPreviewKeyEvent {
+                            val direction =
+                                when (it.key) {
+                                    Key.DirectionUp -> FocusDirection.Up
+                                    Key.DirectionDown -> FocusDirection.Down
+                                    else -> return@onPreviewKeyEvent false
+                                }
+                            if (it.type == KeyEventType.KeyDown) focusManager.moveFocus(direction)
+                            true
                         }
-                        if (it.type == KeyEventType.KeyDown) focusManager.moveFocus(direction)
-                        true
-                    }
-                    // The focus moved away while typing, or a keyboard that reports no insets: typing ends here.
-                    .onFocusChanged {
-                        if (!it.isFocused && typing) {
-                            typing = false
-                            currentOnKeyboardClosed?.invoke()
-                        }
-                    },
+                        // The focus moved away while typing, or a keyboard that reports no insets:
+                        // typing ends here.
+                        .onFocusChanged {
+                            if (!it.isFocused && typing) {
+                                typing = false
+                                currentOnKeyboardClosed?.invoke()
+                            }
+                        },
                 enabled = enabled,
                 singleLine = true,
                 textStyle = if (password) Type.FieldPassword else Type.FieldValue,
@@ -246,7 +281,12 @@ private fun Field(
                 cursorBrush = SolidColor(Colors.RingEnd),
                 decorationBox = { inner ->
                     Box(contentAlignment = Alignment.CenterStart) {
-                        if (value.isEmpty()) BasicText(placeholder, style = Type.FieldPlaceholder.copy(color = Colors.FieldPlaceholder), maxLines = 1)
+                        if (value.isEmpty())
+                            BasicText(
+                                placeholder,
+                                style = Type.FieldPlaceholder.copy(color = Colors.FieldPlaceholder),
+                                maxLines = 1,
+                            )
                         inner()
                     }
                 },
@@ -267,10 +307,11 @@ private fun KeyboardClosedEffect(onClosed: () -> Unit) {
     val currentOnClosed by rememberUpdatedState(onClosed)
     LaunchedEffect(ime, density) {
         var shown = false
-        snapshotFlow { ime.getBottom(density) > 0 }.collect { open ->
-            if (!open && shown) currentOnClosed()
-            shown = open
-        }
+        snapshotFlow { ime.getBottom(density) > 0 }
+            .collect { open ->
+                if (!open && shown) currentOnClosed()
+                shown = open
+            }
     }
 }
 
@@ -282,8 +323,7 @@ private fun PasswordToggle(shown: Boolean, onShownChange: (Boolean) -> Unit, ena
     var focused by remember { mutableStateOf(false) }
     val label = stringResource(Res.string.show_password)
     Box(
-        Modifier
-            .focusClick({ onShownChange(!shown) }, { focused = it }, enabled, enlarge = 1.06f)
+        Modifier.focusClick({ onShownChange(!shown) }, { focused = it }, enabled, enlarge = 1.06f)
             .semantics {
                 role = Role.Switch
                 contentDescription = label
@@ -296,11 +336,12 @@ private fun PasswordToggle(shown: Boolean, onShownChange: (Boolean) -> Unit, ena
             .selectedOutline(shown && !focused, Corners.Full),
         contentAlignment = Alignment.Center,
     ) {
-        val color = when {
-            focused -> Color.Black
-            shown -> Colors.Text
-            else -> Colors.TextSecondary
-        }
+        val color =
+            when {
+                focused -> Color.Black
+                shown -> Colors.Text
+                else -> Colors.TextSecondary
+            }
         Icon(if (shown) Icons.Eye else Icons.EyeOff, 26.bp, color)
     }
 }

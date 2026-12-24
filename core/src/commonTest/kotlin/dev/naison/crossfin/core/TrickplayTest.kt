@@ -7,15 +7,16 @@ import kotlin.time.Duration.Companion.seconds
 
 class TrickplayTest {
     // 3 × 2 pictures per sheet, 8 pictures: two sheets, the second one partly filled.
-    private val trickplay = Trickplay(
-        width = 320,
-        height = 180,
-        columns = 3,
-        rows = 2,
-        count = 8,
-        interval = 10.seconds,
-        sheetUrls = listOf("sheet0", "sheet1"),
-    )
+    private val trickplay =
+        Trickplay(
+            width = 320,
+            height = 180,
+            columns = 3,
+            rows = 2,
+            count = 8,
+            interval = 10.seconds,
+            sheetUrls = listOf("sheet0", "sheet1"),
+        )
 
     @Test
     fun picturesGoRowByRowThenToTheNextSheet() {

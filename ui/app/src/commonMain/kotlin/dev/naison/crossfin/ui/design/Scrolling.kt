@@ -66,11 +66,16 @@ import kotlinx.coroutines.launch
 
 /**
  * A page's vertical slide (AnDownNorm): [moveTo] its new position at once, and [offset] draws it
- * where it was, back to 0 in [millis] ([AnDown.NORMAL]). A new move during a slide starts from where
- * the page is drawn.
+ * where it was, back to 0 in [millis] ([AnDown.NORMAL]). A new move during a slide starts from
+ * where the page is drawn.
  */
 @Stable
-class Slide internal constructor(private val scope: CoroutineScope, private val millis: Int, private val animated: () -> Boolean) {
+class Slide
+internal constructor(
+    private val scope: CoroutineScope,
+    private val millis: Int,
+    private val animated: () -> Boolean,
+) {
     private var position = Float.NaN
     private var job: Job? = null
 
@@ -82,11 +87,13 @@ class Slide internal constructor(private val scope: CoroutineScope, private val 
         private set
 
     /** Whether a slide runs. Reading it observes [offset]. */
-    val running: Boolean get() = offset != 0f
+    val running: Boolean
+        get() = offset != 0f
 
     /**
-     * How much a state that holds where [at] (the page's position, px) says shows now: 1 or 0 when no
-     * slide runs; during a slide, from its value at the start to its value at the end, as the page moves.
+     * How much a state that holds where [at] (the page's position, px) says shows now: 1 or 0 when
+     * no slide runs; during a slide, from its value at the start to its value at the end, as the
+     * page moves.
      */
     fun share(at: (Float) -> Boolean): Float {
         val to = if (at(position)) 1f else 0f
@@ -96,7 +103,8 @@ class Slide internal constructor(private val scope: CoroutineScope, private val 
     }
 
     /** Where the page is drawn now, in px. */
-    val drawnAt: Float get() = position + offset
+    val drawnAt: Float
+        get() = position + offset
 
     /** The page is laid out at [y] px. */
     fun moveTo(y: Float) {
@@ -111,7 +119,9 @@ class Slide internal constructor(private val scope: CoroutineScope, private val 
         }
         offset += before - y
         startOffset = offset
-        job = scope.launch { animate(offset, 0f, animationSpec = ease(millis)) { value, _ -> offset = value } }
+        job = scope.launch {
+            animate(offset, 0f, animationSpec = ease(millis)) { value, _ -> offset = value }
+        }
     }
 }
 
@@ -120,7 +130,9 @@ class Slide internal constructor(private val scope: CoroutineScope, private val 
 fun rememberSlide(millis: Int = AnDown.NORMAL): Slide {
     val scope = rememberCoroutineScope()
     val motion = LocalMotion.current
-    return remember(scope, motion, millis) { Slide(scope, millis) { motion == Motion.Normal && Keys.arrowMove() } }
+    return remember(scope, motion, millis) {
+        Slide(scope, millis) { motion == Motion.Normal && Keys.arrowMove() }
+    }
 }
 
 /**
@@ -140,13 +152,24 @@ fun Modifier.slideY(position: Density.() -> Float): Modifier {
 }
 
 /**
- * Draws this element [position] px lower (negative: higher) than its place, and slides it there with
- * [slide] (AnDown): only its layer moves. [unbounded]: measured with no height limit, as a page
- * taller than the screen.
+ * Draws this element [position] px lower (negative: higher) than its place, and slides it there
+ * with [slide] (AnDown): only its layer moves. [unbounded]: measured with no height limit, as a
+ * page taller than the screen.
  */
-fun Modifier.slideTo(slide: Slide, unbounded: Boolean = false, position: Density.() -> Float): Modifier = layout { measurable, constraints ->
-    val placeable = measurable.measure(if (unbounded) constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity) else constraints)
-    layout(constraints.constrainWidth(placeable.width), constraints.constrainHeight(placeable.height)) {
+fun Modifier.slideTo(
+    slide: Slide,
+    unbounded: Boolean = false,
+    position: Density.() -> Float,
+): Modifier = layout { measurable, constraints ->
+    val placeable =
+        measurable.measure(
+            if (unbounded) constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity)
+            else constraints,
+        )
+    layout(
+        constraints.constrainWidth(placeable.width),
+        constraints.constrainHeight(placeable.height),
+    ) {
         val y = position()
         slide.moveTo(y)
         placeable.placeWithLayer(0, 0) { translationY = y + slide.offset }
@@ -155,11 +178,15 @@ fun Modifier.slideTo(slide: Slide, unbounded: Boolean = false, position: Density
 
 /**
  * Draws a page that [slide] moves ([slideTo], at 0 at its top) as AnDownNorm does: while it slides,
- * nothing of it shows in the top strip behind the top bar ([TOP_STRIP]), and the strip shows the page
- * as it is at its top, fading in or out as the slide goes to or leaves the top (the boards fade in
- * the top strip of the state the page goes to). [still]: how it is drawn when no slide runs.
+ * nothing of it shows in the top strip behind the top bar ([TOP_STRIP]), and the strip shows the
+ * page as it is at its top, fading in or out as the slide goes to or leaves the top (the boards
+ * fade in the top strip of the state the page goes to). [still]: how it is drawn when no slide
+ * runs.
  */
-fun Modifier.slidingPage(slide: Slide, still: ContentDrawScope.() -> Unit = { drawContent() }): Modifier = drawWithContent {
+fun Modifier.slidingPage(
+    slide: Slide,
+    still: ContentDrawScope.() -> Unit = { drawContent() },
+): Modifier = drawWithContent {
     if (!slide.running) return@drawWithContent still()
     val strip = TOP_STRIP.toPx()
     clipRect(top = strip) { this@drawWithContent.drawContent() }
@@ -172,7 +199,10 @@ fun Modifier.slidingPage(slide: Slide, still: ContentDrawScope.() -> Unit = { dr
     }
 }
 
-/** Height of the top strip that stays still while a page slides: 126 board px (clip-path of AnDownNorm). */
+/**
+ * Height of the top strip that stays still while a page slides: 126 board px (clip-path of
+ * AnDownNorm).
+ */
 val TOP_STRIP = 126.bp
 
 /**
@@ -181,7 +211,12 @@ val TOP_STRIP = 126.bp
  * left). At Normal after an arrow key it slides in [AnRow.NORMAL]; else it jumps.
  */
 @Stable
-class RowScroller internal constructor(private val state: LazyListState, private val scope: CoroutineScope, private val animated: () -> Boolean) {
+class RowScroller
+internal constructor(
+    private val state: LazyListState,
+    private val scope: CoroutineScope,
+    private val animated: () -> Boolean,
+) {
     private var job: Job? = null
 
     /** Where a slide that runs ends, in cards: the card at the row's start. */
@@ -191,8 +226,8 @@ class RowScroller internal constructor(private val state: LazyListState, private
     private var time = 0f
 
     /**
-     * A slide that a reorder stopped ([keep]): the card of [key] had the focus, its end put that card
-     * at [place] (in cards from the row's start), and it was at [time] of its time.
+     * A slide that a reorder stopped ([keep]): the card of [key] had the focus, its end put that
+     * card at [place] (in cards from the row's start), and it was at [time] of its time.
      */
     private class Resume(val key: Any, val place: Float, val time: Float)
 
@@ -204,7 +239,10 @@ class RowScroller internal constructor(private val state: LazyListState, private
         move(index, null)
     }
 
-    /** Moves the row for card [index] with the focus; [resumed]: the end and time of a slide that a reorder stopped. */
+    /**
+     * Moves the row for card [index] with the focus; [resumed]: the end and time of a slide that a
+     * reorder stopped.
+     */
     private fun move(index: Int, resumed: Pair<Float, Float>?) {
         val info = state.layoutInfo
         if (info.visibleItemsInfo.isEmpty()) return
@@ -230,7 +268,8 @@ class RowScroller internal constructor(private val state: LazyListState, private
                 state.scroll {
                     val origin = offsetOf(anchor, pitch)
                     val millis = (AnRow.NORMAL * (1f - start)).roundToInt()
-                    animate(start, 1f, animationSpec = tween(millis, easing = LinearEasing)) { t, _ ->
+                    animate(start, 1f, animationSpec = tween(millis, easing = LinearEasing)) { t, _
+                        ->
                         time = t
                         val share = if (done < 1f) (Ease.transform(t) - done) / (1f - done) else 1f
                         scrollBy(offsetOf(anchor, pitch) - (origin + (end - origin) * share))
@@ -244,33 +283,41 @@ class RowScroller internal constructor(private val state: LazyListState, private
     }
 
     /**
-     * Where the row goes, in cards (the card at its start), for card [index] with the focus when the
-     * row is at [first]: moved by whole cards so that the card shows whole; null when it does.
+     * Where the row goes, in cards (the card at its start), for card [index] with the focus when
+     * the row is at [first]: moved by whole cards so that the card shows whole; null when it does.
      */
     private fun place(index: Int, first: Float, info: LazyListLayoutInfo, pitch: Float): Float? {
-        val size = info.visibleItemsInfo.firstOrNull { it.index == index }?.size ?: (pitch.toInt() - info.mainAxisItemSpacing)
+        val size =
+            info.visibleItemsInfo.firstOrNull { it.index == index }?.size
+                ?: (pitch.toInt() - info.mainAxisItemSpacing)
         val left = (index - first) * pitch
         return when {
             left < info.viewportStartOffset -> index.toFloat()
-            left + size > info.viewportEndOffset -> first + ceil((left + size - info.viewportEndOffset) / pitch)
+            left + size > info.viewportEndOffset ->
+                first + ceil((left + size - info.viewportEndOffset) / pitch)
             else -> null
         }
     }
 
-    /** Width of a card and the space after it, in px: the narrowest card laid out, as one not focused. */
-    private fun pitch(info: LazyListLayoutInfo) = (info.visibleItemsInfo.minOf { it.size } + info.mainAxisItemSpacing).toFloat()
+    /**
+     * Width of a card and the space after it, in px: the narrowest card laid out, as one not
+     * focused.
+     */
+    private fun pitch(info: LazyListLayoutInfo) =
+        (info.visibleItemsInfo.minOf { it.size } + info.mainAxisItemSpacing).toFloat()
 
     /** How far the row is scrolled, in px. */
-    private fun scrolled(pitch: Float) = state.firstVisibleItemIndex * pitch + state.firstVisibleItemScrollOffset
+    private fun scrolled(pitch: Float) =
+        state.firstVisibleItemIndex * pitch + state.firstVisibleItemScrollOffset
 
     /**
-     * The row's items change to the ones of [keys], with the focus on the card of key [focused]: that
-     * card stays where it is on screen, or as near as the row allows. Without this, the list keeps
-     * the card at the row's start in place by key, and the focused card moves when cards before it
-     * change places (the card played comes first in "Continue watching"). Called in composition,
-     * before the row is laid out with them, so that no frame shows the row elsewhere. A slide that
-     * runs stops there; [changed] takes it on to its end, counted from the focused card, in the rest
-     * of its time. With no focus in the row, the list's rule stays.
+     * The row's items change to the ones of [keys], with the focus on the card of key [focused]:
+     * that card stays where it is on screen, or as near as the row allows. Without this, the list
+     * keeps the card at the row's start in place by key, and the focused card moves when cards
+     * before it change places (the card played comes first in "Continue watching"). Called in
+     * composition, before the row is laid out with them, so that no frame shows the row elsewhere.
+     * A slide that runs stops there; [changed] takes it on to its end, counted from the focused
+     * card, in the rest of its time. With no focus in the row, the list's rule stays.
      */
     internal fun keep(keys: List<Any>, focused: Any?) = Snapshot.withoutReadObservation {
         val info = state.layoutInfo
@@ -278,7 +325,8 @@ class RowScroller internal constructor(private val state: LazyListState, private
         val index = focused?.let { keys.indexOf(it) } ?: -1
         if (resume?.key != focused) resume = null
         if (card != null && index >= 0) {
-            // The slide's end is an index: the cards before the focused one change, so it is kept as
+            // The slide's end is an index: the cards before the focused one change, so it is kept
+            // as
             // the focused card's place.
             if (job?.isActive == true) resume = Resume(focused!!, card.index - aim, time)
             job?.cancel()
@@ -290,22 +338,31 @@ class RowScroller internal constructor(private val state: LazyListState, private
     }
 
     /**
-     * The row's items changed to the ones of [keys]: once the row is laid out with them, the card that
-     * has the focus then, of key [focused], moves the row as a focus move does ([focus]).
+     * The row's items changed to the ones of [keys]: once the row is laid out with them, the card
+     * that has the focus then, of key [focused], moves the row as a focus move does ([focus]).
      */
     internal suspend fun changed(keys: List<Any>, focused: () -> Any?) {
-        snapshotFlow { state.layoutInfo }.first { info -> info.visibleItemsInfo.all { keys.getOrNull(it.index) == it.key } }
+        snapshotFlow { state.layoutInfo }
+            .first { info -> info.visibleItemsInfo.all { keys.getOrNull(it.index) == it.key } }
         val key = focused()
         val index = key?.let { keys.indexOf(it) } ?: -1
         val stopped = resume?.takeIf { it.key == key }
         resume = null
-        if (index >= 0) move(index, stopped?.let { (index - it.place).coerceAtLeast(0f) to it.time })
+        if (index >= 0)
+            move(index, stopped?.let { (index - it.place).coerceAtLeast(0f) to it.time })
     }
 
-    /** Where card [index] starts in the row's viewport, in px; counted in cards from the first one shown when it is not laid out. */
+    /**
+     * Where card [index] starts in the row's viewport, in px; counted in cards from the first one
+     * shown when it is not laid out.
+     */
     private fun offsetOf(index: Int, pitch: Float): Float {
         val items = state.layoutInfo.visibleItemsInfo
-        items.firstOrNull { it.index == index }?.let { return it.offset.toFloat() }
+        items
+            .firstOrNull { it.index == index }
+            ?.let {
+                return it.offset.toFloat()
+            }
         val first = items.firstOrNull() ?: return 0f
         return first.offset + (index - first.index) * pitch
     }
@@ -316,65 +373,97 @@ class RowScroller internal constructor(private val state: LazyListState, private
 fun rememberRowScroller(state: LazyListState): RowScroller {
     val scope = rememberCoroutineScope()
     val motion = LocalMotion.current
-    return remember(state, scope, motion) { RowScroller(state, scope) { motion == Motion.Normal && Keys.arrowMove() } }
+    return remember(state, scope, motion) {
+        RowScroller(state, scope) { motion == Motion.Normal && Keys.arrowMove() }
+    }
 }
 
 /**
- * A page of settings, in the box of [modifier], [top] under its top: its lines scroll so that the focused one shows [focusTop] under the
- * box's top and [focusBottom] over its end; their end stops 54 px above the bottom of the screen. The scroll position
- * jumps and only the drawing slides from where it was, in [AnFocus.NORMAL] with the focus ring, at Normal after
- * an arrow key (owner's rule: snappier than HandNew9); a held key jumps. A dark fade covers the top when lines are
- * hidden above, the bottom when lines are hidden below.
+ * A page of settings, in the box of [modifier], [top] under its top: its lines scroll so that the
+ * focused one shows [focusTop] under the box's top and [focusBottom] over its end; their end stops
+ * 54 px above the bottom of the screen. The scroll position jumps and only the drawing slides from
+ * where it was, in [AnFocus.NORMAL] with the focus ring, at Normal after an arrow key (owner's
+ * rule: snappier than HandNew9); a held key jumps. A dark fade covers the top when lines are hidden
+ * above, the bottom when lines are hidden below.
  */
 @Composable
-fun ScrollingPage(modifier: Modifier, focusTop: Dp, focusBottom: Dp, top: Dp = 16.bp, content: @Composable () -> Unit) {
+fun ScrollingPage(
+    modifier: Modifier,
+    focusTop: Dp,
+    focusBottom: Dp,
+    top: Dp = 16.bp,
+    content: @Composable () -> Unit,
+) {
     val scroll = rememberScrollState()
     val density = LocalDensity.current
-    val spec = remember(density, focusTop, focusBottom) { PageScroll(with(density) { focusTop.toPx() }, with(density) { focusBottom.toPx() }) }
+    val spec =
+        remember(density, focusTop, focusBottom) {
+            PageScroll(with(density) { focusTop.toPx() }, with(density) { focusBottom.toPx() })
+        }
     val slide = rememberSlide(AnFocus.NORMAL)
     Box(modifier) {
         CompositionLocalProvider(LocalBringIntoViewSpec provides spec) {
             Column(
-                Modifier.fillMaxSize().slidingScroll(scroll, slide).padding(start = 40.bp, top = top, end = 40.bp, bottom = 54.bp),
+                Modifier.fillMaxSize()
+                    .slidingScroll(scroll, slide)
+                    .padding(start = 40.bp, top = top, end = 40.bp, bottom = 54.bp),
                 verticalArrangement = Arrangement.spacedBy(24.bp),
-            ) { content() }
+            ) {
+                content()
+            }
         }
         if (scroll.value > 0) {
             // The room over the usual 16 px, there for the first line's glow, shows no line.
             val hidden = top - 16.bp
             Box(Modifier.fillMaxWidth().height(hidden).background(Color.Black))
-            Box(Modifier.offset(y = hidden).fillMaxWidth().height(56.bp).background(Brush.verticalGradient(listOf(Color.Black, Color.Transparent))))
+            Box(
+                Modifier.offset(y = hidden)
+                    .fillMaxWidth()
+                    .height(56.bp)
+                    .background(Brush.verticalGradient(listOf(Color.Black, Color.Transparent))),
+            )
         }
         if (scroll.canScrollForward) {
-            Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(88.bp).background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black))))
+            Box(
+                Modifier.align(Alignment.BottomStart)
+                    .fillMaxWidth()
+                    .height(88.bp)
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black))),
+            )
         }
     }
 }
 
-/** Scrolls up and down by [scroll], which jumps; the drawing slides there from where it was with [slide]. */
-private fun Modifier.slidingScroll(scroll: ScrollState, slide: Slide): Modifier = verticalScroll(scroll)
-    // Drawn, not laid out, where it was: the next focus move measures from the real place.
-    .layout { measurable, constraints ->
-        val placeable = measurable.measure(constraints)
-        layout(placeable.width, placeable.height) {
-            slide.moveTo(-scroll.value.toFloat())
-            placeable.place(0, 0)
+/**
+ * Scrolls up and down by [scroll], which jumps; the drawing slides there from where it was with
+ * [slide].
+ */
+private fun Modifier.slidingScroll(scroll: ScrollState, slide: Slide): Modifier =
+    verticalScroll(scroll)
+        // Drawn, not laid out, where it was: the next focus move measures from the real place.
+        .layout { measurable, constraints ->
+            val placeable = measurable.measure(constraints)
+            layout(placeable.width, placeable.height) {
+                slide.moveTo(-scroll.value.toFloat())
+                placeable.place(0, 0)
+            }
         }
-    }
-    .drawWithContent { translate(top = slide.offset) { this@drawWithContent.drawContent() } }
+        .drawWithContent { translate(top = slide.offset) { this@drawWithContent.drawContent() } }
 
 /**
- * How a settings page scrolls to the focused line: at once, as little as it takes to show it [top] px under the
- * page's top (with its section's title above the first line) and [bottom] px over its end (with the end of the
- * last section). An animated spec would not keep its time: the scroll restarts it at each frame from where it is.
+ * How a settings page scrolls to the focused line: at once, as little as it takes to show it [top]
+ * px under the page's top (with its section's title above the first line) and [bottom] px over its
+ * end (with the end of the last section). An animated spec would not keep its time: the scroll
+ * restarts it at each frame from where it is.
  */
 private class PageScroll(private val top: Float, private val bottom: Float) : BringIntoViewSpec {
     @Suppress("OVERRIDE_DEPRECATION")
     override val scrollAnimationSpec: AnimationSpec<Float> = snap()
 
-    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float = when {
-        offset < top -> offset - top
-        offset + size > containerSize - bottom -> offset + size - (containerSize - bottom)
-        else -> 0f
-    }
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float =
+        when {
+            offset < top -> offset - top
+            offset + size > containerSize - bottom -> offset + size - (containerSize - bottom)
+            else -> 0f
+        }
 }

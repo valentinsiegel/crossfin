@@ -47,7 +47,8 @@ class QuickConnectViewModel(
 
     /** The screen shows again: a new code, unless the code had already ended. */
     fun resume() {
-        val ended = _state.value is QuickConnectState.Expired || _state.value is QuickConnectState.Failed
+        val ended =
+            _state.value is QuickConnectState.Expired || _state.value is QuickConnectState.Failed
         if (session?.isActive != true && !ended) start()
     }
 

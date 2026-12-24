@@ -14,7 +14,9 @@ data class Account(val server: Server, val user: User)
 sealed interface ConnectResult {
     data class Found(val server: Server) : ConnectResult
 
-    /** Board SignAddrErr: no Jellyfin server answered at any of these addresses, in the order tried. */
+    /**
+     * Board SignAddrErr: no Jellyfin server answered at any of these addresses, in the order tried.
+     */
     data class NotFound(val triedAddresses: List<String>) : ConnectResult
 }
 
@@ -27,7 +29,9 @@ sealed interface QuickConnectState {
 
     data class SignedIn(val account: Account) : QuickConnectState
 
-    /** The server forgot the code (it keeps one 10 minutes). Collect the flow again for a new code. */
+    /**
+     * The server forgot the code (it keeps one 10 minutes). Collect the flow again for a new code.
+     */
     data class Expired(val code: String) : QuickConnectState
 
     /** [code] is null when no code could be obtained. Collect the flow again to retry. */
@@ -35,26 +39,30 @@ sealed interface QuickConnectState {
 }
 
 /**
- * The signed-in user's language settings, kept on the server (Settings › Subtitles and Audio, boards SetSubs,
- * SetAudio): ISO 639-2 codes as Jellyfin keeps them. [audio] null: the video's default track ("Original
- * language"); [subtitles] null: "None".
+ * The signed-in user's language settings, kept on the server (Settings › Subtitles and Audio,
+ * boards SetSubs, SetAudio): ISO 639-2 codes as Jellyfin keeps them. [audio] null: the video's
+ * default track ("Original language"); [subtitles] null: "None".
  */
 data class LanguageSettings(val audio: String? = null, val subtitles: String? = null)
 
 /**
- * The tracks a user chose in the player for a show or a film, where they are not the ones [LanguageSettings] give.
- * Null [audio] or [subtitles]: no choice, the settings apply.
+ * The tracks a user chose in the player for a show or a film, where they are not the ones
+ * [LanguageSettings] give. Null [audio] or [subtitles]: no choice, the settings apply.
  */
 @Serializable
 data class TrackOverride(val audio: AudioChoice? = null, val subtitles: SubtitleChoice? = null)
 
 /** A chosen audio track: its language as the server stores it, and its [AudioTrack.index]. */
-@Serializable
-data class AudioChoice(val language: String?, val index: Int)
+@Serializable data class AudioChoice(val language: String?, val index: Int)
 
 /** Chosen subtitles: the track's language, kind and [SubtitleTrack.index]; null [index]: off. */
 @Serializable
-data class SubtitleChoice(val language: String? = null, val forced: Boolean = false, val external: Boolean = false, val index: Int? = null)
+data class SubtitleChoice(
+    val language: String? = null,
+    val forced: Boolean = false,
+    val external: Boolean = false,
+    val index: Int? = null,
+)
 
 interface AccountRepository {
     /** The account every other repository uses, or null when nobody is signed in. */
@@ -72,12 +80,17 @@ interface AccountRepository {
     /** Can be empty: hidden users, or server reached from outside its network. */
     suspend fun publicUsers(server: Server): Outcome<List<User>>
 
-    /** Saves the account and makes it current. [DataError.Unauthorized] = 401, [DataError.Forbidden] = 403. */
+    /**
+     * Saves the account and makes it current. [DataError.Unauthorized] = 401, [DataError.Forbidden]
+     * = 403.
+     */
     suspend fun signIn(server: Server, userName: String, password: String): Outcome<Account>
 
     suspend fun isQuickConnectEnabled(server: Server): Outcome<Boolean>
 
-    /** Asks for a code and waits for it. Ends after [QuickConnectState.SignedIn], Expired or Failed. */
+    /**
+     * Asks for a code and waits for it. Ends after [QuickConnectState.SignedIn], Expired or Failed.
+     */
     fun quickConnect(server: Server): Flow<QuickConnectState>
 
     /** The account used last on this device, to restore at start. */

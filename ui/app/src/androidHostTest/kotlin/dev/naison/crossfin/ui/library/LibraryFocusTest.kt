@@ -1,6 +1,5 @@
 package dev.naison.crossfin.ui.library
 
-import dev.naison.crossfin.ui.ItemCard
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -12,14 +11,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.naison.crossfin.core.Library
-import androidx.compose.ui.focus.focusRequester
-import dev.naison.crossfin.ui.signin.ACCOUNT
 import dev.naison.crossfin.ui.FILMS
-import dev.naison.crossfin.ui.signin.FakeAccounts
 import dev.naison.crossfin.ui.FakeImages
+import dev.naison.crossfin.ui.ItemCard
 import dev.naison.crossfin.ui.Remote
 import dev.naison.crossfin.ui.SHOWS
 import dev.naison.crossfin.ui.TEST_TIMEOUT
@@ -30,6 +28,8 @@ import dev.naison.crossfin.ui.design.registerActivity
 import dev.naison.crossfin.ui.idle
 import dev.naison.crossfin.ui.item
 import dev.naison.crossfin.ui.library.LibraryBoards.FILMS_STATE
+import dev.naison.crossfin.ui.signin.ACCOUNT
+import dev.naison.crossfin.ui.signin.FakeAccounts
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -50,23 +50,25 @@ import org.robolectric.annotation.GraphicsMode
 class LibraryFocusTest {
     private val clicks = mutableListOf<String>()
 
-    private var state by mutableStateOf(LibraryUiState(FILMS_STATE.libraryId, FILMS_STATE.libraries))
+    private var state by
+        mutableStateOf(LibraryUiState(FILMS_STATE.libraryId, FILMS_STATE.libraries))
 
-    private val actions = object : LibraryActions {
-        override fun open(poster: ItemCard) {
-            clicks += poster.title
+    private val actions =
+        object : LibraryActions {
+            override fun open(poster: ItemCard) {
+                clicks += poster.title
+            }
+
+            override fun openLibrary(library: Library) {
+                clicks += library.name
+            }
+
+            override fun back() {
+                clicks += "back"
+            }
+
+            override suspend fun indexOfLetter(letter: Char) = state.letters?.indexOf(letter)
         }
-
-        override fun openLibrary(library: Library) {
-            clicks += library.name
-        }
-
-        override fun back() {
-            clicks += "back"
-        }
-
-        override suspend fun indexOfLetter(letter: Char) = state.letters?.indexOf(letter)
-    }
 
     @Before
     fun setUp() {
@@ -75,15 +77,16 @@ class LibraryFocusTest {
     }
 
     @Test(timeout = TEST_TIMEOUT)
-    fun opensWithTheFocusOnItsTabThenDownGoesToTheFirstTitle() = library(loaded = false) {
-        press(KeyEvent.KEYCODE_DPAD_CENTER)
-        assertEquals("the tab has the focus before the titles arrive", listOf("Films"), clicks)
-        state = FILMS_STATE
-        draw()
-        press(KeyEvent.KEYCODE_DPAD_DOWN)
-        press(KeyEvent.KEYCODE_DPAD_CENTER)
-        assertEquals(listOf("Films", "3 Billboards : Les Panneaux de la vengeance"), clicks)
-    }
+    fun opensWithTheFocusOnItsTabThenDownGoesToTheFirstTitle() =
+        library(loaded = false) {
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            assertEquals("the tab has the focus before the titles arrive", listOf("Films"), clicks)
+            state = FILMS_STATE
+            draw()
+            press(KeyEvent.KEYCODE_DPAD_DOWN)
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            assertEquals(listOf("Films", "3 Billboards : Les Panneaux de la vengeance"), clicks)
+        }
 
     @Test(timeout = TEST_TIMEOUT)
     fun leftFromTheFirstColumnGoesToTheLetterAndRightComesBack() = library {
@@ -146,7 +149,11 @@ class LibraryFocusTest {
     @Test(timeout = TEST_TIMEOUT)
     fun downIntoAPartialLastRowGoesToItsLastTitle() {
         // 12 titles: a full row of 8, then 4.
-        val twelve = FILMS_STATE.copy(posters = FILMS_STATE.posters!!.take(12), letters = LibraryBoards.letters(listOf(0) + List(26) { 12 }, 12))
+        val twelve =
+            FILMS_STATE.copy(
+                posters = FILMS_STATE.posters!!.take(12),
+                letters = LibraryBoards.letters(listOf(0) + List(26) { 12 }, 12),
+            )
         library(loaded = false) {
             state = twelve
             draw()
@@ -158,7 +165,10 @@ class LibraryFocusTest {
         }
     }
 
-    /** Back from a detail screen: the poster that was opened has the focus again, the grid where it was. */
+    /**
+     * Back from a detail screen: the poster that was opened has the focus again, the grid where it
+     * was.
+     */
     @Test(timeout = TEST_TIMEOUT)
     fun backFromADetailScreenRestoresTheFocus() {
         state = FILMS_STATE
@@ -169,7 +179,10 @@ class LibraryFocusTest {
                     Board {
                         val holder = rememberSaveableStateHolder()
                         if (detail) Box(Modifier.focusable().focusRequester(focusAtStart()))
-                        else holder.SaveableStateProvider("library") { LibraryScreen(state, actions) }
+                        else
+                            holder.SaveableStateProvider("library") {
+                                LibraryScreen(state, actions)
+                            }
                     }
                 }
             }
@@ -198,13 +211,20 @@ class LibraryFocusTest {
         val titles = FILMS_STATE.posters!!.filterNotNull()
         val all = List(51) { titles[it % titles.size].copy(id = "f$it") }
         library(loaded = false) {
-            state = FILMS_STATE.copy(posters = all, letters = LibraryBoards.letters(listOf(0) + List(26) { 51 }, 51))
+            state =
+                FILMS_STATE.copy(
+                    posters = all,
+                    letters = LibraryBoards.letters(listOf(0) + List(26) { 51 }, 51),
+                )
             draw()
             press(KeyEvent.KEYCODE_DPAD_DOWN, 8) // the last row
             draw()
             for (row in 6 downTo 0) {
                 val poster = focusedBounds()!!
-                assertTrue("row $row: $poster", poster.top >= GRID_TOP - FOCUS_GROWTH && poster.bottom <= SCREEN_HEIGHT)
+                assertTrue(
+                    "row $row: $poster",
+                    poster.top >= GRID_TOP - FOCUS_GROWTH && poster.bottom <= SCREEN_HEIGHT,
+                )
                 if (row == 0) break
                 press(KeyEvent.KEYCODE_DPAD_UP)
                 draw()
@@ -212,9 +232,14 @@ class LibraryFocusTest {
         }
     }
 
-    // With the real view model: 1000 titles, "a000" to "z999", whose pages answer when the test says.
+    // With the real view model: 1000 titles, "a000" to "z999", whose pages answer when the test
+    // says.
 
-    private val films = (0 until 1000).map { i -> "${'a' + i * 26 / 1000}${i.toString().padStart(3, '0')}".let { item("f$i").copy(name = it) } }
+    private val films =
+        (0 until 1000).map { i ->
+            "${'a' + i * 26 / 1000}${i.toString().padStart(3, '0')}"
+                .let { item("f$i").copy(name = it) }
+        }
 
     @Test(timeout = TEST_TIMEOUT)
     fun aHeldDownStopsAtTheLastLoadedRowUntilTheNextPageIsThere() {
@@ -226,7 +251,11 @@ class LibraryFocusTest {
             hold(KeyEvent.KEYCODE_DPAD_DOWN, 30)
             press(KeyEvent.KEYCODE_DPAD_CENTER)
             assertEquals("the last row of the first page", films[PAGE - 8].name, clicks.last())
-            assertEquals("no page asked past the one loading", listOf(0, PAGE), library.asked.distinct())
+            assertEquals(
+                "no page asked past the one loading",
+                listOf(0, PAGE),
+                library.asked.distinct(),
+            )
             slow.complete(Unit)
             idle()
             press(KeyEvent.KEYCODE_DPAD_DOWN)
@@ -258,11 +287,17 @@ class LibraryFocusTest {
             press(KeyEvent.KEYCODE_DPAD_CENTER)
             val firstRow = page * PAGE + (atS - page * PAGE) % 8
             assertEquals(films[firstRow].name, clicks.last())
-            assertTrue("nothing past the page before", library.asked.none { it in PAGE until (page - 1) * PAGE })
+            assertTrue(
+                "nothing past the page before",
+                library.asked.none { it in PAGE until (page - 1) * PAGE },
+            )
         }
     }
 
-        /** Titles removed on the server while the last row has the focus: the last title left gets it, and is on screen. */
+    /**
+     * Titles removed on the server while the last row has the focus: the last title left gets it,
+     * and is on screen.
+     */
     @Test(timeout = TEST_TIMEOUT)
     fun theFocusedTitleRemovedGivesTheFocusToTheLastOne() = library {
         press(KeyEvent.KEYCODE_DPAD_DOWN, 6) // the sixth row, scrolled
@@ -287,14 +322,29 @@ class LibraryFocusTest {
 
     private fun withViewModel(library: FakeLibrary, test: Remote.() -> Unit) {
         val accounts = FakeAccounts().apply { currentAccount.value = ACCOUNT }
-        val vm = LibraryViewModel(library, accounts, FakeImages, FILMS.id, listOf(FILMS, SHOWS), {}, {}, {})
-        val recording = object : LibraryActions by vm {
-            override fun open(poster: ItemCard) {
-                clicks += poster.title
+        val vm =
+            LibraryViewModel(
+                library,
+                accounts,
+                FakeImages,
+                FILMS.id,
+                listOf(FILMS, SHOWS),
+                {},
+                {},
+                {},
+            )
+        val recording =
+            object : LibraryActions by vm {
+                override fun open(poster: ItemCard) {
+                    clicks += poster.title
+                }
             }
-        }
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
-            scenario.onActivity { it.setContent { Board { LibraryScreen(vm.state.collectAsState().value, recording) } } }
+            scenario.onActivity {
+                it.setContent {
+                    Board { LibraryScreen(vm.state.collectAsState().value, recording) }
+                }
+            }
             idle()
             Remote(scenario).test()
         }

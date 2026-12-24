@@ -34,20 +34,31 @@ fun UsersScreen(
 ) {
     if (state is UsersUiState.Unreachable) return ServerError(onRetry, onBack)
     val users = (state as? UsersUiState.Loaded)?.users
-    val text = when {
-        users == null -> null
-        users.isEmpty() -> stringResource(Res.string.sign_users_none, serverName)
-        else -> stringResource(Res.string.sign_users_text, serverName)
-    }
+    val text =
+        when {
+            users == null -> null
+            users.isEmpty() -> stringResource(Res.string.sign_users_none, serverName)
+            else -> stringResource(Res.string.sign_users_text, serverName)
+        }
     TileScreen(stringResource(Res.string.sign_users_title), text, onBack) {
         if (users == null) return@TileScreen
         items(users, key = { it.user.id }) { tile ->
             val name = tile.user.name
-            Tile(TileContent.Item(letter = initial(name)), name, { onUser(tile) }, Modifier.focusMemory(focus, tile.user.id))
+            Tile(
+                TileContent.Item(letter = initial(name)),
+                name,
+                { onUser(tile) },
+                Modifier.focusMemory(focus, tile.user.id),
+            )
         }
         item(key = ANOTHER_ACCOUNT) {
-            val content = if (users.isEmpty()) TileContent.Action(Icons.Plus, 64, whiteWhenFocused = true) else TileContent.Action(Icons.Plus, 72)
-            val name = stringResource(if (users.isEmpty()) Res.string.sign_in else Res.string.sign_another_account)
+            val content =
+                if (users.isEmpty()) TileContent.Action(Icons.Plus, 64, whiteWhenFocused = true)
+                else TileContent.Action(Icons.Plus, 72)
+            val name =
+                stringResource(
+                    if (users.isEmpty()) Res.string.sign_in else Res.string.sign_another_account,
+                )
             Tile(content, name, onAnotherAccount, Modifier.focusMemory(focus, ANOTHER_ACCOUNT))
         }
     }

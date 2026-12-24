@@ -52,57 +52,91 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * Quick Connect code screen (boards SignQuick, SignQuickOk, SignQuickExpired, SignQuickErr). "Use a
- * password instead" and Cancel go back to the password form. Before the server gives a code, the code
- * and its line are left out.
+ * password instead" and Cancel go back to the password form. Before the server gives a code, the
+ * code and its line are left out.
  */
 @Composable
 fun QuickConnectScreen(state: QuickConnectState?, onNewCode: () -> Unit, onBack: () -> Unit) {
     val first = remember { FocusRequester() }
     Box(Modifier.fillMaxSize()) {
         SignInBack(onBack)
-        Column(Modifier.fillMaxWidth().padding(top = 150.bp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(
+            Modifier.fillMaxWidth().padding(top = 150.bp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
             BasicText(stringResource(Res.string.sign_quick_title), style = Type.ErrorTitle)
-            Column(Modifier.padding(top = 56.bp), verticalArrangement = Arrangement.spacedBy(14.bp)) {
+            Column(
+                Modifier.padding(top = 56.bp),
+                verticalArrangement = Arrangement.spacedBy(14.bp),
+            ) {
                 Step(1, stringResource(Res.string.sign_quick_step_1))
                 Step(2, stringResource(Res.string.sign_quick_step_2))
                 Step(3, stringResource(Res.string.sign_quick_step_3))
             }
-            val code = when (state) {
-                is QuickConnectState.Waiting -> state.code
-                is QuickConnectState.Accepted -> state.code
-                is QuickConnectState.Expired -> state.code
-                is QuickConnectState.Failed -> state.code
-                is QuickConnectState.SignedIn, null -> null
-            }
+            val code =
+                when (state) {
+                    is QuickConnectState.Waiting -> state.code
+                    is QuickConnectState.Accepted -> state.code
+                    is QuickConnectState.Expired -> state.code
+                    is QuickConnectState.Failed -> state.code
+                    is QuickConnectState.SignedIn,
+                    null -> null
+                }
             val ended = state is QuickConnectState.Expired || state is QuickConnectState.Failed
             if (code != null) {
                 val shown = code.chunked(3).joinToString(" ")
                 val label = stringResource(Res.string.sign_quick_code, shown)
                 BasicText(
                     shown,
-                    // CSS line-height 150 px, smaller than the font's own height: centred, overflowing.
-                    Modifier.padding(top = 40.bp).height(150.bp).wrapContentHeight(unbounded = true).semantics { contentDescription = label },
-                    style = Type.QuickConnectCode.copy(color = if (ended) CODE_STALE else Colors.Text),
+                    // CSS line-height 150 px, smaller than the font's own height: centred,
+                    // overflowing.
+                    Modifier.padding(top = 40.bp)
+                        .height(150.bp)
+                        .wrapContentHeight(unbounded = true)
+                        .semantics { contentDescription = label },
+                    style =
+                        Type.QuickConnectCode.copy(color = if (ended) CODE_STALE else Colors.Text),
                 )
             }
             Box(Modifier.padding(top = 8.bp)) { Line(state) }
-            Row(Modifier.padding(top = 56.bp), horizontalArrangement = Arrangement.spacedBy(28.bp)) {
+            Row(
+                Modifier.padding(top = 56.bp),
+                horizontalArrangement = Arrangement.spacedBy(28.bp),
+            ) {
                 val focusFirst = Modifier.focusRequester(first)
                 when (state) {
                     is QuickConnectState.Accepted ->
-                        Button(stringResource(Res.string.cancel), onBack, focusFirst, size = ButtonSize.Wide)
-                    is QuickConnectState.Expired, is QuickConnectState.Failed -> {
-                        val retry = if (state is QuickConnectState.Expired) Res.string.sign_quick_new_code else Res.string.try_again
+                        Button(
+                            stringResource(Res.string.cancel),
+                            onBack,
+                            focusFirst,
+                            size = ButtonSize.Wide,
+                        )
+                    is QuickConnectState.Expired,
+                    is QuickConnectState.Failed -> {
+                        val retry =
+                            if (state is QuickConnectState.Expired) Res.string.sign_quick_new_code
+                            else Res.string.try_again
                         Button(stringResource(retry), onNewCode, focusFirst, size = ButtonSize.Wide)
-                        Button(stringResource(Res.string.sign_use_password), onBack, size = ButtonSize.Wide)
+                        Button(
+                            stringResource(Res.string.sign_use_password),
+                            onBack,
+                            size = ButtonSize.Wide,
+                        )
                     }
-                    else -> Button(stringResource(Res.string.sign_use_password), onBack, focusFirst, size = ButtonSize.Wide)
+                    else ->
+                        Button(
+                            stringResource(Res.string.sign_use_password),
+                            onBack,
+                            focusFirst,
+                            size = ButtonSize.Wide,
+                        )
                 }
             }
         }
     }
     LaunchedEffect(state?.let { it::class }) {
-        withFrameNanos { }
+        withFrameNanos {}
         first.requestFocus()
     }
 }
@@ -110,7 +144,10 @@ fun QuickConnectScreen(state: QuickConnectState?, onNewCode: () -> Unit, onBack:
 @Composable
 private fun Step(number: Int, text: String) {
     Row(horizontalArrangement = Arrangement.spacedBy(18.bp)) {
-        Box(Modifier.size(36.bp).background(Colors.FieldFocused, CircleShape), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.size(36.bp).background(Colors.FieldFocused, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
             BasicText(number.toString(), style = Type.Letter)
         }
         BasicText(text, style = Type.QuickConnectStep)
@@ -123,17 +160,30 @@ private fun Line(state: QuickConnectState?) {
     val style = Type.WindowText.copy(textAlign = TextAlign.Center)
     when (state) {
         is QuickConnectState.Waiting ->
-            BasicText(stringResource(Res.string.sign_quick_waiting), style = style.copy(color = Colors.TextSecondary))
-        is QuickConnectState.Expired -> BasicText(stringResource(Res.string.sign_quick_expired), style = style)
-        is QuickConnectState.Failed -> BasicText(
-            stringResource(Res.string.sign_quick_unreachable),
-            style = style.copy(color = Colors.Error, fontWeight = FontWeight.SemiBold),
-        )
-        is QuickConnectState.Accepted -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.bp)) {
-            Icon(Icons.FormWaiting, 26.bp, Colors.Text)
-            BasicText(stringResource(Res.string.sign_quick_accepted), style = style.copy(fontWeight = FontWeight.SemiBold))
-        }
-        is QuickConnectState.SignedIn, null -> {}
+            BasicText(
+                stringResource(Res.string.sign_quick_waiting),
+                style = style.copy(color = Colors.TextSecondary),
+            )
+        is QuickConnectState.Expired ->
+            BasicText(stringResource(Res.string.sign_quick_expired), style = style)
+        is QuickConnectState.Failed ->
+            BasicText(
+                stringResource(Res.string.sign_quick_unreachable),
+                style = style.copy(color = Colors.Error, fontWeight = FontWeight.SemiBold),
+            )
+        is QuickConnectState.Accepted ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.bp),
+            ) {
+                Icon(Icons.FormWaiting, 26.bp, Colors.Text)
+                BasicText(
+                    stringResource(Res.string.sign_quick_accepted),
+                    style = style.copy(fontWeight = FontWeight.SemiBold),
+                )
+            }
+        is QuickConnectState.SignedIn,
+        null -> {}
     }
 }
 

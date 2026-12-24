@@ -43,7 +43,8 @@ data class PasswordUiState(
     val unreachable: Boolean = false,
 ) {
     /** Sign in is greyed out until the username is filled in; an empty password is allowed. */
-    val canSignIn: Boolean get() = userName.isNotBlank()
+    val canSignIn: Boolean
+        get() = userName.isNotBlank()
 }
 
 /** Password forms: boards SignPass…, SignCredEmpty, SignCred, SignQcOff, SignExpired. */
@@ -57,10 +58,18 @@ class PasswordViewModel(
 ) : ViewModel() {
     @AssistedFactory
     fun interface Factory {
-        fun create(server: Server, userName: String?, expired: Boolean, onSignedIn: () -> Unit): PasswordViewModel
+        fun create(
+            server: Server,
+            userName: String?,
+            expired: Boolean,
+            onSignedIn: () -> Unit,
+        ): PasswordViewModel
     }
 
-    private val _state = MutableStateFlow(PasswordUiState(userName.orEmpty(), askUserName = userName == null, expired = expired))
+    private val _state =
+        MutableStateFlow(
+            PasswordUiState(userName.orEmpty(), askUserName = userName == null, expired = expired),
+        )
     val state: StateFlow<PasswordUiState> = _state.asStateFlow()
     private var signIn: Job? = null
 
@@ -87,13 +96,16 @@ class PasswordViewModel(
             _state.update { it.copy(signingIn = false) }
             when (result) {
                 is Outcome.Success -> onSignedIn()
-                is Outcome.Failure -> _state.update {
-                    when (result.error) {
-                        DataError.Unauthorized -> it.copy(error = SignInError.WrongPassword, password = "")
-                        DataError.Forbidden -> it.copy(error = SignInError.Blocked, password = "")
-                        else -> it.copy(unreachable = true)
+                is Outcome.Failure ->
+                    _state.update {
+                        when (result.error) {
+                            DataError.Unauthorized ->
+                                it.copy(error = SignInError.WrongPassword, password = "")
+                            DataError.Forbidden ->
+                                it.copy(error = SignInError.Blocked, password = "")
+                            else -> it.copy(unreachable = true)
+                        }
                     }
-                }
             }
         }
     }

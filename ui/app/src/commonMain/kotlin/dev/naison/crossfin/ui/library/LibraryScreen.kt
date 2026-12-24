@@ -2,6 +2,7 @@ package dev.naison.crossfin.ui.library
 
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,7 +20,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -46,36 +49,34 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import dev.naison.crossfin.ui.FocusMemory
 import dev.naison.crossfin.ui.ItemCard
-import dev.naison.crossfin.ui.design.FocusRoom
+import dev.naison.crossfin.ui.design.AnDown
 import dev.naison.crossfin.ui.design.AnLoad
 import dev.naison.crossfin.ui.design.Arrival
 import dev.naison.crossfin.ui.design.Crossfade
-import dev.naison.crossfin.ui.design.Loadable
-import dev.naison.crossfin.ui.design.LeaveAfter
-import dev.naison.crossfin.ui.design.LocalLoadingBand
-import androidx.compose.runtime.key
-import dev.naison.crossfin.ui.design.arrive
-import dev.naison.crossfin.ui.design.rememberArrival
-import dev.naison.crossfin.ui.design.tabCrossing
-import dev.naison.crossfin.ui.design.AnDown
-import dev.naison.crossfin.ui.design.Keys
-import dev.naison.crossfin.ui.design.LocalMotion
-import dev.naison.crossfin.ui.design.Motion
-import dev.naison.crossfin.ui.design.ease
-import androidx.compose.foundation.gestures.animateScrollBy
+import dev.naison.crossfin.ui.design.EventToast
+import dev.naison.crossfin.ui.design.FocusRoom
 import dev.naison.crossfin.ui.design.Icons
+import dev.naison.crossfin.ui.design.Keys
+import dev.naison.crossfin.ui.design.LeaveAfter
 import dev.naison.crossfin.ui.design.Letter
+import dev.naison.crossfin.ui.design.Loadable
+import dev.naison.crossfin.ui.design.LocalLoadingBand
+import dev.naison.crossfin.ui.design.LocalMotion
 import dev.naison.crossfin.ui.design.Message
+import dev.naison.crossfin.ui.design.Motion
 import dev.naison.crossfin.ui.design.NoScrollToFocus
 import dev.naison.crossfin.ui.design.PosterCard
 import dev.naison.crossfin.ui.design.PosterCardPlaceholder
 import dev.naison.crossfin.ui.design.PosterSize
 import dev.naison.crossfin.ui.design.ServerError
-import dev.naison.crossfin.ui.design.EventToast
 import dev.naison.crossfin.ui.design.ToastData
 import dev.naison.crossfin.ui.design.TopBar
+import dev.naison.crossfin.ui.design.arrive
 import dev.naison.crossfin.ui.design.bp
+import dev.naison.crossfin.ui.design.ease
 import dev.naison.crossfin.ui.design.isRepeat
+import dev.naison.crossfin.ui.design.rememberArrival
+import dev.naison.crossfin.ui.design.tabCrossing
 import dev.naison.crossfin.ui.focusMemory
 import dev.naison.crossfin.ui.rememberFocusMemory
 import dev.naison.crossfin.ui.resources.Res
@@ -85,9 +86,8 @@ import dev.naison.crossfin.ui.resources.library_empty_title
 import dev.naison.crossfin.ui.resources.library_jump_to
 import dev.naison.crossfin.ui.resources.library_loading
 import dev.naison.crossfin.ui.resources.toast_server_no_answer
-import kotlinx.coroutines.launch
-import androidx.compose.runtime.mutableStateOf
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -95,8 +95,16 @@ import org.jetbrains.compose.resources.stringResource
  * ShFocusBack, LiNextErr). The screen opens with the focus on its tab, as after OK on a tab.
  */
 @Composable
-fun LibraryScreen(state: LibraryUiState, actions: LibraryActions, focus: FocusMemory = rememberFocusMemory()) {
-    val toast = ToastData(stringResource(Res.string.library_cant_load_more), stringResource(Res.string.toast_server_no_answer))
+fun LibraryScreen(
+    state: LibraryUiState,
+    actions: LibraryActions,
+    focus: FocusMemory = rememberFocusMemory(),
+) {
+    val toast =
+        ToastData(
+            stringResource(Res.string.library_cant_load_more),
+            stringResource(Res.string.toast_server_no_answer),
+        )
     val tab = focus.requester(tabKey(state.libraryId))
     // The poster that had the focus last, or after a jump the letter's first title: Right from the
     // rail and Down from the top bar go there. A new library starts at its first title.
@@ -105,29 +113,52 @@ fun LibraryScreen(state: LibraryUiState, actions: LibraryActions, focus: FocusMe
     // Read when the focus moves, not when the top bar was last composed.
     val current by rememberUpdatedState(posters)
     val down = Modifier.focusProperties {
-        if (current?.getOrNull(poster.intValue) != null) down = focus.requester(posterKey(poster.intValue))
+        if (current?.getOrNull(poster.intValue) != null)
+            down = focus.requester(posterKey(poster.intValue))
     }
     val arrival = rememberArrival(posters != null)
     Box(Modifier.fillMaxSize()) {
         if (state.unreachable) {
             ServerError(actions::retry, actions::back)
         } else {
-            // Another library: the old grid and the new one cross (AnTab). A new library starts at its top.
-            Crossfade(state, { it.libraryId }, LocalMotion.current.tabCrossing(), Modifier.fillMaxSize()) { shown ->
+            // Another library: the old grid and the new one cross (AnTab). A new library starts at
+            // its top.
+            Crossfade(
+                state,
+                { it.libraryId },
+                LocalMotion.current.tabCrossing(),
+                Modifier.fillMaxSize(),
+            ) { shown ->
                 val cards = shown.posters
-                val shownName = shown.libraries.firstOrNull { it.id == shown.libraryId }?.name.orEmpty()
+                val shownName =
+                    shown.libraries.firstOrNull { it.id == shown.libraryId }?.name.orEmpty()
                 if (cards?.isEmpty() == true) {
                     Empty(shownName)
                 } else {
-                    Loadable(arrival, cards != null, Modifier.fillMaxSize(), placeholder = { LoadingPosters(shownName) }) {
+                    Loadable(
+                        arrival,
+                        cards != null,
+                        Modifier.fillMaxSize(),
+                        placeholder = { LoadingPosters(shownName) },
+                    ) {
                         if (cards != null) Grid(shown, cards, actions, focus, tab, poster, arrival)
                     }
-                    if (cards == null) Rail(null, usable = false, marked = { null }, rail = emptyMap(), onLetter = {}, right = { FocusRequester.Default })
+                    if (cards == null)
+                        Rail(
+                            null,
+                            usable = false,
+                            marked = { null },
+                            rail = emptyMap(),
+                            onLetter = {},
+                            right = { FocusRequester.Default },
+                        )
                 }
             }
-            TopBar(onBack = actions::back,
+            TopBar(
+                onBack = actions::back,
                 tabs = state.libraries.map { it.name },
-                selectedTab = state.libraries.indexOfFirst { it.id == state.libraryId }.takeIf { it >= 0 },
+                selectedTab =
+                    state.libraries.indexOfFirst { it.id == state.libraryId }.takeIf { it >= 0 },
                 onTab = { actions.openLibrary(state.libraries[it]) },
                 tabModifier = { down.focusMemory(focus, tabKey(state.libraries[it].id)) },
                 onSearch = actions::openSearch,
@@ -181,9 +212,12 @@ private fun Grid(
     var blocked by rememberSaveable { mutableIntStateOf(topRow) }
     // Slides running: a cut slide ends after the one that cut it has started.
     var slides by remember { mutableIntStateOf(0) }
-    // Puts [row] first under the top bar: it slides there when [animated] (AnDown), else jumps. At the
-    // end of the library the grid cannot go that far: the first row shown, even in part, is then the
-    // one to compose as posters, and the first row shown whole is the top row, so that a focus moving
+    // Puts [row] first under the top bar: it slides there when [animated] (AnDown), else jumps. At
+    // the
+    // end of the library the grid cannot go that far: the first row shown, even in part, is then
+    // the
+    // one to compose as posters, and the first row shown whole is the top row, so that a focus
+    // moving
     // to the row cut above it scrolls the grid.
     val showRow: suspend (Int, Boolean) -> Unit = { row, animated ->
         topRow = row
@@ -192,7 +226,9 @@ private fun Grid(
         val item = info.visibleItemsInfo.firstOrNull()
         if (animated && item != null) {
             val pitch = item.size.height + info.mainAxisItemSpacing
-            val now = gridState.firstVisibleItemIndex / COLUMNS * pitch + gridState.firstVisibleItemScrollOffset
+            val now =
+                gridState.firstVisibleItemIndex / COLUMNS * pitch +
+                    gridState.firstVisibleItemScrollOffset
             slides++
             try {
                 gridState.animateScrollBy((row * pitch - now).toFloat(), ease(AnDown.NORMAL))
@@ -216,7 +252,7 @@ private fun Grid(
         val gone = poster > posters.lastIndex
         val focusedHere = keyBefore == posterKey(poster)
         if (gone) poster = posters.lastIndex
-        withFrameNanos { }
+        withFrameNanos {}
         showRow(minOf(topRow, posters.lastIndex / COLUMNS), false)
         if (gone && focusedHere) focus.focus(posterKey(poster))
     }
@@ -228,13 +264,16 @@ private fun Grid(
         val item = info.visibleItemsInfo.firstOrNull()
         if (item != null) {
             val pitch = item.size.height + info.mainAxisItemSpacing
-            val shown = (info.viewportSize.height - info.beforeContentPadding - item.size.height) / pitch + 1
+            val shown =
+                (info.viewportSize.height - info.beforeContentPadding - item.size.height) / pitch +
+                    1
             val row = index / COLUMNS
-            val top = when {
-                row < topRow -> row
-                row >= topRow + shown -> row - shown + 1
-                else -> topRow
-            }
+            val top =
+                when {
+                    row < topRow -> row
+                    row >= topRow + shown -> row - shown + 1
+                    else -> topRow
+                }
             if (top != topRow) {
                 topRow = top
                 val animated = motion == Motion.Normal && Keys.arrowMove()
@@ -256,7 +295,10 @@ private fun Grid(
             }
         },
         // A poster still loading cannot take the focus: Right then does nothing.
-        right = { if (posters.getOrNull(poster) != null) focus.requester(posterKey(poster)) else FocusRequester.Cancel },
+        right = {
+            if (posters.getOrNull(poster) != null) focus.requester(posterKey(poster))
+            else FocusRequester.Cancel
+        },
     )
     val visible = {
         val items = gridState.layoutInfo.visibleItemsInfo
@@ -266,8 +308,7 @@ private fun Grid(
         snapshotFlow(visible).collect { (first, last) -> actions.show(first, last) }
     }
     Box(
-        Modifier
-            .padding(start = GRID_LEFT, top = 134.bp - FocusRoom)
+        Modifier.padding(start = GRID_LEFT, top = 134.bp - FocusRoom)
             .focusProperties {
                 onExit = {
                     when (requestedFocusDirection) {
@@ -280,16 +321,18 @@ private fun Grid(
             .focusGroup()
             .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                val step = when (event.key) {
-                    Key.DirectionDown -> COLUMNS
-                    Key.DirectionUp -> -COLUMNS
-                    else -> return@onPreviewKeyEvent false
-                }
+                val step =
+                    when (event.key) {
+                        Key.DirectionDown -> COLUMNS
+                        Key.DirectionUp -> -COLUMNS
+                        else -> return@onPreviewKeyEvent false
+                    }
                 var target = poster + step
                 if (target < 0) return@onPreviewKeyEvent false // Up from the first row: the tab
                 if (target >= posters.size) {
                     // Down to a last row shorter than this one: its last poster.
-                    if (poster / COLUMNS == (posters.size - 1) / COLUMNS) return@onPreviewKeyEvent true
+                    if (poster / COLUMNS == (posters.size - 1) / COLUMNS)
+                        return@onPreviewKeyEvent true
                     target = posters.size - 1
                 }
                 if (posters[target] == null) {
@@ -298,7 +341,7 @@ private fun Grid(
                 }
                 scrollTo(target)
                 scope.launch {
-                    withFrameNanos { }
+                    withFrameNanos {}
                     focus.requester(posterKey(target)).requestFocus()
                 }
                 true
@@ -306,25 +349,40 @@ private fun Grid(
             .drawWithContent {
                 // Once scrolled, the row above does not show behind the top bar (board LiScrolled);
                 // the glow of the first row shown still does.
-                if (topRow == 0 && slides == 0) drawContent() else clipRect(top = (FocusRoom - ROW_GAP).toPx()) { this@drawWithContent.drawContent() }
+                if (topRow == 0 && slides == 0) drawContent()
+                else
+                    clipRect(top = (FocusRoom - ROW_GAP).toPx()) {
+                        this@drawWithContent.drawContent()
+                    }
             },
     ) {
         CompositionLocalProvider(LocalBringIntoViewSpec provides NoScrollToFocus) {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(COLUMNS),
                 state = gridState,
-                contentPadding = PaddingValues(start = 180.bp - GRID_LEFT, top = FocusRoom, end = 96.bp, bottom = FocusRoom),
+                contentPadding =
+                    PaddingValues(
+                        start = 180.bp - GRID_LEFT,
+                        top = FocusRoom,
+                        end = 96.bp,
+                        bottom = FocusRoom,
+                    ),
                 horizontalArrangement = Arrangement.spacedBy(20.bp),
                 verticalArrangement = Arrangement.spacedBy(ROW_GAP),
             ) {
                 items(posters.size, key = { it }) { i ->
                     val p = posters[i]
-                    // A row above the grid, hidden under the top bar, cannot take the focus from it.
+                    // A row above the grid, hidden under the top bar, cannot take the focus from
+                    // it.
                     val hidden = i / COLUMNS < blocked
                     if (p == null || hidden) {
-                        // Hidden, it is drawn but not seen: without the loading band, which would run for it.
+                        // Hidden, it is drawn but not seen: without the loading band, which would
+                        // run for it.
                         key(hidden) {
-                            CompositionLocalProvider(LocalLoadingBand provides LocalLoadingBand.current.takeUnless { hidden }) {
+                            CompositionLocalProvider(
+                                LocalLoadingBand provides
+                                    LocalLoadingBand.current.takeUnless { hidden },
+                            ) {
                                 PosterCardPlaceholder(size = PosterSize.Grid)
                             }
                         }
@@ -334,12 +392,14 @@ private fun Grid(
                             p.image,
                             p.kind,
                             { actions.open(p) },
-                            Modifier.arrive(arrival, AnLoad.cardDelay(i % COLUMNS)).focusMemory(focus, posterKey(i)).onFocusChanged {
-                                if (it.hasFocus) {
-                                    poster = i
-                                    scrollTo(i)
-                                }
-                            },
+                            Modifier.arrive(arrival, AnLoad.cardDelay(i % COLUMNS))
+                                .focusMemory(focus, posterKey(i))
+                                .onFocusChanged {
+                                    if (it.hasFocus) {
+                                        poster = i
+                                        scrollTo(i)
+                                    }
+                                },
                             size = PosterSize.Grid,
                             watched = p.watched,
                             remaining = p.remaining,
@@ -367,20 +427,31 @@ private fun Rail(
 ) {
     val focused = remember { arrayOfNulls<Char>(1) }
     Column(
-        Modifier.padding(start = 96.bp, top = 134.bp).width(48.bp)
+        Modifier.padding(start = 96.bp, top = 134.bp)
+            .width(48.bp)
             .focusProperties {
                 onEnter = {
                     val letter = marked()
-                    if (requestedFocusDirection != FocusDirection.Enter && letter != null) rail.getValue(letter).requestFocus()
+                    if (requestedFocusDirection != FocusDirection.Enter && letter != null)
+                        rail.getValue(letter).requestFocus()
                 }
             }
             .focusGroup()
-            // The grid follows the focus when Up or Down is released: a held key moves along the rail
-            // and costs one jump. Entering the rail from the grid lands on the marked letter: the grid
+            // The grid follows the focus when Up or Down is released: a held key moves along the
+            // rail
+            // and costs one jump. Entering the rail from the grid lands on the marked letter: the
+            // grid
             // stays. Without the rail's starts (they failed), only OK asks the server.
             .onKeyEvent { event ->
                 val letter = focused[0]
-                if (event.type == KeyEventType.KeyUp && event.key in VERTICAL && letters != null && letter != null && letter != marked()) onLetter(letter)
+                if (
+                    event.type == KeyEventType.KeyUp &&
+                        event.key in VERTICAL &&
+                        letters != null &&
+                        letter != null &&
+                        letter != marked()
+                )
+                    onLetter(letter)
                 false
             },
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -392,19 +463,26 @@ private fun Rail(
                 selected = letter == marked(),
                 enabled = usable && letters?.isEmpty(letter) != true,
                 onClick = { onLetter(letter) },
-                modifier = if (usable) {
-                    Modifier.focusRequester(rail.getValue(letter))
-                        .focusProperties { this.right = right() }
-                        .onFocusChanged { if (it.isFocused) focused[0] = letter else if (focused[0] == letter) focused[0] = null }
-                } else {
-                    Modifier
-                },
+                modifier =
+                    if (usable) {
+                        Modifier.focusRequester(rail.getValue(letter))
+                            .focusProperties { this.right = right() }
+                            .onFocusChanged {
+                                if (it.isFocused) focused[0] = letter
+                                else if (focused[0] == letter) focused[0] = null
+                            }
+                    } else {
+                        Modifier
+                    },
             )
         }
     }
 }
 
-/** Board ShLoad1: grey posters, with the dimmed letters of the rail. Only the top bar can take the focus. */
+/**
+ * Board ShLoad1: grey posters, with the dimmed letters of the rail. Only the top bar can take the
+ * focus.
+ */
 @Composable
 private fun LoadingPosters(name: String) {
     val label = stringResource(Res.string.library_loading, name)
@@ -414,7 +492,11 @@ private fun LoadingPosters(name: String) {
     ) {
         repeat(3) {
             Row(horizontalArrangement = Arrangement.spacedBy(20.bp)) {
-                repeat(COLUMNS) { LeaveAfter(AnLoad.cardDelay(it)) { PosterCardPlaceholder(size = PosterSize.Grid) } }
+                repeat(COLUMNS) {
+                    LeaveAfter(AnLoad.cardDelay(it)) {
+                        PosterCardPlaceholder(size = PosterSize.Grid)
+                    }
+                }
             }
         }
     }

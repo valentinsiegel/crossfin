@@ -1,5 +1,7 @@
 package dev.naison.crossfin.ui.design
 
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -18,16 +20,11 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.animate
-import androidx.compose.runtime.Stable
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.graphics.lerp
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.launch
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -40,8 +37,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.shadow.Shadow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -50,12 +48,17 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
 import dev.naison.crossfin.ui.resources.Res
-import dev.naison.crossfin.ui.resources.badge_watched
 import dev.naison.crossfin.ui.resources.badge_episodes_left
+import dev.naison.crossfin.ui.resources.badge_watched
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
-/** Poster widths, as drawn: rows on Home, Search and Cast detail; the library grid. Height is 1.5 × width. */
+/**
+ * Poster widths, as drawn: rows on Home, Search and Cast detail; the library grid. Height is 1.5 ×
+ * width.
+ */
 enum class PosterSize(internal val width: Int) {
     Row(208),
     Grid(188),
@@ -63,10 +66,10 @@ enum class PosterSize(internal val width: Int) {
 
 /** Label at the bottom left of a show poster. */
 /**
- * Film or show poster. [remaining]: episodes left to watch (shows); [watched]: check mark. Each badge shows only
- * when its setting is on ("Watched badges", "Episode count badge"). Focused:
- * ring and 1.06 enlargement. [padded]: 4 px on each side of the texts; Home and the library draw a
- * title alone without, Search with (boards HomeRows, Library, SeResult).
+ * Film or show poster. [remaining]: episodes left to watch (shows); [watched]: check mark. Each
+ * badge shows only when its setting is on ("Watched badges", "Episode count badge"). Focused: ring
+ * and 1.06 enlargement. [padded]: 4 px on each side of the texts; Home and the library draw a title
+ * alone without, Search with (boards HomeRows, Library, SeResult).
  */
 @Composable
 fun PosterCard(
@@ -93,7 +96,9 @@ fun PosterCard(
             ItemImage(image, kind, Modifier.fillMaxSize().padding(3.bp), shape = Corners.Picture)
             val display = LocalDisplay.current
             when {
-                remaining != null -> if (display.episodeCountBadge) CountBadge(remaining, Modifier.align(Alignment.TopEnd))
+                remaining != null ->
+                    if (display.episodeCountBadge)
+                        CountBadge(remaining, Modifier.align(Alignment.TopEnd))
                 watched && display.watchedBadges -> WatchedBadge(Modifier.align(Alignment.TopEnd))
             }
         }
@@ -122,17 +127,32 @@ fun ContinueCard(
     onLongClick: (() -> Unit)? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
-    // The push moves the card at once; a translation from its old place to the new one draws the slide.
+    // The push moves the card at once; a translation from its old place to the new one draws the
+    // slide.
     val push = if (pushed) 1f else 0f
-    val slide by animateFloatAsState(push, LocalMotion.current.spec(if (Keys.arrowMove()) ease(Keys.glideMillis()) else null))
+    val slide by
+        animateFloatAsState(
+            push,
+            LocalMotion.current.spec(if (Keys.arrowMove()) ease(Keys.glideMillis()) else null),
+        )
     val density = LocalDensity.current
-    val shift = with(density) { (widened(CONTINUE_WIDTH.roundToPx(), CONTINUE_ENLARGE) - CONTINUE_WIDTH.roundToPx()).toFloat() }
+    val shift =
+        with(density) {
+            (widened(CONTINUE_WIDTH.roundToPx(), CONTINUE_ENLARGE) - CONTINUE_WIDTH.roundToPx())
+                .toFloat()
+        }
     Column(
         modifier
             .offset(x = (-4).bp)
             .graphicsLayer { translationX = (slide - push) * shift }
             .widenWhenFocused(focused, CONTINUE_ENLARGE)
-            .focusClick(onClick, { focused = it }, onLongClick = onLongClick, enlarge = CONTINUE_ENLARGE, enlargeFrom = TransformOrigin(0f, 0.5f))
+            .focusClick(
+                onClick,
+                { focused = it },
+                onLongClick = onLongClick,
+                enlarge = CONTINUE_ENLARGE,
+                enlargeFrom = TransformOrigin(0f, 0.5f),
+            )
             .semantics(mergeDescendants = true) { role = Role.Button }
             .width(CONTINUE_WIDTH),
         verticalArrangement = Arrangement.spacedBy(10.bp),
@@ -140,10 +160,17 @@ fun ContinueCard(
         CardFrame(396, 225, focused, modifier = Modifier.padding(6.bp), selected = selected) {
             ItemImage(image, kind, Modifier.fillMaxSize().padding(3.bp), shape = Corners.Picture)
             if (progress != null) {
-                Box(Modifier.align(Alignment.BottomCenter).padding(3.bp).fillMaxWidth().height(72.bp).background(PROGRESS_SHADE))
+                Box(
+                    Modifier.align(Alignment.BottomCenter)
+                        .padding(3.bp)
+                        .fillMaxWidth()
+                        .height(72.bp)
+                        .background(PROGRESS_SHADE),
+                )
                 ProgressBar(
                     progress,
-                    Modifier.align(Alignment.BottomCenter).padding(start = 19.bp, end = 19.bp, bottom = 17.bp),
+                    Modifier.align(Alignment.BottomCenter)
+                        .padding(start = 19.bp, end = 19.bp, bottom = 17.bp),
                     track = Color(0x4DFFFFFF),
                     roundFill = true,
                 )
@@ -154,9 +181,10 @@ fun ContinueCard(
 }
 
 /**
- * Episode card: 320×180 px. [watched]: dimmed picture, grey title, check mark ("Watched badges"). [progress]: bar for
- * an episode in progress. [selected]: white outline while its action window is open. [onLongClick]:
- * "hold OK". Marked as watched at Normal, the check grows in and the rest crossfades ([Mark]).
+ * Episode card: 320×180 px. [watched]: dimmed picture, grey title, check mark ("Watched badges").
+ * [progress]: bar for an episode in progress. [selected]: white outline while its action window is
+ * open. [onLongClick]: "hold OK". Marked as watched at Normal, the check grows in and the rest
+ * crossfades ([Mark]).
  */
 @Composable
 fun EpisodeCard(
@@ -184,32 +212,47 @@ fun EpisodeCard(
         verticalArrangement = Arrangement.spacedBy(CARD_TEXT_GAP),
     ) {
         CardFrame(320, 180, focused, selected = selected) {
-            ItemImage(image, ImageKind.Episode, Modifier.fillMaxSize().padding(3.bp), alpha = when {
-                !watched -> 1f
-                mark.playing -> 1f - (1f - WATCHED_ALPHA) * rest
-                else -> WATCHED_ALPHA
-            }, shape = Corners.Picture)
+            ItemImage(
+                image,
+                ImageKind.Episode,
+                Modifier.fillMaxSize().padding(3.bp),
+                alpha =
+                    when {
+                        !watched -> 1f
+                        mark.playing -> 1f - (1f - WATCHED_ALPHA) * rest
+                        else -> WATCHED_ALPHA
+                    },
+                shape = Corners.Picture,
+            )
             val bar = progress ?: mark.lastProgress.takeIf { mark.playing }
             if (bar != null) {
                 ProgressBar(
                     bar,
-                    Modifier.align(Alignment.BottomCenter).padding(start = 17.bp, end = 17.bp, bottom = 15.bp).then(
-                        if (progress == null) Modifier.graphicsLayer { alpha = 1f - mark.rest } else Modifier,
-                    ),
+                    Modifier.align(Alignment.BottomCenter)
+                        .padding(start = 17.bp, end = 17.bp, bottom = 15.bp)
+                        .then(
+                            if (progress == null) Modifier.graphicsLayer { alpha = 1f - mark.rest }
+                            else Modifier,
+                        ),
                     track = Color(0x59FFFFFF),
                     roundFill = false,
                 )
             }
             if (watched && LocalDisplay.current.watchedBadges) {
                 WatchedBadge(
-                    Modifier.align(Alignment.TopEnd).then(
-                        if (mark.playing) Modifier.graphicsLayer {
-                            alpha = mark.check
-                            val scale = AnMark.NORMAL_CHECK_SCALE + (1f - AnMark.NORMAL_CHECK_SCALE) * mark.check
-                            scaleX = scale
-                            scaleY = scale
-                        } else Modifier,
-                    ),
+                    Modifier.align(Alignment.TopEnd)
+                        .then(
+                            if (mark.playing)
+                                Modifier.graphicsLayer {
+                                    alpha = mark.check
+                                    val scale =
+                                        AnMark.NORMAL_CHECK_SCALE +
+                                            (1f - AnMark.NORMAL_CHECK_SCALE) * mark.check
+                                    scaleX = scale
+                                    scaleY = scale
+                                }
+                            else Modifier,
+                        ),
                 )
             }
         }
@@ -217,34 +260,38 @@ fun EpisodeCard(
             title,
             subtitle,
             Type.CardTitle.copy(
-                color = when {
-                    !watched -> Colors.Text
-                    mark.playing -> lerp(Colors.Text, Colors.TextSecondary, rest)
-                    else -> Colors.TextSecondary
-                },
+                color =
+                    when {
+                        !watched -> Colors.Text
+                        mark.playing -> lerp(Colors.Text, Colors.TextSecondary, rest)
+                        else -> Colors.TextSecondary
+                    },
             ),
         )
     }
 }
 
 /**
- * Marked as watched (AnMarkNorm): when [update] sees the card become watched at Normal, [check] goes
- * from 0 to 1 in [AnMark.NORMAL_CHECK] (the check grows from half size and fades in) and [rest] in
- * [AnMark.NORMAL_REST] (the picture dims, the title turns grey, the progress bar fades out), played
- * by [play]. At Minimal, and for the other changes, at once.
+ * Marked as watched (AnMarkNorm): when [update] sees the card become watched at Normal, [check]
+ * goes from 0 to 1 in [AnMark.NORMAL_CHECK] (the check grows from half size and fades in) and
+ * [rest] in [AnMark.NORMAL_REST] (the picture dims, the title turns grey, the progress bar fades
+ * out), played by [play]. At Minimal, and for the other changes, at once.
  */
 @Stable
 private class Mark {
     var check by mutableFloatStateOf(1f)
         private set
+
     var rest by mutableFloatStateOf(1f)
         private set
+
     var playing by mutableStateOf(false)
         private set
 
     /** The progress bar shown before the mark, which fades out. */
     var lastProgress: Float? = null
         private set
+
     private var watched: Boolean? = null
 
     /** Changes of the mark so far: each restarts [play]. */
@@ -273,7 +320,11 @@ private class Mark {
     suspend fun play() {
         if (!playing) return
         coroutineScope {
-            launch { animate(0f, 1f, animationSpec = ease(AnMark.NORMAL_REST)) { value, _ -> rest = value } }
+            launch {
+                animate(0f, 1f, animationSpec = ease(AnMark.NORMAL_REST)) { value, _ ->
+                    rest = value
+                }
+            }
             animate(0f, 1f, animationSpec = ease(AnMark.NORMAL_CHECK)) { value, _ -> check = value }
         }
         playing = false
@@ -283,7 +334,13 @@ private class Mark {
 
 /** Cast or guest card: photo 168×252 px, name, role. */
 @Composable
-fun PersonCard(name: String, role: String?, image: Any?, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun PersonCard(
+    name: String,
+    role: String?,
+    image: Any?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     var focused by remember { mutableStateOf(false) }
     Column(
         modifier
@@ -293,7 +350,12 @@ fun PersonCard(name: String, role: String?, image: Any?, onClick: () -> Unit, mo
         verticalArrangement = Arrangement.spacedBy(CARD_TEXT_GAP),
     ) {
         CardFrame(168, 252, focused) {
-            ItemImage(image, ImageKind.Person, Modifier.fillMaxSize().padding(3.bp), shape = Corners.Picture)
+            ItemImage(
+                image,
+                ImageKind.Person,
+                Modifier.fillMaxSize().padding(3.bp),
+                shape = Corners.Picture,
+            )
         }
         CardTexts(name, role, Type.CardTitle)
     }
@@ -304,23 +366,33 @@ fun PersonCard(name: String, role: String?, image: Any?, onClick: () -> Unit, mo
  * [padded]: as on [PosterCard].
  */
 @Composable
-fun PosterCardPlaceholder(modifier: Modifier = Modifier, size: PosterSize = PosterSize.Row, lines: Int = 1, padded: Boolean = lines > 1) {
+fun PosterCardPlaceholder(
+    modifier: Modifier = Modifier,
+    size: PosterSize = PosterSize.Row,
+    lines: Int = 1,
+    padded: Boolean = lines > 1,
+) {
     val w = size.width
     CardPlaceholder(w, w * 3 / 2, listOf(w * 7 / 10, w * 42 / 100).take(lines), modifier, padded)
 }
 
 /** Loading placeholder of an episode card. */
 @Composable
-fun EpisodeCardPlaceholder(modifier: Modifier = Modifier) = CardPlaceholder(320, 180, listOf(224, 134), modifier)
+fun EpisodeCardPlaceholder(modifier: Modifier = Modifier) =
+    CardPlaceholder(320, 180, listOf(224, 134), modifier)
 
 /** Loading placeholder of a person card. */
 @Composable
-fun PersonCardPlaceholder(modifier: Modifier = Modifier) = CardPlaceholder(168, 252, listOf(117, 70), modifier)
+fun PersonCardPlaceholder(modifier: Modifier = Modifier) =
+    CardPlaceholder(168, 252, listOf(117, 70), modifier)
 
 /** Loading placeholder of a "Continue watching" card. */
 @Composable
 fun ContinueCardPlaceholder(modifier: Modifier = Modifier) {
-    Column(modifier.offset(x = (-4).bp).width(408.bp), verticalArrangement = Arrangement.spacedBy(10.bp)) {
+    Column(
+        modifier.offset(x = (-4).bp).width(408.bp),
+        verticalArrangement = Arrangement.spacedBy(10.bp),
+    ) {
         Box(Modifier.padding(6.bp).size(396.bp, 225.bp).placeholderFill(Corners.Card))
         Column(Modifier.padding(horizontal = 4.bp)) {
             PlaceholderLine(250, 33)
@@ -333,7 +405,10 @@ fun ContinueCardPlaceholder(modifier: Modifier = Modifier) {
 @Composable
 fun QualityBadge(text: String, modifier: Modifier = Modifier) {
     Box(
-        modifier.height(30.bp).border(2.bp, Color(0x99FFFFFF), RoundedCornerShape(6.bp)).padding(horizontal = 9.bp),
+        modifier
+            .height(30.bp)
+            .border(2.bp, Color(0x99FFFFFF), RoundedCornerShape(6.bp))
+            .padding(horizontal = 9.bp),
         contentAlignment = Alignment.Center,
     ) {
         BasicText(text, style = Type.BadgeLabel, maxLines = 1)
@@ -343,7 +418,11 @@ fun QualityBadge(text: String, modifier: Modifier = Modifier) {
 /** Film detail: age rating in a grey outline, inside the grey info line ("12"). */
 @Composable
 fun RatingBadge(text: String, modifier: Modifier = Modifier) {
-    Box(modifier.border(2.bp, Colors.TextSecondary, RoundedCornerShape(6.bp)).padding(horizontal = 7.bp)) {
+    Box(
+        modifier
+            .border(2.bp, Colors.TextSecondary, RoundedCornerShape(6.bp))
+            .padding(horizontal = 7.bp),
+    ) {
         BasicText(text, style = Type.Rating.copy(color = Colors.TextSecondary), maxLines = 1)
     }
 }
@@ -353,7 +432,8 @@ fun RatingBadge(text: String, modifier: Modifier = Modifier) {
 private fun ProgressBar(progress: Float, modifier: Modifier, track: Color, roundFill: Boolean) {
     Box(modifier.fillMaxWidth().height(8.bp).clip(Corners.Full).background(track)) {
         Box(
-            Modifier.fillMaxHeight().fillMaxWidth(progress.coerceIn(0f, 1f))
+            Modifier.fillMaxHeight()
+                .fillMaxWidth(progress.coerceIn(0f, 1f))
                 .background(Colors.Text, if (roundFill) Corners.Full else RectangleShape),
         )
     }
@@ -370,7 +450,8 @@ private fun CardFrame(
     content: @Composable BoxScope.() -> Unit,
 ) {
     Box(
-        modifier.size(width.bp, height.bp)
+        modifier
+            .size(width.bp, height.bp)
             .focusRing(focused, Corners.Card, ring = 6.bp)
             .selectedOutline(selected && !focused, Corners.Card)
             .background(Colors.ImageBox, Corners.Card),
@@ -379,17 +460,36 @@ private fun CardFrame(
 }
 
 @Composable
-private fun CardTexts(title: String, subtitle: String?, titleStyle: TextStyle, padded: Boolean = true) {
-    Column(Modifier.padding(horizontal = if (padded) 4.bp else 0.bp), verticalArrangement = Arrangement.spacedBy(2.bp)) {
+private fun CardTexts(
+    title: String,
+    subtitle: String?,
+    titleStyle: TextStyle,
+    padded: Boolean = true,
+) {
+    Column(
+        Modifier.padding(horizontal = if (padded) 4.bp else 0.bp),
+        verticalArrangement = Arrangement.spacedBy(2.bp),
+    ) {
         BasicText(title, style = titleStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (subtitle != null) {
-            BasicText(subtitle, style = Type.CardLine.copy(color = Colors.TextSecondary), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(
+                subtitle,
+                style = Type.CardLine.copy(color = Colors.TextSecondary),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
 
 @Composable
-private fun CardPlaceholder(width: Int, height: Int, lines: List<Int>, modifier: Modifier, padded: Boolean = lines.size > 1) {
+private fun CardPlaceholder(
+    width: Int,
+    height: Int,
+    lines: List<Int>,
+    modifier: Modifier,
+    padded: Boolean = lines.size > 1,
+) {
     Column(modifier.width(width.bp), verticalArrangement = Arrangement.spacedBy(CARD_TEXT_GAP)) {
         Box(Modifier.size(width.bp, height.bp).placeholderFill(Corners.Card))
         Column(Modifier.padding(horizontal = if (padded) 4.bp else 0.bp)) {
@@ -410,7 +510,10 @@ private fun PlaceholderLine(width: Int, lineHeight: Int) {
 private fun WatchedBadge(modifier: Modifier) {
     val label = stringResource(Res.string.badge_watched)
     Box(
-        modifier.padding(13.bp).size(38.bp).badgeShadow()
+        modifier
+            .padding(13.bp)
+            .size(38.bp)
+            .badgeShadow()
             .background(Colors.Text, CircleShape)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
@@ -424,7 +527,11 @@ private fun WatchedBadge(modifier: Modifier) {
 private fun CountBadge(count: Int, modifier: Modifier) {
     val label = pluralStringResource(Res.plurals.badge_episodes_left, count, count)
     Box(
-        modifier.padding(13.bp).height(38.bp).widthIn(min = 38.bp).badgeShadow()
+        modifier
+            .padding(13.bp)
+            .height(38.bp)
+            .widthIn(min = 38.bp)
+            .badgeShadow()
             .background(Colors.Text, Corners.Full)
             .padding(horizontal = 11.bp)
             .semantics { contentDescription = label },
@@ -435,7 +542,10 @@ private fun CountBadge(count: Int, modifier: Modifier) {
 }
 
 private fun Modifier.badgeShadow() =
-    dropShadow(Corners.Full, Shadow(radius = 8.bp, color = Color(0x99000000), offset = DpOffset(0.bp, 2.bp)))
+    dropShadow(
+        Corners.Full,
+        Shadow(radius = 8.bp, color = Color(0x99000000), offset = DpOffset(0.bp, 2.bp)),
+    )
 
 /** Opacity of a watched episode's picture. */
 private const val WATCHED_ALPHA = 0.55f

@@ -1,14 +1,14 @@
 package dev.naison.crossfin.ui.settings
 
 import dev.naison.crossfin.core.Animations
+import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.HomeRow
 import dev.naison.crossfin.core.LanguageSettings
-import dev.naison.crossfin.core.PictureFit
-import dev.naison.crossfin.core.PlaybackSettings
-import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.Library
 import dev.naison.crossfin.core.LibraryKind
 import dev.naison.crossfin.core.Outcome
+import dev.naison.crossfin.core.PictureFit
+import dev.naison.crossfin.core.PlaybackSettings
 import dev.naison.crossfin.ui.Screen
 import dev.naison.crossfin.ui.home.FakeHome
 import dev.naison.crossfin.ui.newViewModel
@@ -35,14 +35,17 @@ class SettingsViewModelTest {
     private val accounts = FakeAccounts().apply { currentAccount.value = ACCOUNT }
     private val settings = FakeSettings()
     private val home = FakeHome().apply { librariesAnswer.complete(Outcome.Success(LIBRARIES)) }
-    private val screensaver = FakeScreensaver(agesAnswer = Outcome.Success(listOf(0, 6, 12, 16, 18)))
+    private val screensaver =
+        FakeScreensaver(agesAnswer = Outcome.Success(listOf(0, 6, 12, 16, 18)))
     private var navigated: List<Screen>? = null
 
     private fun create(make: () -> SettingsViewModel) = newViewModel(make = make)
 
     @Test
     fun signOutOpensWhoIsWatchingOnTheSameServer() {
-        val vm = create { SettingsViewModel(accounts, settings, home, screensaver, { navigated = it }, {}) }
+        val vm = create {
+            SettingsViewModel(accounts, settings, home, screensaver, { navigated = it }, {})
+        }
         assertEquals("Alex", vm.state.value.userName)
         vm.signOut()
         assertTrue(vm.state.value.askSignOut)
@@ -55,7 +58,9 @@ class SettingsViewModelTest {
     @Test
     fun signOutFailureShowsAToast() {
         accounts.signOutAnswer = Outcome.Failure(DataError.Unreachable)
-        val vm = create { SettingsViewModel(accounts, settings, home, screensaver, { navigated = it }, {}) }
+        val vm = create {
+            SettingsViewModel(accounts, settings, home, screensaver, { navigated = it }, {})
+        }
         vm.signOut()
         vm.confirmSignOut()
         runQueued()
@@ -81,7 +86,9 @@ class SettingsViewModelTest {
 
     @Test
     fun switchUserKeepsTheAccount() {
-        val vm = create { SettingsViewModel(accounts, settings, home, screensaver, { navigated = it }, {}) }
+        val vm = create {
+            SettingsViewModel(accounts, settings, home, screensaver, { navigated = it }, {})
+        }
         vm.switchUser()
         assertEquals(0, accounts.signOuts)
         assertEquals(listOf(Screen.Servers, Screen.Users(SERVER)), navigated)
@@ -113,7 +120,11 @@ class SettingsViewModelTest {
         assertEquals(setOf("films"), settings.screensaver.value.excludedLibraries)
         vm.toggleLibrary("shows")
         runQueued()
-        assertEquals("The last library used stays on", setOf("films"), settings.screensaver.value.excludedLibraries)
+        assertEquals(
+            "The last library used stays on",
+            setOf("films"),
+            settings.screensaver.value.excludedLibraries,
+        )
         vm.toggleLibrary("films")
         runQueued()
         assertEquals(emptySet<String>(), settings.screensaver.value.excludedLibraries)
@@ -133,12 +144,27 @@ class SettingsViewModelTest {
     }
 
     private fun about(updater: FakeUpdater?) = create {
-        SettingsViewModel(accounts, settings, home, screensaver, {}, {}, updater?.let { newViewModel { Updates(it) } }, "0.2.50")
-    }.also { runQueued() }
+        SettingsViewModel(
+            accounts,
+            settings,
+            home,
+            screensaver,
+            {},
+            {},
+            updater?.let { newViewModel { Updates(it) } },
+            "0.2.50",
+        )
+    }
+        .also { runQueued() }
 
     @Test
     fun aboutShowsTheVersionsAndTheUpdateFound() {
-        val vm = about(FakeUpdater(latestAnswer = Outcome.Success(release(51))).apply { automatic = false })
+        val vm =
+            about(
+                FakeUpdater(latestAnswer = Outcome.Success(release(51))).apply {
+                    automatic = false
+                },
+            )
         assertEquals("0.2.50", vm.state.value.version)
         assertEquals("10.11.5", vm.state.value.serverVersion)
         assertEquals(UpdateCheck.Available(release(51)), vm.state.value.update?.check)
@@ -156,7 +182,10 @@ class SettingsViewModelTest {
 
     @Test
     fun whatsNewShowsAtOnceAndItsChangesWhenTheyArrive() {
-        val updater = FakeUpdater().apply { releaseAnswer = Outcome.Success(release(50, listOf("New Settings screen."))) }
+        val updater =
+            FakeUpdater().apply {
+                releaseAnswer = Outcome.Success(release(50, listOf("New Settings screen.")))
+            }
         val vm = about(updater)
         vm.openWhatsNew()
         assertTrue(vm.state.value.whatsNew)
@@ -165,9 +194,13 @@ class SettingsViewModelTest {
         vm.closeWhatsNew()
         assertFalse(vm.state.value.whatsNew)
     }
+
     // Every other category (issue #53)
 
-    private fun settings() = create { SettingsViewModel(accounts, settings, home, screensaver, {}, {}) }.also { runQueued() }
+    private fun settings() = create {
+        SettingsViewModel(accounts, settings, home, screensaver, {}, {})
+    }
+        .also { runQueued() }
 
     @Test
     fun aChoiceShowsTheSavedValueAndANewOneIsSaved() {
@@ -236,7 +269,10 @@ class SettingsViewModelTest {
     @Test
     fun theRowsWindowWaitsForTheLibraries() {
         val waiting = FakeHome()
-        val vm = create { SettingsViewModel(accounts, settings, waiting, screensaver, {}, {}) }.also { runQueued() }
+        val vm = create {
+            SettingsViewModel(accounts, settings, waiting, screensaver, {}, {})
+        }
+            .also { runQueued() }
         assertNull(vm.state.value.homeRows)
         vm.openWindow(SettingWindow.Rows)
         runQueued()
@@ -252,21 +288,34 @@ class SettingsViewModelTest {
         val continueWatching = HomeRow.CONTINUE_WATCHING
         val films = HomeRow.recentlyAdded("films")
         val shows = HomeRow.recentlyAdded("shows")
-        assertEquals(listOf(HomeRow(continueWatching), HomeRow(films), HomeRow(shows)), vm.state.value.homeRows)
+        assertEquals(
+            listOf(HomeRow(continueWatching), HomeRow(films), HomeRow(shows)),
+            vm.state.value.homeRows,
+        )
         vm.moveRow(shows, -1)
         runQueued()
-        assertEquals(listOf(HomeRow(continueWatching), HomeRow(shows), HomeRow(films)), settings.home.value.rows)
+        assertEquals(
+            listOf(HomeRow(continueWatching), HomeRow(shows), HomeRow(films)),
+            settings.home.value.rows,
+        )
         vm.moveRow(continueWatching, -1)
         vm.toggleRow(films)
         runQueued()
-        assertEquals("The first row stays first", listOf(HomeRow(continueWatching), HomeRow(shows), HomeRow(films, shown = false)), settings.home.value.rows)
+        assertEquals(
+            "The first row stays first",
+            listOf(HomeRow(continueWatching), HomeRow(shows), HomeRow(films, shown = false)),
+            settings.home.value.rows,
+        )
         assertEquals(settings.home.value.rows, vm.state.value.homeRows)
     }
 
     @Test
     fun clearImageCacheAsksFirstThenShowsTheSpaceLeft() {
         val cache = FakeImageCache(312_000_000)
-        val vm = create { SettingsViewModel(accounts, settings, home, screensaver, {}, {}, imageCache = cache) }.also { runQueued() }
+        val vm = create {
+            SettingsViewModel(accounts, settings, home, screensaver, {}, {}, imageCache = cache)
+        }
+            .also { runQueued() }
         assertEquals(312_000_000L, vm.state.value.imageCacheUsed)
         vm.openWindow(SettingWindow.ClearImageCache)
         assertEquals(SettingWindow.ClearImageCache, vm.state.value.window)
@@ -289,4 +338,8 @@ private class FakeImageCache(var size: Long) : ImageCache {
     }
 }
 
-private val LIBRARIES = listOf(Library("films", "Films", LibraryKind.Movies), Library("shows", "Séries", LibraryKind.Shows))
+private val LIBRARIES =
+    listOf(
+        Library("films", "Films", LibraryKind.Movies),
+        Library("shows", "Séries", LibraryKind.Shows),
+    )

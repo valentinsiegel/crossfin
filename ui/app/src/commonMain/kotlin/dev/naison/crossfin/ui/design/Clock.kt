@@ -20,19 +20,23 @@ import org.jetbrains.compose.resources.stringResource
 typealias TimeFormat = dev.naison.crossfin.core.TimeFormat
 
 /** Whether the TV's own setting is 24-hour. */
-@Composable
-internal expect fun systemUses24Hour(): Boolean
+@Composable internal expect fun systemUses24Hour(): Boolean
 
 /** Milliseconds since local midnight, now. */
 internal expect fun localMillisOfDay(): Long
 
 /**
- * Clock of the top bar and the player: Quicksand 26 px, "21:47" or "9:47 PM" ("Time format"). It reads the time
- * itself and updates every minute, so only the clock recomposes.
+ * Clock of the top bar and the player: Quicksand 26 px, "21:47" or "9:47 PM" ("Time format"). It
+ * reads the time itself and updates every minute, so only the clock recomposes.
  */
 @Composable
 fun Clock(modifier: Modifier = Modifier) {
-    BasicText(timeText(minuteOfDay()), modifier.padding(horizontal = 6.bp), style = Type.Clock, maxLines = 1)
+    BasicText(
+        timeText(minuteOfDay()),
+        modifier.padding(horizontal = 6.bp),
+        style = Type.Clock,
+        maxLines = 1,
+    )
 }
 
 /** Minutes since local midnight, read again at each new minute. */
@@ -54,15 +58,23 @@ internal fun minuteOfDay(): Int {
 /** [minuteOfDay] as the clocks write it with the setting "Time format": "21:47" or "9:47 PM". */
 @Composable
 internal fun timeText(minuteOfDay: Int): String =
-    clockText(minuteOfDay, uses24Hour(), stringResource(Res.string.clock_am), stringResource(Res.string.clock_pm))
+    clockText(
+        minuteOfDay,
+        uses24Hour(),
+        stringResource(Res.string.clock_am),
+        stringResource(Res.string.clock_pm),
+    )
 
-/** Whether [format], by default the setting "Time format", writes the time in 24-hour format here. */
+/**
+ * Whether [format], by default the setting "Time format", writes the time in 24-hour format here.
+ */
 @Composable
-internal fun uses24Hour(format: TimeFormat = LocalDisplay.current.timeFormat): Boolean = when (format) {
-    TimeFormat.System -> systemUses24Hour()
-    TimeFormat.Hours24 -> true
-    TimeFormat.Hours12 -> false
-}
+internal fun uses24Hour(format: TimeFormat = LocalDisplay.current.timeFormat): Boolean =
+    when (format) {
+        TimeFormat.System -> systemUses24Hour()
+        TimeFormat.Hours24 -> true
+        TimeFormat.Hours12 -> false
+    }
 
 /** [am] and [pm] are the string formats with the time as argument ("%1$s PM"). */
 internal fun clockText(minuteOfDay: Int, h24: Boolean, am: String, pm: String): String {

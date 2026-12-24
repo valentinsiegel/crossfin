@@ -77,11 +77,11 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.zIndex
+import kotlin.math.ceil
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import kotlin.math.ceil
-import kotlin.math.roundToInt
 
 /*
  * Focus rules (board HandSystem):
@@ -94,12 +94,13 @@ import kotlin.math.roundToInt
 
 /**
  * One screen of the back stack. [shown]: it is the one on top. A screen that leaves (another one
- * opened over it, or it was closed) stays drawn during the screen change: its windows and menus then
- * let the focus go to the new screen.
+ * opened over it, or it was closed) stays drawn during the screen change: its windows and menus
+ * then let the focus go to the new screen.
  *
  * Until an element of the screen has had the focus, the screen itself can take it, without a ring:
- * when the element focused on the screen before goes away, the TV gives the focus to the screen, not
- * to its first element (Back, a tab), and the screen puts it on its main element once that is there.
+ * when the element focused on the screen before goes away, the TV gives the focus to the screen,
+ * not to its first element (Back, a tab), and the screen puts it on its main element once that is
+ * there.
  */
 @Composable
 fun ScreenShown(shown: Boolean, content: @Composable () -> Unit) {
@@ -113,14 +114,17 @@ fun ScreenShown(shown: Boolean, content: @Composable () -> Unit) {
         }
     }
     Box(
-        Modifier
-            .fillMaxSize()
+        Modifier.fillMaxSize()
             .onFocusChanged { if (it.hasFocus && !it.isFocused) holding = false }
             .focusRequester(requester)
             .focusProperties { canFocus = holding }
             .focusTarget(),
     ) {
-        CompositionLocalProvider(LocalScreenShown provides shown, LocalHoldFocus provides hold, content = content)
+        CompositionLocalProvider(
+            LocalScreenShown provides shown,
+            LocalHoldFocus provides hold,
+            content = content,
+        )
     }
 }
 
@@ -137,16 +141,16 @@ val LocalHoldFocus = staticCompositionLocalOf<() -> Unit> { {} }
  * Focusable and clickable with the remote's OK key (and Enter). [onLongClick] is "hold OK".
  * [onFocusChange] reports whether this element has the focus.
  *
- * Focused, the element is drawn above its neighbours and enlarged by [enlarge] around
- * [enlargeFrom] (factors of HandSystem; 1: not enlarged). At Normal, after an arrow key, the size
- * changes in [AnFocus.NORMAL], the element drawn under its neighbours meanwhile so that the ring
- * glides under them (AnFocusNorm). At Normal OK first shrinks the element by
- * [AnPress.NORMAL_SHRINK] and back, then calls [onClick] (AnPressNorm); a key pressed meanwhile
- * calls it at once and does nothing else. At Minimal and None both happen at once.
+ * Focused, the element is drawn above its neighbours and enlarged by [enlarge] around [enlargeFrom]
+ * (factors of HandSystem; 1: not enlarged). At Normal, after an arrow key, the size changes in
+ * [AnFocus.NORMAL], the element drawn under its neighbours meanwhile so that the ring glides under
+ * them (AnFocusNorm). At Normal OK first shrinks the element by [AnPress.NORMAL_SHRINK] and back,
+ * then calls [onClick] (AnPressNorm); a key pressed meanwhile calls it at once and does nothing
+ * else. At Minimal and None both happen at once.
  *
  * Repeated key downs of a held OK are dropped: after a hold opens a window, the focus moves to its
- * first line while OK is still down, and the clickable would take a repeat for a new press and click
- * that line on release. The long press itself is timed from the first key down.
+ * first line while OK is still down, and the clickable would take a repeat for a new press and
+ * click that line on release. The long press itself is timed from the first key down.
  */
 fun Modifier.focusClick(
     onClick: () -> Unit,
@@ -157,18 +161,21 @@ fun Modifier.focusClick(
     enlargeFrom: TransformOrigin = TransformOrigin.Center,
 ): Modifier {
     val press = PressLink()
-    return this then FocusScaleElement(enlarge, enlargeFrom, press)
-        .onFocusChanged { onFocusChange(it.isFocused) }
-        .onPreviewKeyEvent { it.type == KeyEventType.KeyDown && it.key in OK_KEYS && it.isRepeat() }
-        // Overrides the clickable's own focusability, which drops it in touch mode.
-        .focusProperties { canFocus = enabled }
-        .combinedClickable(
-            interactionSource = null,
-            indication = null,
-            enabled = enabled,
-            onLongClick = onLongClick,
-            onClick = { press.run(onClick) },
-        )
+    return this then
+        FocusScaleElement(enlarge, enlargeFrom, press)
+            .onFocusChanged { onFocusChange(it.isFocused) }
+            .onPreviewKeyEvent {
+                it.type == KeyEventType.KeyDown && it.key in OK_KEYS && it.isRepeat()
+            }
+            // Overrides the clickable's own focusability, which drops it in touch mode.
+            .focusProperties { canFocus = enabled }
+            .combinedClickable(
+                interactionSource = null,
+                indication = null,
+                enabled = enabled,
+                onLongClick = onLongClick,
+                onClick = { press.run(onClick) },
+            )
 }
 
 /** Whether this key down is an automatic repeat of a held key. */
@@ -183,8 +190,11 @@ private class PressLink {
     fun run(action: () -> Unit) = node?.press(action) ?: action()
 }
 
-private data class FocusScaleElement(val factor: Float, val origin: TransformOrigin, val press: PressLink) :
-    ModifierNodeElement<FocusScaleNode>() {
+private data class FocusScaleElement(
+    val factor: Float,
+    val origin: TransformOrigin,
+    val press: PressLink,
+) : ModifierNodeElement<FocusScaleNode>() {
     override fun create() = FocusScaleNode(factor, origin).also { press.node = it }
 
     override fun update(node: FocusScaleNode) {
@@ -199,7 +209,11 @@ private data class FocusScaleElement(val factor: Float, val origin: TransformOri
 
 /** Scale and drawing order of a focusable element, and its OK press. */
 private class FocusScaleNode(var factor: Float, var origin: TransformOrigin) :
-    Modifier.Node(), LayoutModifierNode, FocusEventModifierNode, KeyInputModifierNode, CompositionLocalConsumerModifierNode {
+    Modifier.Node(),
+    LayoutModifierNode,
+    FocusEventModifierNode,
+    KeyInputModifierNode,
+    CompositionLocalConsumerModifierNode {
     private var focused = false
 
     /** Growing after a key move: drawn under its neighbours, as the ring that glides to it. */
@@ -213,18 +227,27 @@ private class FocusScaleNode(var factor: Float, var origin: TransformOrigin) :
         transformOrigin = origin
     }
 
-    override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult {
+    override fun MeasureScope.measure(
+        measurable: Measurable,
+        constraints: Constraints,
+    ): MeasureResult {
         val placeable = measurable.measure(constraints)
-        return layout(placeable.width, placeable.height) { placeable.placeWithLayer(0, 0, zIndex = z(), layerBlock = layer) }
+        return layout(placeable.width, placeable.height) {
+            placeable.placeWithLayer(0, 0, zIndex = z(), layerBlock = layer)
+        }
     }
 
-    private fun z() = when {
-        !focused -> 0f
-        under -> -1f
-        else -> 1f
-    }
+    private fun z() =
+        when {
+            !focused -> 0f
+            under -> -1f
+            else -> 1f
+        }
 
-    /** Tells the box around this element, if any, its new drawing order, before the layout that uses it. */
+    /**
+     * Tells the box around this element, if any, its new drawing order, before the layout that uses
+     * it.
+     */
     private fun restack() {
         if (isAttached) currentValueOf(LocalStacking)?.z = z()
     }
@@ -241,7 +264,9 @@ private class FocusScaleNode(var factor: Float, var origin: TransformOrigin) :
         if (keyMove(this)) {
             drawUnder(focused)
             launch {
-                animate(scale, target(), animationSpec = ease(Keys.glideMillis())) { value, _ -> scale = value }
+                animate(scale, target(), animationSpec = ease(Keys.glideMillis())) { value, _ ->
+                    scale = value
+                }
                 drawUnder(false)
             }
         } else {
@@ -262,13 +287,24 @@ private class FocusScaleNode(var factor: Float, var origin: TransformOrigin) :
         pending = action
         drawUnder(false)
         launch {
-            animate(scale, factor - AnPress.NORMAL_SHRINK, animationSpec = ease(AnPress.NORMAL_DOWN)) { value, _ -> scale = value }
-            animate(scale, factor, animationSpec = ease(AnPress.NORMAL_UP)) { value, _ -> scale = value }
+            animate(
+                scale,
+                factor - AnPress.NORMAL_SHRINK,
+                animationSpec = ease(AnPress.NORMAL_DOWN),
+            ) { value, _ ->
+                scale = value
+            }
+            animate(scale, factor, animationSpec = ease(AnPress.NORMAL_UP)) { value, _ ->
+                scale = value
+            }
             pending?.also { pending = null }?.invoke()
         }
     }
 
-    /** A key during the press: the action runs at once, and the key does nothing else, nor its release. */
+    /**
+     * A key during the press: the action runs at once, and the key does nothing else, nor its
+     * release.
+     */
     override fun onPreKeyEvent(event: KeyEvent): Boolean {
         if (event.type != KeyEventType.KeyDown || pending == null) return false
         finishPress()
@@ -331,14 +367,18 @@ internal fun Modifier.stacked(stacking: Stacking): Modifier = layout { measurabl
  * at Normal: only that one animates. The first focus of a screen or a window, a held key and a
  * focus the app gives show at once.
  */
-private fun <T> keyMove(node: T): Boolean where T : Modifier.Node, T : CompositionLocalConsumerModifierNode =
-    node.isAttached && node.currentValueOf(LocalRingTrail)?.last != null && node.currentValueOf(LocalMotion) == Motion.Normal &&
-        !HeldKey.held && Keys.arrowJustPressed()
+private fun <T> keyMove(node: T): Boolean
+    where T : Modifier.Node, T : CompositionLocalConsumerModifierNode =
+    node.isAttached &&
+        node.currentValueOf(LocalRingTrail)?.last != null &&
+        node.currentValueOf(LocalMotion) == Motion.Normal &&
+        !HeldKey.held &&
+        Keys.arrowJustPressed()
 
 /**
  * The focus ring: a gradient band [ring] wide outside the element's bounds, its glow, and a black
- * line [gap] wide just inside the element's edge. Draws outside the bounds; the layout does not move.
- * [fill]: the white pill of a top-bar tab, drawn with the ring.
+ * line [gap] wide just inside the element's edge. Draws outside the bounds; the layout does not
+ * move. [fill]: the white pill of a top-bar tab, drawn with the ring.
  *
  * At Normal, after an arrow key, the ring glides in [AnFocus.NORMAL] from where the ring of the
  * element focused before is, in the same [FocusRingArea] (AnFocusNorm): it has this element's size
@@ -346,11 +386,16 @@ private fun <T> keyMove(node: T): Boolean where T : Modifier.Node, T : Compositi
  * its width (AnTabFocusNorm). At Minimal and None it shows at once.
  *
  * The ring and the element are drawn in a layer of their own: a frame of a glide draws them again,
- * not the rest of the card (its texts). The element's content cannot have a layer of its own: on the
- * TV (hardware drawing) the ring then no longer shows.
+ * not the rest of the card (its texts). The element's content cannot have a layer of its own: on
+ * the TV (hardware drawing) the ring then no longer shows.
  */
-fun Modifier.focusRing(focused: Boolean, shape: RoundedCornerShape, ring: Dp, gap: Dp = 3.bp, fill: Color = Color.Unspecified): Modifier =
-    graphicsLayer() then FocusRingElement(focused, shape, ring, gap, fill)
+fun Modifier.focusRing(
+    focused: Boolean,
+    shape: RoundedCornerShape,
+    ring: Dp,
+    gap: Dp = 3.bp,
+    fill: Color = Color.Unspecified,
+): Modifier = graphicsLayer() then FocusRingElement(focused, shape, ring, gap, fill)
 
 /**
  * Gives [content] its own focus ring: the ring glides between elements of one screen or one window,
@@ -367,8 +412,13 @@ internal class RingTrail {
 
 internal val LocalRingTrail = staticCompositionLocalOf<RingTrail?> { null }
 
-private data class FocusRingElement(val focused: Boolean, val shape: RoundedCornerShape, val ring: Dp, val gap: Dp, val fill: Color) :
-    ModifierNodeElement<FocusRingNode>() {
+private data class FocusRingElement(
+    val focused: Boolean,
+    val shape: RoundedCornerShape,
+    val ring: Dp,
+    val gap: Dp,
+    val fill: Color,
+) : ModifierNodeElement<FocusRingNode>() {
     override fun create() = FocusRingNode(shape, ring, gap, fill).also { it.focused = focused }
 
     override fun update(node: FocusRingNode) = node.update(focused, shape, ring, gap, fill)
@@ -379,7 +429,11 @@ internal class FocusRingNode(
     private var ring: Dp,
     private var gap: Dp,
     private var fill: Color,
-) : Modifier.Node(), DrawModifierNode, LayoutAwareModifierNode, CompositionLocalConsumerModifierNode {
+) :
+    Modifier.Node(),
+    DrawModifierNode,
+    LayoutAwareModifierNode,
+    CompositionLocalConsumerModifierNode {
     var focused = false
     private var glow: DropShadowPainter? = null
     private var coordinates: LayoutCoordinates? = null
@@ -407,7 +461,9 @@ internal class FocusRingNode(
         this.coordinates = coordinates
     }
 
-    /** A ring added already focused (the carousel dots' ring) is the one the next ring glides from. */
+    /**
+     * A ring added already focused (the carousel dots' ring) is the one the next ring glides from.
+     */
     override fun onAttach() {
         if (focused) glide()
     }
@@ -424,16 +480,23 @@ internal class FocusRingNode(
         val mine = coordinates?.takeIf { it.isAttached } ?: return
         val theirs = previous.coordinates?.takeIf { previous.isAttached && it.isAttached } ?: return
         val rect = previous.drawnRect(theirs)
-        from = Rect(mine.localPositionOf(theirs, rect.topLeft), mine.localPositionOf(theirs, rect.bottomRight))
+        from =
+            Rect(
+                mine.localPositionOf(theirs, rect.topLeft),
+                mine.localPositionOf(theirs, rect.bottomRight),
+            )
         fillGlides = fill.isSpecified && previous.fill.isSpecified
         progress = 0f
         val millis = if (fillGlides) AnTabFocus.NORMAL else Keys.glideMillis()
-        job = coroutineScope.launch { animate(0f, 1f, animationSpec = ease(millis)) { value, _ -> progress = value } }
+        job = coroutineScope.launch {
+            animate(0f, 1f, animationSpec = ease(millis)) { value, _ -> progress = value }
+        }
     }
 
     /** The centre of this element in [other]'s coordinates, while both are on screen. */
     fun centreIn(other: LayoutCoordinates): Offset? {
-        val mine = coordinates?.takeIf { isAttached && it.isAttached && other.isAttached } ?: return null
+        val mine =
+            coordinates?.takeIf { isAttached && it.isAttached && other.isAttached } ?: return null
         return other.localPositionOf(mine, mine.size.toSize().center)
     }
 
@@ -441,7 +504,8 @@ internal class FocusRingNode(
     private fun drawnRect(coordinates: LayoutCoordinates): Rect {
         val bounds = Rect(Offset.Zero, coordinates.size.toSize())
         val start = from ?: return bounds
-        return if (fillGlides) lerp(start, bounds, progress) else bounds.translate(lerp(start.center - bounds.center, Offset.Zero, progress))
+        return if (fillGlides) lerp(start, bounds, progress)
+        else bounds.translate(lerp(start.center - bounds.center, Offset.Zero, progress))
     }
 
     override fun ContentDrawScope.draw() {
@@ -451,7 +515,8 @@ internal class FocusRingNode(
             drawRing(size)
             if (fill.isSpecified) drawPill(size)
         } else if (fillGlides) {
-            // The pill takes the new tab's place and width (AnTabFocusNorm): drawn at its size, never stretched.
+            // The pill takes the new tab's place and width (AnTabFocusNorm): drawn at its size,
+            // never stretched.
             val rect = lerp(start, Rect(Offset.Zero, size), progress)
             translate(rect.left, rect.top) {
                 drawRing(rect.size)
@@ -462,7 +527,14 @@ internal class FocusRingNode(
             val shift = lerp(start.center - size.center, Offset.Zero, progress)
             if (fill.isSpecified) drawPill(size)
             translate(shift.x, shift.y) {
-                clipPath(Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@draw)) }, ClipOp.Difference) { drawRing(size) }
+                clipPath(
+                    Path().apply {
+                        addOutline(shape.createOutline(size, layoutDirection, this@draw))
+                    },
+                    ClipOp.Difference,
+                ) {
+                    drawRing(size)
+                }
             }
         }
         drawContent()
@@ -470,16 +542,26 @@ internal class FocusRingNode(
     }
 
     private fun DrawScope.drawRing(size: Size) {
-        val painter = glow ?: currentValueOf(LocalGraphicsContext).shadowContext
-            .createDropShadowPainter(shape, Shadow(radius = GLOW_BLUR, color = Colors.Glow, spread = ring))
-            .also { glow = it }
+        val painter =
+            glow
+                ?: currentValueOf(LocalGraphicsContext)
+                    .shadowContext
+                    .createDropShadowPainter(
+                        shape,
+                        Shadow(radius = GLOW_BLUR, color = Colors.Glow, spread = ring),
+                    )
+                    .also { glow = it }
         with(painter) { draw(size) }
         val r = ring.toPx()
         val corner = shape.topStart.toPx(size, this) + r
         val w = size.width + 2 * r
         val h = size.height + 2 * r
         drawPath(
-            Path().apply { addRoundRect(RoundRect(-r, -r, size.width + r, size.height + r, CornerRadius(corner))) },
+            Path().apply {
+                addRoundRect(
+                    RoundRect(-r, -r, size.width + r, size.height + r, CornerRadius(corner)),
+                )
+            },
             ringBrush(Offset(-r, -r), w, h),
         )
     }
@@ -521,10 +603,14 @@ fun Modifier.withoutRing(): Modifier {
 @Composable
 fun Modifier.enlarge(focused: Boolean, factor: Float): Modifier {
     val move = LocalRingTrail.current?.last != null
-    val scale by animateFloatAsState(
-        if (focused) factor else 1f,
-        LocalMotion.current.spec(if (move && !HeldKey.held && Keys.arrowJustPressed()) ease(AnFocus.NORMAL) else null),
-    )
+    val scale by
+        animateFloatAsState(
+            if (focused) factor else 1f,
+            LocalMotion.current.spec(
+                if (move && !HeldKey.held && Keys.arrowJustPressed()) ease(AnFocus.NORMAL)
+                else null,
+            ),
+        )
     return zIndex(if (focused) 1f else 0f).graphicsLayer {
         scaleX = scale
         scaleY = scale
@@ -540,16 +626,23 @@ fun Modifier.selectedOutline(selected: Boolean, shape: RoundedCornerShape): Modi
  * elements of the row move at once, as the "Continue watching" cards do on Home. Their slide is
  * drawn by each of them (see ContinueCard).
  */
-fun Modifier.widenWhenFocused(focused: Boolean, factor: Float): Modifier = layout { measurable, constraints ->
-    val placeable = measurable.measure(constraints)
-    layout(if (focused) widened(placeable.width, factor) else placeable.width, placeable.height) { placeable.place(0, 0) }
-}
+fun Modifier.widenWhenFocused(focused: Boolean, factor: Float): Modifier =
+    layout { measurable, constraints ->
+        val placeable = measurable.measure(constraints)
+        layout(
+            if (focused) widened(placeable.width, factor) else placeable.width,
+            placeable.height,
+        ) {
+            placeable.place(0, 0)
+        }
+    }
 
 /** Width of an element of [width] px widened by [factor]. */
 internal fun widened(width: Int, factor: Float) = (width * factor).roundToInt()
 
 /** 35 % opacity when the element cannot be used. */
-fun Modifier.unavailable(unavailable: Boolean): Modifier = if (unavailable) alpha(UNAVAILABLE_ALPHA) else this
+fun Modifier.unavailable(unavailable: Boolean): Modifier =
+    if (unavailable) alpha(UNAVAILABLE_ALPHA) else this
 
 /** CSS linear-gradient(135deg, …) over a box of [w]×[h] at [topLeft]. */
 internal fun ringBrush(topLeft: Offset, w: Float, h: Float): Brush {
@@ -566,9 +659,11 @@ private val GLOW_BLUR = 36.bp
 
 /**
  * A scrolling list given this does not scroll by itself to show the focused element: the screen
- * moves it with its own rule (rows by one card when the focus would leave the screen, [RowScroller];
- * the library grid by whole rows; the Search results row by row; the player's lists).
+ * moves it with its own rule (rows by one card when the focus would leave the screen,
+ * [RowScroller]; the library grid by whole rows; the Search results row by row; the player's
+ * lists).
  */
-val NoScrollToFocus: BringIntoViewSpec = object : BringIntoViewSpec {
-    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float) = 0f
-}
+val NoScrollToFocus: BringIntoViewSpec =
+    object : BringIntoViewSpec {
+        override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float) = 0f
+    }

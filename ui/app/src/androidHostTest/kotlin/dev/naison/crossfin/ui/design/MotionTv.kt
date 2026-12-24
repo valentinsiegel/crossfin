@@ -10,11 +10,11 @@ import androidx.activity.compose.setContent
 import androidx.compose.runtime.Composable
 import androidx.test.core.app.ActivityScenario
 import dev.naison.crossfin.core.Animations
+import java.time.Duration
 import org.junit.Assert.assertFalse
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowChoreographer
 import org.robolectric.shadows.ShadowTrace
-import java.time.Duration
 
 /* The scene of an animation test: a board at a level, on the test clock (no real time passes). */
 
@@ -35,12 +35,18 @@ internal fun releasePictures() {
 }
 
 /** The part [r] of this picture, in screen px: x, y, width, height. */
-internal fun Bitmap.crop(r: IntArray): Bitmap = Bitmap.createBitmap(this, r[0], r[1], r[2], r[3]).kept()
+internal fun Bitmap.crop(r: IntArray): Bitmap =
+    Bitmap.createBitmap(this, r[0], r[1], r[2], r[3]).kept()
 
-internal fun idle(millis: Int) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(millis.toLong()))
+internal fun idle(millis: Int) =
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(millis.toLong()))
 
 /** The picture of [content] at [motion] after [keys], once everything has settled. */
-internal fun picture(motion: Motion?, content: @Composable () -> Unit, keys: Tv.() -> Unit): Bitmap =
+internal fun picture(
+    motion: Motion?,
+    content: @Composable () -> Unit,
+    keys: Tv.() -> Unit,
+): Bitmap =
     Tv(motion, content).use { tv ->
         tv.keys()
         tv.wait(1000)
@@ -48,9 +54,9 @@ internal fun picture(motion: Motion?, content: @Composable () -> Unit, keys: Tv.
     }
 
 /**
- * A board at [motion] (null: none provided, as in the other tests) with its own focus ring.
- * Keys and pictures go straight to the activity: ActivityScenario.onActivity waits for the main
- * looper to be idle (see [key]).
+ * A board at [motion] (null: none provided, as in the other tests) with its own focus ring. Keys
+ * and pictures go straight to the activity: ActivityScenario.onActivity waits for the main looper
+ * to be idle (see [key]).
  */
 internal class Tv(motion: Motion?, content: @Composable () -> Unit) : AutoCloseable {
     private val scenario = ActivityScenario.launch(ComponentActivity::class.java)
@@ -72,7 +78,8 @@ internal class Tv(motion: Motion?, content: @Composable () -> Unit) : AutoClosea
                 Board {
                     when (motion) {
                         Motion.Normal -> ProvideMotion(Animations.Normal) { FocusRingArea(content) }
-                        Motion.Minimal -> ProvideMotion(Animations.Minimal) { FocusRingArea(content) }
+                        Motion.Minimal ->
+                            ProvideMotion(Animations.Minimal) { FocusRingArea(content) }
                         else -> FocusRingArea(content)
                     }
                 }
@@ -91,20 +98,28 @@ internal class Tv(motion: Motion?, content: @Composable () -> Unit) : AutoClosea
         key(KeyEvent.ACTION_UP, code)
     }
 
-    /** Sends a key. What it changes at once (focus, back stack, clicks) is done on return; the rest waits for [wait]. */
+    /**
+     * Sends a key. What it changes at once (focus, back stack, clicks) is done on return; the rest
+     * waits for [wait].
+     */
     fun key(action: Int, code: Int, repeat: Int = 0) {
         activity.window.decorView.dispatchKeyEvent(KeyEvent(0, 0, action, code, repeat))
     }
 
-    /** The keyboard's action key ([EditorInfo.IME_ACTION_DONE], ...) on the view that has the focus. */
+    /**
+     * The keyboard's action key ([EditorInfo.IME_ACTION_DONE], ...) on the view that has the focus.
+     */
     fun imeAction(action: Int) {
-        activity.window.decorView.findFocus().onCreateInputConnection(EditorInfo())!!.performEditorAction(action)
+        activity.window.decorView
+            .findFocus()
+            .onCreateInputConnection(EditorInfo())!!
+            .performEditorAction(action)
     }
 
     /**
      * Moves the test clock by [millis], one frame at a time (paused, Robolectric gives one frame
-     * per move), and draws each frame as the TV does: Robolectric lays a Compose screen out
-     * again only when something draws it. The picture of a frame is taken only by [picture].
+     * per move), and draws each frame as the TV does: Robolectric lays a Compose screen out again
+     * only when something draws it. The picture of a frame is taken only by [picture].
      */
     fun wait(millis: Int) {
         var left = millis
@@ -120,21 +135,25 @@ internal class Tv(motion: Motion?, content: @Composable () -> Unit) : AutoClosea
 
     fun picture(): Bitmap {
         val view = activity.window.decorView
-        return Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also { view.draw(Canvas(it)) }.kept()
+        return Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+            .also { view.draw(Canvas(it)) }
+            .kept()
     }
 
     /** The part [r] of the screen, in screen px: x, y, width, height. Not kept: recycle it. */
-    fun picture(r: IntArray): Bitmap = Bitmap.createBitmap(r[2], r[3], Bitmap.Config.ARGB_8888).also {
-        val canvas = Canvas(it)
-        canvas.translate(-r[0].toFloat(), -r[1].toFloat())
-        activity.window.decorView.draw(canvas)
-    }
+    fun picture(r: IntArray): Bitmap =
+        Bitmap.createBitmap(r[2], r[3], Bitmap.Config.ARGB_8888).also {
+            val canvas = Canvas(it)
+            canvas.translate(-r[0].toFloat(), -r[1].toFloat())
+            activity.window.decorView.draw(canvas)
+        }
 
     /** [block] on the activity, from the test thread. */
     fun <T> withActivity(block: (ComponentActivity) -> T): T = block(activity)
 
     override fun close() {
-        // A loop still running (spinner, loading band) keeps the unpaused idle below from ending for minutes.
+        // A loop still running (spinner, loading band) keeps the unpaused idle below from ending
+        // for minutes.
         activity.setContent {}
         wait(2 * FRAME)
         frame.recycle()

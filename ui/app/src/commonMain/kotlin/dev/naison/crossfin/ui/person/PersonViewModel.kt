@@ -14,8 +14,8 @@ import dev.naison.crossfin.ui.ItemCard
 import dev.naison.crossfin.ui.Screen
 import dev.naison.crossfin.ui.design.Picture
 import dev.naison.crossfin.ui.design.url
-import dev.naison.crossfin.ui.toCard
 import dev.naison.crossfin.ui.signInAgainIfEnded
+import dev.naison.crossfin.ui.toCard
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
@@ -26,10 +26,17 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** A card of the cast detail and what the person did in it: [character], or else [roles], make a poster's second line. */
+/**
+ * A card of the cast detail and what the person did in it: [character], or else [roles], make a
+ * poster's second line.
+ */
 data class CreditCard(val card: ItemCard, val character: String?, val roles: List<CreditType>)
 
-enum class CreditRow { Films, Shows, Episodes }
+enum class CreditRow {
+    Films,
+    Shows,
+    Episodes,
+}
 
 data class PersonDetail(
     val name: String,
@@ -55,7 +62,9 @@ data class PersonUiState(
 /** What the user can do on a cast detail. Default bodies do nothing, for screenshots. */
 interface PersonActions {
     fun open(card: ItemCard) {}
+
     fun retry() {}
+
     fun back() {}
 }
 
@@ -102,7 +111,9 @@ class PersonViewModel(
         loading = viewModelScope.launch {
             when (val result = details.person(personId)) {
                 is Outcome.Success -> _state.update { it.copy(person = result.value.toDetail()) }
-                is Outcome.Failure -> if (!signInAgainIfEnded(result.error, accounts, replace)) _state.update { it.copy(unreachable = true) }
+                is Outcome.Failure ->
+                    if (!signInAgainIfEnded(result.error, accounts, replace))
+                        _state.update { it.copy(unreachable = true) }
             }
         }
     }
@@ -128,18 +139,21 @@ class PersonViewModel(
 
     override fun back() = leave()
 
-    private fun Person.toDetail() = PersonDetail(
-        name = name,
-        born = birthDate,
-        birthPlace = birthPlace,
-        overview = overview,
-        image = images.url(image, Picture.Person),
-        rows = listOf(
-            CreditRow.Films to films.map { it.toCard() },
-            CreditRow.Shows to shows.map { it.toCard() },
-            CreditRow.Episodes to episodes.map { it.toCard() },
-        ).filter { it.second.isNotEmpty() },
-    )
+    private fun Person.toDetail() =
+        PersonDetail(
+            name = name,
+            born = birthDate,
+            birthPlace = birthPlace,
+            overview = overview,
+            image = images.url(image, Picture.Person),
+            rows =
+                listOf(
+                        CreditRow.Films to films.map { it.toCard() },
+                        CreditRow.Shows to shows.map { it.toCard() },
+                        CreditRow.Episodes to episodes.map { it.toCard() },
+                    )
+                    .filter { it.second.isNotEmpty() },
+        )
 
     private fun PersonCredit.toCard() = CreditCard(item.toCard(images), character, types)
 }

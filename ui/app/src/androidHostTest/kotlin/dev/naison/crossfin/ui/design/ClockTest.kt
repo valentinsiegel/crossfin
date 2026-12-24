@@ -4,7 +4,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ClockTest {
-    private fun text(hour: Int, minute: Int, h24: Boolean) = clockText(hour * 60 + minute, h24, "%1\$s AM", "%1\$s PM")
+    private fun text(hour: Int, minute: Int, h24: Boolean) =
+        clockText(hour * 60 + minute, h24, "%1\$s AM", "%1\$s PM")
 
     @Test
     fun twelveHour() {

@@ -7,8 +7,8 @@ import dev.naison.crossfin.core.Updater
 import kotlinx.coroutines.CompletableDeferred
 
 /**
- * [Updater] for tests, installed at [versionCode]. A download waits for [downloadAnswer] after reporting
- * [downloadProgress]; [installs] counts the installations, which answer [installAnswer].
+ * [Updater] for tests, installed at [versionCode]. A download waits for [downloadAnswer] after
+ * reporting [downloadProgress]; [installs] counts the installations, which answer [installAnswer].
  */
 class FakeUpdater(
     override val versionCode: Int = 50,
@@ -50,4 +50,5 @@ class FakeUpdater(
     }
 }
 
-fun release(code: Int, notes: List<String> = listOf("Faster start.")) = AppRelease(code, "0.2.$code", notes, "https://example.org/crossfin-0.2.$code.apk", 1)
+fun release(code: Int, notes: List<String> = listOf("Faster start.")) =
+    AppRelease(code, "0.2.$code", notes, "https://example.org/crossfin-0.2.$code.apk", 1)

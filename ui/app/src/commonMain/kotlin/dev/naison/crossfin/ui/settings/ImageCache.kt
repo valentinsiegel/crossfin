@@ -16,7 +16,8 @@ interface ImageCache {
 
 /** The disk cache of the app's image loader (Coil). */
 class CoilImageCache(private val context: PlatformContext) : ImageCache {
-    private val disk get() = SingletonImageLoader.get(context).diskCache
+    private val disk
+        get() = SingletonImageLoader.get(context).diskCache
 
     override suspend fun used(): Long = withContext(Dispatchers.IO) { disk?.size ?: 0L }
 

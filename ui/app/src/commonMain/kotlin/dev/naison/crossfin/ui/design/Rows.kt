@@ -1,5 +1,6 @@
 package dev.naison.crossfin.ui.design
 
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,25 +11,26 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.LineHeightStyle
-import androidx.compose.ui.focus.focusRestorer
 
 /** Left and right margin of the screens: 96 px. */
 val ScreenMargin = 96.bp
 
-/** Room a focused card needs around it for its enlargement, ring and glow, inside a clipping list. */
+/**
+ * Room a focused card needs around it for its enlargement, ring and glow, inside a clipping list.
+ */
 val FocusRoom = 60.bp
 
 /**
@@ -36,27 +38,44 @@ val FocusRoom = 60.bp
  * detail ("Cast", "Guests in this episode").
  */
 @Composable
-fun RowTitle(title: String, modifier: Modifier = Modifier, count: Int? = null, small: Boolean = false) {
+fun RowTitle(
+    title: String,
+    modifier: Modifier = Modifier,
+    count: Int? = null,
+    small: Boolean = false,
+) {
     val style = if (small) Type.RowTitleSmall else Type.RowTitle
-    // The boards write "Films <span margin-left 8px>8</span>": a space of the title's font, then 8 px.
+    // The boards write "Films <span margin-left 8px>8</span>": a space of the title's font, then 8
+    // px.
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    val space = remember(measurer, style, density) {
-        with(density) { (measurer.measure("a a", style).size.width - measurer.measure("aa", style).size.width).toDp() }
-    }
+    val space =
+        remember(measurer, style, density) {
+            with(density) {
+                (measurer.measure("a a", style).size.width -
+                        measurer.measure("aa", style).size.width)
+                    .toDp()
+            }
+        }
     Row(modifier) {
         BasicText(title, Modifier.alignByBaseline(), style = style, maxLines = 1)
         if (count != null) {
             BasicText(
                 count.toString(),
                 Modifier.padding(start = space + 8.bp).alignByBaseline(),
-                // The count's line has the title's height, as in the boards' CSS, which makes the row
+                // The count's line has the title's height, as in the boards' CSS, which makes the
+                // row
                 // a little taller than the title alone.
-                style = Type.RowCount.copy(
-                    color = Colors.TextSecondary,
-                    lineHeight = style.lineHeight,
-                    lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
-                ),
+                style =
+                    Type.RowCount.copy(
+                        color = Colors.TextSecondary,
+                        lineHeight = style.lineHeight,
+                        lineHeightStyle =
+                            LineHeightStyle(
+                                LineHeightStyle.Alignment.Center,
+                                LineHeightStyle.Trim.None,
+                            ),
+                    ),
             )
         }
     }
@@ -65,8 +84,8 @@ fun RowTitle(title: String, modifier: Modifier = Modifier, count: Int? = null, s
 /**
  * Loading placeholder of a [TitledRow]: a grey title [titleWidth] px wide over [count] [card]s.
  * [small]: as on [TitledRow]. Under the arriving row, the title and card i stay until the part that
- * arrives [delay] (of 0, of i) ms after the top part has faded in ([LeaveAfter]); by default, as the
- * title and the cards of a [TitledRow].
+ * arrives [delay] (of 0, of i) ms after the top part has faded in ([LeaveAfter]); by default, as
+ * the title and the cards of a [TitledRow].
  */
 @Composable
 fun TitledRowPlaceholder(
@@ -79,18 +98,24 @@ fun TitledRowPlaceholder(
 ) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(if (small) 12.bp else 16.bp)) {
         LeaveAfter(delay(0)) {
-            Box(Modifier.height(if (small) 36.bp else 42.bp), contentAlignment = Alignment.CenterStart) {
+            Box(
+                Modifier.height(if (small) 36.bp else 42.bp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
                 Placeholder(titleWidth.bp, if (small) 22.bp else 24.bp)
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(20.bp)) { repeat(count) { LeaveAfter(delay(it), card) } }
+        Row(horizontalArrangement = Arrangement.spacedBy(20.bp)) {
+            repeat(count) { LeaveAfter(delay(it), card) }
+        }
     }
 }
 
 /**
  * Titled row of cards that scrolls sideways by one card when the focus would leave the screen
  * ([RowScroller]). Items need a stable [key]. Coming back to the row puts the focus on the card
- * that had it. With [arrival], the title and the cards fade in from left to right as they arrive (AnLoadNorm).
+ * that had it. With [arrival], the title and the cards fade in from left to right as they arrive
+ * (AnLoadNorm).
  */
 @Composable
 fun <T> TitledRow(
@@ -104,7 +129,9 @@ fun <T> TitledRow(
     arrival: Arrival? = null,
     item: @Composable (T) -> Unit,
 ) {
-    val arrive = { i: Int -> if (arrival != null) Modifier.arrive(arrival, AnLoad.cardDelay(i)) else Modifier }
+    val arrive = { i: Int ->
+        if (arrival != null) Modifier.arrive(arrival, AnLoad.cardDelay(i)) else Modifier
+    }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(if (small) 12.bp else 16.bp)) {
         RowTitle(title, arrive(0).padding(start = ScreenMargin), count, small)
         val scroller = rememberRowScroller(state)
@@ -137,7 +164,9 @@ fun <T> TitledRow(
                                     focused[0] = null
                                 }
                             },
-                        ) { item(it) }
+                        ) {
+                            item(it)
+                        }
                     }
                 }
             }

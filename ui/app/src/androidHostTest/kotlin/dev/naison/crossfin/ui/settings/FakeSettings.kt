@@ -24,7 +24,8 @@ class FakeSettings(animations: Animations = Animations.Normal) : SettingsReposit
     override val hdr = MutableStateFlow(emptyMap<HdrSetting, HdrChoice>())
 
     override suspend fun setHdr(format: HdrSetting, choice: HdrChoice) {
-        hdr.value = if (choice == HdrChoice.Auto) hdr.value - format else hdr.value + (format to choice)
+        hdr.value =
+            if (choice == HdrChoice.Auto) hdr.value - format else hdr.value + (format to choice)
     }
 
     override suspend fun setAnimations(animations: Animations) {
@@ -43,23 +44,50 @@ class FakeSettings(animations: Animations = Animations.Normal) : SettingsReposit
     override val signIn = MutableStateFlow(SignInSettings())
     override val advanced = MutableStateFlow(AdvancedSettings())
 
-    override suspend fun setPlayback(playback: PlaybackSettings) { this.playback.value = playback }
-    override suspend fun setSubtitles(subtitles: SubtitleSettings) { this.subtitles.value = subtitles }
-    override suspend fun setAudio(audio: AudioSettings) { this.audio.value = audio }
-    override suspend fun setHome(home: HomeSettings) { this.home.value = home }
-    override suspend fun setDisplay(display: DisplaySettings) { this.display.value = display }
-    override suspend fun setSignIn(signIn: SignInSettings) { this.signIn.value = signIn }
-    override suspend fun setAdvanced(advanced: AdvancedSettings) { this.advanced.value = advanced }
+    override suspend fun setPlayback(playback: PlaybackSettings) {
+        this.playback.value = playback
+    }
+
+    override suspend fun setSubtitles(subtitles: SubtitleSettings) {
+        this.subtitles.value = subtitles
+    }
+
+    override suspend fun setAudio(audio: AudioSettings) {
+        this.audio.value = audio
+    }
+
+    override suspend fun setHome(home: HomeSettings) {
+        this.home.value = home
+    }
+
+    override suspend fun setDisplay(display: DisplaySettings) {
+        this.display.value = display
+    }
+
+    override suspend fun setSignIn(signIn: SignInSettings) {
+        this.signIn.value = signIn
+    }
+
+    override suspend fun setAdvanced(advanced: AdvancedSettings) {
+        this.advanced.value = advanced
+    }
 }
 
-/** [ScreensaverRepository] with fixed answers. [requests]: the libraries and ages of each pictures request. */
+/**
+ * [ScreensaverRepository] with fixed answers. [requests]: the libraries and ages of each pictures
+ * request.
+ */
 class FakeScreensaver(
     var picturesAnswer: Outcome<List<SaverPicture>> = Outcome.Success(emptyList()),
     var agesAnswer: Outcome<List<Int>> = Outcome.Success(emptyList()),
 ) : ScreensaverRepository {
     val requests = mutableListOf<Pair<List<String>, Int?>>()
 
-    override suspend fun pictures(libraryIds: List<String>, maxAge: Int?, count: Int): Outcome<List<SaverPicture>> {
+    override suspend fun pictures(
+        libraryIds: List<String>,
+        maxAge: Int?,
+        count: Int,
+    ): Outcome<List<SaverPicture>> {
         requests += libraryIds to maxAge
         return picturesAnswer
     }

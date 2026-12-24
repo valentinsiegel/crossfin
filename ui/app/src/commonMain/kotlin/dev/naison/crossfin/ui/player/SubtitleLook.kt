@@ -35,44 +35,58 @@ import dev.naison.crossfin.ui.design.bp
  */
 
 /** Text size in board px (SubSizes). */
-internal fun subtitleTextSize(size: SubtitleSize): Int = when (size) {
-    SubtitleSize.Small -> 32
-    SubtitleSize.Medium -> 40
-    SubtitleSize.Large -> 50
-    SubtitleSize.ExtraLarge -> 62
-}
+internal fun subtitleTextSize(size: SubtitleSize): Int =
+    when (size) {
+        SubtitleSize.Small -> 32
+        SubtitleSize.Medium -> 40
+        SubtitleSize.Large -> 50
+        SubtitleSize.ExtraLarge -> 62
+    }
 
 /** The colours of SubColours. */
-internal fun subtitleColour(colour: SubtitleColour): Color = when (colour) {
-    SubtitleColour.White -> Color(0xFFFFFFFF)
-    SubtitleColour.LightGrey -> Color(0xFFC8C8C8)
-    SubtitleColour.Yellow -> Color(0xFFFFE14D)
-    SubtitleColour.Green -> Color(0xFF5CE08A)
-    SubtitleColour.Cyan -> Color(0xFF5CD6F0)
-    SubtitleColour.Pink -> Color(0xFFFF8FC7)
-}
+internal fun subtitleColour(colour: SubtitleColour): Color =
+    when (colour) {
+        SubtitleColour.White -> Color(0xFFFFFFFF)
+        SubtitleColour.LightGrey -> Color(0xFFC8C8C8)
+        SubtitleColour.Yellow -> Color(0xFFFFE14D)
+        SubtitleColour.Green -> Color(0xFF5CE08A)
+        SubtitleColour.Cyan -> Color(0xFF5CD6F0)
+        SubtitleColour.Pink -> Color(0xFFFF8FC7)
+    }
 
 /** The box behind the text (SubBackgrounds): None is no box. */
-internal fun subtitleBackground(background: SubtitleBackground): Color = when (background) {
-    SubtitleBackground.None -> Color.Transparent
-    SubtitleBackground.Light -> Color(0x99000000)
-    SubtitleBackground.Dark -> Color(0xFF000000)
-}
-
-/** Board px from the bottom of the screen to the end of the last line, controls hidden (SetSubsPos, SetSubsPosMid, SetSubsPosHigh). */
-internal fun subtitleBottom(position: SubtitlePosition): Int = when (position) {
-    SubtitlePosition.Low -> 92
-    SubtitlePosition.Middle -> 184
-    SubtitlePosition.High -> 276
-}
+internal fun subtitleBackground(background: SubtitleBackground): Color =
+    when (background) {
+        SubtitleBackground.None -> Color.Transparent
+        SubtitleBackground.Light -> Color(0x99000000)
+        SubtitleBackground.Dark -> Color(0xFF000000)
+    }
 
 /**
- * A subtitle, [textSize] board px high whatever the system's font size. With no background: a black outline outside the
- * letters and the CSS shadow 0 2px 6px rgba(0,0,0,0.9), 0 0 2px #000000. With one: a square box behind all the lines, as
- * wide as the longest. The box goes past the text's place at the top and the bottom, so the text does not move with it.
+ * Board px from the bottom of the screen to the end of the last line, controls hidden (SetSubsPos,
+ * SetSubsPosMid, SetSubsPosHigh).
+ */
+internal fun subtitleBottom(position: SubtitlePosition): Int =
+    when (position) {
+        SubtitlePosition.Low -> 92
+        SubtitlePosition.Middle -> 184
+        SubtitlePosition.High -> 276
+    }
+
+/**
+ * A subtitle, [textSize] board px high whatever the system's font size. With no background: a black
+ * outline outside the letters and the CSS shadow 0 2px 6px rgba(0,0,0,0.9), 0 0 2px #000000. With
+ * one: a square box behind all the lines, as wide as the longest. The box goes past the text's
+ * place at the top and the bottom, so the text does not move with it.
  */
 @Composable
-internal fun SubtitleText(text: String, textSize: Float, colour: SubtitleColour, background: SubtitleBackground, modifier: Modifier = Modifier) {
+internal fun SubtitleText(
+    text: String,
+    textSize: Float,
+    colour: SubtitleColour,
+    background: SubtitleBackground,
+    modifier: Modifier = Modifier,
+) {
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     val size = (textSize / 2).dp
     val fontSize = with(LocalDensity.current) { size.toSp() }
@@ -80,15 +94,17 @@ internal fun SubtitleText(text: String, textSize: Float, colour: SubtitleColour,
         text,
         modifier.padding(horizontal = size * BOX_PADDING_X).drawBehind {
             val drawn = layout ?: return@drawBehind
-            if (background == SubtitleBackground.None) outline(drawn, size.toPx()) else box(drawn, size.toPx(), subtitleBackground(background))
+            if (background == SubtitleBackground.None) outline(drawn, size.toPx())
+            else box(drawn, size.toPx(), subtitleBackground(background))
         },
-        style = Type.SettingName.copy(
-            color = subtitleColour(colour),
-            fontSize = fontSize,
-            lineHeight = fontSize * SUBTITLE_LINE_HEIGHT,
-            fontWeight = FontWeight.Medium,
-            textAlign = TextAlign.Center,
-        ),
+        style =
+            Type.SettingName.copy(
+                color = subtitleColour(colour),
+                fontSize = fontSize,
+                lineHeight = fontSize * SUBTITLE_LINE_HEIGHT,
+                fontWeight = FontWeight.Medium,
+                textAlign = TextAlign.Center,
+            ),
         onTextLayout = { layout = it },
     )
 }
@@ -96,12 +112,26 @@ internal fun SubtitleText(text: String, textSize: Float, colour: SubtitleColour,
 private fun DrawScope.outline(text: TextLayoutResult, size: Float) {
     // Half of the stroke is inside the letters, under the text.
     val stroke = Stroke(size * OUTLINE * 2, join = StrokeJoin.Round)
-    drawText(text, Color.Black, shadow = Shadow(Color(0xE6000000), Offset(0f, 2.bp.toPx()), blurRadius(6)), drawStyle = stroke)
-    drawText(text, Color.Black, shadow = Shadow(Color.Black, Offset.Zero, blurRadius(2)), drawStyle = stroke)
+    drawText(
+        text,
+        Color.Black,
+        shadow = Shadow(Color(0xE6000000), Offset(0f, 2.bp.toPx()), blurRadius(6)),
+        drawStyle = stroke,
+    )
+    drawText(
+        text,
+        Color.Black,
+        shadow = Shadow(Color.Black, Offset.Zero, blurRadius(2)),
+        drawStyle = stroke,
+    )
 }
 
-/** The radius that gives the CSS blur of [blur] board px: CSS's sigma is half of it, Android's is 0.57735 × radius + 0.5. */
-private fun DrawScope.blurRadius(blur: Int) = ((blur.bp.toPx() / 2 - 0.5f) / 0.57735f).coerceAtLeast(0.1f)
+/**
+ * The radius that gives the CSS blur of [blur] board px: CSS's sigma is half of it, Android's is
+ * 0.57735 × radius + 0.5.
+ */
+private fun DrawScope.blurRadius(blur: Int) =
+    ((blur.bp.toPx() / 2 - 0.5f) / 0.57735f).coerceAtLeast(0.1f)
 
 private fun DrawScope.box(text: TextLayoutResult, size: Float, colour: Color) {
     val left = (0 until text.lineCount).minOf(text::getLineLeft) - size * BOX_PADDING_X

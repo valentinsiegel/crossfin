@@ -10,8 +10,8 @@ import dev.naison.crossfin.core.SearchKind
 import dev.naison.crossfin.core.SearchRepository
 import dev.naison.crossfin.ui.ItemCard
 import dev.naison.crossfin.ui.Screen
-import dev.naison.crossfin.ui.toCard
 import dev.naison.crossfin.ui.signInAgainIfEnded
+import dev.naison.crossfin.ui.toCard
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
@@ -42,9 +42,13 @@ data class SearchUiState(
 /** What the user can do on Search. Default bodies do nothing, for screenshots. */
 interface SearchActions {
     fun type(text: String) {}
+
     fun delete() {}
+
     fun open(card: ItemCard) {}
+
     fun retry() {}
+
     fun back() {}
 }
 
@@ -66,7 +70,11 @@ class SearchViewModel(
 ) : ViewModel(), SearchActions {
     @AssistedFactory
     fun interface Factory {
-        fun create(navigate: (Screen) -> Unit, replace: (List<Screen>) -> Unit, leave: () -> Unit): SearchViewModel
+        fun create(
+            navigate: (Screen) -> Unit,
+            replace: (List<Screen>) -> Unit,
+            leave: () -> Unit,
+        ): SearchViewModel
     }
 
     private val _state = MutableStateFlow(SearchUiState())
@@ -93,7 +101,10 @@ class SearchViewModel(
         if (failed || query.trim() != searched) start(query.trim())
     }
 
-    /** The server's content changed: the same search again, the results shown staying until its answer. */
+    /**
+     * The server's content changed: the same search again, the results shown staying until its
+     * answer.
+     */
     fun refresh() {
         val text = _state.value.query.trim()
         if (text.isEmpty() || _state.value.unreachable || _state.value.failed) return
@@ -109,18 +120,26 @@ class SearchViewModel(
         }
         if (!again) _state.update { it.copy(rows = null, failed = false, unreachable = false) }
         searching = viewModelScope.launch {
-            val answers = SearchKind.entries.map { kind -> async { kind to search.search(text, kind, RESULTS_PER_KIND) } }.awaitAll()
+            val answers =
+                SearchKind.entries
+                    .map { kind -> async { kind to search.search(text, kind, RESULTS_PER_KIND) } }
+                    .awaitAll()
             val failures = answers.mapNotNull { (it.second as? Outcome.Failure)?.error }
             val rows = answers.mapNotNull { (kind, answer) ->
                 val page = (answer as? Outcome.Success)?.value ?: return@mapNotNull null
-                if (page.items.isEmpty()) null else ResultRow(kind, page.totalCount, page.items.map { it.toCard(images) })
+                if (page.items.isEmpty()) null
+                else ResultRow(kind, page.totalCount, page.items.map { it.toCard(images) })
             }
             when {
-                DataError.Unauthorized in failures && signInAgainIfEnded(DataError.Unauthorized, accounts, replace) -> Unit
+                DataError.Unauthorized in failures &&
+                    signInAgainIfEnded(DataError.Unauthorized, accounts, replace) -> Unit
                 again && failures.isNotEmpty() -> Unit
-                // Only a server that cannot be reached gets the full-screen error; other failures show no result.
-                rows.isEmpty() && DataError.Unreachable in failures -> _state.update { it.copy(unreachable = true) }
-                failures.size == answers.size -> _state.update { it.copy(rows = emptyList(), failed = true) }
+                // Only a server that cannot be reached gets the full-screen error; other failures
+                // show no result.
+                rows.isEmpty() && DataError.Unreachable in failures ->
+                    _state.update { it.copy(unreachable = true) }
+                failures.size == answers.size ->
+                    _state.update { it.copy(rows = emptyList(), failed = true) }
                 else -> _state.update { it.copy(rows = rows) }
             }
         }

@@ -18,10 +18,12 @@ import coil3.asImage
 import coil3.decode.DataSource
 import coil3.fetch.Fetcher
 import coil3.fetch.ImageFetchResult
-import org.robolectric.Shadows.shadowOf
 import java.time.Duration
+import org.robolectric.Shadows.shadowOf
 
-/** URL of the test logo: a white block of [LOGO_WIDTH] × [LOGO_HEIGHT] px in transparent margins. */
+/**
+ * URL of the test logo: a white block of [LOGO_WIDTH] × [LOGO_HEIGHT] px in transparent margins.
+ */
 const val LOGO = "logo"
 const val LOGO_WIDTH = 400
 const val LOGO_HEIGHT = 100
@@ -40,13 +42,22 @@ fun WithRealPictures(content: @Composable () -> Unit) {
 fun useTestPictures() = SingletonImageLoader.setUnsafe { context ->
     ImageLoader.Builder(context)
         .components {
-            add(Fetcher.Factory<Uri> { data, _, _ -> Fetcher { ImageFetchResult(picture(data.toString()).asImage(), false, DataSource.MEMORY) } })
+            add(
+                Fetcher.Factory<Uri> { data, _, _ ->
+                    Fetcher {
+                        ImageFetchResult(
+                            picture(data.toString()).asImage(),
+                            false,
+                            DataSource.MEMORY,
+                        )
+                    }
+                },
+            )
         }
         .build()
 }
 
-@OptIn(DelicateCoilApi::class)
-fun resetPictures() = SingletonImageLoader.reset()
+@OptIn(DelicateCoilApi::class) fun resetPictures() = SingletonImageLoader.reset()
 
 /** Lets Coil load on its own threads and the screen show the result. */
 fun waitForPictures(scenario: ActivityScenario<ComponentActivity>) {
@@ -54,7 +65,7 @@ fun waitForPictures(scenario: ActivityScenario<ComponentActivity>) {
         Thread.sleep(50)
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(300))
     }
-    scenario.onActivity { }
+    scenario.onActivity {}
 }
 
 /** Colour of the screen at ([x], [y]) in board px (1 board px is 1 screen px at 1080p). */
@@ -70,10 +81,20 @@ fun pixel(scenario: ActivityScenario<ComponentActivity>, x: Int, y: Int): Int {
 }
 
 private fun picture(url: String): Bitmap {
-    if (url != LOGO) return Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF34404C.toInt()) }
+    if (url != LOGO)
+        return Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(0xFF34404C.toInt())
+        }
     val logo = Bitmap.createBitmap(LOGO_WIDTH + 200, LOGO_HEIGHT + 200, Bitmap.Config.ARGB_8888)
     // A near-transparent pixel in the margin, as anti-aliasing leaves: it is not part of the logo.
     logo.setPixel(5, 5, Color.argb(4, 255, 255, 255))
-    Canvas(logo).drawRect(100f, 100f, 100f + LOGO_WIDTH, 100f + LOGO_HEIGHT, Paint().apply { color = Color.WHITE })
+    Canvas(logo)
+        .drawRect(
+            100f,
+            100f,
+            100f + LOGO_WIDTH,
+            100f + LOGO_HEIGHT,
+            Paint().apply { color = Color.WHITE },
+        )
     return logo
 }

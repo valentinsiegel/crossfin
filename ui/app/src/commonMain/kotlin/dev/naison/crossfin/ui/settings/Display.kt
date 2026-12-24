@@ -58,127 +58,229 @@ import dev.naison.crossfin.ui.resources.settings_saver_text
 import dev.naison.crossfin.ui.resources.settings_saver_up_to
 import dev.naison.crossfin.ui.resources.settings_screensaver
 import dev.naison.crossfin.ui.resources.settings_time_12
+import dev.naison.crossfin.ui.resources.settings_time_12_name
 import dev.naison.crossfin.ui.resources.settings_time_24
 import dev.naison.crossfin.ui.resources.settings_time_24_name
-import dev.naison.crossfin.ui.resources.settings_time_12_name
 import dev.naison.crossfin.ui.resources.settings_time_format
 import dev.naison.crossfin.ui.resources.settings_time_format_text
 import dev.naison.crossfin.ui.resources.settings_time_format_window_text
 import dev.naison.crossfin.ui.resources.settings_time_system
 import dev.naison.crossfin.ui.resources.settings_watched_badges
 import dev.naison.crossfin.ui.resources.settings_watched_badges_text
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
 
-/** Settings › Display: "On screen" (boards SetDisplay, SetClock, SetTimeFormat, SetAnim), then "Screensaver" (SetDisplayEnd). */
+/**
+ * Settings › Display: "On screen" (boards SetDisplay, SetClock, SetTimeFormat, SetAnim), then
+ * "Screensaver" (SetDisplayEnd).
+ */
 @Composable
-internal fun Display(state: SettingsUiState, actions: SettingsActions, focus: FocusMemory) = Page(stringResource(Res.string.settings_display)) {
-    val display = state.display
-    SettingsSection(stringResource(Res.string.settings_on_screen)) {
-        ChoiceRow(Res.string.settings_clock, Res.string.settings_clock_text, stringResource(clockName(display.clock)), SettingWindow.Clock, "clock", state, actions, focus)
-        TimeFormatRow(state, actions, focus)
-        Switch(Res.string.settings_watched_badges, Res.string.settings_watched_badges_text, display.watchedBadges, "watched-badges", focus) {
-            actions.changeDisplay { it.copy(watchedBadges = !it.watchedBadges) }
+internal fun Display(state: SettingsUiState, actions: SettingsActions, focus: FocusMemory) =
+    Page(stringResource(Res.string.settings_display)) {
+        val display = state.display
+        SettingsSection(stringResource(Res.string.settings_on_screen)) {
+            ChoiceRow(
+                Res.string.settings_clock,
+                Res.string.settings_clock_text,
+                stringResource(clockName(display.clock)),
+                SettingWindow.Clock,
+                "clock",
+                state,
+                actions,
+                focus,
+            )
+            TimeFormatRow(state, actions, focus)
+            Switch(
+                Res.string.settings_watched_badges,
+                Res.string.settings_watched_badges_text,
+                display.watchedBadges,
+                "watched-badges",
+                focus,
+            ) {
+                actions.changeDisplay { it.copy(watchedBadges = !it.watchedBadges) }
+            }
+            Switch(
+                Res.string.settings_episode_badge,
+                Res.string.settings_episode_badge_text,
+                display.episodeCountBadge,
+                "episode-badge",
+                focus,
+            ) {
+                actions.changeDisplay { it.copy(episodeCountBadge = !it.episodeCountBadge) }
+            }
+            Switch(
+                Res.string.settings_backgrounds,
+                Res.string.settings_backgrounds_text,
+                display.backgroundImages,
+                "backgrounds",
+                focus,
+            ) {
+                actions.changeDisplay { it.copy(backgroundImages = !it.backgroundImages) }
+            }
+            SettingRow(
+                stringResource(Res.string.settings_animations),
+                stringResource(Res.string.settings_animations_text),
+                actions::pickAnimations,
+                Modifier.focusMemory(focus, "animations"),
+                value =
+                    stringResource(
+                        when (state.animations) {
+                            Animations.Normal -> Res.string.settings_animations_normal
+                            Animations.Minimal -> Res.string.settings_animations_minimal
+                        },
+                    ),
+                arrow = true,
+                selected = state.pickAnimations,
+            )
         }
-        Switch(Res.string.settings_episode_badge, Res.string.settings_episode_badge_text, display.episodeCountBadge, "episode-badge", focus) {
-            actions.changeDisplay { it.copy(episodeCountBadge = !it.episodeCountBadge) }
-        }
-        Switch(Res.string.settings_backgrounds, Res.string.settings_backgrounds_text, display.backgroundImages, "backgrounds", focus) {
-            actions.changeDisplay { it.copy(backgroundImages = !it.backgroundImages) }
-        }
-        SettingRow(
-            stringResource(Res.string.settings_animations),
-            stringResource(Res.string.settings_animations_text),
-            actions::pickAnimations,
-            Modifier.focusMemory(focus, "animations"),
-            value = stringResource(
-                when (state.animations) {
-                    Animations.Normal -> Res.string.settings_animations_normal
-                    Animations.Minimal -> Res.string.settings_animations_minimal
-                },
-            ),
-            arrow = true,
-            selected = state.pickAnimations,
-        )
+        ScreensaverSection(state, actions, focus)
     }
-    ScreensaverSection(state, actions, focus)
-}
 
 @Composable
-private fun TimeFormatRow(state: SettingsUiState, actions: SettingsActions, focus: FocusMemory) = SettingRow(
-    stringResource(Res.string.settings_time_format),
-    stringResource(Res.string.settings_time_format_text, sampleTime(true), sampleTime(false)),
-    { actions.openWindow(SettingWindow.TimeFormat) },
-    Modifier.focusMemory(focus, "time-format"),
-    value = timeFormatName(state.display.timeFormat, sample = false),
-    arrow = true,
-    selected = state.window == SettingWindow.TimeFormat,
-    divider = true,
-)
+private fun TimeFormatRow(state: SettingsUiState, actions: SettingsActions, focus: FocusMemory) =
+    SettingRow(
+        stringResource(Res.string.settings_time_format),
+        stringResource(Res.string.settings_time_format_text, sampleTime(true), sampleTime(false)),
+        { actions.openWindow(SettingWindow.TimeFormat) },
+        Modifier.focusMemory(focus, "time-format"),
+        value = timeFormatName(state.display.timeFormat, sample = false),
+        arrow = true,
+        selected = state.window == SettingWindow.TimeFormat,
+        divider = true,
+    )
 
 /** The windows of "Clock" (SetClock) and "Time format" (SetTimeFormatPick). */
 @Composable
-internal fun DisplayWindow(window: SettingWindow, state: SettingsUiState, actions: SettingsActions) {
+internal fun DisplayWindow(
+    window: SettingWindow,
+    state: SettingsUiState,
+    actions: SettingsActions,
+) {
     when (window) {
-        SettingWindow.Clock -> Choices(Res.string.settings_clock, Res.string.settings_clock_text, ClockSetting.entries, state.display.clock, actions, { stringResource(clockName(it)) }) { clock ->
-            actions.changeDisplay { it.copy(clock = clock) }
-        }
-        else -> Choices(
-            Res.string.settings_time_format,
-            Res.string.settings_time_format_window_text,
-            TimeFormat.entries,
-            state.display.timeFormat,
-            actions,
-            { timeFormatName(it, sample = true) },
-        ) { format -> actions.changeDisplay { it.copy(timeFormat = format) } }
+        SettingWindow.Clock ->
+            Choices(
+                Res.string.settings_clock,
+                Res.string.settings_clock_text,
+                ClockSetting.entries,
+                state.display.clock,
+                actions,
+                { stringResource(clockName(it)) },
+            ) { clock ->
+                actions.changeDisplay { it.copy(clock = clock) }
+            }
+        else ->
+            Choices(
+                Res.string.settings_time_format,
+                Res.string.settings_time_format_window_text,
+                TimeFormat.entries,
+                state.display.timeFormat,
+                actions,
+                { timeFormatName(it, sample = true) },
+            ) { format ->
+                actions.changeDisplay { it.copy(timeFormat = format) }
+            }
     }
 }
 
-private fun clockName(clock: ClockSetting): StringResource = when (clock) {
-    ClockSetting.Always -> Res.string.settings_always
-    ClockSetting.WhileBrowsing -> Res.string.settings_clock_browsing
-    ClockSetting.DuringPlayback -> Res.string.settings_clock_playback
-    ClockSetting.Never -> Res.string.settings_never
-}
+private fun clockName(clock: ClockSetting): StringResource =
+    when (clock) {
+        ClockSetting.Always -> Res.string.settings_always
+        ClockSetting.WhileBrowsing -> Res.string.settings_clock_browsing
+        ClockSetting.DuringPlayback -> Res.string.settings_clock_playback
+        ClockSetting.Never -> Res.string.settings_never
+    }
 
-/** "Same as the TV", "24-hour", "12-hour"; with [sample], the time 21:47 written that way (SetTimeFormatPick). */
+/**
+ * "Same as the TV", "24-hour", "12-hour"; with [sample], the time 21:47 written that way
+ * (SetTimeFormatPick).
+ */
 @Composable
-private fun timeFormatName(format: TimeFormat, sample: Boolean): String = when (format) {
-    TimeFormat.System -> stringResource(Res.string.settings_time_system)
-    TimeFormat.Hours24 -> if (sample) stringResource(Res.string.settings_time_24, sampleTime(true)) else stringResource(Res.string.settings_time_24_name)
-    TimeFormat.Hours12 -> if (sample) stringResource(Res.string.settings_time_12, sampleTime(false)) else stringResource(Res.string.settings_time_12_name)
-}
+private fun timeFormatName(format: TimeFormat, sample: Boolean): String =
+    when (format) {
+        TimeFormat.System -> stringResource(Res.string.settings_time_system)
+        TimeFormat.Hours24 ->
+            if (sample) stringResource(Res.string.settings_time_24, sampleTime(true))
+            else stringResource(Res.string.settings_time_24_name)
+        TimeFormat.Hours12 ->
+            if (sample) stringResource(Res.string.settings_time_12, sampleTime(false))
+            else stringResource(Res.string.settings_time_12_name)
+    }
 
 /** 21:47, as the boards write it: "21:47" or "9:47 PM". */
 @Composable
-private fun sampleTime(h24: Boolean) = clockText(SAMPLE_MINUTE, h24, stringResource(Res.string.clock_am), stringResource(Res.string.clock_pm))
+private fun sampleTime(h24: Boolean) =
+    clockText(
+        SAMPLE_MINUTE,
+        h24,
+        stringResource(Res.string.clock_am),
+        stringResource(Res.string.clock_pm),
+    )
 
 private const val SAMPLE_MINUTE = 21 * 60 + 47
 
-/** The "Screensaver" section (SetDisplay, SetSaverStart, SetDisplayLibs, SetSaverAge), with the rows decided in issue #31. */
+/**
+ * The "Screensaver" section (SetDisplay, SetSaverStart, SetDisplayLibs, SetSaverAge), with the rows
+ * decided in issue #31.
+ */
 @Composable
-private fun ScreensaverSection(state: SettingsUiState, actions: SettingsActions, focus: FocusMemory) {
+private fun ScreensaverSection(
+    state: SettingsUiState,
+    actions: SettingsActions,
+    focus: FocusMemory,
+) {
     val saver = state.saver
     SettingsSection(stringResource(Res.string.settings_screensaver)) {
-        Switch(Res.string.settings_screensaver, Res.string.settings_saver_text, saver.inApp, "saver", focus) { actions.changeScreensaver { it.copy(inApp = !it.inApp) } }
+        Switch(
+            Res.string.settings_screensaver,
+            Res.string.settings_saver_text,
+            saver.inApp,
+            "saver",
+            focus,
+        ) {
+            actions.changeScreensaver { it.copy(inApp = !it.inApp) }
+        }
         SettingRow(
             stringResource(Res.string.settings_saver_start),
             stringResource(Res.string.settings_saver_start_text),
             { actions.openSaverWindow(SaverWindow.StartAfter) },
             Modifier.focusMemory(focus, "saver-start"),
-            value = stringResource(START_AFTER.firstOrNull { it.first == saver.startAfter }?.second ?: Res.string.settings_saver_5m),
+            value =
+                stringResource(
+                    START_AFTER.firstOrNull { it.first == saver.startAfter }?.second
+                        ?: Res.string.settings_saver_5m,
+                ),
             arrow = true,
             selected = state.saverWindow == SaverWindow.StartAfter,
             divider = true,
         )
-        Switch(Res.string.settings_saver_high_resolution, Res.string.settings_saver_high_resolution_text, saver.highResolution, "saver-resolution", focus) {
+        Switch(
+            Res.string.settings_saver_high_resolution,
+            Res.string.settings_saver_high_resolution_text,
+            saver.highResolution,
+            "saver-resolution",
+            focus,
+        ) {
             actions.changeScreensaver { it.copy(highResolution = !it.highResolution) }
         }
-        Switch(Res.string.settings_saver_logo, Res.string.settings_saver_logo_text, saver.logo, "saver-logo", focus) { actions.changeScreensaver { it.copy(logo = !it.logo) } }
-        Switch(Res.string.settings_saver_move_clock, Res.string.settings_saver_move_clock_text, saver.moveClock, "saver-clock", focus) {
+        Switch(
+            Res.string.settings_saver_logo,
+            Res.string.settings_saver_logo_text,
+            saver.logo,
+            "saver-logo",
+            focus,
+        ) {
+            actions.changeScreensaver { it.copy(logo = !it.logo) }
+        }
+        Switch(
+            Res.string.settings_saver_move_clock,
+            Res.string.settings_saver_move_clock_text,
+            saver.moveClock,
+            "saver-clock",
+            focus,
+        ) {
             actions.changeScreensaver { it.copy(moveClock = !it.moveClock) }
         }
         val used = state.libraries?.count { it.id !in saver.excludedLibraries }
@@ -187,12 +289,16 @@ private fun ScreensaverSection(state: SettingsUiState, actions: SettingsActions,
             stringResource(Res.string.settings_saver_libraries_text),
             { actions.openSaverWindow(SaverWindow.Libraries) },
             Modifier.focusMemory(focus, "saver-libraries"),
-            value = when {
-                saver.excludedLibraries.isEmpty() -> stringResource(Res.string.settings_saver_all_libraries)
-                used == null -> null
-                used == state.libraries?.size -> stringResource(Res.string.settings_saver_all_libraries)
-                else -> pluralStringResource(Res.plurals.settings_saver_some_libraries, used, used)
-            },
+            value =
+                when {
+                    saver.excludedLibraries.isEmpty() ->
+                        stringResource(Res.string.settings_saver_all_libraries)
+                    used == null -> null
+                    used == state.libraries?.size ->
+                        stringResource(Res.string.settings_saver_all_libraries)
+                    else ->
+                        pluralStringResource(Res.plurals.settings_saver_some_libraries, used, used)
+                },
             arrow = true,
             selected = state.saverWindow == SaverWindow.Libraries,
             divider = true,
@@ -213,16 +319,17 @@ private fun ScreensaverSection(state: SettingsUiState, actions: SettingsActions,
 internal fun SaverChoices(window: SaverWindow, state: SettingsUiState, actions: SettingsActions) {
     val saver = state.saver
     when (window) {
-        SaverWindow.StartAfter -> ChoiceWindow(
-            stringResource(Res.string.settings_saver_start),
-            stringResource(Res.string.settings_saver_start_text),
-            START_AFTER.map { stringResource(it.second) },
-            START_AFTER.indexOfFirst { it.first == saver.startAfter },
-            { i ->
-                actions.changeScreensaver { it.copy(startAfter = START_AFTER[i].first) }
-                actions.closeSaverWindow()
-            },
-        )
+        SaverWindow.StartAfter ->
+            ChoiceWindow(
+                stringResource(Res.string.settings_saver_start),
+                stringResource(Res.string.settings_saver_start_text),
+                START_AFTER.map { stringResource(it.second) },
+                START_AFTER.indexOfFirst { it.first == saver.startAfter },
+                { i ->
+                    actions.changeScreensaver { it.copy(startAfter = START_AFTER[i].first) }
+                    actions.closeSaverWindow()
+                },
+            )
         SaverWindow.Libraries -> {
             val libraries = state.libraries.orEmpty()
             ChoiceWindow(
@@ -253,20 +360,21 @@ internal fun SaverChoices(window: SaverWindow, state: SettingsUiState, actions: 
 
 /** "All ages" for 0, "Up to 12", "No limit" for null (HandSettings). */
 @Composable
-private fun ageText(age: Int?): String = when (age) {
-    null -> stringResource(Res.string.settings_saver_no_limit)
-    0 -> stringResource(Res.string.settings_saver_all_ages)
-    else -> stringResource(Res.string.settings_saver_up_to, age)
-}
+private fun ageText(age: Int?): String =
+    when (age) {
+        null -> stringResource(Res.string.settings_saver_no_limit)
+        0 -> stringResource(Res.string.settings_saver_all_ages)
+        else -> stringResource(Res.string.settings_saver_up_to, age)
+    }
 
 /** The choices of "Start after" (board SetSaverStart). */
-private val START_AFTER = listOf(
-    30.seconds to Res.string.settings_saver_30s,
-    1.minutes to Res.string.settings_saver_1m,
-    150.seconds to Res.string.settings_saver_2m30,
-    5.minutes to Res.string.settings_saver_5m,
-    10.minutes to Res.string.settings_saver_10m,
-    15.minutes to Res.string.settings_saver_15m,
-    30.minutes to Res.string.settings_saver_30m,
-)
-
+private val START_AFTER =
+    listOf(
+        30.seconds to Res.string.settings_saver_30s,
+        1.minutes to Res.string.settings_saver_1m,
+        150.seconds to Res.string.settings_saver_2m30,
+        5.minutes to Res.string.settings_saver_5m,
+        10.minutes to Res.string.settings_saver_10m,
+        15.minutes to Res.string.settings_saver_15m,
+        30.minutes to Res.string.settings_saver_30m,
+    )

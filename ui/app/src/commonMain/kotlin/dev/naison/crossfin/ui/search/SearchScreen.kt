@@ -3,6 +3,7 @@ package dev.naison.crossfin.ui.search
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -29,6 +30,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
@@ -41,53 +43,51 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.layout.layout
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Constraints
 import dev.naison.crossfin.core.SearchKind
 import dev.naison.crossfin.ui.FocusGone
 import dev.naison.crossfin.ui.FocusMemory
 import dev.naison.crossfin.ui.ItemCard
 import dev.naison.crossfin.ui.ItemCardRow
-import dev.naison.crossfin.ui.design.Colors
-import dev.naison.crossfin.ui.design.EpisodeCardPlaceholder
-import dev.naison.crossfin.ui.design.Icon
-import dev.naison.crossfin.ui.design.Icons
-import dev.naison.crossfin.ui.design.Key
-import dev.naison.crossfin.ui.design.Message
-import dev.naison.crossfin.ui.design.PosterCardPlaceholder
-import dev.naison.crossfin.ui.design.ServerError
-import dev.naison.crossfin.ui.design.TitledRowPlaceholder
-import dev.naison.crossfin.ui.design.TopBar
-import dev.naison.crossfin.ui.design.NoScrollToFocus
 import dev.naison.crossfin.ui.design.AnDown
 import dev.naison.crossfin.ui.design.AnSearch
 import dev.naison.crossfin.ui.design.Arrival
 import dev.naison.crossfin.ui.design.BandBox
-import dev.naison.crossfin.ui.design.InBandBox
+import dev.naison.crossfin.ui.design.Colors
 import dev.naison.crossfin.ui.design.Crossfade
+import dev.naison.crossfin.ui.design.EpisodeCardPlaceholder
+import dev.naison.crossfin.ui.design.Icon
+import dev.naison.crossfin.ui.design.Icons
+import dev.naison.crossfin.ui.design.InBandBox
+import dev.naison.crossfin.ui.design.Key
+import dev.naison.crossfin.ui.design.Keys
 import dev.naison.crossfin.ui.design.Loadable
+import dev.naison.crossfin.ui.design.LocalMotion
+import dev.naison.crossfin.ui.design.Message
+import dev.naison.crossfin.ui.design.Motion
+import dev.naison.crossfin.ui.design.NoScrollToFocus
+import dev.naison.crossfin.ui.design.PosterCardPlaceholder
+import dev.naison.crossfin.ui.design.ServerError
+import dev.naison.crossfin.ui.design.TitledRowPlaceholder
+import dev.naison.crossfin.ui.design.TopBar
+import dev.naison.crossfin.ui.design.Type
 import dev.naison.crossfin.ui.design.arrive
+import dev.naison.crossfin.ui.design.bp
+import dev.naison.crossfin.ui.design.ease
 import dev.naison.crossfin.ui.design.normalCrossing
 import dev.naison.crossfin.ui.design.rememberArrival
-import dev.naison.crossfin.ui.design.Keys
-import dev.naison.crossfin.ui.design.LocalMotion
-import dev.naison.crossfin.ui.design.Motion
-import dev.naison.crossfin.ui.design.ease
-import androidx.compose.foundation.gestures.animateScrollBy
-import dev.naison.crossfin.ui.design.Type
-import dev.naison.crossfin.ui.design.bp
 import dev.naison.crossfin.ui.focusMemory
 import dev.naison.crossfin.ui.rememberFocusMemory
 import dev.naison.crossfin.ui.resources.Res
+import dev.naison.crossfin.ui.resources.error_server_returned
 import dev.naison.crossfin.ui.resources.search
 import dev.naison.crossfin.ui.resources.search_delete
-import dev.naison.crossfin.ui.resources.error_server_returned
 import dev.naison.crossfin.ui.resources.search_episodes
 import dev.naison.crossfin.ui.resources.search_error_title
 import dev.naison.crossfin.ui.resources.search_films
@@ -102,12 +102,16 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * Search (boards SearchEmptyHint, SearchKeys, SearchDown, SearchNoneMsg, ShImg1, SeResult, SeLoad, SeErr):
- * the app's own key grid at the left, the results at the right. Opens with the focus on A; coming
- * back with Back, on what was opened (board NavBack).
+ * Search (boards SearchEmptyHint, SearchKeys, SearchDown, SearchNoneMsg, ShImg1, SeResult, SeLoad,
+ * SeErr): the app's own key grid at the left, the results at the right. Opens with the focus on A;
+ * coming back with Back, on what was opened (board NavBack).
  */
 @Composable
-fun SearchScreen(state: SearchUiState, actions: SearchActions, focus: FocusMemory = rememberFocusMemory()) {
+fun SearchScreen(
+    state: SearchUiState,
+    actions: SearchActions,
+    focus: FocusMemory = rememberFocusMemory(),
+) {
     if (state.unreachable) {
         ServerError(actions::retry, actions::back)
     } else {
@@ -115,24 +119,37 @@ fun SearchScreen(state: SearchUiState, actions: SearchActions, focus: FocusMemor
         Box(Modifier.fillMaxSize()) {
             TopBar(onBack = actions::back)
             QueryLine(state.query, cursor = keysFocused, Modifier.offset(96.bp, 134.bp))
-            Keys(actions, focus, Modifier.offset(96.bp, 230.bp).onFocusChanged { keysFocused = it.hasFocus })
+            Keys(
+                actions,
+                focus,
+                Modifier.offset(96.bp, 230.bp).onFocusChanged { keysFocused = it.hasFocus },
+            )
             val rows = state.rows
             val blank = state.query.isBlank()
             val arrival = rememberArrival(rows != null)
-            // The first letter typed: at Normal the placeholders fade in over the hint (AnSearchNorm).
+            // The first letter typed: at Normal the placeholders fade in over the hint
+            // (AnSearchNorm).
             val wasBlank = remember { booleanArrayOf(blank) }
             val motion = LocalMotion.current
-            val crossing = if (wasBlank[0] && !blank) motion.normalCrossing(AnSearch.NORMAL_PLACEHOLDERS) else null
+            val crossing =
+                if (wasBlank[0] && !blank) motion.normalCrossing(AnSearch.NORMAL_PLACEHOLDERS)
+                else null
             wasBlank[0] = blank
             Crossfade(blank, { it }, crossing, Modifier.fillMaxSize()) { hint ->
                 if (hint) {
                     Hint()
                 } else {
-                    Loadable(arrival, rows != null, Modifier.fillMaxSize(), placeholder = { Loading() }) {
+                    Loadable(
+                        arrival,
+                        rows != null,
+                        Modifier.fillMaxSize(),
+                        placeholder = { Loading() },
+                    ) {
                         when {
                             rows == null -> Unit
                             state.failed -> Failed(Modifier.arrive(arrival))
-                            rows.isEmpty() -> NoResults(state.query.trim(), Modifier.arrive(arrival))
+                            rows.isEmpty() ->
+                                NoResults(state.query.trim(), Modifier.arrive(arrival))
                             else -> Results(rows, arrival, actions, focus)
                         }
                     }
@@ -140,7 +157,10 @@ fun SearchScreen(state: SearchUiState, actions: SearchActions, focus: FocusMemor
             }
         }
     }
-    val results = remember(state.rows) { state.rows?.flatMap { row -> row.cards.map { resultKey(row.kind, it) } }?.toSet() }
+    val results =
+        remember(state.rows) {
+            state.rows?.flatMap { row -> row.cards.map { resultKey(row.kind, it) } }?.toSet()
+        }
     FocusGone(focus, results) { focus.focus(results?.firstOrNull() ?: KEY_A) }
     LaunchedEffect(state.unreachable) {
         if (!state.unreachable && !focus.focus()) focus.focus(KEY_A)
@@ -166,7 +186,11 @@ private fun QueryLine(query: String, cursor: Boolean, modifier: Modifier) {
             BasicText(
                 stringResource(Res.string.search),
                 Modifier.padding(start = 8.bp),
-                style = Type.FormTitle.copy(fontWeight = FontWeight.SemiBold, color = Colors.NoImageIcon),
+                style =
+                    Type.FormTitle.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        color = Colors.NoImageIcon,
+                    ),
                 maxLines = 1,
             )
         } else {
@@ -175,19 +199,26 @@ private fun QueryLine(query: String, cursor: Boolean, modifier: Modifier) {
             // No-break spaces: a space at the end would otherwise not move the cursor.
             BasicText(
                 query.replace(' ', '\u00A0'),
-                Modifier
-                    .padding(start = 14.bp)
+                Modifier.padding(start = 14.bp)
                     .weight(1f, fill = false)
                     .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
                     .drawWithContent {
                         drawContent()
                         if (textWidth[0] > size.width) {
-                            drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), 0f, size.width * QUERY_FADE), blendMode = BlendMode.DstIn)
+                            drawRect(
+                                Brush.horizontalGradient(
+                                    listOf(Color.Transparent, Color.Black),
+                                    0f,
+                                    size.width * QUERY_FADE,
+                                ),
+                                blendMode = BlendMode.DstIn,
+                            )
                         }
                     }
                     .clipToBounds()
                     .layout { measurable, constraints ->
-                        val text = measurable.measure(constraints.copy(maxWidth = Constraints.Infinity))
+                        val text =
+                            measurable.measure(constraints.copy(maxWidth = Constraints.Infinity))
                         textWidth[0] = text.width
                         val width = minOf(text.width, constraints.maxWidth)
                         layout(width, text.height) { text.place(width - text.width, 0) }
@@ -212,17 +243,37 @@ private fun Cursor(visible: Boolean, modifier: Modifier) {
  */
 @Composable
 private fun Keys(actions: SearchActions, focus: FocusMemory, modifier: Modifier) {
-    Column(modifier.focusRestorer().focusGroup(), verticalArrangement = Arrangement.spacedBy(8.bp)) {
+    Column(
+        modifier.focusRestorer().focusGroup(),
+        verticalArrangement = Arrangement.spacedBy(8.bp),
+    ) {
         KEYS.chunked(6).forEach { line ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.bp)) {
                 line.forEach { key ->
-                    Key(key.toString(), { actions.type(key.lowercase()) }, Modifier.width(76.bp).focusMemory(focus, "key:$key"))
+                    Key(
+                        key.toString(),
+                        { actions.type(key.lowercase()) },
+                        Modifier.width(76.bp).focusMemory(focus, "key:$key"),
+                    )
                 }
             }
         }
-        Row(Modifier.focusProperties { down = FocusRequester.Cancel }, horizontalArrangement = Arrangement.spacedBy(8.bp)) {
-            Key(stringResource(Res.string.search_space), { actions.type(" ") }, Modifier.width(WIDE_KEY).focusMemory(focus, SPACE), wide = true)
-            Key(stringResource(Res.string.search_delete), actions::delete, Modifier.width(WIDE_KEY).focusMemory(focus, DELETE), wide = true)
+        Row(
+            Modifier.focusProperties { down = FocusRequester.Cancel },
+            horizontalArrangement = Arrangement.spacedBy(8.bp),
+        ) {
+            Key(
+                stringResource(Res.string.search_space),
+                { actions.type(" ") },
+                Modifier.width(WIDE_KEY).focusMemory(focus, SPACE),
+                wide = true,
+            )
+            Key(
+                stringResource(Res.string.search_delete),
+                actions::delete,
+                Modifier.width(WIDE_KEY).focusMemory(focus, DELETE),
+                wide = true,
+            )
         }
     }
 }
@@ -236,7 +287,11 @@ private fun Hint() {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(Icons.Search, 72.bp, Colors.NoImageIcon)
-        BasicText(stringResource(Res.string.search_hint), style = Type.HeroSummary.copy(color = Colors.TextSecondary), maxLines = 1)
+        BasicText(
+            stringResource(Res.string.search_hint),
+            style = Type.HeroSummary.copy(color = Colors.TextSecondary),
+            maxLines = 1,
+        )
     }
 }
 
@@ -269,15 +324,19 @@ private fun Failed(modifier: Modifier) {
 private fun Loading() {
     val label = stringResource(Res.string.search_searching)
     InBandBox(BAND_BOX) {
-    Column(
-        Modifier.offset(680.bp, 134.bp).semantics { contentDescription = label },
-        verticalArrangement = Arrangement.spacedBy(36.bp),
-    ) {
-        // Each row stays until the row of results at its place has faded in (AnSearchNorm).
-        TitledRowPlaceholder(130, 6, delay = { 0 }) { PosterCardPlaceholder(padded = true) }
-        TitledRowPlaceholder(170, 6, delay = { AnSearch.NORMAL_ROW_GAP }) { PosterCardPlaceholder(padded = true) }
-        TitledRowPlaceholder(160, 4, delay = { 2 * AnSearch.NORMAL_ROW_GAP }) { EpisodeCardPlaceholder() }
-    }
+        Column(
+            Modifier.offset(680.bp, 134.bp).semantics { contentDescription = label },
+            verticalArrangement = Arrangement.spacedBy(36.bp),
+        ) {
+            // Each row stays until the row of results at its place has faded in (AnSearchNorm).
+            TitledRowPlaceholder(130, 6, delay = { 0 }) { PosterCardPlaceholder(padded = true) }
+            TitledRowPlaceholder(170, 6, delay = { AnSearch.NORMAL_ROW_GAP }) {
+                PosterCardPlaceholder(padded = true)
+            }
+            TitledRowPlaceholder(160, 4, delay = { 2 * AnSearch.NORMAL_ROW_GAP }) {
+                EpisodeCardPlaceholder()
+            }
+        }
     }
 }
 
@@ -286,23 +345,34 @@ private fun Loading() {
  * (boards SeResult, SearchDown); nothing of the rows above shows.
  */
 @Composable
-private fun Results(rows: List<ResultRow>, arrival: Arrival, actions: SearchActions, focus: FocusMemory) {
+private fun Results(
+    rows: List<ResultRow>,
+    arrival: Arrival,
+    actions: SearchActions,
+    focus: FocusMemory,
+) {
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val nested = LocalBringIntoViewSpec.current
     val motion = LocalMotion.current
-    // The row with the focus comes to the top: it slides there at Normal after an arrow key (AnDown).
+    // The row with the focus comes to the top: it slides there at Normal after an arrow key
+    // (AnDown).
     val showRow = { i: Int ->
         val offset = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == i }?.offset
         val animated = motion == Motion.Normal && Keys.arrowMove()
         scope.launch {
-            if (animated && offset != null) list.animateScrollBy(offset.toFloat(), ease(AnDown.NORMAL)) else list.scrollToItem(i)
+            if (animated && offset != null)
+                list.animateScrollBy(offset.toFloat(), ease(AnDown.NORMAL))
+            else list.scrollToItem(i)
         }
     }
     BoxWithConstraints(
-        Modifier
-            .fillMaxSize()
-            .drawWithContent { clipRect(left = RESULTS_CLIP.toPx(), top = RESULTS_TOP.toPx()) { this@drawWithContent.drawContent() } }
+        Modifier.fillMaxSize()
+            .drawWithContent {
+                clipRect(left = RESULTS_CLIP.toPx(), top = RESULTS_TOP.toPx()) {
+                    this@drawWithContent.drawContent()
+                }
+            }
             // The rows start one screen margin left of the board's results, like the rows of Home.
             .padding(start = 584.bp),
     ) {
@@ -317,7 +387,14 @@ private fun Results(rows: List<ResultRow>, arrival: Arrival, actions: SearchActi
                 itemsIndexed(rows, { _, row -> row.kind }) { i, row ->
                     CompositionLocalProvider(LocalBringIntoViewSpec provides nested) {
                         // The rows arrive one after the other (AnSearchNorm).
-                        ResultsRow(row, actions, focus, Modifier.arrive(arrival, AnSearch.NORMAL_ROW_GAP * i).onFocusChanged { if (it.hasFocus) showRow(i) })
+                        ResultsRow(
+                            row,
+                            actions,
+                            focus,
+                            Modifier.arrive(arrival, AnSearch.NORMAL_ROW_GAP * i).onFocusChanged {
+                                if (it.hasFocus) showRow(i)
+                            },
+                        )
                     }
                 }
             }
@@ -326,16 +403,30 @@ private fun Results(rows: List<ResultRow>, arrival: Arrival, actions: SearchActi
 }
 
 @Composable
-private fun ResultsRow(row: ResultRow, actions: SearchActions, focus: FocusMemory, modifier: Modifier) {
-    val title = stringResource(
-        when (row.kind) {
-            SearchKind.Movies -> Res.string.search_films
-            SearchKind.Shows -> Res.string.search_shows
-            SearchKind.Episodes -> Res.string.search_episodes
-            SearchKind.People -> Res.string.search_people
-        },
+private fun ResultsRow(
+    row: ResultRow,
+    actions: SearchActions,
+    focus: FocusMemory,
+    modifier: Modifier,
+) {
+    val title =
+        stringResource(
+            when (row.kind) {
+                SearchKind.Movies -> Res.string.search_films
+                SearchKind.Shows -> Res.string.search_shows
+                SearchKind.Episodes -> Res.string.search_episodes
+                SearchKind.People -> Res.string.search_people
+            },
+        )
+    ItemCardRow(
+        title,
+        row.count,
+        row.cards,
+        { _, card -> resultKey(row.kind, card) },
+        focus,
+        actions::open,
+        modifier,
     )
-    ItemCardRow(title, row.count, row.cards, { _, card -> resultKey(row.kind, card) }, focus, actions::open, modifier)
 }
 
 private fun resultKey(kind: SearchKind, card: ItemCard) = "$kind:${card.id}"

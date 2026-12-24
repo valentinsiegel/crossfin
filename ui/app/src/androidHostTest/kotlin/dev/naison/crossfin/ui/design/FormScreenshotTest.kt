@@ -25,7 +25,14 @@ class FormScreenshotTest {
     @Test
     fun passwordEmpty() = captureBoard {
         Form {
-            PasswordField("", {}, "Password", shown = false, onShownChange = {}, modifier = Modifier.focusedAtStart())
+            PasswordField(
+                "",
+                {},
+                "Password",
+                shown = false,
+                onShownChange = {},
+                modifier = Modifier.focusedAtStart(),
+            )
             Buttons()
         }
     }
@@ -43,7 +50,14 @@ class FormScreenshotTest {
     @Test
     fun passwordShown() = captureBoard {
         Form {
-            PasswordField("bluesky42", {}, "Password", shown = true, onShownChange = {}, modifier = Modifier.focusedAtStart(1))
+            PasswordField(
+                "bluesky42",
+                {},
+                "Password",
+                shown = true,
+                onShownChange = {},
+                modifier = Modifier.focusedAtStart(1),
+            )
             Buttons()
         }
     }
@@ -53,7 +67,14 @@ class FormScreenshotTest {
     fun passwordWrong() = captureBoard {
         Form {
             Column(verticalArrangement = Arrangement.spacedBy(8.bp)) {
-                PasswordField("", {}, "Password", shown = false, onShownChange = {}, modifier = Modifier.focusedAtStart())
+                PasswordField(
+                    "",
+                    {},
+                    "Password",
+                    shown = false,
+                    onShownChange = {},
+                    modifier = Modifier.focusedAtStart(),
+                )
                 FormMessage("Could not sign in. Check your password.")
             }
             Buttons()
@@ -65,7 +86,14 @@ class FormScreenshotTest {
     fun address() = captureBoard {
         Form {
             FormMessage("The server signed you out. Enter your password.", error = false)
-            TextField("", {}, "Server address", Icons.Server, Modifier.focusedAtStart(), placeholder = "For example 192.168.1.20")
+            TextField(
+                "",
+                {},
+                "Server address",
+                Icons.Server,
+                Modifier.focusedAtStart(),
+                placeholder = "For example 192.168.1.20",
+            )
             Button("Connect", {}, size = ButtonSize.Form, enabled = false)
         }
     }
@@ -75,9 +103,18 @@ class FormScreenshotTest {
     fun quickConnectOff() = captureBoard {
         Form {
             TextField("sam", {}, "Username", Icons.User)
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.bp)) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.bp),
+            ) {
                 Button("Sign in", {}, size = ButtonSize.Form)
-                Button("Use Quick Connect", {}, size = ButtonSize.Form, grey = true, enabled = false)
+                Button(
+                    "Use Quick Connect",
+                    {},
+                    size = ButtonSize.Form,
+                    grey = true,
+                    enabled = false,
+                )
                 FormNote("Quick Connect is turned off on this server", Modifier.padding(top = 0.bp))
             }
         }
@@ -87,26 +124,41 @@ class FormScreenshotTest {
     @Test
     fun waiting() = captureBoard {
         Form {
-            PasswordField("bluesky42", {}, "Password", shown = false, onShownChange = {}, enabled = false)
+            PasswordField(
+                "bluesky42",
+                {},
+                "Password",
+                shown = false,
+                onShownChange = {},
+                enabled = false,
+            )
             FormWaiting("Signing in…")
             Button("Cancel", {}, Modifier.focusedAtStart(), size = ButtonSize.Form)
         }
     }
 
     @Composable
-    private fun Form(content: @Composable () -> Unit) = Box(Modifier.fillMaxSize()) {
-        IconButton(Icons.Back, "Back", {}, Modifier.offset(x = 96.bp, y = 54.bp))
-        Column(
-            Modifier.offset(x = 640.bp, y = 340.bp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(32.bp),
-        ) { content() }
-    }
+    private fun Form(content: @Composable () -> Unit) =
+        Box(Modifier.fillMaxSize()) {
+            IconButton(Icons.Back, "Back", {}, Modifier.offset(x = 96.bp, y = 54.bp))
+            Column(
+                Modifier.offset(x = 640.bp, y = 340.bp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(32.bp),
+            ) {
+                content()
+            }
+        }
 
     @Composable
     private fun Buttons(focusSignIn: Boolean = false) {
         Column(verticalArrangement = Arrangement.spacedBy(16.bp)) {
-            Button("Sign in", {}, if (focusSignIn) Modifier.focusedAtStart() else Modifier, size = ButtonSize.Form)
+            Button(
+                "Sign in",
+                {},
+                if (focusSignIn) Modifier.focusedAtStart() else Modifier,
+                size = ButtonSize.Form,
+            )
             Button("Use Quick Connect", {}, size = ButtonSize.Form, grey = true)
         }
     }

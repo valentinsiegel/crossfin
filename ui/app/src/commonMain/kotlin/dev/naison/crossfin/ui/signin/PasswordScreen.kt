@@ -35,9 +35,9 @@ import dev.naison.crossfin.ui.resources.sign_wrong_password
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * Password form of a user (boards SignPass, SignPassFilled, SignPassShown, SignPassWrong, SignBlocked,
- * SignPassWait, SignExpired), or the username and password form of "Another account" (boards
- * SignCredEmpty, SignCred, SignQcOff).
+ * Password form of a user (boards SignPass, SignPassFilled, SignPassShown, SignPassWrong,
+ * SignBlocked, SignPassWait, SignExpired), or the username and password form of "Another account"
+ * (boards SignCredEmpty, SignCred, SignQcOff).
  */
 @Composable
 fun PasswordScreen(
@@ -55,13 +55,16 @@ fun PasswordScreen(
     val cancel = remember { FocusRequester() }
     FormScreen(
         title = if (state.askUserName) stringResource(Res.string.sign_in) else state.userName,
-        avatar = { if (state.askUserName) AvatarIcon(Icons.UserLarge) else AvatarLetter(state.userName) },
-        onBack = onBack,
-        status = if (state.expired) {
-            { FormMessage(stringResource(Res.string.sign_expired), error = false) }
-        } else {
-            null
+        avatar = {
+            if (state.askUserName) AvatarIcon(Icons.UserLarge) else AvatarLetter(state.userName)
         },
+        onBack = onBack,
+        status =
+            if (state.expired) {
+                { FormMessage(stringResource(Res.string.sign_expired), error = false) }
+            } else {
+                null
+            },
         fields = {
             if (state.askUserName) {
                 TextField(
@@ -84,7 +87,8 @@ fun PasswordScreen(
                     enabled = !state.signingIn,
                 )
                 when (state.error) {
-                    SignInError.WrongPassword -> FormMessage(stringResource(Res.string.sign_wrong_password))
+                    SignInError.WrongPassword ->
+                        FormMessage(stringResource(Res.string.sign_wrong_password))
                     SignInError.Blocked -> FormMessage(stringResource(Res.string.sign_blocked))
                     null -> {}
                 }
@@ -93,12 +97,18 @@ fun PasswordScreen(
         },
         buttons = {
             if (state.signingIn) {
-                Button(stringResource(Res.string.cancel), onCancel, Modifier.focusRequester(cancel), size = ButtonSize.Form)
+                Button(
+                    stringResource(Res.string.cancel),
+                    onCancel,
+                    Modifier.focusRequester(cancel),
+                    size = ButtonSize.Form,
+                )
             } else {
                 Button(
                     stringResource(Res.string.sign_in),
                     {
-                        // After a refusal or Cancel the focus goes to the password (boards SignPassWrong, SignBlocked).
+                        // After a refusal or Cancel the focus goes to the password (boards
+                        // SignPassWrong, SignBlocked).
                         focus.select(PASSWORD)
                         onSignIn()
                     },
@@ -106,7 +116,10 @@ fun PasswordScreen(
                     size = ButtonSize.Form,
                     enabled = state.canSignIn,
                 )
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.bp)) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.bp),
+                ) {
                     Button(
                         stringResource(Res.string.sign_use_quick_connect),
                         onQuickConnect,
@@ -115,7 +128,8 @@ fun PasswordScreen(
                         grey = true,
                         enabled = state.quickConnect,
                     )
-                    if (!state.quickConnect) FormNote(stringResource(Res.string.sign_quick_connect_off))
+                    if (!state.quickConnect)
+                        FormNote(stringResource(Res.string.sign_quick_connect_off))
                 }
             }
         },

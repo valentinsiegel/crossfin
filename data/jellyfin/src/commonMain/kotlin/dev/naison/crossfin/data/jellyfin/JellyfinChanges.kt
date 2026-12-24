@@ -18,22 +18,24 @@ import org.jellyfin.sdk.model.api.LibraryChangedMessage
 import org.jellyfin.sdk.model.api.UserDataChangedMessage
 
 /**
- * The server's WebSocket messages. The server groups them: "LibraryChanged" at most every 30 s by default
- * (LibraryUpdateDuration), "UserDataChanged" every 0.5 s and never for the progress of a playback (12.4,
- * LibraryChangedNotifier, UserDataChangeNotifier). The SDK connects again by itself after a failure.
+ * The server's WebSocket messages. The server groups them: "LibraryChanged" at most every 30 s by
+ * default (LibraryUpdateDuration), "UserDataChanged" every 0.5 s and never for the progress of a
+ * playback (12.4, LibraryChangedNotifier, UserDataChangeNotifier). The SDK connects again by itself
+ * after a failure.
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
 internal class JellyfinChanges(connection: Connection) : ChangesRepository {
     @OptIn(ExperimentalCoroutinesApi::class)
-    override val changes: Flow<Unit> = connection.current.flatMapLatest { signed ->
-        val socket = signed?.api?.webSocket ?: return@flatMapLatest emptyFlow()
-        merge(
-            socket.subscribe<LibraryChangedMessage>().map { },
-            socket.subscribe<UserDataChangedMessage>().map { },
-            socket.reconnections(),
-        )
-    }
+    override val changes: Flow<Unit> =
+        connection.current.flatMapLatest { signed ->
+            val socket = signed?.api?.webSocket ?: return@flatMapLatest emptyFlow()
+            merge(
+                socket.subscribe<LibraryChangedMessage>().map {},
+                socket.subscribe<UserDataChangedMessage>().map {},
+                socket.reconnections(),
+            )
+        }
 
     private fun SocketApi.reconnections(): Flow<Unit> = flow {
         var lost = false

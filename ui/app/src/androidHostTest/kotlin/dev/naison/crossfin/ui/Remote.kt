@@ -15,29 +15,41 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.toSize
 import androidx.test.core.app.ActivityScenario
-import org.robolectric.Shadows.shadowOf
 import java.time.Duration
+import org.robolectric.Shadows.shadowOf
 
 /** Sends key presses to the activity, as the remote does. */
 class Remote(private val scenario: ActivityScenario<ComponentActivity>) {
-    fun press(code: Int, times: Int = 1) = repeat(times) {
-        send(KeyEvent(KeyEvent.ACTION_DOWN, code))
-        send(KeyEvent(KeyEvent.ACTION_UP, code))
-    }
+    fun press(code: Int, times: Int = 1) =
+        repeat(times) {
+            send(KeyEvent(KeyEvent.ACTION_DOWN, code))
+            send(KeyEvent(KeyEvent.ACTION_UP, code))
+        }
 
-    /** A held key: one press then [repeats] automatic repeats, as the remote sends them, then the release. */
+    /**
+     * A held key: one press then [repeats] automatic repeats, as the remote sends them, then the
+     * release.
+     */
     fun hold(code: Int, repeats: Int) {
         val down = SystemClock.uptimeMillis()
-        for (i in 0..repeats) send(KeyEvent(down, SystemClock.uptimeMillis(), KeyEvent.ACTION_DOWN, code, i), Duration.ofMillis(50))
+        for (i in 0..repeats) send(
+            KeyEvent(down, SystemClock.uptimeMillis(), KeyEvent.ACTION_DOWN, code, i),
+            Duration.ofMillis(50),
+        )
         send(KeyEvent(down, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, code, 0))
     }
 
-    /** "Hold OK": long enough for the long press, whose timer runs on the real clock, then the repeats and the release. */
+    /**
+     * "Hold OK": long enough for the long press, whose timer runs on the real clock, then the
+     * repeats and the release.
+     */
     fun holdOk() {
         send(KeyEvent(0, 0, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER, 0))
         Thread.sleep(700)
         idle()
-        (1..5).forEach { send(KeyEvent(0, 0, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER, it)) }
+        (1..5).forEach {
+            send(KeyEvent(0, 0, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER, it))
+        }
         send(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_CENTER))
         draw()
     }
@@ -61,14 +73,20 @@ class Remote(private val scenario: ActivityScenario<ComponentActivity>) {
     fun focusedBounds(): Rect? {
         var bounds: Rect? = null
         scenario.onActivity { activity ->
-            fun roots(view: View): List<ViewRootForTest> = when {
-                view is ViewRootForTest -> listOf(view)
-                view is ViewGroup -> (0 until view.childCount).flatMap { roots(view.getChildAt(it)) }
-                else -> emptyList()
-            }
+            fun roots(view: View): List<ViewRootForTest> =
+                when {
+                    view is ViewRootForTest -> listOf(view)
+                    view is ViewGroup ->
+                        (0 until view.childCount).flatMap { roots(view.getChildAt(it)) }
+                    else -> emptyList()
+                }
             fun focused(node: SemanticsNode): SemanticsNode? =
-                if (node.config.getOrNull(SemanticsProperties.Focused) == true) node else node.children.firstNotNullOfOrNull { focused(it) }
-            val node = roots(activity.window.decorView).firstNotNullOfOrNull { focused(it.semanticsOwner.unmergedRootSemanticsNode) }
+                if (node.config.getOrNull(SemanticsProperties.Focused) == true) node
+                else node.children.firstNotNullOfOrNull { focused(it) }
+            val node =
+                roots(activity.window.decorView).firstNotNullOfOrNull {
+                    focused(it.semanticsOwner.unmergedRootSemanticsNode)
+                }
             bounds = node?.let { Rect(it.positionInRoot, it.size.toSize()) }
         }
         return bounds
@@ -80,16 +98,22 @@ class Remote(private val scenario: ActivityScenario<ComponentActivity>) {
     }
 }
 
-/** Where the card whose first text is [title] is laid out in the window, in px, as [Remote.focusedBounds]. */
+/**
+ * Where the card whose first text is [title] is laid out in the window, in px, as
+ * [Remote.focusedBounds].
+ */
 fun ComponentActivity.cardBounds(title: String): Rect? {
-    fun roots(view: View): List<ViewRootForTest> = when {
-        view is ViewRootForTest -> listOf(view)
-        view is ViewGroup -> (0 until view.childCount).flatMap { roots(view.getChildAt(it)) }
-        else -> emptyList()
-    }
+    fun roots(view: View): List<ViewRootForTest> =
+        when {
+            view is ViewRootForTest -> listOf(view)
+            view is ViewGroup -> (0 until view.childCount).flatMap { roots(view.getChildAt(it)) }
+            else -> emptyList()
+        }
     fun find(node: SemanticsNode): SemanticsNode? =
-        if (node.config.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text == title) node else node.children.firstNotNullOfOrNull { find(it) }
-    val node = roots(window.decorView).firstNotNullOfOrNull { find(it.semanticsOwner.rootSemanticsNode) }
+        if (node.config.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text == title) node
+        else node.children.firstNotNullOfOrNull { find(it) }
+    val node =
+        roots(window.decorView).firstNotNullOfOrNull { find(it.semanticsOwner.rootSemanticsNode) }
     return node?.let { Rect(it.positionInRoot, it.size.toSize()) }
 }
 
@@ -100,4 +124,6 @@ fun idle() = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
 const val TEST_TIMEOUT = 60_000L
 
 /** The item and start of each player opened, without what the opener showed while it loads. */
-fun List<Screen>.played() = map { (it as Screen.Player).let { player -> player.itemId to player.start } }
+fun List<Screen>.played() = map {
+    (it as Screen.Player).let { player -> player.itemId to player.start }
+}

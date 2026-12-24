@@ -15,9 +15,10 @@ kotlin {
     android {
         namespace = "dev.naison.crossfin.ui"
         compileSdk {
-            version = release(libs.versions.androidCompileSdk.get().toInt()) {
-                minorApiLevel = libs.versions.androidCompileSdkMinor.get().toInt()
-            }
+            version =
+                release(libs.versions.androidCompileSdk.get().toInt()) {
+                    minorApiLevel = libs.versions.androidCompileSdkMinor.get().toInt()
+                }
         }
         minSdk = libs.versions.androidMinSdk.get().toInt()
         androidResources { enable = true }

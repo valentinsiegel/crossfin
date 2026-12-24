@@ -37,7 +37,8 @@ class FakeAccounts : AccountRepository {
 
     override val currentAccount = MutableStateFlow<Account?>(null)
     var saved: List<Account> = emptyList()
-    override val savedAccounts: Flow<List<Account>> get() = flowOf(saved)
+    override val savedAccounts: Flow<List<Account>>
+        get() = flowOf(saved)
 
     /** One flow per search, in order; no flow left: nothing found. */
     var searches = ArrayDeque<Flow<Server>>()
@@ -51,14 +52,20 @@ class FakeAccounts : AccountRepository {
         return usersAnswer
     }
 
-    override suspend fun signIn(server: Server, userName: String, password: String): Outcome<Account> {
+    override suspend fun signIn(
+        server: Server,
+        userName: String,
+        password: String,
+    ): Outcome<Account> {
         signIns += Triple(server, userName, password)
         return waitFor(signInAnswer)
     }
 
-    override suspend fun isQuickConnectEnabled(server: Server): Outcome<Boolean> = quickConnectEnabled
+    override suspend fun isQuickConnectEnabled(server: Server): Outcome<Boolean> =
+        quickConnectEnabled
 
-    override fun quickConnect(server: Server): Flow<QuickConnectState> = quickConnectFlows.removeFirst()
+    override fun quickConnect(server: Server): Flow<QuickConnectState> =
+        quickConnectFlows.removeFirst()
 
     override suspend fun lastAccount(): Account? = last
 
@@ -103,12 +110,13 @@ class FakeAccounts : AccountRepository {
         if (changed == TrackOverride()) trackOverrides.remove(id) else trackOverrides[id] = changed
     }
 
-    private suspend fun <T> waitFor(answer: CompletableDeferred<T>): T = try {
-        answer.await()
-    } catch (e: CancellationException) {
-        cancelled++
-        throw e
-    }
+    private suspend fun <T> waitFor(answer: CompletableDeferred<T>): T =
+        try {
+            answer.await()
+        } catch (e: CancellationException) {
+            cancelled++
+            throw e
+        }
 }
 
 val SERVER = Server("id", "Home", "http://192.168.1.20:8096")

@@ -2,8 +2,8 @@ package dev.naison.crossfin.ui.design
 
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.geometry.Offset
@@ -23,11 +23,15 @@ import dev.naison.crossfin.ui.resources.noto_sans
 import dev.naison.crossfin.ui.resources.quicksand
 import org.jetbrains.compose.resources.Font
 
-/** Board pixel: the boards are drawn at 1920×1080 for a 960×540 dp screen, so 1 board px = 0.5 dp. */
-val Int.bp: Dp get() = (this / 2f).dp
+/**
+ * Board pixel: the boards are drawn at 1920×1080 for a 960×540 dp screen, so 1 board px = 0.5 dp.
+ */
+val Int.bp: Dp
+    get() = (this / 2f).dp
 
 /** Board pixel for text: 0.5 sp. */
-val Int.bsp: TextUnit get() = (this / 2f).sp
+val Int.bsp: TextUnit
+    get() = (this / 2f).sp
 
 object Colors {
     val Background = Color(0xFF000000)
@@ -44,7 +48,10 @@ object Colors {
     /** Circle of icon buttons on black (sign in). */
     val IconButton = Color(0x24FFFFFF)
 
-    /** Circle of Back, Search and Settings in the top bar, readable on a light picture (board HoLight). */
+    /**
+     * Circle of Back, Search and Settings in the top bar, readable on a light picture (board
+     * HoLight).
+     */
     val TopBarButton = Color(0x993A3A3A)
 
     /** Dark pill behind the clock and the library tabs of the top bar (board HoLight). */
@@ -105,13 +112,19 @@ private const val NOTO_HEIGHT = 1.362f
 /** Text styles as drawn. Quicksand for titles, Noto Sans for the rest. */
 @Immutable
 class TextStyles(private val quicksand: FontFamily, private val noto: FontFamily) {
-    private fun q(size: Int, weight: FontWeight, lineHeight: Float? = null) = style(quicksand, QUICKSAND_HEIGHT, size, weight, lineHeight)
-    private fun n(size: Int, weight: FontWeight, lineHeight: Float? = null) = style(noto, NOTO_HEIGHT, size, weight, lineHeight)
+    private fun q(size: Int, weight: FontWeight, lineHeight: Float? = null) =
+        style(quicksand, QUICKSAND_HEIGHT, size, weight, lineHeight)
+
+    private fun n(size: Int, weight: FontWeight, lineHeight: Float? = null) =
+        style(noto, NOTO_HEIGHT, size, weight, lineHeight)
 
     // Line heights in board px; "1.1" on a board is 1.1 × the font size.
     val HeroTitle = q(88, FontWeight.Bold, 88 * 1.1f)
 
-    /** Home carousel title without a logo, too long for 88 px on one line, then for 64 px on two (HandNew5). */
+    /**
+     * Home carousel title without a logo, too long for 88 px on one line, then for 64 px on two
+     * (HandNew5).
+     */
     val HeroTitleMedium = q(64, FontWeight.Bold, 64 * 1.1f)
     val HeroTitleSmall = q(52, FontWeight.Bold, 52 * 1.1f)
     val DetailTitle = q(72, FontWeight.Bold, 72 * 1.1f)
@@ -123,8 +136,8 @@ class TextStyles(private val quicksand: FontFamily, private val noto: FontFamily
     val HeroSummary = n(28, FontWeight.Normal, 28 * 1.45f).copy(color = Colors.TextSummary)
 
     /**
-     * Detail screens summary, 3 lines at most (boards Detail, Film). The boards' 1.42 gives 34.08 px;
-     * Android rounds a line height up, so 34 is the nearest.
+     * Detail screens summary, 3 lines at most (boards Detail, Film). The boards' 1.42 gives 34.08
+     * px; Android rounds a line height up, so 34 is the nearest.
      */
     val DetailSummary = n(24, FontWeight.Normal, 34f).copy(color = Colors.TextSummary)
 
@@ -177,11 +190,16 @@ class TextStyles(private val quicksand: FontFamily, private val noto: FontFamily
     val SettingDescription = n(20, FontWeight.Normal, 28f)
     val SettingValue = n(22, FontWeight.Medium)
 
-    /** Open-source licences: the line under the title, a licence's text (boards SetLic, SetLicText). */
+    /**
+     * Open-source licences: the line under the title, a licence's text (boards SetLic, SetLicText).
+     */
     val LicenceLine = n(24, FontWeight.Normal, 34f).copy(color = Colors.TextSecondary)
     val LicenceText = n(24, FontWeight.Normal, 38f).copy(color = Colors.PlayerLine)
 
-    /** Player: title and line under it (boards PlControls, PlFilm), times, −10 and +10, loading line (PlLoad2). */
+    /**
+     * Player: title and line under it (boards PlControls, PlFilm), times, −10 and +10, loading line
+     * (PlLoad2).
+     */
     val PlayerTitle = q(30, FontWeight.Bold, 34f)
     val PlayerLine = n(20, FontWeight.Normal, 26f).copy(color = Colors.PlayerLine)
     val PlayerTime = n(22, FontWeight.SemiBold, 30f)
@@ -189,7 +207,8 @@ class TextStyles(private val quicksand: FontFamily, private val noto: FontFamily
     val PlayerLoadingLine = n(28, FontWeight.Normal).copy(color = Colors.PlayerLine)
 
     /** Player: chapter name and time above the bar while scrubbing (boards ScrubB, ScrubBNone). */
-    val ScrubChapter = n(22, FontWeight.Medium, 30f).copy(shadow = Shadow(Color(0xE6000000), Offset(0f, 1f), 4f))
+    val ScrubChapter =
+        n(22, FontWeight.Medium, 30f).copy(shadow = Shadow(Color(0xE6000000), Offset(0f, 1f), 4f))
     val ScrubTime = q(30, FontWeight.Bold, 36f)
 
     /** Player: chapters (board PlayerChapters). */
@@ -212,16 +231,24 @@ class TextStyles(private val quicksand: FontFamily, private val noto: FontFamily
     val DelayScale = n(20, FontWeight.Normal).copy(color = Colors.TextSecondary)
 
     /** Start screen: "Crossfin" beside the icon (board StartScreen). */
-    val StartName = q(64, FontWeight.Bold, 64f).copy(
-        letterSpacing = (-0.25).sp,
-        lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
-    )
+    val StartName =
+        q(64, FontWeight.Bold, 64f)
+            .copy(
+                letterSpacing = (-0.25).sp,
+                lineHeightStyle =
+                    LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
+            )
 
-    /** Screensaver: the clock, and the title as text when it has no logo (boards Saver1, SaverNoLogo). */
+    /**
+     * Screensaver: the clock, and the title as text when it has no logo (boards Saver1,
+     * SaverNoLogo).
+     */
     val SaverClock = q(48, FontWeight.SemiBold, 56f).copy(shadow = SAVER_SHADOW)
     val SaverTitle = q(68, FontWeight.Bold, 76f).copy(shadow = SAVER_SHADOW)
 
-    /** Sign in: letter of an avatar (SignPass…), of a tile, and a tile's name ("Who's watching?"). */
+    /**
+     * Sign in: letter of an avatar (SignPass…), of a tile, and a tile's name ("Who's watching?").
+     */
     val AvatarLetter = q(52, FontWeight.Bold)
     val TileLetter = q(88, FontWeight.Bold)
     val TileName = n(26, FontWeight.Medium).copy(textAlign = TextAlign.Center)
@@ -245,22 +272,35 @@ class TextStyles(private val quicksand: FontFamily, private val noto: FontFamily
     val FormLine = n(22, FontWeight.SemiBold, 30f)
     val FormNote = n(20, FontWeight.Normal, 28f)
 
-    private fun style(family: FontFamily, fontHeight: Float, size: Int, weight: FontWeight, lineHeight: Float?) = TextStyle(
-        color = Colors.Text,
-        fontFamily = family,
-        fontWeight = weight,
-        fontSize = size.bsp,
-        lineHeight = lineHeight?.let { (it / 2).sp } ?: TextUnit.Unspecified,
-        lineHeightStyle = lineHeight?.let {
-            // Below the font's own height (titles at 1.1), Android keeps the font's height unless
-            // the mode is Tight; Tight with Trim.Both then matches the CSS of the boards.
-            if (it < size * fontHeight) {
-                LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both, LineHeightStyle.Mode.Tight)
-            } else {
-                LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
-            }
-        },
-    )
+    private fun style(
+        family: FontFamily,
+        fontHeight: Float,
+        size: Int,
+        weight: FontWeight,
+        lineHeight: Float?,
+    ) =
+        TextStyle(
+            color = Colors.Text,
+            fontFamily = family,
+            fontWeight = weight,
+            fontSize = size.bsp,
+            lineHeight = lineHeight?.let { (it / 2).sp } ?: TextUnit.Unspecified,
+            lineHeightStyle =
+                lineHeight?.let {
+                    // Below the font's own height (titles at 1.1), Android keeps the font's height
+                    // unless
+                    // the mode is Tight; Tight with Trim.Both then matches the CSS of the boards.
+                    if (it < size * fontHeight) {
+                        LineHeightStyle(
+                            LineHeightStyle.Alignment.Center,
+                            LineHeightStyle.Trim.Both,
+                            LineHeightStyle.Mode.Tight,
+                        )
+                    } else {
+                        LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
+                    }
+                },
+        )
 }
 
 /**
@@ -270,7 +310,9 @@ class TextStyles(private val quicksand: FontFamily, private val noto: FontFamily
 val Type: TextStyles
     @Composable get() = LocalTextStyles.current ?: rememberTextStyles()
 
-/** Builds the text styles once (fonts come from Compose resources) and provides them to [content]. */
+/**
+ * Builds the text styles once (fonts come from Compose resources) and provides them to [content].
+ */
 @Composable
 fun ProvideTextStyles(content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalTextStyles provides rememberTextStyles(), content = content)
@@ -278,17 +320,19 @@ fun ProvideTextStyles(content: @Composable () -> Unit) {
 
 @Composable
 private fun rememberTextStyles(): TextStyles {
-    val quicksand = FontFamily(
-        Font(Res.font.quicksand, FontWeight.Medium),
-        Font(Res.font.quicksand, FontWeight.SemiBold),
-        Font(Res.font.quicksand, FontWeight.Bold),
-    )
-    val noto = FontFamily(
-        Font(Res.font.noto_sans, FontWeight.Normal),
-        Font(Res.font.noto_sans, FontWeight.Medium),
-        Font(Res.font.noto_sans, FontWeight.SemiBold),
-        Font(Res.font.noto_sans, FontWeight.Bold),
-    )
+    val quicksand =
+        FontFamily(
+            Font(Res.font.quicksand, FontWeight.Medium),
+            Font(Res.font.quicksand, FontWeight.SemiBold),
+            Font(Res.font.quicksand, FontWeight.Bold),
+        )
+    val noto =
+        FontFamily(
+            Font(Res.font.noto_sans, FontWeight.Normal),
+            Font(Res.font.noto_sans, FontWeight.Medium),
+            Font(Res.font.noto_sans, FontWeight.SemiBold),
+            Font(Res.font.noto_sans, FontWeight.Bold),
+        )
     return remember(quicksand, noto) { TextStyles(quicksand, noto) }
 }
 

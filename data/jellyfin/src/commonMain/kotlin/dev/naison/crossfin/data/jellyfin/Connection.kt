@@ -33,11 +33,12 @@ internal class Connection(
     private val signedAccount = MutableStateFlow<Account?>(null)
     val account: StateFlow<Account?> = signedAccount
 
-    suspend fun api(address: String, token: String? = null): ApiClient = jellyfin.createApi(
-        baseUrl = address,
-        accessToken = token,
-        deviceInfo = DeviceInfo(id = store.deviceId(), name = deviceName),
-    )
+    suspend fun api(address: String, token: String? = null): ApiClient =
+        jellyfin.createApi(
+            baseUrl = address,
+            accessToken = token,
+            deviceInfo = DeviceInfo(id = store.deviceId(), name = deviceName),
+        )
 
     suspend fun signIn(account: StoredAccount) {
         signed.value = Signed(account, api(account.address, account.token))

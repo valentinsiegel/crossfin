@@ -32,7 +32,8 @@ data class AddressUiState(
     val connecting: Boolean = false,
 ) {
     /** Board SignAddr: Connect is greyed out until the address is valid. */
-    val canConnect: Boolean get() = isValidServerAddress(address)
+    val canConnect: Boolean
+        get() = isValidServerAddress(address)
 }
 
 /** Boards SignAddr, SignAddrKb, SignAddrBad, SignAddrWait, SignAddrErr. */
@@ -54,11 +55,12 @@ class AddressViewModel(
 
     /** The keyboard closed: checks the address (HandSign). An error for the same address stays. */
     fun check() = _state.update { s ->
-        val message = when {
-            s.address.isBlank() -> null
-            !s.canConnect -> AddressMessage.Invalid
-            else -> (s.message as? AddressMessage.NotFound)?.takeIf { it.address == s.address }
-        }
+        val message =
+            when {
+                s.address.isBlank() -> null
+                !s.canConnect -> AddressMessage.Invalid
+                else -> (s.message as? AddressMessage.NotFound)?.takeIf { it.address == s.address }
+            }
         s.copy(message = message)
     }
 
@@ -72,7 +74,10 @@ class AddressViewModel(
             _state.update { it.copy(connecting = false) }
             when (result) {
                 is ConnectResult.Found -> onFound(result.server)
-                is ConnectResult.NotFound -> _state.update { it.copy(message = AddressMessage.NotFound(address, result.triedAddresses)) }
+                is ConnectResult.NotFound ->
+                    _state.update {
+                        it.copy(message = AddressMessage.NotFound(address, result.triedAddresses))
+                    }
             }
         }
     }
