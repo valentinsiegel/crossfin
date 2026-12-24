@@ -22,8 +22,8 @@ import org.jellyfin.sdk.model.serializer.toUUID
 @ContributesBinding(AppScope::class)
 internal class JellyfinScreensaver(private val connection: Connection) : ScreensaverRepository {
     // One request per library, then one per title for its backdrops' sizes (GET
-    // /Items/{id}/Images), all at
-    // the same time. A title whose sizes cannot be read gives no picture.
+    // /Items/{id}/Images), all at the same time. A title whose sizes cannot be read gives no
+    // picture.
     override suspend fun pictures(
         libraryIds: List<String>,
         maxAge: Int?,

@@ -149,8 +149,8 @@ internal class JellyfinPlayback(
         val result = connection.withUser {
             coroutineScope {
                 // The server's own pick for this user is on the item's media sources; PlaybackInfo
-                // replaces it with
-                // the indexes asked (MediaInfoHelper.SetDeviceSpecificSubtitleInfo, 12.4).
+                // replaces it with the indexes asked
+                // (MediaInfoHelper.SetDeviceSpecificSubtitleInfo, 12.4).
                 val sources = async {
                     secondary(null) {
                         api.libraryApi
@@ -181,9 +181,8 @@ internal class JellyfinPlayback(
                                     maxAudioChannels = device.maxAudioChannels,
                                     deviceProfile = device.toDeviceProfile(hdr),
                                     // Turning off direct play and direct stream alone still gives a
-                                    // stream that copies what the
-                                    // transcoding profile names: the copy flags go into the
-                                    // transcoding URL (MediaInfoHelper,
+                                    // stream that copies what the transcoding profile names: the
+                                    // copy flags go into the transcoding URL (MediaInfoHelper,
                                     // 12.4), where the server reads them before copying a stream.
                                     enableDirectPlay = convert == null,
                                     enableDirectStream = convert == null,

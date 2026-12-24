@@ -186,8 +186,7 @@ internal fun PlayerCapabilities.toDeviceProfile(
     }
 
     // Per codec, as jellyfin-androidtv's deviceProfile.kt: allowed profiles, the highest level of
-    // each profile
-    // (applied only to streams of that profile), and the largest picture.
+    // each profile (applied only to streams of that profile), and the largest picture.
     for ((codec, decoder) in videoDecoders) {
         if (decoder.profiles.isNotEmpty())
             codecProfile {
@@ -214,8 +213,8 @@ internal fun PlayerCapabilities.toDeviceProfile(
     }
 
     // Same construction as jellyfin-androidtv: the profile only applies to the unsupported range
-    // types, and the
-    // server reads the notEquals value to build a transcode that maps them to a supported range.
+    // types, and the server reads the notEquals value to build a transcode that maps them to a
+    // supported range.
     val unsupported =
         VideoRangeType.entries.filterNot { it.isPlayable(hdrFormats, dolbyVisionProfile7, hdr) }
     if (unsupported.isNotEmpty()) {

@@ -95,8 +95,7 @@ fun Window(
             Column(
                 Modifier
                     // While it closes, the focus goes back to the screen and cannot come in. While
-                    // its
-                    // screen leaves, the focus goes to the new screen.
+                    // its screen leaves, the focus goes to the new screen.
                     .focusProperties {
                         onExit = {
                             if (animation?.closing != true && shown && !covered) cancelFocusChange()

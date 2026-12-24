@@ -129,8 +129,7 @@ fun FocusRows(
     val requesters = remember { HashMap<Any, FocusRequester>() }
     val requester = { key: Any -> requesters.getOrPut(key) { FocusRequester() } }
     // Room above the rows for the focus ring of their cards; the glow above is cut. The cut moves
-    // with
-    // the rows when [top] changes (AnDown).
+    // with the rows when [top] changes (AnDown).
     val edge = rememberSlide()
     Box(
         Modifier.fillMaxSize()

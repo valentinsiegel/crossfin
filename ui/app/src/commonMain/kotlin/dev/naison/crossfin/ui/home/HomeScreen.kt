@@ -239,8 +239,8 @@ fun HomeScreen(
         asked[0] = false
         val key = restore[0].ifEmpty { keyBeforeChange }
         // Kept until the focus has moved: another part of a reload can arrive meanwhile and start
-        // this again,
-        // when the TV has already given the focus of a card that went away to the first tab.
+        // this again, when the TV has already given the focus of a card that went away to the first
+        // tab.
         restore[0] = key
         // Else the first card (board Main), once it is known.
         if (!focus.focus(key)) {
@@ -310,8 +310,7 @@ private fun Loaded(
     }
     // The row the page last moved for, and its top in the page then: when the rows above it change
     // under the focus (a part arrives, or goes in a reload), the page moves for it again. None
-    // while
-    // the focus is in the top bar: the page stays where it is.
+    // while the focus is in the top bar: the page stays where it is.
     val movedFor = remember { arrayOf<String?>(null) }
     val movedAt = remember { floatArrayOf(0f) }
     val rowY = { key: String ->
@@ -319,8 +318,7 @@ private fun Loaded(
     }
     // With the focus in the hero or the first row, the page is at its top (board Main); in a lower
     // row, that row's top sits under the top bar (board HomeRows). The page jumps there, and slides
-    // at
-    // Normal (AnDown), in its layer only.
+    // at Normal (AnDown), in its layer only.
     val scrollTo = { i: Int ->
         val y = rows.getOrNull(i)?.let { rowY(it.key) }
         movedFor[0] = rows.getOrNull(i)?.key
@@ -387,8 +385,7 @@ private fun Loaded(
                             else -> null
                         }
                     // On each card: the row above is often laid out off screen, where the focus
-                    // search
-                    // would prefer the top bar.
+                    // search would prefer the top bar.
                     val up =
                         remember(above) {
                             if (above != null) Modifier.focusProperties { up = above } else Modifier

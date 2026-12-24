@@ -64,8 +64,7 @@ fun RowTitle(
                 count.toString(),
                 Modifier.padding(start = space + 8.bp).alignByBaseline(),
                 // The count's line has the title's height, as in the boards' CSS, which makes the
-                // row
-                // a little taller than the title alone.
+                // row a little taller than the title alone.
                 style =
                     Type.RowCount.copy(
                         color = Colors.TextSecondary,

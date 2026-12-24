@@ -195,10 +195,8 @@ internal fun MenuHost(
     val trail = LocalRingTrail.current
     val entries = remember { mutableStateListOf<MenuEntry>() }
     // Written in composition, so that a menu shows in the frame its state says so, and a key then
-    // acts on it. Safe:
-    // these are snapshot states, written in the composition's snapshot, which is thrown away with
-    // it; the write only
-    // makes this run once more, which then changes nothing.
+    // acts on it. Safe: these are snapshot states, written in the composition's snapshot, which is
+    // thrown away with it; the write only makes this run once more, which then changes nothing.
     val live = entries.lastOrNull()?.takeIf { !it.leaving }
     if (live?.menu != menu) {
         live?.leaving = true

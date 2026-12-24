@@ -236,8 +236,7 @@ private fun Field(
                 .focusable(enabled),
         ) {
             // The cursor at the end, also for a value set from outside: a text longer than the
-            // field
-            // shows its end (board SignPassLong).
+            // field shows its end (board SignPassLong).
             var field by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
             if (field.text != value) field = TextFieldValue(value, TextRange(value.length))
             BasicTextField(
@@ -250,9 +249,8 @@ private fun Field(
                     Modifier.focusRequester(text)
                         .focusProperties { canFocus = typing }
                         // A keyboard that reports no insets closes unseen, and the text keeps the
-                        // focus. Up and Down
-                        // then reach it, which an open keyboard keeps for itself: they leave the
-                        // field.
+                        // focus. Up and Down then reach it, which an open keyboard keeps for
+                        // itself: they leave the field.
                         .onPreviewKeyEvent {
                             val direction =
                                 when (it.key) {

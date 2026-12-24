@@ -156,8 +156,7 @@ internal class JellyfinHome(private val connection: Connection) : HomeRepository
     }
 
     // The three lists, and the requests for shows they do not settle, are needed for a correct row:
-    // any failure
-    // fails it.
+    // any failure fails it.
     override suspend fun continueWatching(keepDays: Int?): Outcome<List<Item>> =
         connection.withUser {
             coroutineScope {
@@ -300,8 +299,7 @@ internal class JellyfinLibrary(private val connection: Connection) : LibraryRepo
     }
 
     // One call with sort names only: on a 623-title library 0.3 MB in about 0.3 s, against about
-    // 1.9 s for 26
-    // count calls 4 at a time (measured on server 12.4).
+    // 1.9 s for 26 count calls 4 at a time (measured on server 12.4).
     override suspend fun letterStarts(libraryId: String): Outcome<List<LetterStart>> =
         connection.withUser {
             letterStarts(
@@ -400,10 +398,8 @@ internal class JellyfinSearch(private val connection: Connection) : SearchReposi
 @ContributesBinding(AppScope::class)
 internal class JellyfinImages(private val connection: Connection) : ImageUrls {
     // Item image GET endpoints carry no [Authorize] attribute on server 12.4 (ImageController), so
-    // the URL
-    // holds no token. No format is forced: a resized transparent original (PNG, WebP, GIF) comes
-    // back as WebP when
-    // the request accepts it, else as PNG, so a logo keeps its transparency
+    // the URL holds no token. No format is forced: a resized transparent original (PNG, WebP, GIF)
+    // comes back as WebP when the request accepts it, else as PNG, so a logo keeps its transparency
     // (ImageProcessor.GetOutputFormat).
     override fun url(image: Image, maxWidth: Int, maxHeight: Int): String? {
         val api = connection.current.value?.api ?: return null

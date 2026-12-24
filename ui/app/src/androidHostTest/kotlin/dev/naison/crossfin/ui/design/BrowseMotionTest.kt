@@ -878,8 +878,7 @@ class BrowseMotionTest {
     @Test(timeout = TEST_TIMEOUT)
     fun aRowStopsAtItsEndsWhateverTheKeys() {
         // Right faster than the slides, to the last card and past it, then back to the first. Each
-        // key
-        // of the reference after the frame of the one before, as on the TV.
+        // key of the reference after the frame of the one before, as on the TV.
         val keys = { tv: Tv, code: Int ->
             repeat(9) {
                 tv.press(code)

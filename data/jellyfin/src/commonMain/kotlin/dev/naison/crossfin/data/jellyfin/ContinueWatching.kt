@@ -54,8 +54,7 @@ internal suspend fun continueWatching(
                             // In progress: it is in [resume].
                             last.watch.position > Duration.ZERO -> null
                             // Stopped in its first minutes, where the server keeps no position
-                            // (UserDataManager.UpdatePlayState,
-                            // 12.4): the same episode again.
+                            // (UserDataManager.UpdatePlayState, 12.4): the same episode again.
                             !last.watch.played ->
                                 candidates.find { it.id == last.id }
                                     ?: episodesFrom(seriesId, last.id, 1).firstOrNull()

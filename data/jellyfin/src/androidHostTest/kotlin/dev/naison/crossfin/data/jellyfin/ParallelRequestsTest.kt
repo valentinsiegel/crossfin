@@ -88,8 +88,7 @@ class ParallelRequestsTest {
     }
 
     // Show item, seasons and last played episode. The start episode's other requests come after:
-    // they are alone,
-    // so [status] of the tests below must not depend on them.
+    // they are alone, so [status] of the tests below must not depend on them.
     private val showRequests = 3
 
     @Test

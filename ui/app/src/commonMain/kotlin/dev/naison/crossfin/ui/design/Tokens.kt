@@ -288,8 +288,8 @@ class TextStyles(private val quicksand: FontFamily, private val noto: FontFamily
             lineHeightStyle =
                 lineHeight?.let {
                     // Below the font's own height (titles at 1.1), Android keeps the font's height
-                    // unless
-                    // the mode is Tight; Tight with Trim.Both then matches the CSS of the boards.
+                    // unless the mode is Tight; Tight with Trim.Both then matches the CSS of the
+                    // boards.
                     if (it < size * fontHeight) {
                         LineHeightStyle(
                             LineHeightStyle.Alignment.Center,

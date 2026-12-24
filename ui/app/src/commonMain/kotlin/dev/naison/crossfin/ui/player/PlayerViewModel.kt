@@ -851,8 +851,8 @@ class PlayerViewModel(
                         },
                     segments = loaded.segments,
                     // Pictures that stop long before the end (a generation the server left
-                    // unfinished) are
-                    // as none: scrubbing would stop at their last one (board ScrubBNone).
+                    // unfinished) are as none: scrubbing would stop at their last one (board
+                    // ScrubBNone).
                     trickplay =
                         loaded.trickplay
                             .minByOrNull { trickplay -> abs(trickplay.width - SCRUB_PICTURE_WIDTH) }
@@ -1675,9 +1675,8 @@ class PlayerViewModel(
             val wasReported = reportedSession == old.playSessionId
             reportedSession = null
             // Through PlayerStops, as the server's session and transcode stay open without it: a
-            // cancel of this
-            // change (Back, the end of "Still watching", the next episode) must not cancel the
-            // stop.
+            // cancel of this change (Back, the end of "Still watching", the next episode) must not
+            // cancel the stop.
             val position = engine.position
             if (wasReported)
                 PlayerStops.wait(
@@ -2011,8 +2010,8 @@ internal fun statsLines(stats: PlaybackStats, units: Units): StatsLines {
     fun target(codec: String?, direct: Boolean) =
         codec?.takeIf { it.isNotEmpty() }?.uppercase()?.let { if (direct) "$it (direct)" else it }
     // Until the server reports, the plan: a remux is SupportsDirectStream, but a plan that
-    // re-encodes the sound
-    // alone is a transcode for PlaybackInfo, so it shows as Transcode until the report.
+    // re-encodes the sound alone is a transcode for PlaybackInfo, so it shows as Transcode until
+    // the report.
     val method =
         when {
             plan.method == PlayMethod.DirectPlay -> ShownMethod.DirectPlay
@@ -2025,10 +2024,8 @@ internal fun statsLines(stats: PlaybackStats, units: Units): StatsLines {
             else -> ShownMethod.Transcode
         }
     // playerstats.js, getTranscodingStats: channels, bitrate, progress and speed only when
-    // transcoding; a value of 0
-    // is left out as there. The speed is the server's frame rate over the file's reference frame
-    // rate, left out without
-    // one (getDisplayTranscodeFps).
+    // transcoding; a value of 0 is left out as there. The speed is the server's frame rate over the
+    // file's reference frame rate, left out without one (getDisplayTranscodeFps).
     val transcoding = report?.takeIf { method == ShownMethod.Transcode }
     val frameRate =
         transcoding

@@ -101,8 +101,8 @@ fun Modifier.focusedAtStart(
 fun focusAtStart(): FocusRequester {
     val requester = remember { FocusRequester() }
     LaunchedEffect(Unit) {
-        withFrameNanos {} // after the first layout, so that a scrolling parent can bring it into
-        // view
+        // After the first layout, so that a scrolling parent can bring it into view.
+        withFrameNanos {}
         requester.requestFocus()
     }
     return requester

@@ -161,8 +161,7 @@ fun SettingsScreen(
                 .background(Colors.WindowBorder),
         )
         // The right side follows the category: the old page and the new one cross (AnTab). The old
-        // page keeps the
-        // state it had, so it is not composed again at each category change.
+        // page keeps the state it had, so it is not composed again at each category change.
         Crossfade(state, { it.page }, LocalMotion.current.tabCrossing(), Modifier.fillMaxSize()) {
             shown ->
             when (shown.page) {

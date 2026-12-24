@@ -24,8 +24,7 @@ fun jellyfinRepositories(context: Context, appVersion: String): Repositories {
     useAndroidLog()
     val app = context.applicationContext
     // deviceInfo is left to the SDK default; it only serves the SDK's own address probing in
-    // connect().
-    // Every other call sends the device id saved in DataStore.
+    // connect(). Every other call sends the device id saved in DataStore.
     val jellyfin = createJellyfin {
         this.context = app
         clientInfo = ClientInfo(name = "Crossfin", version = appVersion)

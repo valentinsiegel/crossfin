@@ -204,8 +204,7 @@ private fun Screens(
     val saverSettings by repositories.settings.screensaver.collectAsState(null)
     val signed by accounts.currentAccount.collectAsState()
     // Only the app in front counts the time without keys: behind another app or Android's
-    // screensaver, the
-    // screensaver closes and the count starts again on return.
+    // screensaver, the screensaver closes and the count starts again on return.
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
     val inFront = lifecycle.isAtLeast(Lifecycle.State.RESUMED)
     val changes = viewModel { graph.serverChanges }
@@ -559,8 +558,7 @@ internal fun screenChange(motion: Motion, back: Boolean): ContentTransform =
     when (motion) {
         Motion.None -> CUT
         // Crossfade: the screen on top fades over the other, which stays as it is
-        // (ExitTransition.None
-        // keeps it drawn while the transition lasts).
+        // (ExitTransition.None keeps it drawn while the transition lasts).
         Motion.Minimal ->
             if (back) {
                 ContentTransform(

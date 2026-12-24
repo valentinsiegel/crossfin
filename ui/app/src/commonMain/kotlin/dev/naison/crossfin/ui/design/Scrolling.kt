@@ -326,8 +326,7 @@ internal constructor(
         if (resume?.key != focused) resume = null
         if (card != null && index >= 0) {
             // The slide's end is an index: the cards before the focused one change, so it is kept
-            // as
-            // the focused card's place.
+            // as the focused card's place.
             if (job?.isActive == true) resume = Resume(focused!!, card.index - aim, time)
             job?.cancel()
             val pitch = pitch(info)

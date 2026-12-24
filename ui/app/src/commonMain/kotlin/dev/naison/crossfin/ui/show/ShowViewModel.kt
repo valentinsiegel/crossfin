@@ -197,8 +197,8 @@ class ShowViewModel(
 
     init {
         // Opened by the player in place of the detail below (HandPlayer): shown at once with the
-        // positions it
-        // stopped at, asked again once the player's stop report is sent, for the new position.
+        // positions it stopped at, asked again once the player's stop report is sent, for the new
+        // position.
         val fromPlayer = PlayerStops.pending
         if (fromPlayer) stops = PlayerStops.positions.toMap()
         load()

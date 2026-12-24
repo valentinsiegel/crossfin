@@ -315,8 +315,7 @@ internal fun BoxScope.ScrubRow(trickplay: Trickplay, scrub: Scrub, chapter: Stri
     val before = remember { arrayOfNulls<Scrub>(1) }
     val running = remember { arrayOfNulls<StepSlide>(1) }
     // A step of one place by a key pressed, not held: the pictures start one place away, or from
-    // where a step
-    // still running has brought them.
+    // where a step still running has brought them.
     val slide =
         remember(scrub.index) {
             val last = before[0]

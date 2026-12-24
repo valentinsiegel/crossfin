@@ -196,8 +196,7 @@ private fun Loaded(
     val list = rememberLazyListState()
     val rows = lowerRows(state, !lower, arrival, actions, focus)
     // The season whose "Try again" was pressed: the button goes, so the focus goes to its cards
-    // once
-    // they are there. Forgotten when it fails again or another season opens.
+    // once they are there. Forgotten when it fails again or another season opens.
     val retried = remember { arrayOf<String?>(null) }
     val firstLower = rows.firstOrNull()?.let { focus.requester("row:${it.key}") }
     // With the focus on a lower row the header is not drawn; it slides up and down with the page
@@ -309,8 +308,7 @@ private fun Loaded(
         if (lower) BarTitle(show.name)
     }
     // Opening: the episode to open on, its row starting one card before it. Coming back: the
-    // element
-    // that had the focus. After OK on a season: its row moves, the focus stays on the pill.
+    // element that had the focus. After OK on a season: its row moves, the focus stays on the pill.
     val shownStart = rememberSaveable { mutableStateOf("") }
     val episodes = state.episodes
     // When the card to open on is not there: the first card, else the open season, else Back.
@@ -521,8 +519,7 @@ private fun Header(
         )
         // The focused episode's text crossfades when an arrow key moves the focus (AnHeadNorm), and
         // when it is marked as watched (AnMarkNorm). Any other change (progress, a reload,
-        // unmarked)
-        // shows at once.
+        // unmarked) shows at once.
         val shown = HeaderText(episode, seasonFailed)
         val before = remember { arrayOf(shown) }
         val motion = LocalMotion.current

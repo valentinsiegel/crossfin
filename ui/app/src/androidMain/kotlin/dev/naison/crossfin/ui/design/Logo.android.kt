@@ -49,8 +49,8 @@ internal actual val CropTransparentMargins: Transformation =
 private const val EMPTY_ALPHA = 8
 
 // The blur is made once per size on a software copy of the picture's alpha: Modifier.blur and
-// RenderEffect need
-// Android 12. BlurMaskFilter takes the radius as Paint.setShadowLayer does for the texts' shadows.
+// RenderEffect need Android 12. BlurMaskFilter takes the radius as Paint.setShadowLayer does for
+// the texts' shadows.
 internal actual fun Modifier.imageShadow(image: Image?, shadow: Shadow): Modifier = drawWithCache {
     val width = size.width.roundToInt()
     val height = size.height.roundToInt()

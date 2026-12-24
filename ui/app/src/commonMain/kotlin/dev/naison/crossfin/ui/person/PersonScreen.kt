@@ -107,8 +107,7 @@ fun PersonScreen(
         val first =
             person.rows.firstOrNull()?.let { (row, cards) -> cardKey(row, cards.first().card) }
         // The element that had the focus, Back included if the user moved there while the page
-        // loaded;
-        // else the first card; without any card, Back, as on the show detail.
+        // loaded; else the first card; without any card, Back, as on the show detail.
         if (!focus.focus()) focus.focus(first ?: BACK)
     }
     val keys =

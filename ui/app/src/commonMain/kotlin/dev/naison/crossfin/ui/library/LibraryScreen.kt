@@ -213,12 +213,9 @@ private fun Grid(
     // Slides running: a cut slide ends after the one that cut it has started.
     var slides by remember { mutableIntStateOf(0) }
     // Puts [row] first under the top bar: it slides there when [animated] (AnDown), else jumps. At
-    // the
-    // end of the library the grid cannot go that far: the first row shown, even in part, is then
-    // the
-    // one to compose as posters, and the first row shown whole is the top row, so that a focus
-    // moving
-    // to the row cut above it scrolls the grid.
+    // the end of the library the grid cannot go that far: the first row shown, even in part, is
+    // then the one to compose as posters, and the first row shown whole is the top row, so that a
+    // focus moving to the row cut above it scrolls the grid.
     val showRow: suspend (Int, Boolean) -> Unit = { row, animated ->
         topRow = row
         blocked = minOf(blocked, row)
@@ -438,10 +435,8 @@ private fun Rail(
             }
             .focusGroup()
             // The grid follows the focus when Up or Down is released: a held key moves along the
-            // rail
-            // and costs one jump. Entering the rail from the grid lands on the marked letter: the
-            // grid
-            // stays. Without the rail's starts (they failed), only OK asks the server.
+            // rail and costs one jump. Entering the rail from the grid lands on the marked letter:
+            // the grid stays. Without the rail's starts (they failed), only OK asks the server.
             .onKeyEvent { event ->
                 val letter = focused[0]
                 if (

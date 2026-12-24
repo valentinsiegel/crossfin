@@ -43,8 +43,7 @@ android {
     buildFeatures { buildConfig = true }
 
     // The release key stays on the machine that builds: local.properties gives its file and
-    // passwords.
-    // Without them the release APK is built unsigned.
+    // passwords. Without them the release APK is built unsigned.
     val local =
         Properties().apply {
             rootProject.file("local.properties").takeIf { it.exists() }?.reader()?.use(::load)

@@ -93,8 +93,7 @@ internal class JellyfinDetails(private val connection: Connection) : DetailsRepo
                 // Sorted by play date, a show never played still gives an episode.
                 last == null || watch.lastPlayed == null -> null
                 // Not watched and without a position: stopped in its first minutes, where the
-                // server keeps none
-                // (UserDataManager.UpdatePlayState, 12.4).
+                // server keeps none (UserDataManager.UpdatePlayState, 12.4).
                 watch.position > Duration.ZERO || !watch.played -> last
                 else ->
                     episodesInOrder(seriesId, episodeFields, from = last.id, limit = 2).getOrNull(1)
@@ -130,9 +129,8 @@ internal class JellyfinDetails(private val connection: Connection) : DetailsRepo
         val filmId = id.toUUID()
         coroutineScope {
             // getItem can answer an old watch state: the server reads it on a cached item that
-            // progress reports do
-            // not always update (LibraryManager.GetItemById and UserDataManager.GetUserData, 12.4).
-            // getItems does not.
+            // progress reports do not always update (LibraryManager.GetItemById and
+            // UserDataManager.GetUserData, 12.4). getItems does not.
             val userData = async {
                 api.libraryApi
                     .getItems(
@@ -225,9 +223,8 @@ internal class JellyfinDetails(private val connection: Connection) : DetailsRepo
         connection
             .withUser {
                 // With no date the server keeps the item's old one (12.4 BaseItem.MarkPlayed): the
-                // episode would not count as the
-                // show's last played, and "Continue watching" would keep it. jellyfin-web sends the
-                // date too.
+                // episode would not count as the show's last played, and "Continue watching" would
+                // keep it. jellyfin-web sends the date too.
                 if (watched)
                     api.userDataApi
                         .markPlayedItem(itemId.toUUID(), userId, datePlayed = LocalDateTime.now())

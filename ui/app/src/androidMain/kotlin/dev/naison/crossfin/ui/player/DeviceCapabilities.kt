@@ -152,8 +152,8 @@ private fun deviceCapabilities(context: Context): PlayerCapabilities {
     val decoders = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.filter { !it.isEncoder }
     val passthrough = passthroughCheck(context)
     // FfmpegLibrary answers false when its native library does not load. "Software decoding" is for
-    // video only: the
-    // TV's sound decoders are mostly software ones, and the player always has FFmpeg.
+    // video only: the TV's sound decoders are mostly software ones, and the player always has
+    // FFmpeg.
     val audio =
         AUDIO.filterValues {
                 decoders.has(it) || passthrough(it) || FfmpegLibrary.supportsFormat(it)
@@ -200,8 +200,7 @@ private fun videoCapabilities(decoders: List<MediaCodecInfo>): VideoCapabilities
 
     val video = VIDEO.filterValues(::has).keys
     // HDR: what the decoders take (HevcCodecCapabilities, "HDR formats": Auto). The screen is not
-    // read, as in
-    // jellyfin-androidtv.
+    // read, as in jellyfin-androidtv.
     val level4 = CodecProfileLevel.HEVCMainTierLevel4
     val q = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
     val hevcMain10 = has(MimeTypes.VIDEO_H265, CodecProfileLevel.HEVCProfileMain10, level4)
@@ -231,8 +230,8 @@ private fun videoCapabilities(decoders: List<MediaCodecInfo>): VideoCapabilities
         add(HdrFormat.Hlg)
     }
     // HevcCodecCapabilities.supportsHevcDolbyVisionEL, and KnownDefects: the Shield (model "SHIELD
-    // Android TV")
-    // plays profile 7 without reporting it, when it has Dolby Vision, HEVC Main 10 and HDR10.
+    // Android TV") plays profile 7 without reporting it, when it has Dolby Vision, HEVC Main 10 and
+    // HDR10.
     val profile7 =
         (has(
             MimeTypes.VIDEO_DOLBY_VISION,

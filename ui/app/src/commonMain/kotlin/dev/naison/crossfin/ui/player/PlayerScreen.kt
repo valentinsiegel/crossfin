@@ -191,10 +191,8 @@ fun PlayerScreen(
     val card = state.upNext
     val motion = LocalMotion.current
     // Each time the controls show: the long title scrolls again from its start. Counted in
-    // composition, so that the
-    // title starts from its start in the first frame; a composition thrown away can only skip a
-    // number, which does
-    // no harm: any new number is a new showing.
+    // composition, so that the title starts from its start in the first frame; a composition thrown
+    // away can only skip a number, which does no harm: any new number is a new showing.
     val shows = remember { intArrayOf(0) }
     val show = remember(state.controls) { if (state.controls) ++shows[0] else shows[0] }
     val spare = remember { FocusRequester() }
@@ -251,10 +249,8 @@ fun PlayerScreen(
             },
     ) {
         // Holds the focus while nothing else takes it. Not a parent of the controls: Compose turns
-        // Back into a
-        // focus exit to the nearest focusable parent, which took the focus from the buttons and
-        // kept Back from
-        // reaching the back handler.
+        // Back into a focus exit to the nearest focusable parent, which took the focus from the
+        // buttons and kept Back from reaching the back handler.
         Box(Modifier.fillMaxSize().focusRequester(root).withoutRing().focusable())
         video()
         // The video fades in over the loading screen (AnPlayNorm): the loading screen fades out
@@ -307,16 +303,13 @@ fun PlayerScreen(
                     )
                 if (!state.controls && (state.skip != null || card != null)) BottomShade(CARD_SHADE)
                 // The subtitles are drawn over the shade of the controls (PlControls), hidden by
-                // the preview pictures (ScrubB)
-                // until these have gone. At Normal, while the controls move, they stay laid out at
-                // their raised place and move
-                // with the controls in their layer: no new layout per frame. At rest they are laid
-                // out where they are, with no
-                // layer: an Android view in a moved layer is drawn again at each frame. Their place
-                // follows the state, not what
-                // is drawn, so that it changes in the frame where the move starts or ends. At
-                // Minimal they go up when the
-                // controls appear and down once they have gone (AnOsdMin).
+                // the preview pictures (ScrubB) until these have gone. At Normal, while the
+                // controls move, they stay laid out at their raised place and move with the
+                // controls in their layer: no new layout per frame. At rest they are laid out where
+                // they are, with no layer: an Android view in a moved layer is drawn again at each
+                // frame. Their place follows the state, not what is drawn, so that it changes in
+                // the frame where the move starts or ends. At Minimal they go up when the controls
+                // appear and down once they have gone (AnOsdMin).
                 val low = subtitleBottom(state.subtitleLook.position)
                 val raised =
                     maxOf(
@@ -585,8 +578,7 @@ private fun BoxScope.Controls(
         }
     }
     // The bottom part: its layer holds everything below BOTTOM_TOP px (the highest is the chapter
-    // name above the preview
-    // pictures); its content is laid out on the whole screen.
+    // name above the preview pictures); its content is laid out on the whole screen.
     Box(
         Modifier.align(Alignment.BottomStart)
             .fillMaxWidth()
@@ -642,10 +634,9 @@ private fun BoxScope.ControlsBottom(
     val interval = trickplay?.interval ?: PlayerViewModel.SCRUB_STEPS.first()
     val scrubTime = scrub?.let { interval * it.index }
     // AnScrubNorm: the buttons fade out; the picture row fades in and rises; everything below 910
-    // px, the bar and the
-    // times, fades out at its place at rest and in at its place while scrubbing. The end is the
-    // reverse. Without preview
-    // pictures (ScrubBNone, no board), everything changes at once.
+    // px, the bar and the times, fades out at its place at rest and in at its place while
+    // scrubbing. The end is the reverse. Without preview pictures (ScrubBNone, no board),
+    // everything changes at once.
     val scrubSpec =
         ease<Float>(AnScrub.NORMAL).takeIf { motion == Motion.Normal && trickplay != null }
     val row = rememberPresence(scrub.takeIf { trickplay != null }, scrubSpec, scrubSpec)

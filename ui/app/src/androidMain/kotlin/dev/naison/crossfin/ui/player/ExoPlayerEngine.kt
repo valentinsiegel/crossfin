@@ -62,8 +62,8 @@ internal class ExoPlayerEngine(private val context: Context, private val silent:
     val player: ExoPlayer =
         ExoPlayer.Builder(context)
             // As jellyfin-androidtv 0.20.2 with its default "Prefer FFmpeg" off: the FFmpeg sound
-            // decoder comes after the
-            // TV's decoders and passthrough, for what they cannot play (DTS, TrueHD).
+            // decoder comes after the TV's decoders and passthrough, for what they cannot play
+            // (DTS, TrueHD).
             .setRenderersFactory(
                 WaitingRenderersFactory(context)
                     .setEnableDecoderFallback(true)
@@ -188,11 +188,9 @@ internal class ExoPlayerEngine(private val context: Context, private val silent:
         val item = MediaItem.Builder().setUri(plan.url)
         if (plan.isTranscoded) {
             // The first variant of the server's playlist is the stream it built for this TV's
-            // formats. For an HDR
-            // video it copies, the server lists re-encoded SDR variants after it at the same
-            // bitrate, for players
-            // that cannot say what they play (DynamicHlsHelper, 12.4); Media3 started on a
-            // re-encoded one.
+            // formats. For an HDR video it copies, the server lists re-encoded SDR variants after
+            // it at the same bitrate, for players that cannot say what they play (DynamicHlsHelper,
+            // 12.4); Media3 started on a re-encoded one.
             item
                 .setMimeType(MimeTypes.APPLICATION_M3U8)
                 .setStreamKeys(listOf(StreamKey(HlsMultivariantPlaylist.GROUP_INDEX_VARIANT, 0)))

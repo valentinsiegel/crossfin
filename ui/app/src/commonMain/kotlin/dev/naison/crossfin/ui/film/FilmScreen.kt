@@ -244,8 +244,8 @@ private fun Buttons(
 ) {
     val moves = remember(down) { Modifier.focusProperties { if (down != null) this.down = down } }
     // The first button keeps 5 px of room for its ring on the boards: the next one starts 17 px
-    // after it.
-    // focusRestorer needs the focusGroup: without it, Up from Cast goes to the first button.
+    // after it. focusRestorer needs the focusGroup: without it, Up from Cast goes to the first
+    // button.
     Row(
         Modifier.offset(x = 96.bp, y = 682.bp)
             .arrive(arrival)

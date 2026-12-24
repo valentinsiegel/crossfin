@@ -163,9 +163,8 @@ internal class JellyfinAccounts(
     }
 
     // The server takes the whole configuration: the one it has now, with these two fields changed.
-    // One change at a
-    // time, so that a change does not send back a configuration read before the previous one was
-    // saved.
+    // One change at a time, so that a change does not send back a configuration read before the
+    // previous one was saved.
     override suspend fun setLanguages(languages: LanguageSettings): Outcome<Unit> =
         languageChanges.withLock {
             connection.withUser {

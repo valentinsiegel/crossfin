@@ -488,8 +488,7 @@ class SettingsViewModel(
         changeGroup({ it.advanced }, { copy(advanced = it) }, change, settings::setAdvanced)
 
     // Kept on the server: shown at once; if the server does not take it, the setting goes back to
-    // what it was. Not known
-    // yet: read first.
+    // what it was. Not known yet: read first.
     override fun changeLanguages(change: (LanguageSettings) -> LanguageSettings) {
         val before = _state.value.languages
         if (before == null) {

@@ -665,8 +665,7 @@ class MappingTest {
     @Test
     fun neighboursInTheServerOrder() {
         // What adjacentTo answers (UserViewBuilder.FilterForAdjacency, 12.4): up to one entry on
-        // each side.
-        // A season border: last of season 1, first of season 2, second of season 2.
+        // each side. A season border: last of season 1, first of season 2, second of season 2.
         assertEquals("s1e10" to "s2e2", listOf("s1e10", "s2e1", "s2e2").around { it == "s2e1" })
         // A special placed by the server between two episodes is a neighbour like any other.
         assertEquals(
