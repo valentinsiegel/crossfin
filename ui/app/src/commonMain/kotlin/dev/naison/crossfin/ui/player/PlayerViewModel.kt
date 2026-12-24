@@ -80,36 +80,37 @@ internal fun startChoice(plan: PlaybackPlan): TrackChoice =
 
 /**
  * The audio track an item starts with for "Preferred language" of Audio (SetAudio, SetAudioLang): a track in that
- * language, the [startChoice] when it is one; with "Original language" ([LanguageSettings.audio] null), the video's
- * default track. The [startChoice] when [languages] are not known or no track matches.
+ * language; with "Original language" ([LanguageSettings.audio] null) or no track in that language, the video's default
+ * track. The server's choice is not used: it can be a track the server remembers for this item. The [startChoice] only
+ * when [languages] are not known.
  */
 internal fun startAudio(plan: PlaybackPlan, languages: LanguageSettings?): Int? {
-    val server = startChoice(plan).audioIndex
-    if (languages == null) return server
+    if (languages == null) return startChoice(plan).audioIndex
     val preferred = languages.audio?.let(::sameLanguage)
-    val matching = plan.audioTracks.filter { if (preferred == null) it.isDefault else it.language?.let(::sameLanguage) == preferred }
-    return (matching.firstOrNull { it.index == server } ?: matching.firstOrNull { it.isDefault } ?: matching.firstOrNull())?.index ?: server
+    val matching = plan.audioTracks.filter { preferred != null && it.language?.let(::sameLanguage) == preferred }.ifEmpty { plan.audioTracks }
+    return (matching.firstOrNull { it.isDefault } ?: matching.firstOrNull())?.index
 }
 
 /**
  * The subtitles an item starts with for "Preferred language" and "Prefer external subtitles" of Subtitles (SetSubs,
  * SetSubsLang): a language is a track in it, full rather than forced, the separate file or the one inside the video as
- * [preferExternal] says. The [startChoice] with None (the owner's choice: forced and default subtitles still show),
- * when [languages] are not known or no track is in that language, also with [preferExternal] among the tracks like it.
+ * [preferExternal] says. With None or no track in that language (the owner's choice: forced and default subtitles
+ * still show): the video's default subtitles, else forced ones in the language of [startAudio], else none. The server's
+ * choice is not used: it can be a track the server remembers for this item. The [startChoice] only when [languages]
+ * are not known.
  */
 internal fun startSubtitle(plan: PlaybackPlan, languages: LanguageSettings?, preferExternal: Boolean): Int? {
-    val server = startChoice(plan).subtitleIndex
-    fun pick(tracks: List<SubtitleTrack>) =
-        tracks.filter { it.isExternalFile == preferExternal }.ifEmpty { tracks }.let { best -> best.firstOrNull { it.index == server } ?: best.firstOrNull() }?.index
-    fun serverChoice(): Int? {
-        val track = plan.subtitleTracks.firstOrNull { it.index == server } ?: return null
-        return pick(plan.subtitleTracks.filter { it.language == track.language && it.isForced == track.isForced })
-    }
-    if (languages == null) return serverChoice()
-    val preferred = languages.subtitles?.let(::sameLanguage) ?: return serverChoice()
-    val matching = plan.subtitleTracks.filter { it.language?.let(::sameLanguage) == preferred }
-    if (matching.isEmpty()) return serverChoice()
-    return pick(matching.filter { !it.isForced }.ifEmpty { matching })
+    fun pick(tracks: List<SubtitleTrack>, first: Int? = null) =
+        tracks.filter { it.isExternalFile == preferExternal }.ifEmpty { tracks }.let { best -> best.firstOrNull { it.index == first } ?: best.firstOrNull() }?.index
+    fun like(track: SubtitleTrack) = pick(plan.subtitleTracks.filter { it.language == track.language && it.isForced == track.isForced }, track.index)
+    if (languages == null) return plan.subtitleTracks.firstOrNull { it.index == startChoice(plan).subtitleIndex }?.let(::like)
+    val preferred = languages.subtitles?.let(::sameLanguage)
+    val matching = plan.subtitleTracks.filter { preferred != null && it.language?.let(::sameLanguage) == preferred }
+    if (matching.isNotEmpty()) return pick(matching.filter { !it.isForced }.ifEmpty { matching })
+    val spoken = plan.audioTracks.firstOrNull { it.index == startAudio(plan, languages) }?.language?.let(::sameLanguage)
+    val flagged = plan.subtitleTracks.firstOrNull { it.isDefault }
+        ?: plan.subtitleTracks.firstOrNull { it.isForced && spoken != null && it.language?.let(::sameLanguage) == spoken }
+    return flagged?.let(::like)
 }
 
 /** An ISO 639-2 code as Jellyfin's language list gives it, for French and German either code. */

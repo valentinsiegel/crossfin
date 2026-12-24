@@ -376,20 +376,27 @@ class PlayerSettingsTest {
     }
 
     @Test
-    fun noneIsNoSubtitlesAndAnUnknownOrMissingLanguageIsTheServersChoice() {
-        assertEquals("None keeps the server's forced or default subtitles", 6, startSubtitle(tracks, LanguageSettings(subtitles = null), preferExternal = true))
-        assertNull(startSubtitle(tracks.copy(serverChoice = TrackChoice(1, null)), LanguageSettings(subtitles = null), preferExternal = true))
-        assertEquals(6, startSubtitle(tracks, null, preferExternal = true))
-        assertEquals(6, startSubtitle(tracks, LanguageSettings(subtitles = "jpn"), preferExternal = true))
+    fun noneOrAMissingLanguageIsTheVideosDefaultOrForcedSubtitlesNotTheServersChoice() {
+        val none = LanguageSettings(subtitles = null)
+        assertNull("the server's choice is not used", startSubtitle(tracks, none, preferExternal = true))
+        assertNull(startSubtitle(tracks, LanguageSettings(subtitles = "jpn"), preferExternal = true))
+        val flagged = tracks.copy(subtitleTracks = tracks.subtitleTracks.map { if (it.index == 3) it.copy(isDefault = true) else it })
+        assertEquals("the video's default subtitles, the separate file when preferred", 4, startSubtitle(flagged, none, preferExternal = true))
+        assertEquals(3, startSubtitle(flagged, none, preferExternal = false))
+        val french = tracks.copy(audioTracks = listOf(audio(1), audio(2, language = "fre")))
+        assertEquals("forced subtitles in the language of the audio", 5, startSubtitle(french, LanguageSettings(audio = "fre"), preferExternal = true))
+        assertNull(startSubtitle(french, none, preferExternal = true))
+        assertEquals("the server's choice when the settings are not known", 6, startSubtitle(tracks, null, preferExternal = true))
         assertEquals("a forced track only when there is no other", 5, startSubtitle(tracks, LanguageSettings(subtitles = "fra"), preferExternal = true))
     }
 
     @Test
-    fun originalLanguageIsTheVideosDefaultTrack() {
-        val plan = plan("p").copy(audioTracks = listOf(audio(1), audio(2, language = "fre")), serverChoice = TrackChoice(2, null))
+    fun originalLanguageOrAMissingLanguageIsTheVideosDefaultTrack() {
+        val plan = plan("p").copy(audioTracks = listOf(audio(1), audio(2, language = "fre"), audio(3, language = "fre")), serverChoice = TrackChoice(3, null))
         assertEquals(1, startAudio(plan, LanguageSettings(audio = null)))
-        assertEquals(2, startAudio(plan, null))
-        assertEquals("no track in that language", 2, startAudio(plan, LanguageSettings(audio = "jpn")))
+        assertEquals("no track in that language", 1, startAudio(plan, LanguageSettings(audio = "jpn")))
+        assertEquals("the server's choice is not used", 2, startAudio(plan, LanguageSettings(audio = "fre")))
+        assertEquals("the server's choice when the settings are not known", 3, startAudio(plan, null))
     }
 
     @Test
