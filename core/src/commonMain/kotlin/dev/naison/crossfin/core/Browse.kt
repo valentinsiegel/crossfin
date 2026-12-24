@@ -5,7 +5,8 @@ interface HomeRepository {
 
     /**
      * "Continue watching": films and episodes in progress plus, for each show being watched, the episode right
-     * after its most recently played one (also during a rewatch, whatever the watched marks say). One entry per
+     * after its most recently played one in episode order, watched or not, so a rewatch goes on from where it is;
+     * an episode stopped in its first minutes comes again. Nothing after a show's last episode. One entry per
      * show, the most recent activity winning; most recently played first. An entry in progress has
      * [WatchState.position] above zero; a next episode has zero. [keepDays]: a show whose last play is older leaves
      * the next episodes ("Keep a show in “Continue watching”"); null: no limit.

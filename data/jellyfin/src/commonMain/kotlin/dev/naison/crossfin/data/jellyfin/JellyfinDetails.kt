@@ -61,7 +61,10 @@ internal class JellyfinDetails(private val connection: Connection) : DetailsRepo
         }
     }
 
-    /** See [Show.startEpisode]. The next episode needs the last played one first: two requests in a row. */
+    /**
+     * See [Show.startEpisode]; the rule of continueWatching() for one show. The next episode needs the last played
+     * one first: two requests in a row.
+     */
     private suspend fun Connection.Signed.startEpisode(seriesId: UUID): Episode? {
         val last = api.libraryApi.getItems(
             userId = userId,
@@ -82,22 +85,10 @@ internal class JellyfinDetails(private val connection: Connection) : DetailsRepo
             // Not watched and without a position: stopped in its first minutes, where the server keeps none
             // (UserDataManager.UpdatePlayState, 12.4).
             watch.position > Duration.ZERO || !watch.played -> last
-            else -> episodesInOrder(seriesId, from = last.id, limit = 2).getOrNull(1)
+            else -> episodesInOrder(seriesId, episodeFields, from = last.id, limit = 2).getOrNull(1)
         }
-        return (start ?: episodesInOrder(seriesId, season = 1).firstOrNull() ?: episodesInOrder(seriesId).firstOrNull())?.toEpisode()
+        return (start ?: episodesInOrder(seriesId, episodeFields, season = 1).firstOrNull() ?: episodesInOrder(seriesId, episodeFields).firstOrNull())?.toEpisode()
     }
-
-    /** The show's episodes in the server's order, starting at [from] when given. */
-    private suspend fun Connection.Signed.episodesInOrder(seriesId: UUID, season: Int? = null, from: UUID? = null, limit: Int = 1) =
-        api.showApi.getEpisodes(
-            seriesId = seriesId,
-            userId = userId,
-            season = season,
-            startItemId = from,
-            limit = limit,
-            fields = episodeFields,
-            enableUserData = true,
-        ).content.items
 
     override suspend fun episodes(showId: String, seasonId: String): Outcome<List<Episode>> = connection.withUser {
         api.showApi.getEpisodes(

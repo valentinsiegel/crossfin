@@ -49,7 +49,8 @@ data class Show(
     val seasons: List<Season>,
     val cast: List<Credit>,
     /**
-     * The episode the screen opens on: the show's most recently played episode when it is in progress, else the
+     * The episode the screen opens on, by the rule of [HomeRepository.continueWatching] for this show: its most
+     * recently played episode when it is in progress or was stopped in its first minutes, else the
      * episode right after it in episode order, watched or not, so a rewatch goes on from where it is. Season 1
      * episode 1 (the first episode when there is no season 1) for a show never played or whose most recently
      * played episode is its last one. Null when the show has no episode, or when the requests for it failed.
