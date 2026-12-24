@@ -360,7 +360,7 @@ class ShowViewModel(
     private fun play(episode: EpisodeEntry, start: Duration) {
         val show = _state.value.show
         val title = show?.let { PlayerTitle(it.name, episode.name, episode.season, episode.number) }
-        calls.play(episode.id, start, PlayerOpening(title, film = false, backdrop = show?.backdrop))
+        calls.play(episode.id, start, PlayerOpening(title, film = false, backdrop = show?.backdrop, showId = showId))
     }
 
     override fun hold(episode: EpisodeEntry) = _state.update { it.copy(holding = episode) }

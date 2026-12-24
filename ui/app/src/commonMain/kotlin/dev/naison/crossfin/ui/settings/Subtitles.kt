@@ -54,9 +54,6 @@ import dev.naison.crossfin.ui.resources.settings_colour_light_grey
 import dev.naison.crossfin.ui.resources.settings_colour_pink
 import dev.naison.crossfin.ui.resources.settings_colour_white
 import dev.naison.crossfin.ui.resources.settings_colour_yellow
-import dev.naison.crossfin.ui.resources.settings_keep_audio_text
-import dev.naison.crossfin.ui.resources.settings_keep_choice
-import dev.naison.crossfin.ui.resources.settings_keep_subtitles_text
 import dev.naison.crossfin.ui.resources.settings_language
 import dev.naison.crossfin.ui.resources.settings_language_english
 import dev.naison.crossfin.ui.resources.settings_language_french
@@ -119,11 +116,8 @@ internal fun Subtitles(state: SettingsUiState, actions: SettingsActions, focus: 
             actions,
             focus,
         )
-        Switch(Res.string.settings_prefer_external, Res.string.settings_prefer_external_text, subtitles.preferExternal, "prefer-external", focus) {
+        Switch(Res.string.settings_prefer_external, Res.string.settings_prefer_external_text, subtitles.preferExternal, "prefer-external", focus, divider = false) {
             actions.changeSubtitles { it.copy(preferExternal = !it.preferExternal) }
-        }
-        LanguageSwitch(Res.string.settings_keep_subtitles_text, languages?.keepSubtitles, "keep-subtitles", focus) {
-            actions.changeLanguages { it.copy(keepSubtitles = !it.keepSubtitles) }
         }
     }
     SettingsSection(stringResource(Res.string.settings_look)) {
@@ -177,10 +171,8 @@ internal fun Audio(state: SettingsUiState, actions: SettingsActions, focus: Focu
             state,
             actions,
             focus,
+            divider = false,
         )
-        LanguageSwitch(Res.string.settings_keep_audio_text, languages?.keepAudio, "keep-audio", focus, divider = false) {
-            actions.changeLanguages { it.copy(keepAudio = !it.keepAudio) }
-        }
     }
     SettingsSection(stringResource(Res.string.settings_sound)) {
         ChoiceRow(
@@ -196,18 +188,6 @@ internal fun Audio(state: SettingsUiState, actions: SettingsActions, focus: Focu
         )
     }
 }
-
-/** "Keep my choice for the next episode": a switch kept on the server, with no value until it arrives. */
-@Composable
-private fun LanguageSwitch(description: StringResource, on: Boolean?, key: String, focus: FocusMemory, divider: Boolean = true, onClick: () -> Unit) = SettingRow(
-    stringResource(Res.string.settings_keep_choice),
-    stringResource(description),
-    onClick,
-    Modifier.focusMemory(focus, key),
-    value = on?.let { onOff(it) },
-    divider = divider,
-    toggle = on,
-)
 
 /**
  * The windows of Settings › Subtitles and Audio (boards SetSubsLang, SetSubsSize, SetSubsColour, SetSubsBg,

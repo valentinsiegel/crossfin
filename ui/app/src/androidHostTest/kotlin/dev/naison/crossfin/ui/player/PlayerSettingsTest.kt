@@ -2,7 +2,10 @@ package dev.naison.crossfin.ui.player
 
 import android.os.Looper
 import androidx.lifecycle.ViewModelStore
+import dev.naison.crossfin.core.AudioChoice
 import dev.naison.crossfin.core.LanguageSettings
+import dev.naison.crossfin.core.SubtitleChoice
+import dev.naison.crossfin.core.TrackOverride
 import dev.naison.crossfin.core.MediaSegment
 import dev.naison.crossfin.core.Neighbours
 import dev.naison.crossfin.core.Outcome
@@ -56,10 +59,11 @@ class PlayerSettingsTest {
         item: PlayerItem = playerItem("e6"),
         plan: PlaybackPlan = plan("p1"),
         playbackSettings: PlaybackSettings = PlaybackSettings(),
+        opening: PlayerOpening = OPENING,
     ): PlayerViewModel {
         settings.playback.value = playbackSettings
         val answer = playback.plan()
-        val vm = newViewModel(store) { PlayerViewModel(playback, accounts, settings, FakeImages, engine, "e6", 10.minutes, OPENING, {}) { exits += it } }
+        val vm = newViewModel(store) { PlayerViewModel(playback, accounts, settings, FakeImages, engine, "e6", 10.minutes, opening, {}) { exits += it } }
         run()
         answer.complete(Outcome.Success(plan))
         playback.item("e6").complete(Outcome.Success(item))
@@ -256,18 +260,75 @@ class PlayerSettingsTest {
         assertEquals(2, vm.state.value.audioIndex)
     }
 
+    // The tracks chosen in the player, saved for the show or the film
+
+    private val ofShow = OPENING.copy(showId = "show")
+
     @Test
-    fun withoutKeepMyChoiceTheNextEpisodeStartsWithThePreferredLanguages() {
-        withNext()
-        accounts.languagesAnswer = Outcome.Success(LanguageSettings(subtitles = "fre", keepSubtitles = false))
-        val vm = playing()
+    fun aTrackOtherThanTheOneOfTheSettingsIsSavedForTheShowAndThatOneRemovesIt() {
+        val vm = playing(opening = ofShow)
         vm.chooseSubtitle(4)
+        vm.chooseAudio(2)
+        run()
+        assertEquals(mapOf("show" to TrackOverride(AudioChoice("eng", 2), SubtitleChoice("eng", external = true, index = 4))), accounts.trackOverrides)
+        vm.chooseSubtitle(null)
+        run()
+        assertEquals("the audio choice stays", mapOf("show" to TrackOverride(AudioChoice("eng", 2))), accounts.trackOverrides)
+        vm.chooseAudio(1)
+        run()
+        assertTrue(accounts.trackOverrides.isEmpty())
+    }
+
+    @Test
+    fun subtitlesTurnedOffAreSavedToo() {
+        accounts.languagesAnswer = Outcome.Success(LanguageSettings(subtitles = "eng"))
+        val vm = playing(opening = ofShow)
+        vm.chooseSubtitle(null)
+        run()
+        assertEquals(mapOf("show" to TrackOverride(subtitles = SubtitleChoice())), accounts.trackOverrides)
+    }
+
+    @Test
+    fun theNextEpisodeStartsWithTheTracksSavedForTheShow() {
+        withNext()
+        val vm = playing(opening = ofShow)
+        vm.chooseSubtitle(4)
+        vm.chooseAudio(2)
         val next = playback.plan()
         vm.next()
         run()
-        next.complete(Outcome.Success(plan("p2", itemId = "e7")))
+        // The next file lists the same tracks under other numbers.
+        val nextPlan = plan("p2", itemId = "e7").copy(
+            audioTracks = listOf(audio(11, language = "fre"), audio(12, language = "eng")),
+            audioIndex = 11,
+            subtitleTracks = listOf(subtitle(13, SubtitleDelivery.Embedded), subtitle(14, SubtitleDelivery.External, external = true, language = "eng")),
+        )
+        next.complete(Outcome.Success(nextPlan))
         run()
-        assertEquals("p2 0s s=3", engine.opened.last())
+        assertEquals("p2 0s s=14", engine.opened.last())
+        assertEquals(12, vm.state.value.audioIndex)
+        assertEquals("starting with the saved tracks saves nothing", TrackOverride(AudioChoice("eng", 2), SubtitleChoice("eng", external = true, index = 4)), accounts.trackOverrides["show"])
+    }
+
+    @Test
+    fun aFilmStartsWithItsOwnSavedTracksAndAnotherShowDoesNot() {
+        accounts.trackOverrides["e6"] = TrackOverride(AudioChoice("eng", 2), SubtitleChoice("fre", index = 3))
+        val vm = playing(opening = OPENING.copy(film = true))
+        assertEquals("p1 10m s=3", engine.opened.last())
+        assertEquals(2, vm.state.value.audioIndex)
+        store.clear()
+        playing(opening = OPENING.copy(showId = "other"))
+        assertEquals("p1 10m s=null", engine.opened.last())
+    }
+
+    @Test
+    fun aSavedTrackTheItemLacksLeavesTheOneOfTheSettings() {
+        assertEquals(1, chosenAudio(tracks, AudioChoice("jpn", 2), preferred = 1))
+        assertEquals(6, chosenSubtitle(tracks, SubtitleChoice("jpn", index = 3), preferred = 6))
+        assertEquals("a full track is not a forced one", 6, chosenSubtitle(tracks, SubtitleChoice("fre", index = 5), preferred = 6))
+        assertNull("off stays off", chosenSubtitle(tracks, SubtitleChoice(), preferred = 6))
+        assertEquals("the separate file again", 4, chosenSubtitle(tracks, SubtitleChoice("eng", external = true, index = 9), preferred = 6))
+        assertEquals("either code of French", 5, chosenSubtitle(tracks, SubtitleChoice("fra", forced = true, index = 9), preferred = 6))
     }
 
     @Test
@@ -298,19 +359,6 @@ class PlayerSettingsTest {
         assertEquals("p1 10m s=3", engine.opened.last())
     }
 
-    @Test
-    fun unknownLanguagesKeepMyChoiceForTheNextEpisode() {
-        withNext()
-        val vm = playing()
-        vm.chooseSubtitle(4)
-        val next = playback.plan()
-        vm.next()
-        run()
-        next.complete(Outcome.Success(plan("p2", itemId = "e7")))
-        run()
-        assertEquals("p2 0s s=4", engine.opened.last())
-    }
-
     private val tracks = plan("p").copy(
         subtitleTracks = listOf(
             subtitle(3, SubtitleDelivery.Embedded, language = "eng"),
@@ -328,20 +376,27 @@ class PlayerSettingsTest {
     }
 
     @Test
-    fun noneIsNoSubtitlesAndAnUnknownOrMissingLanguageIsTheServersChoice() {
-        assertEquals("None keeps the server's forced or default subtitles", 6, startSubtitle(tracks, LanguageSettings(subtitles = null), preferExternal = true))
-        assertNull(startSubtitle(tracks.copy(serverChoice = TrackChoice(1, null)), LanguageSettings(subtitles = null), preferExternal = true))
-        assertEquals(6, startSubtitle(tracks, null, preferExternal = true))
-        assertEquals(6, startSubtitle(tracks, LanguageSettings(subtitles = "jpn"), preferExternal = true))
+    fun noneOrAMissingLanguageIsTheVideosDefaultOrForcedSubtitlesNotTheServersChoice() {
+        val none = LanguageSettings(subtitles = null)
+        assertNull("the server's choice is not used", startSubtitle(tracks, none, preferExternal = true))
+        assertNull(startSubtitle(tracks, LanguageSettings(subtitles = "jpn"), preferExternal = true))
+        val flagged = tracks.copy(subtitleTracks = tracks.subtitleTracks.map { if (it.index == 3) it.copy(isDefault = true) else it })
+        assertEquals("the video's default subtitles, the separate file when preferred", 4, startSubtitle(flagged, none, preferExternal = true))
+        assertEquals(3, startSubtitle(flagged, none, preferExternal = false))
+        val french = tracks.copy(audioTracks = listOf(audio(1), audio(2, language = "fre")))
+        assertEquals("forced subtitles in the language of the audio", 5, startSubtitle(french, LanguageSettings(audio = "fre"), preferExternal = true))
+        assertNull(startSubtitle(french, none, preferExternal = true))
+        assertEquals("the server's choice when the settings are not known", 6, startSubtitle(tracks, null, preferExternal = true))
         assertEquals("a forced track only when there is no other", 5, startSubtitle(tracks, LanguageSettings(subtitles = "fra"), preferExternal = true))
     }
 
     @Test
-    fun originalLanguageIsTheVideosDefaultTrack() {
-        val plan = plan("p").copy(audioTracks = listOf(audio(1), audio(2, language = "fre")), serverChoice = TrackChoice(2, null))
+    fun originalLanguageOrAMissingLanguageIsTheVideosDefaultTrack() {
+        val plan = plan("p").copy(audioTracks = listOf(audio(1), audio(2, language = "fre"), audio(3, language = "fre")), serverChoice = TrackChoice(3, null))
         assertEquals(1, startAudio(plan, LanguageSettings(audio = null)))
-        assertEquals(2, startAudio(plan, null))
-        assertEquals("no track in that language", 2, startAudio(plan, LanguageSettings(audio = "jpn")))
+        assertEquals("no track in that language", 1, startAudio(plan, LanguageSettings(audio = "jpn")))
+        assertEquals("the server's choice is not used", 2, startAudio(plan, LanguageSettings(audio = "fre")))
+        assertEquals("the server's choice when the settings are not known", 3, startAudio(plan, null))
     }
 
     @Test

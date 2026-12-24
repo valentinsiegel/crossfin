@@ -401,8 +401,6 @@
     <string name="settings_none">Aucune</string>
     <string name="settings_prefer_external">Préférer les sous-titres externes</string>
     <string name="settings_prefer_external_text">Quand une vidéo a les deux, choisit le fichier de sous-titres séparé plutôt que celui de la vidéo.</string>
-    <string name="settings_keep_choice">Garder mon choix pour l’épisode suivant</string>
-    <string name="settings_keep_subtitles_text">L’épisode suivant démarre avec les mêmes sous-titres que celui que vous venez de regarder.</string>
     <string name="settings_look">Apparence</string>
     <string name="settings_preview_label">Aperçu</string>
     <string name="settings_preview_whole_screen">Écran entier</string>
@@ -441,7 +439,6 @@
     <string name="settings_audio_language_text">La langue choisie en premier quand une vidéo en a plusieurs.</string>
     <string name="settings_original_language">Langue d’origine</string>
     <string name="settings_original_language_detail">La piste par défaut de la vidéo</string>
-    <string name="settings_keep_audio_text">L’épisode suivant démarre dans la même langue que celui que vous venez de regarder.</string>
     <string name="settings_sound">Son</string>
     <string name="settings_sound_output">Sortie audio</string>
     <string name="settings_sound_output_text">Passthrough envoie le son Dolby et DTS tel quel. Stéréo le réduit à deux canaux.</string>

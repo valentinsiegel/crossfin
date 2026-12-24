@@ -10,7 +10,10 @@ import dev.naison.crossfin.core.Episode
 import dev.naison.crossfin.core.HdrFormat
 import dev.naison.crossfin.core.ImageUrls
 import dev.naison.crossfin.core.Item
+import dev.naison.crossfin.core.AudioChoice
 import dev.naison.crossfin.core.LanguageSettings
+import dev.naison.crossfin.core.SubtitleChoice
+import dev.naison.crossfin.core.TrackOverride
 import dev.naison.crossfin.core.ItemKind
 import dev.naison.crossfin.core.MediaSegment
 import dev.naison.crossfin.core.Outcome
@@ -40,6 +43,7 @@ import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Job
@@ -61,8 +65,11 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
-/** What the opener of the player knows, shown at once while it loads (PlLoad2), and for the failure toast. */
-data class PlayerOpening(val title: PlayerTitle?, val film: Boolean, val backdrop: String?)
+/**
+ * What the opener of the player knows, shown at once while it loads (PlLoad2), and for the failure toast.
+ * [showId]: an episode's show, for the tracks saved for it; null when the opener does not know it.
+ */
+data class PlayerOpening(val title: PlayerTitle?, val film: Boolean, val backdrop: String?, val showId: String? = null)
 
 /**
  * The tracks an item starts with: the server's own pick for this user ([PlaybackPlan.serverChoice]), else what
@@ -73,40 +80,63 @@ internal fun startChoice(plan: PlaybackPlan): TrackChoice =
 
 /**
  * The audio track an item starts with for "Preferred language" of Audio (SetAudio, SetAudioLang): a track in that
- * language, the [startChoice] when it is one; with "Original language" ([LanguageSettings.audio] null), the video's
- * default track. The [startChoice] when [languages] are not known or no track matches.
+ * language; with "Original language" ([LanguageSettings.audio] null) or no track in that language, the video's default
+ * track. The server's choice is not used: it can be a track the server remembers for this item. The [startChoice] only
+ * when [languages] are not known.
  */
 internal fun startAudio(plan: PlaybackPlan, languages: LanguageSettings?): Int? {
-    val server = startChoice(plan).audioIndex
-    if (languages == null) return server
+    if (languages == null) return startChoice(plan).audioIndex
     val preferred = languages.audio?.let(::sameLanguage)
-    val matching = plan.audioTracks.filter { if (preferred == null) it.isDefault else it.language?.let(::sameLanguage) == preferred }
-    return (matching.firstOrNull { it.index == server } ?: matching.firstOrNull { it.isDefault } ?: matching.firstOrNull())?.index ?: server
+    val matching = plan.audioTracks.filter { preferred != null && it.language?.let(::sameLanguage) == preferred }.ifEmpty { plan.audioTracks }
+    return (matching.firstOrNull { it.isDefault } ?: matching.firstOrNull())?.index
 }
 
 /**
  * The subtitles an item starts with for "Preferred language" and "Prefer external subtitles" of Subtitles (SetSubs,
  * SetSubsLang): a language is a track in it, full rather than forced, the separate file or the one inside the video as
- * [preferExternal] says. The [startChoice] with None (the owner's choice: forced and default subtitles still show),
- * when [languages] are not known or no track is in that language, also with [preferExternal] among the tracks like it.
+ * [preferExternal] says. With None or no track in that language (the owner's choice: forced and default subtitles
+ * still show): the video's default subtitles, else forced ones in the language of [startAudio], else none. The server's
+ * choice is not used: it can be a track the server remembers for this item. The [startChoice] only when [languages]
+ * are not known.
  */
 internal fun startSubtitle(plan: PlaybackPlan, languages: LanguageSettings?, preferExternal: Boolean): Int? {
-    val server = startChoice(plan).subtitleIndex
-    fun pick(tracks: List<SubtitleTrack>) =
-        tracks.filter { it.isExternalFile == preferExternal }.ifEmpty { tracks }.let { best -> best.firstOrNull { it.index == server } ?: best.firstOrNull() }?.index
-    fun serverChoice(): Int? {
-        val track = plan.subtitleTracks.firstOrNull { it.index == server } ?: return null
-        return pick(plan.subtitleTracks.filter { it.language == track.language && it.isForced == track.isForced })
-    }
-    if (languages == null) return serverChoice()
-    val preferred = languages.subtitles?.let(::sameLanguage) ?: return serverChoice()
-    val matching = plan.subtitleTracks.filter { it.language?.let(::sameLanguage) == preferred }
-    if (matching.isEmpty()) return serverChoice()
-    return pick(matching.filter { !it.isForced }.ifEmpty { matching })
+    fun pick(tracks: List<SubtitleTrack>, first: Int? = null) =
+        tracks.filter { it.isExternalFile == preferExternal }.ifEmpty { tracks }.let { best -> best.firstOrNull { it.index == first } ?: best.firstOrNull() }?.index
+    fun like(track: SubtitleTrack) = pick(plan.subtitleTracks.filter { it.language == track.language && it.isForced == track.isForced }, track.index)
+    if (languages == null) return plan.subtitleTracks.firstOrNull { it.index == startChoice(plan).subtitleIndex }?.let(::like)
+    val preferred = languages.subtitles?.let(::sameLanguage)
+    val matching = plan.subtitleTracks.filter { preferred != null && it.language?.let(::sameLanguage) == preferred }
+    if (matching.isNotEmpty()) return pick(matching.filter { !it.isForced }.ifEmpty { matching })
+    val spoken = plan.audioTracks.firstOrNull { it.index == startAudio(plan, languages) }?.language?.let(::sameLanguage)
+    val flagged = plan.subtitleTracks.firstOrNull { it.isDefault }
+        ?: plan.subtitleTracks.firstOrNull { it.isForced && spoken != null && it.language?.let(::sameLanguage) == spoken }
+    return flagged?.let(::like)
 }
 
 /** An ISO 639-2 code as Jellyfin's language list gives it, for French and German either code. */
 private fun sameLanguage(code: String) = bibliographic(code)
+
+/**
+ * The audio track of [plan] for a saved [choice]: one in its language, the one at the same place when several are.
+ * [preferred] when [plan] has none.
+ */
+internal fun chosenAudio(plan: PlaybackPlan, choice: AudioChoice, preferred: Int?): Int? {
+    val language = choice.language?.let(::sameLanguage)
+    val matching = plan.audioTracks.filter { it.language?.let(::sameLanguage) == language }
+    return (matching.firstOrNull { it.index == choice.index } ?: matching.firstOrNull())?.index ?: preferred
+}
+
+/**
+ * The subtitles of [plan] for a saved [choice]: off, else a track of the same language and "forced" kind, a separate
+ * file again when it was one, the one at the same place when several are. [preferred] when [plan] has none.
+ */
+internal fun chosenSubtitle(plan: PlaybackPlan, choice: SubtitleChoice, preferred: Int?): Int? {
+    if (choice.index == null) return null
+    val language = choice.language?.let(::sameLanguage)
+    val matching = plan.subtitleTracks.filter { it.language?.let(::sameLanguage) == language && it.isForced == choice.forced }
+    val alike = matching.filter { it.isExternalFile == choice.external }.ifEmpty { matching }
+    return (alike.firstOrNull { it.index == choice.index } ?: alike.firstOrNull())?.index ?: preferred
+}
 
 /**
  * Stop reports sent after the player closed, on a scope that outlives it: the player closes at once, and the
@@ -459,6 +489,12 @@ class PlayerViewModel(
     private var item: Item? = null
     private var plan: PlaybackPlan? = null
 
+    /** What a track choice is saved for: the show of the episode, or the film. Null when the opener knew neither. */
+    private var choiceId: String? = null
+
+    /** The tracks the language settings give the current item, without the saved choice. */
+    private var preferred: TrackChoice? = null
+
     /** Play session whose start the server was sent. */
     private var reportedSession: String? = null
 
@@ -551,20 +587,21 @@ class PlayerViewModel(
     init {
         engine.listener = this
         PlayerStops.positions.clear()
-        load(itemId, start, opening, kept = null)
+        load(itemId, start, opening, opened = true)
     }
 
     /**
-     * [opening]: what the opener already knows, shown at once (PlLoad2). [kept]: the plan of the episode
-     * played before, whose audio and subtitle choice the new one keeps; null when the player opens. [resume]: the
-     * item's resume position, which "Resume a little earlier" moves back.
+     * [opening]: what the opener already knows, shown at once (PlLoad2). [opened]: the player opens; false for an
+     * episode moved to. [resume]: the item's resume position, which "Resume a little earlier" moves back.
      */
-    private fun load(id: String, resume: Duration, opening: PlayerOpening, kept: PlaybackPlan?) {
+    private fun load(id: String, resume: Duration, opening: PlayerOpening, opened: Boolean) {
         listOfNotNull(loading, trackChange, watcher, skipTimer, upNextTimer, stillTimer, holdTimer, scrubCommit).forEach { it.cancel() }
-        reload = { load(id, resume, opening, kept) }
+        reload = { load(id, resume, opening, opened) }
         itemId = id
         item = null
         plan = null
+        choiceId = opening.showId ?: id.takeIf { opening.film }
+        preferred = null
         report = null
         readReport()
         subtitleBefore = null
@@ -596,11 +633,12 @@ class PlayerViewModel(
         }
         loading = viewModelScope.launch {
             val itemCall = async { playback.playerItem(id) }
+            val saved = async { choiceId?.let { accounts.trackOverride(it) } }
             launch {
-                val start = readSettings(resume, opened = kept == null)
+                val start = readSettings(resume, opened)
                 when (val prepared = playback.prepare(id, start, null, null, capabilities())) {
                     is Outcome.Success -> {
-                        val plan = startTracks(prepared.value, kept, start)
+                        val plan = startTracks(prepared.value, saved, start)
                         if (!closing) {
                             fileFor(plan)
                             setPlan(plan)
@@ -666,17 +704,22 @@ class PlayerViewModel(
             .let { caps -> failedSound?.let { caps.copy(audioCodecs = caps.audioCodecs - it) } ?: caps }
 
     /**
-     * The tracks the item starts with ([startAudio], [startSubtitle]); "Keep my choice for the next episode" (SetSubs,
-     * SetAudio) keeps the audio language and the subtitles of the episode played before ([kept]). The language
-     * settings are awaited at most [LANGUAGES_WAIT] after the plan: the server's choice and the default "Keep my
-     * choice" without them. The server makes a new plan only when it must (a transcode, a subtitle it draws).
+     * The tracks the item starts with: those of the language settings ([startAudio], [startSubtitle]), or the choice
+     * [saved] for the show or the film ([chosenAudio], [chosenSubtitle]). Both are awaited at most [LANGUAGES_WAIT]
+     * after the plan: the server's choice without the settings, no saved choice without [saved]. The server makes a
+     * new plan only when it must (a transcode, a subtitle it draws).
      */
-    private suspend fun startTracks(plan: PlaybackPlan, kept: PlaybackPlan?, start: Duration): PlaybackPlan {
-        val languages = withTimeoutOrNull(LANGUAGES_WAIT) { languages.await() }
-        val first = plan.copy(audioIndex = startAudio(plan, languages), subtitleIndex = startSubtitle(plan, languages, preferExternal))
-        val keep = languages ?: LanguageSettings()
-        val audio = if (kept != null && keep.keepAudio) sameAudio(kept, first) else first.audioIndex
-        val subtitle = if (kept != null && keep.keepSubtitles) sameSubtitle(kept, first) else first.subtitleIndex
+    private suspend fun startTracks(plan: PlaybackPlan, saved: Deferred<TrackOverride?>, start: Duration): PlaybackPlan {
+        var languages: LanguageSettings? = null
+        var override: TrackOverride? = null
+        withTimeoutOrNull(LANGUAGES_WAIT) {
+            launch { languages = this@PlayerViewModel.languages.await() }
+            launch { override = saved.await() }
+        }
+        val given = TrackChoice(startAudio(plan, languages), startSubtitle(plan, languages, preferExternal))
+        preferred = given
+        val audio = override?.audio.let { if (it == null) given.audioIndex else chosenAudio(plan, it, given.audioIndex) }
+        val subtitle = override?.subtitles.let { if (it == null) given.subtitleIndex else chosenSubtitle(plan, it, given.subtitleIndex) }
         if (audio == plan.audioIndex && subtitle == plan.subtitleIndex) return plan
         val burnedIn = plan.subtitleTracks.any { it.delivery == SubtitleDelivery.BurnedIn && (it.index == subtitle || it.index == plan.subtitleIndex) }
         if (!plan.isTranscoded && !burnedIn) return plan.copy(audioIndex = audio, subtitleIndex = subtitle)
@@ -765,6 +808,7 @@ class PlayerViewModel(
         fileFor(previous)
         engine.selectSubtitle(shown(previous), previous.subtitleIndex)
         changed(previous)
+        saveSubtitle(previous)
         _state.update { it.copy(failedTrack = PlayerMenu.Subtitles) }
     }
 
@@ -1160,8 +1204,8 @@ class PlayerViewModel(
         movedTo = episode
         // A watched episode keeps its resume position on the server: it resumes too.
         val start = episode.watch.position
-        val opening = PlayerOpening(PlayerTitle(series, episode.name, episode.seasonNumber, episode.number), film = false, backdrop = null)
-        load(episode.id, start, opening, kept = plan)
+        val opening = PlayerOpening(PlayerTitle(series, episode.name, episode.seasonNumber, episode.number), film = false, backdrop = null, showId = choiceId)
+        load(episode.id, start, opening, opened = false)
     }
 
     override fun openMenu(menu: PlayerMenu) = setMenu(menu)
@@ -1180,7 +1224,10 @@ class PlayerViewModel(
         if (index == plan.audioIndex || trackChange?.isActive == true) return
         when {
             plan.isTranscoded -> replan(index, plan.subtitleIndex, PlayerMenu.Audio)
-            engine.selectAudio(plan, index) -> changed(plan.copy(audioIndex = index))
+            engine.selectAudio(plan, index) -> {
+                changed(plan.copy(audioIndex = index))
+                saveAudio(index)
+            }
             else -> _state.update { it.copy(failedTrack = PlayerMenu.Audio) }
         }
     }
@@ -1198,6 +1245,7 @@ class PlayerViewModel(
         if (engine.selectSubtitle(shown(chosen), index)) {
             subtitleBefore = Previous(plan.subtitleIndex)
             changed(chosen)
+            saveSubtitle(chosen)
         } else {
             onFile = false
             _state.update { it.copy(failedTrack = PlayerMenu.Subtitles, subtitleLoading = false) }
@@ -1299,6 +1347,8 @@ class PlayerViewModel(
                     fileFor(prepared.value)
                     setPlan(prepared.value)
                     engine.open(shown(prepared.value), engine.position, play)
+                    if (menu == PlayerMenu.Audio && audio != null) saveAudio(audio)
+                    if (menu == PlayerMenu.Subtitles) saveSubtitle(prepared.value.copy(subtitleIndex = subtitle))
                 }
                 is Outcome.Failure -> {
                     if (signInAgainIfEnded(prepared.error, accounts, replace)) return@launch
@@ -1313,6 +1363,26 @@ class PlayerViewModel(
                 }
             }
         }
+    }
+
+    /**
+     * Saves the audio track chosen in the menu for the show or the film, on this device; the track the language
+     * settings give removes the saved one. The subtitles saved stay as they are.
+     */
+    private fun saveAudio(index: Int) {
+        val id = choiceId ?: return
+        val preferred = preferred ?: return
+        val choice = plan?.audioTracks?.firstOrNull { it.index == index }?.takeIf { index != preferred.audioIndex }?.let { AudioChoice(it.language, index) }
+        viewModelScope.launch { accounts.changeTrackOverride(id) { it.copy(audio = choice) } }
+    }
+
+    /** As [saveAudio], for the subtitles of [plan], off included. */
+    private fun saveSubtitle(plan: PlaybackPlan) {
+        val id = choiceId ?: return
+        val preferred = preferred ?: return
+        val track = plan.subtitleTracks.firstOrNull { it.index == plan.subtitleIndex }
+        val choice = if (plan.subtitleIndex == preferred.subtitleIndex) null else SubtitleChoice(track?.language, track?.isForced == true, track?.isExternalFile == true, track?.index)
+        viewModelScope.launch { accounts.changeTrackOverride(id) { it.copy(subtitles = choice) } }
     }
 
     override fun toastShown() = _state.update { it.copy(failedTrack = null) }
@@ -1469,25 +1539,6 @@ internal val QUALITIES = listOf(120_000_000, 80_000_000, 40_000_000, 20_000_000,
 
 /** Speeds of the Speed menu (PlSpeed). */
 internal val SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
-
-/** The audio track of [now] in the language of the track played in [before], if [now] has one. */
-internal fun sameAudio(before: PlaybackPlan, now: PlaybackPlan): Int? {
-    val language = before.audioTracks.firstOrNull { it.index == before.audioIndex }?.language ?: return now.audioIndex
-    if (now.audioTracks.firstOrNull { it.index == now.audioIndex }?.language == language) return now.audioIndex
-    return now.audioTracks.firstOrNull { it.language == language }?.index ?: now.audioIndex
-}
-
-/**
- * The subtitles of [now] like those of [before]: off when they were off, else the same language and
- * "forced" kind, a separate file again when it was one. The server's choice when [now] has no such track.
- */
-internal fun sameSubtitle(before: PlaybackPlan, now: PlaybackPlan): Int? {
-    val track = before.subtitleTracks.firstOrNull { it.index == before.subtitleIndex } ?: return null
-    val matching = now.subtitleTracks.filter { it.language == track.language && it.isForced == track.isForced }
-    if (matching.isEmpty()) return now.subtitleIndex
-    if (matching.any { it.index == now.subtitleIndex }) return now.subtitleIndex
-    return (matching.firstOrNull { it.isExternalFile == track.isExternalFile } ?: matching.first()).index
-}
 
 /** The statistics panel's lines (PlStats), as the board writes them: "mkv, 2.97 GB, 7.7 Mbps". */
 internal fun statsLines(stats: PlaybackStats, units: Units): StatsLines {
