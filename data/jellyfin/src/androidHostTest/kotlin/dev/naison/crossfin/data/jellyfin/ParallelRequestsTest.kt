@@ -67,8 +67,9 @@ class ParallelRequestsTest {
         server.stop(0)
     }
 
-    // Show item, seasons, and for the start episode: resume, next up, recently played.
-    private val showRequests = 5
+    // Show item, seasons and last played episode. The start episode's other requests come after: they are alone,
+    // so [status] of the tests below must not depend on them.
+    private val showRequests = 3
 
     @Test
     fun showRequestsGoTogether() = runBlocking {
@@ -80,7 +81,7 @@ class ParallelRequestsTest {
     @Test
     fun showWithoutSeasonsOrStartEpisode() = runBlocking {
         expected = CountDownLatch(showRequests)
-        status = { path, _ -> if (path.endsWith("/Seasons") || path == "/Shows/NextUp") 500 else 200 }
+        status = { path, _ -> if (path.endsWith("/Seasons") || path == "/Items") 500 else 200 }
         val show = data.details.show(id)
         assertTrue(show is Outcome.Success, "$show")
         assertEquals(emptyList(), show.value.seasons)

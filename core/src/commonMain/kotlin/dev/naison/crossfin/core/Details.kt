@@ -49,10 +49,11 @@ data class Show(
     val seasons: List<Season>,
     val cast: List<Credit>,
     /**
-     * The episode the screen opens on, by the same rule as [HomeRepository.continueWatching] for this show: the
-     * episode in progress or the one right after the most recently played one (rewatch included), whichever was
-     * played last; else season 1 episode 1 (the first episode when there is no season 1). Null when the show has
-     * no episode, or when the requests for it failed.
+     * The episode the screen opens on, by the rule of [HomeRepository.continueWatching] for this show: its most
+     * recently played episode when it is in progress or was stopped in its first minutes, else the
+     * episode right after it in episode order, watched or not, so a rewatch goes on from where it is. Season 1
+     * episode 1 (the first episode when there is no season 1) for a show never played or whose most recently
+     * played episode is its last one. Null when the show has no episode, or when the requests for it failed.
      */
     val startEpisode: Episode?,
 )
@@ -108,8 +109,9 @@ data class Person(
 
 interface DetailsRepository {
     /**
-     * The show item, its seasons and its start episode are asked at the same time. Only the show item, or
-     * [DataError.Unauthorized] from any of them, fails the call; see [Show.seasons] and [Show.startEpisode].
+     * The show item, its seasons and its most recently played episode are asked at the same time; the episode after
+     * that one, when needed, is asked next. Only the show item, or [DataError.Unauthorized] from any of them, fails
+     * the call; see [Show.seasons] and [Show.startEpisode].
      */
     suspend fun show(id: String): Outcome<Show>
 

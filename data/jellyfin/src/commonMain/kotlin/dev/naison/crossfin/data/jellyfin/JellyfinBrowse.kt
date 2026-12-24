@@ -75,6 +75,18 @@ internal suspend fun Connection.Signed.recentlyPlayedEpisodes(parentId: UUID?, l
         enableTotalRecordCount = false,
     ).content.items.map { it.toItem() }
 
+/** The show's episodes in the server's order, starting at the episode [from] when given. */
+internal suspend fun Connection.Signed.episodesInOrder(seriesId: UUID, fields: List<ItemFields>, season: Int? = null, from: UUID? = null, limit: Int = 1) =
+    api.showApi.getEpisodes(
+        seriesId = seriesId,
+        userId = userId,
+        season = season,
+        startItemId = from,
+        limit = limit,
+        fields = fields,
+        enableUserData = true,
+    ).content.items
+
 /** The library's film or show with the most recent release date (premiere date). */
 internal suspend fun Connection.Signed.newestRelease(library: Library): BaseItemDto? =
     api.libraryApi.getItems(
@@ -111,7 +123,8 @@ internal class JellyfinHome(private val connection: Connection) : HomeRepository
         }
     }
 
-    // The three lists are needed together for a correct row: any failure fails it.
+    // The three lists, and the requests for shows they do not settle, are needed for a correct row: any failure
+    // fails it.
     override suspend fun continueWatching(keepDays: Int?): Outcome<List<Item>> = connection.withUser {
         coroutineScope {
             val resume = async {
@@ -124,7 +137,15 @@ internal class JellyfinHome(private val connection: Connection) : HomeRepository
             }
             val nextUp = async { nextUp(seriesId = null, fields = emptyList(), keepDays = keepDays).map { it.toItem() } }
             val played = async { recentlyPlayedEpisodes(parentId = null, limit = RECENTLY_PLAYED_WINDOW) }
-            continueWatching(resume.await(), nextUp.await(), played.await())
+            continueWatching(
+                resume.await(),
+                nextUp.await(),
+                played.await(),
+                lastPlayed = { show -> recentlyPlayedEpisodes(parentId = show.toUUID(), limit = 1).firstOrNull() },
+                episodesFrom = { show, episode, limit ->
+                    episodesInOrder(show.toUUID(), fields = emptyList(), from = episode.toUUID(), limit = limit).map { it.toItem() }
+                },
+            )
         }
     }
 
