@@ -1085,7 +1085,7 @@ class PlayerPart2Test {
         assertFalse(vm.state.value.subtitleLoading)
     }
 
-    // Starting tracks and "Keep my choice for the next episode"
+    // Starting tracks
 
     @Test
     fun theServersChoiceStartsTheItem() {
@@ -1109,35 +1109,6 @@ class PlayerPart2Test {
         second.complete(Outcome.Success(plan("p2", transcoded = true, audioIndex = 2, subtitleIndex = 3)))
         run()
         assertEquals(listOf("p2 10m s=3"), engine.opened)
-    }
-
-    @Test
-    fun theNextEpisodeKeepsTheLanguageAndTheSubtitles() {
-        withNext()
-        accounts.languagesAnswer = Outcome.Success(LanguageSettings(subtitles = "eng"))
-        val vm = playing(plan = plan("p1", subtitleIndex = 4))
-        val next = playback.plan()
-        vm.next()
-        run()
-        // The next file lists the same tracks under other numbers.
-        val nextPlan = plan("p2", itemId = "e7").let { p ->
-            p.copy(
-                audioTracks = listOf(audio(11, language = "fre"), audio(12, language = "eng")),
-                audioIndex = 11,
-                subtitleTracks = listOf(subtitle(13, dev.naison.crossfin.core.SubtitleDelivery.Embedded), subtitle(14, dev.naison.crossfin.core.SubtitleDelivery.External, external = true, language = "eng")),
-                subtitleIndex = null,
-            )
-        }
-        next.complete(Outcome.Success(nextPlan))
-        run()
-        assertEquals("p2 0s s=14", engine.opened.last())
-        assertEquals(12, vm.state.value.audioIndex)
-    }
-
-    @Test
-    fun subtitlesOffStayOff() {
-        assertNull(sameSubtitle(plan("a", subtitleIndex = null), plan("b", subtitleIndex = 3)))
-        assertEquals(1, sameAudio(plan("a"), plan("b")))
     }
 
     // Reports and closing

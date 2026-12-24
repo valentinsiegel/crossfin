@@ -85,6 +85,7 @@ data class ShowSlideFacts(val startYear: Int?, val endYear: Int?, val running: B
  * A "Continue watching" card: an episode ("S1 E2") or a film (its year). [progress]: null for a next episode.
  * [open]: its detail screen, which OK opens when "Play “Continue watching” titles directly" is off.
  * [episodeName]: for the title of its action window. [played]: marked watched, as an episode of a rewatch is.
+ * [showId]: an episode's show.
  */
 data class ContinueEntry(
     val id: String,
@@ -99,6 +100,7 @@ data class ContinueEntry(
     val open: Screen? = null,
     val episodeName: String? = null,
     val played: Boolean = false,
+    val showId: String? = null,
 )
 
 /** A "Recently added" row: posters, a season or an episode being drawn as its show. [items] null: loading. */
@@ -419,7 +421,7 @@ class HomeViewModel(
     private fun play(entry: ContinueEntry, start: Duration) {
         val film = entry.kind == ImageKind.Film
         val title = PlayerTitle(entry.title, season = entry.season, number = entry.episode, year = entry.year.takeIf { film })
-        navigate(Screen.Player(entry.id, start, PlayerOpening(title, film, backdrop = entry.image)))
+        navigate(Screen.Player(entry.id, start, PlayerOpening(title, film, backdrop = entry.image, showId = entry.showId)))
     }
 
     override fun hold(entry: ContinueEntry) = showWindow(entry)
@@ -476,7 +478,7 @@ class HomeViewModel(
                 Screen.Player(
                     episode.id,
                     episode.watch.position,
-                    PlayerOpening(PlayerTitle(slide.title, episode.name, episode.seasonNumber, episode.number), film = false, backdrop = slide.image),
+                    PlayerOpening(PlayerTitle(slide.title, episode.name, episode.seasonNumber, episode.number), film = false, backdrop = slide.image, showId = slide.id),
                 ),
             )
         }
@@ -578,6 +580,7 @@ class HomeViewModel(
             open = toCard(images).open,
             episodeName = if (episode) name else null,
             played = watch.played,
+            showId = if (episode) seriesId else null,
         )
     }
 

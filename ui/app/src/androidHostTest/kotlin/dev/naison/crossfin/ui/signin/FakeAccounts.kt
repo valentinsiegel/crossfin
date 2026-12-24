@@ -7,6 +7,7 @@ import dev.naison.crossfin.core.LanguageSettings
 import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.core.QuickConnectState
 import dev.naison.crossfin.core.Server
+import dev.naison.crossfin.core.TrackOverride
 import dev.naison.crossfin.core.User
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -90,6 +91,16 @@ class FakeAccounts : AccountRepository {
     override suspend fun setLanguages(languages: LanguageSettings): Outcome<Unit> {
         languageChanges += languages
         return setLanguagesAnswer
+    }
+
+    /** The saved override of each show or film. */
+    val trackOverrides = mutableMapOf<String, TrackOverride>()
+
+    override suspend fun trackOverride(id: String) = trackOverrides[id] ?: TrackOverride()
+
+    override suspend fun changeTrackOverride(id: String, change: (TrackOverride) -> TrackOverride) {
+        val changed = change(trackOverride(id))
+        if (changed == TrackOverride()) trackOverrides.remove(id) else trackOverrides[id] = changed
     }
 
     private suspend fun <T> waitFor(answer: CompletableDeferred<T>): T = try {

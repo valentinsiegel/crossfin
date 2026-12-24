@@ -3,19 +3,23 @@ package dev.naison.crossfin.data.jellyfin
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import dev.naison.crossfin.core.Account
 import dev.naison.crossfin.core.Server
+import dev.naison.crossfin.core.TrackOverride
 import dev.naison.crossfin.core.User
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import java.io.IOException
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
@@ -33,7 +37,7 @@ internal data class StoredAccount(
     fun isSameAs(account: Account) = serverId == account.server.id && userId == account.user.id
 }
 
-/** Device id and accounts saved on this device. */
+/** Device id, accounts and each account's track overrides, saved on this device. */
 @SingleIn(AppScope::class)
 @Inject
 internal class AccountStore(private val store: DataStore<Preferences>) {
@@ -73,7 +77,31 @@ internal class AccountStore(private val store: DataStore<Preferences>) {
         store.edit { prefs ->
             prefs[accountsKey] = Json.encodeToString(prefs.accounts().filterNot { it.key() == account.key() })
             if (prefs[lastKey] == account.key()) prefs.remove(lastKey)
+            prefs.asMap().keys.filter { it.name.startsWith(trackPrefix(account)) }.forEach { prefs.remove(it) }
         }
+    }
+
+    /** The [TrackOverride] of [account] for a show or a film ([id]); one that cannot be read counts as none. */
+    suspend fun trackOverride(account: StoredAccount, id: String): TrackOverride =
+        store.data.catch { if (it is IOException) emit(emptyPreferences()) else throw it }.first()[trackKey(account, id)].toOverride()
+
+    /** An override without a choice is not kept. */
+    suspend fun changeTrackOverride(account: StoredAccount, id: String, change: (TrackOverride) -> TrackOverride) {
+        val key = trackKey(account, id)
+        store.edit { prefs ->
+            val changed = change(prefs[key].toOverride())
+            if (changed == TrackOverride()) prefs.remove(key) else prefs[key] = Json.encodeToString(changed)
+        }
+    }
+
+    private fun trackPrefix(account: StoredAccount) = "tracks/${account.key()}/"
+
+    private fun trackKey(account: StoredAccount, id: String) = stringPreferencesKey(trackPrefix(account) + id)
+
+    private fun String?.toOverride(): TrackOverride = try {
+        this?.let { LENIENT.decodeFromString<TrackOverride>(it) } ?: TrackOverride()
+    } catch (e: SerializationException) {
+        TrackOverride()
     }
 
     // Unreadable saved accounts count as none: the user signs in again.
@@ -85,3 +113,5 @@ internal class AccountStore(private val store: DataStore<Preferences>) {
 
     private fun StoredAccount.key() = "$serverId/$userId"
 }
+
+private val LENIENT = Json { ignoreUnknownKeys = true }

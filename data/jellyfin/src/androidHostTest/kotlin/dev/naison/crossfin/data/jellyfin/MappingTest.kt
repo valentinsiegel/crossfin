@@ -3,7 +3,10 @@ package dev.naison.crossfin.data.jellyfin
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import dev.naison.crossfin.core.AudioChoice
 import dev.naison.crossfin.core.Chapter
+import dev.naison.crossfin.core.SubtitleChoice
+import dev.naison.crossfin.core.TrackOverride
 import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.MediaSegment
 import dev.naison.crossfin.core.SegmentKind
@@ -306,6 +309,29 @@ class MappingTest {
         store.remove(a)
         assertEquals(listOf(b), store.accounts.first())
         assertNull(store.last())
+    }
+
+    @Test
+    fun trackOverridesAreKeptPerAccountAndLeaveWithIt() = runBlocking {
+        val file = Files.createTempDirectory("store").resolve("test.preferences_pb").toFile()
+        val prefs = PreferenceDataStoreFactory.create { file }
+        val store = AccountStore(prefs)
+        val a = StoredAccount("s", "Server", "http://a", "u1", "One", "t1")
+        val b = a.copy(userId = "u2", userName = "Two", token = "t2")
+        store.save(a)
+        store.save(b)
+        val french = TrackOverride(AudioChoice("fre", 2), SubtitleChoice(index = null))
+        store.changeTrackOverride(a, "show") { french }
+        store.changeTrackOverride(b, "show") { it.copy(subtitles = SubtitleChoice("eng", forced = true, external = true, index = 4)) }
+        assertEquals(french, store.trackOverride(a, "show"))
+        assertEquals(TrackOverride(subtitles = SubtitleChoice("eng", forced = true, external = true, index = 4)), store.trackOverride(b, "show"))
+        assertEquals(TrackOverride(), store.trackOverride(a, "film"))
+        // An override without a choice is removed, and so are those of an account that leaves.
+        store.changeTrackOverride(b, "show") { TrackOverride() }
+        store.remove(a)
+        assertTrue(prefs.data.first().asMap().keys.none { it.name.startsWith("tracks/") })
+        prefs.edit { it[stringPreferencesKey("tracks/s/u2/show")] = "not json" }
+        assertEquals(TrackOverride(), store.trackOverride(b, "show"))
     }
 
     @Test

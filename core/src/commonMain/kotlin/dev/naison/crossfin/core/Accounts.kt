@@ -2,6 +2,7 @@ package dev.naison.crossfin.core
 
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.serialization.Serializable
 
 data class Server(val id: String, val name: String, val address: String)
 
@@ -36,14 +37,24 @@ sealed interface QuickConnectState {
 /**
  * The signed-in user's language settings, kept on the server (Settings › Subtitles and Audio, boards SetSubs,
  * SetAudio): ISO 639-2 codes as Jellyfin keeps them. [audio] null: the video's default track ("Original
- * language"); [subtitles] null: "None". [keepAudio], [keepSubtitles]: "Keep my choice for the next episode".
+ * language"); [subtitles] null: "None".
  */
-data class LanguageSettings(
-    val audio: String? = null,
-    val subtitles: String? = null,
-    val keepAudio: Boolean = true,
-    val keepSubtitles: Boolean = true,
-)
+data class LanguageSettings(val audio: String? = null, val subtitles: String? = null)
+
+/**
+ * The tracks a user chose in the player for a show or a film, where they are not the ones [LanguageSettings] give.
+ * Null [audio] or [subtitles]: no choice, the settings apply.
+ */
+@Serializable
+data class TrackOverride(val audio: AudioChoice? = null, val subtitles: SubtitleChoice? = null)
+
+/** A chosen audio track: its language as the server stores it, and its [AudioTrack.index]. */
+@Serializable
+data class AudioChoice(val language: String?, val index: Int)
+
+/** Chosen subtitles: the track's language, kind and [SubtitleTrack.index]; null [index]: off. */
+@Serializable
+data class SubtitleChoice(val language: String? = null, val forced: Boolean = false, val external: Boolean = false, val index: Int? = null)
 
 interface AccountRepository {
     /** The account every other repository uses, or null when nobody is signed in. */
@@ -86,6 +97,12 @@ interface AccountRepository {
 
     /** Saves [languages] on the server; the user's other settings there stay as they are. */
     suspend fun setLanguages(languages: LanguageSettings): Outcome<Unit>
+
+    /** The current user's [TrackOverride] for a show or a film ([id]), kept on this device. */
+    suspend fun trackOverride(id: String): TrackOverride
+
+    /** Saves what [change] gives for the override of [id]; one without a choice is removed. */
+    suspend fun changeTrackOverride(id: String, change: (TrackOverride) -> TrackOverride)
 
     /** Ends the session on the server and removes the current account from this device. */
     suspend fun signOut(): Outcome<Unit>

@@ -189,9 +189,9 @@ class SettingsViewModelTest {
         accounts.languagesAnswer = Outcome.Success(LanguageSettings(audio = "fre"))
         val vm = settings()
         assertEquals(LanguageSettings(audio = "fre"), vm.state.value.languages)
-        vm.changeLanguages { it.copy(subtitles = "eng", keepAudio = false) }
+        vm.changeLanguages { it.copy(subtitles = "eng") }
         runQueued()
-        val changed = LanguageSettings(audio = "fre", subtitles = "eng", keepAudio = false)
+        val changed = LanguageSettings(audio = "fre", subtitles = "eng")
         assertEquals(changed, vm.state.value.languages)
         assertEquals(listOf(changed), accounts.languageChanges)
     }
@@ -207,13 +207,13 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun aLanguageSwitchWaitsForTheLanguages() {
+    fun aLanguageChangeWaitsForTheLanguages() {
         accounts.languagesAnswer = Outcome.Failure(DataError.Unreachable)
         val vm = settings()
         accounts.languagesAnswer = Outcome.Success(LanguageSettings(audio = "fre"))
-        vm.changeLanguages { it.copy(keepAudio = false) }
+        vm.changeLanguages { it.copy(subtitles = "eng") }
         runQueued()
-        val changed = LanguageSettings(audio = "fre", keepAudio = false)
+        val changed = LanguageSettings(audio = "fre", subtitles = "eng")
         assertEquals(changed, vm.state.value.languages)
         assertEquals(listOf(changed), accounts.languageChanges)
     }

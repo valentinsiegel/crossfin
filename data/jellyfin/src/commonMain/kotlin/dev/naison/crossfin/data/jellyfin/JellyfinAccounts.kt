@@ -8,6 +8,7 @@ import dev.naison.crossfin.core.LanguageSettings
 import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.core.QuickConnectState
 import dev.naison.crossfin.core.Server
+import dev.naison.crossfin.core.TrackOverride
 import dev.naison.crossfin.core.User
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
@@ -135,12 +136,10 @@ internal class JellyfinAccounts(
         LanguageSettings(
             audio = config.audioLanguagePreference?.takeIf { it.isNotBlank() },
             subtitles = config.subtitleLanguagePreference?.takeIf { it.isNotBlank() },
-            keepAudio = config.rememberAudioSelections,
-            keepSubtitles = config.rememberSubtitleSelections,
         )
     }
 
-    // The server takes the whole configuration: the one it has now, with these four fields changed. One change at a
+    // The server takes the whole configuration: the one it has now, with these two fields changed. One change at a
     // time, so that a change does not send back a configuration read before the previous one was saved.
     override suspend fun setLanguages(languages: LanguageSettings): Outcome<Unit> = languageChanges.withLock {
         connection.withUser {
@@ -150,8 +149,6 @@ internal class JellyfinAccounts(
                 config.copy(
                     audioLanguagePreference = languages.audio.orEmpty(),
                     subtitleLanguagePreference = languages.subtitles.orEmpty(),
-                    rememberAudioSelections = languages.keepAudio,
-                    rememberSubtitleSelections = languages.keepSubtitles,
                 ),
             )
             Unit
@@ -159,6 +156,13 @@ internal class JellyfinAccounts(
     }
 
     private val languageChanges = Mutex()
+
+    override suspend fun trackOverride(id: String): TrackOverride =
+        connection.current.value?.let { store.trackOverride(it.account, id) } ?: TrackOverride()
+
+    override suspend fun changeTrackOverride(id: String, change: (TrackOverride) -> TrackOverride) {
+        connection.current.value?.let { store.changeTrackOverride(it.account, id, change) }
+    }
 
     override suspend fun signOut(): Outcome<Unit> {
         val current = connection.current.value ?: return Outcome.Success(Unit)
