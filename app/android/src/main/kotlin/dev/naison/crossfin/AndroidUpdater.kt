@@ -7,10 +7,11 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageInstaller
-import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
+import androidx.core.net.toUri
 import dev.naison.crossfin.core.AppRelease
 import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.Outcome
@@ -44,18 +45,16 @@ class AndroidUpdater(private val context: Context) : Updater {
 
     override var automatic: Boolean
         get() = preferences.getBoolean("automatic", true)
-        set(value) = preferences.edit().putBoolean("automatic", value).apply()
+        set(value) = preferences.edit { putBoolean("automatic", value) }
 
     override var announced: Int
         get() = preferences.getInt("announced", 0)
-        set(value) = preferences.edit().putInt("announced", value).apply()
+        set(value) = preferences.edit { putInt("announced", value) }
 
     // Written at once: the process ends when the update is installed.
     override var installing: Int
         get() = preferences.getInt("installing", 0)
-        set(value) {
-            preferences.edit().putInt("installing", value).commit()
-        }
+        set(value) = preferences.edit(commit = true) { putInt("installing", value) }
 
     override fun canInstall() = context.packageManager.canRequestPackageInstalls()
 
@@ -63,7 +62,7 @@ class AndroidUpdater(private val context: Context) : Updater {
         val intent =
             Intent(
                 Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                Uri.parse("package:${context.packageName}"),
+                "package:${context.packageName}".toUri(),
             )
         context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
@@ -130,7 +129,13 @@ class AndroidUpdater(private val context: Context) : Updater {
         } catch (e: Exception) {
             // I/O failures, and whatever else the installer throws: an update never stops the app.
         } finally {
-            if (!installed) runCatching { session?.abandon() }
+            if (!installed) {
+                try {
+                    session?.abandon()
+                } catch (_: Exception) {
+                    // A session that cannot be abandoned leaves nothing to undo.
+                }
+            }
             session?.close()
         }
         return installed
@@ -174,7 +179,11 @@ class AndroidUpdater(private val context: Context) : Updater {
                 ContextCompat.RECEIVER_NOT_EXPORTED,
             )
             continuation.invokeOnCancellation {
-                runCatching { context.unregisterReceiver(receiver) }
+                try {
+                    context.unregisterReceiver(receiver)
+                } catch (_: Exception) {
+                    // The receiver was already unregistered.
+                }
             }
             // Mutable: the installer adds the result to the intent.
             val result =

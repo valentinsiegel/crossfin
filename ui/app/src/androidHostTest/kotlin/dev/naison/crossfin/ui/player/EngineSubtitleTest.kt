@@ -82,7 +82,7 @@ class EngineSubtitleTest {
                 // The request, then the end of the stream once the engine closed the connection; a
                 // read timeout fails the test.
                 val input = socket.getInputStream()
-                while (input.read() != -1) Unit
+                while (input.read() != -1) {}
             }
         }
         shadowOf(Looper.getMainLooper()).idle()

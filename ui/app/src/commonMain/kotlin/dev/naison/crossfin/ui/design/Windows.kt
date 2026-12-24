@@ -28,6 +28,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -245,7 +246,7 @@ fun ChoiceWindow(
     preview: (@Composable (focused: Int) -> Unit)? = null,
 ) {
     val focus = remember { FocusRequester() }
-    var focused by remember { mutableStateOf(current) }
+    var focused by remember { mutableIntStateOf(current) }
     Window(width, modifier) {
         BasicText(title, Modifier.padding(horizontal = 20.bp), style = Type.WindowTitle)
         BasicText(

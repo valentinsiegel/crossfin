@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.core.graphics.scale
 import coil3.Image
 import coil3.size.Size
 import coil3.toBitmap
@@ -61,8 +62,7 @@ internal actual fun Modifier.imageShadow(image: Image?, shadow: Shadow): Modifie
             if (shadow.blurRadius > 0f)
                 maskFilter = BlurMaskFilter(shadow.blurRadius, BlurMaskFilter.Blur.NORMAL)
         }
-    val mask =
-        Bitmap.createScaledBitmap(image.toBitmap(), width, height, true).extractAlpha(blur, offset)
+    val mask = image.toBitmap().scale(width, height).extractAlpha(blur, offset)
     val paint = Paint().apply { color = shadow.color.toArgb() }
     onDrawBehind {
         drawIntoCanvas {

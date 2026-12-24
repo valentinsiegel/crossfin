@@ -294,7 +294,7 @@ private fun ScreensaverSection(
                     saver.excludedLibraries.isEmpty() ->
                         stringResource(Res.string.settings_saver_all_libraries)
                     used == null -> null
-                    used == state.libraries?.size ->
+                    used == state.libraries.size ->
                         stringResource(Res.string.settings_saver_all_libraries)
                     else ->
                         pluralStringResource(Res.plurals.settings_saver_some_libraries, used, used)

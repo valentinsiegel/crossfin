@@ -357,7 +357,7 @@ private fun Results(
     val motion = LocalMotion.current
     // The row with the focus comes to the top: it slides there at Normal after an arrow key
     // (AnDown).
-    val showRow = { i: Int ->
+    val showRow: (Int) -> Unit = { i ->
         val offset = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == i }?.offset
         val animated = motion == Motion.Normal && Keys.arrowMove()
         scope.launch {

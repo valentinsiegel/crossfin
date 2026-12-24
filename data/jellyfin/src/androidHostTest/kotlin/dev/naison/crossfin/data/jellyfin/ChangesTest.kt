@@ -38,7 +38,7 @@ class ChangesTest {
 
     init {
         thread(isDaemon = true) {
-            while (!server.isClosed) runCatching {
+            while (!server.isClosed) try {
                 val socket = server.accept()
                 val request = socket.getInputStream().bufferedReader()
                 val key = generateSequence {
@@ -62,6 +62,8 @@ class ChangesTest {
                 // The server speaks first: the SDK is connected once it has a message.
                 socket.say("""{"MessageType":"ForceKeepAlive","MessageId":"$ID","Data":60}""")
                 connections += socket
+            } catch (_: Exception) {
+                // A connection that fails: the next one is served.
             }
         }
     }

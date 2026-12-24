@@ -86,10 +86,10 @@ class DisplayTest {
     fun backgroundImagesOffLoadsNoBackdrop() {
         display.value = display.value.copy(backgroundImages = false)
         screen({ Box(Modifier.fillMaxSize()) { Backdrop("backdrop") } }) { frames ->
-            frames()
+            val _ = frames()
             assertTrue(pictures.isEmpty())
             display.value = display.value.copy(backgroundImages = true)
-            frames()
+            val _ = frames()
             assertEquals(setOf("backdrop"), pictures.toSet())
         }
     }
