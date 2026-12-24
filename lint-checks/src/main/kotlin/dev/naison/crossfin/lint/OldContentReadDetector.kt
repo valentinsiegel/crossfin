@@ -15,7 +15,10 @@ import org.jetbrains.kotlin.psi.KtParameter
 import org.jetbrains.kotlin.psi.KtProperty
 import org.jetbrains.uast.UCallExpression
 import org.jetbrains.uast.UElement
+import org.jetbrains.uast.UExpression
+import org.jetbrains.uast.ULabeledExpression
 import org.jetbrains.uast.ULambdaExpression
+import org.jetbrains.uast.UParenthesizedExpression
 import org.jetbrains.uast.USimpleNameReferenceExpression
 import org.jetbrains.uast.toUElement
 import org.jetbrains.uast.visitor.AbstractUastVisitor
@@ -25,11 +28,13 @@ import org.jetbrains.uast.visitor.AbstractUastVisitor
  * away. That content must get what it shows from the lambda's parameter: a variable of the
  * enclosing function holds the new state.
  *
- * Reported: a local variable or a parameter declared outside the content lambda and read while the
- * content is composed. Not reported: a read inside a callback (a lambda that is neither composable
- * nor given to an inline function), a function-typed parameter of the enclosing function, and the
- * types of [ALLOWED]. Top-level and member declarations, CompositionLocals among them, are not
- * local variables.
+ * Reported: a local variable, a local function or a parameter declared outside the content lambda
+ * and used while the content is composed; a content that is not written as a lambda, which cannot
+ * be checked. Not reported: a read inside a callback (a lambda that is neither composable nor given
+ * to an inline function), a callback parameter of the enclosing function, and the types of
+ * [ALLOWED]. A function annotated with @KeepsOldContent may pass its own composable parameter on:
+ * its callers are checked. Top-level and member declarations, CompositionLocals among them, are not
+ * local variables: what is read through `this` is not seen.
  */
 class OldContentReadDetector : Detector(), SourceCodeScanner {
     override fun getApplicableUastTypes(): List<Class<out UElement>> =
@@ -43,12 +48,45 @@ class OldContentReadDetector : Detector(), SourceCodeScanner {
                 if (annotations.none { it.qualifiedName == ANNOTATION }) return
                 context.evaluator
                     .computeArgumentMapping(node, callee)
-                    .filter { (argument, parameter) ->
-                        argument is ULambdaExpression && composable(parameter)
+                    .filter { composable(it.value) }
+                    .keys
+                    .forEach { argument ->
+                        val content = lambda(argument)
+                        if (content != null) {
+                            check(context, callee.name, content)
+                        } else if (
+                            !passedOn((argument as? USimpleNameReferenceExpression)?.resolve())
+                        ) {
+                            context.report(
+                                ISSUE,
+                                argument,
+                                context.getLocation(argument),
+                                "The content of `${callee.name}` is not written as a lambda " +
+                                    "here: what it reads cannot be checked. Write the lambda " +
+                                    "here, or annotate this function with `@KeepsOldContent` " +
+                                    "when it passes its own parameter. $ASK",
+                            )
+                        }
                     }
-                    .forEach { check(context, callee.name, it.key as ULambdaExpression) }
             }
         }
+
+    /** The lambda that [argument] is, in parentheses or under a label too. */
+    private fun lambda(argument: UExpression?): ULambdaExpression? =
+        when (argument) {
+            is ULambdaExpression -> argument
+            is UParenthesizedExpression -> lambda(argument.expression)
+            is ULabeledExpression -> lambda(argument.expression)
+            else -> null
+        }
+
+    /** Whether [parameter] is a parameter of a function annotated with @KeepsOldContent. */
+    private fun passedOn(parameter: PsiElement?): Boolean {
+        val function = parameter.toUElement()?.sourcePsi?.parent?.parent as? KtNamedFunction
+        return function?.annotationEntries.orEmpty().any {
+            it.shortName?.asString() == ANNOTATION.substringAfterLast('.')
+        }
+    }
 
     private fun check(context: JavaContext, host: String, content: ULambdaExpression) {
         val contentPsi = content.sourcePsi ?: return
@@ -72,21 +110,32 @@ class OldContentReadDetector : Detector(), SourceCodeScanner {
                 ) = read(node)
 
                 private fun read(node: USimpleNameReferenceExpression): Boolean {
-                    val variable = node.resolve() as? PsiVariable ?: return false
-                    val declaration = variable.toUElement()?.sourcePsi ?: return false
+                    val resolved = node.resolve()
+                    val declaration = resolved.toUElement()?.sourcePsi ?: return false
                     val parameter = declaration is KtParameter && !declaration.hasValOrVar()
                     val local =
                         parameter ||
                             declaration is KtDestructuringDeclarationEntry ||
-                            declaration is KtProperty && declaration.isLocal
+                            declaration is KtProperty && declaration.isLocal ||
+                            declaration is KtNamedFunction && declaration.isLocal
                     if (!local || PsiTreeUtil.isAncestor(contentPsi, declaration, false)) {
                         return false
                     }
-                    val type = variable.type.canonicalText.substringBefore('<')
-                    val callback =
+                    val type =
+                        (resolved as? PsiVariable)
+                            ?.type
+                            ?.canonicalText
+                            .orEmpty()
+                            .substringBefore('<')
+                    // A composable parameter is content: only an annotated function passes it on.
+                    val function =
                         type.startsWith("kotlin.jvm.functions.Function") &&
                             parameter &&
                             declaration.parent?.parent is KtNamedFunction
+                    val callback =
+                        function &&
+                            (declaration.typeReference?.text?.contains("@Composable") != true ||
+                                passedOn(resolved))
                     val actions = type.startsWith(OWN) && type.endsWith("Actions")
                     if (callback || actions || type in ALLOWED || !reported.add(declaration)) {
                         return false

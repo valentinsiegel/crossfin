@@ -22,9 +22,10 @@ class TextRulesTest : Rules() {
     @Test
     fun `no cast to Outcome-Success`() =
         check(
-            why = "`as? Outcome.Success` drops the failure without handling it.",
+            why =
+                "`as? Outcome.Success` drops the failure without handling it, and `as` crashes on it.",
             instead = "a `when` over the Outcome with a branch for each failure.",
-            found = main.matches(Regex("""as\?\s+Outcome\.Success""")),
+            found = main.matches(Regex("""\bas\??\s+(\w+\.)?Success\b""")),
             known =
                 setOf(
                     "data/jellyfin/src/commonMain/kotlin/dev/naison/crossfin/data/jellyfin/JellyfinAccounts.kt JellyfinAccounts x2",
@@ -41,11 +42,11 @@ class TextRulesTest : Rules() {
     fun `a colour literal is written in the design tokens only`() =
         check(
             why = "A colour written in a screen is missing from the palette and from its changes.",
-            instead = "a colour of `ui/design/Tokens.kt`; add it there when it is missing.",
+            instead = "a colour of `$TOKENS`; add it there when it is missing.",
             found =
                 main
-                    .slice { !it.path.endsWith("/ui/design/Tokens.kt") }
-                    .matches(Regex("""\bColor\(0x""")),
+                    .slice { it.rel != "ui/app/src/commonMain/kotlin/dev/naison/crossfin/$TOKENS" }
+                    .matches(Regex("""\bColor\s*\(""")),
             known =
                 setOf(
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/design/Buttons.kt LETTER",
@@ -64,6 +65,7 @@ class TextRulesTest : Rules() {
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/design/Settings.kt SETTING_DIMMED_NAME",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/design/Settings.kt SETTING_DIMMED",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/design/Settings.kt SETTING_TOGGLE_DIMMED",
+                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/design/Loading.kt BAND_STOPS",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/design/Windows.kt MENU_DIMMED",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/design/Windows.kt MENU_DETAIL_FOCUSED",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/design/Windows.kt SWATCH_BORDER",
@@ -116,23 +118,53 @@ class TextRulesTest : Rules() {
         )
 
     @Test
-    fun `tests read no environment variable and no local-properties, and skip nothing with Assume`() =
+    fun `no fully qualified name in code`() =
+        check(
+            why = "The rules on imports see what a file uses in its imports only.",
+            instead = "an import and the short name.",
+            found =
+                main.matches(
+                    Regex(
+                        """^(?!import |package ).*?(?<![\w.])(java|javax|android|androidx|kotlin|kotlinx|org|com|dev|io|okhttp3|coil3)\.[a-z]\w*\.\w""",
+                    ),
+                ),
+            known =
+                setOf(
+                    "app/android/src/main/kotlin/dev/naison/crossfin/AndroidUpdater.kt AndroidUpdater",
+                    "ui/app/src/androidMain/kotlin/dev/naison/crossfin/ui/player/ExoPlayerEngine.kt EngineTrack",
+                    "ui/app/src/androidMain/kotlin/dev/naison/crossfin/ui/player/ExoPlayerEngine.kt CueTimeline",
+                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/design/Clock.kt TimeFormat",
+                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/design/Images.kt ImageKind",
+                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/design/Loading.kt BAND_STOPS",
+                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerParts.kt SlidingPictures",
+                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerParts.kt centreShadow",
+                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerParts.kt FillButton",
+                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerParts.kt DelayPanel",
+                ),
+        )
+
+    @Test
+    fun `tests read no environment variable and no local-properties, and skip nothing`() =
         check(
             why =
                 "A test that reaches a real server, or is skipped without one, proves nothing in `check`.",
             instead =
                 "a fake server (`TestJellyfin`); a test of a real server lives outside `check`.",
             found =
-                tests
-                    .matches(
-                        Regex("""System\.getenv|\bAssume\b|\bassume[A-Z]\w*\(|local\.properties"""),
-                        keepStrings = true,
-                    )
-                    .map { it.copy(key = it.key.substringBefore(' ')) }
-                    .distinct(),
+                tests.matches(
+                    Regex(
+                        """System\.get(env|Property)|\bProperties\(|\bAssume\b|\bassume[A-Z]\w*\(|\bIgnore\b|local\.properties""",
+                    ),
+                    keepStrings = true,
+                ),
             known =
                 setOf(
-                    "data/jellyfin/src/androidHostTest/kotlin/dev/naison/crossfin/data/jellyfin/ServerTest.kt",
+                    "data/jellyfin/src/androidHostTest/kotlin/dev/naison/crossfin/data/jellyfin/ServerTest.kt org.junit.Assume.assumeTrue",
+                    "data/jellyfin/src/androidHostTest/kotlin/dev/naison/crossfin/data/jellyfin/ServerTest.kt ServerTest x15",
                 ),
         )
+
+    private companion object {
+        const val TOKENS = "ui/design/Tokens.kt"
+    }
 }

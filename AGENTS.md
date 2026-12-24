@@ -43,7 +43,7 @@ Do not write:
 
 `./gradlew ktfmtFormat` formats the Kotlin sources and Gradle scripts; `check` fails on unformatted code.
 
-`./gradlew staticCheck` runs the fast checks: the format, Android Lint in every module, the tests of the lint rules and the rules of `konsist-tests/`. Run it before reporting a change.
+`./gradlew staticCheck` runs the fast checks: the format, Android Lint in every Android module, the tests of the lint rules and the rules of `konsist-tests/`. Run it before reporting a change.
 
 The project's own lint rules are in `lint-checks/`, each with its tests; their ids start with `Crossfin`.
 

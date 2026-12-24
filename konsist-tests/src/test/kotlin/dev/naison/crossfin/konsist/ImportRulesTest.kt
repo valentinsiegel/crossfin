@@ -6,10 +6,14 @@ import org.junit.Test
 
 /** Rules on imports: what a source set, a module or a package may use. Main sources only. */
 class ImportRulesTest : Rules() {
+    /** The name of a wildcard import is its package: the dot added here makes it match too. */
     private fun KoScope.importing(vararg prefixes: String, except: List<String> = emptyList()) =
         imports
             .some("import")
-            .filter { i -> prefixes.any(i.name::startsWith) && except.none(i.name::startsWith) }
+            .filter { i ->
+                val name = i.name + "."
+                prefixes.any(name::startsWith) && except.none(name::startsWith)
+            }
             .map { it.place(it.name) }
 
     /** The `androidx` packages published for every Kotlin target. */
@@ -36,13 +40,17 @@ class ImportRulesTest : Rules() {
                     .slice {
                         it.sourceSetName == "commonMain" && !it.rel.startsWith("data/jellyfin/")
                     }
-                    .importing(
-                        "java.",
-                        "javax.",
-                        "android.",
-                        "androidx.",
-                        except = multiplatformAndroidx,
-                    ),
+                    .let {
+                        it.importing(
+                            "java.",
+                            "javax.",
+                            "android.",
+                            "androidx.",
+                            except = multiplatformAndroidx,
+                        ) +
+                            // Classes of `java.lang` need no import.
+                            it.matches(Regex("""\b(System|Thread|Runtime)\."""))
+                    },
         )
 
     // Guard: no place breaks this rule today.
@@ -117,13 +125,25 @@ class ImportRulesTest : Rules() {
                 ui.files.flatMap { file ->
                     val from = file.feature ?: return@flatMap emptyList()
                     file.imports.mapNotNull { import ->
-                        val to = feature(import.name)?.takeIf { it in features && it != from }
+                        val to = feature(import.name + ".")?.takeIf { it in features && it != from }
                         if (to == null || to in allowed[from].orEmpty()) null
-                        else Place("$from -> $to", import.place("").at)
+                        else import.place(import.name.removePrefix("$APP.ui."))
                     }
                 },
-            // These two packages import each other. When one direction is gone, the other one
+            // `player` and `settings` import each other. When one direction is gone, the other one
             // moves to the table.
-            known = setOf("player -> settings", "settings -> player"),
+            known =
+                setOf(
+                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerViewModel.kt settings.bibliographic",
+                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/settings/About.kt player.BAR_TRACK",
+                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/settings/Playback.kt player.QUALITIES",
+                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/settings/Playback.kt player.units",
+                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/settings/Subtitles.kt player.SUBTITLE_LINE_HEIGHT",
+                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/settings/Subtitles.kt player.SubtitleText",
+                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/settings/Subtitles.kt player.languageName",
+                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/settings/Subtitles.kt player.subtitleBottom",
+                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/settings/Subtitles.kt player.subtitleColour",
+                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/settings/Subtitles.kt player.subtitleTextSize",
+                ),
         )
 }

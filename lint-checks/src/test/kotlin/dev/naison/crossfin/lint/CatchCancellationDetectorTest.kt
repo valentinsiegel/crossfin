@@ -13,6 +13,7 @@ class CatchCancellationDetectorTest {
                 import kotlinx.coroutines.*
 
                 suspend fun load(): String = ""
+                class Api { suspend operator fun plus(other: Int): Int = other }
                 fun parse(text: String) = text.length
 
                 $body
@@ -54,6 +55,49 @@ class CatchCancellationDetectorTest {
             .expectContains("catch of Throwable")
             .expectContains("catch of RuntimeException")
             .expectContains("catch of IllegalStateException")
+    }
+
+    @Test
+    fun aSuspendLambdaASuspendOperatorAndAChannelAreSuspendCalls() {
+        check(
+                """
+                suspend fun lambda(block: suspend () -> Unit) {
+                    try { block() } catch (e: Exception) { }
+                }
+                suspend fun operator(api: Api) {
+                    try { api + 1 } catch (e: Exception) { }
+                }
+                suspend fun loop(channel: Channel<Int>) {
+                    try { for (each in channel) parse("") } catch (e: Exception) { }
+                }
+                fun plain(block: () -> Unit, items: List<Int>) {
+                    try { block(); 1 + 1; for (each in items) parse("") } catch (e: Exception) { }
+                }
+                """,
+            )
+            .expectErrorCount(3)
+            .expectContains("try { block() }")
+            .expectContains("try { api + 1 }")
+            .expectContains("try { for (each in channel)")
+    }
+
+    @Test
+    fun cancellationCaughtAndNotThrownAgainIsReported() {
+        check(
+                """
+                suspend fun kept(): String =
+                    try {
+                        load()
+                    } catch (e: CancellationException) {
+                        ""
+                    } catch (e: Exception) {
+                        ""
+                    }
+                """,
+            )
+            .expectErrorCount(1)
+            .expectContains("This catch of CancellationException also catches the cancellation")
+            .expectContains("Write throw e in it.")
     }
 
     @Test

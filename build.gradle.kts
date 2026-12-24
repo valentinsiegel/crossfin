@@ -12,11 +12,11 @@ plugins {
     alias(libs.plugins.ktfmt)
 }
 
-// Android Lint ids of the platform and of the libraries that fail the build here. Without this list
-// most of them are warnings or hints.
-val lintErrors =
+// Android Lint ids of the platform and of the libraries that fail the build here. Without these
+// lists most of them are warnings or hints.
+// Compose: state, recomposition, modifiers, names. Known only in a module with Compose.
+val lintComposeErrors =
     listOf(
-        // Compose: state, recomposition, modifiers, names.
         "AutoboxingStateCreation",
         "AutoboxingStateValueProperty",
         "FrequentlyChangingValue",
@@ -33,6 +33,12 @@ val lintErrors =
         "SuspiciousCompositionLocalModifierRead",
         "ComposableNaming",
         "CompositionLocalNaming",
+    )
+
+val lintErrors =
+    listOf(
+        // An id of these lists that lint no longer knows, after an upgrade or a typing mistake.
+        "UnknownIssueId",
         // Android.
         "UseKtx",
         "HardwareIds",
@@ -62,22 +68,23 @@ val lintDisabled =
         "InsecureBaseConfiguration",
         // The banner is the app's logo: its long path is drawn once, by the TV launcher.
         "VectorPath",
-        // Only the Layout Inspector reads these properties.
-        "ModifierNodeInspectableProperties",
-        // The Compose ids above are unknown in a module without Compose.
-        "UnknownIssueId",
     )
 
 fun com.android.build.api.dsl.Lint.configure(module: Project) {
     abortOnError = true
     error += lintErrors
+    module.pluginManager.withPlugin("org.jetbrains.kotlin.plugin.compose") {
+        error += lintComposeErrors
+        // Only the Layout Inspector reads these properties.
+        disable += "ModifierNodeInspectableProperties"
+    }
     disable += lintDisabled
     // Findings that were there when a check was added. A module without the file has none.
     module.file("lint-baseline.xml").takeIf { it.exists() }?.let { baseline = it }
 }
 
-// The fast checks to run before reporting a change: format, Android Lint in every module, the tests
-// of the project's own lint checks, and the rules of :konsist-tests.
+// The fast checks to run before reporting a change: format, Android Lint in every Android module,
+// the tests of the project's own lint checks, and the rules of :konsist-tests.
 val staticCheck =
     tasks.register("staticCheck") {
         dependsOn(allprojects.map { "${it.path.removeSuffix(":")}:ktfmtCheck" })

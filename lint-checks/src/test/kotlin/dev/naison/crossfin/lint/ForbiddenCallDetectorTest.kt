@@ -38,7 +38,7 @@ class ForbiddenCallDetectorTest {
             .expectContains("kotlinx.coroutines.Dispatchers.Default is not used here")
             .expectContains("kotlinx.coroutines.Dispatchers.Main is not used here")
             .expectContains("kotlinx.coroutines.Dispatchers.Unconfined is not used here")
-            .expectContains("kotlin.io.println is not used here: call the project's logger.")
+            .expectContains("kotlin.io.println is not used here: the project's code writes nothing")
             .expectContains("kotlin.io.print is not used here")
             .expectContains("android.util.Log is not used here")
             .expectContains("java.lang.Thread.sleep is not used here: it blocks")
@@ -48,16 +48,85 @@ class ForbiddenCallDetectorTest {
     }
 
     @Test
+    fun aNameUnderAnotherNameAndAReferenceToItAreReported() {
+        check(
+                ForbiddenCallDetector.ISSUE,
+                kotlin(
+                        """
+                        package dev.naison.crossfin.ui
+                        import android.util.Log
+                        import kotlinx.coroutines.Dispatchers.IO as Background
+                        import kotlinx.coroutines.GlobalScope as G
+                        import kotlinx.coroutines.launch
+                        import kotlinx.coroutines.Dispatchers
+
+                        typealias Everywhere = kotlinx.coroutines.GlobalScope
+
+                        fun hidden() {
+                            listOf(Background)
+                            G.launch { }
+                            Everywhere.launch { }
+                            val io = Dispatchers::IO
+                            val print: (Any?) -> Unit = ::println
+                            val log: (String, String) -> Int = Log::w
+                        }
+                        """,
+                    )
+                    .indented(),
+            )
+            .expectErrorCount(6)
+            .expectContains("listOf(Background)")
+            .expectContains("G.launch { }")
+            .expectContains("Everywhere.launch { }")
+            .expectContains("Dispatchers::IO")
+            .expectContains("::println")
+            .expectContains("Log::w")
+    }
+
+    @Test
+    fun callsWithTheSameEffectAreReported() {
+        check(
+                ForbiddenCallDetector.ISSUE,
+                kotlin(
+                        """
+                        package dev.naison.crossfin.ui
+
+                        fun same(failure: Exception) {
+                            System.out.println("text")
+                            System.err.print("text")
+                            failure.printStackTrace()
+                            java.util.concurrent.TimeUnit.SECONDS.sleep(1)
+                            java.net.URL("https://example.org").openStream()
+                        }
+                        """,
+                    )
+                    .indented(),
+            )
+            .expectErrorCount(5)
+            .expectContains("java.io.PrintStream is not used here")
+            .expectContains("java.lang.Throwable.printStackTrace is not used here")
+            .expectContains("java.util.concurrent.TimeUnit.sleep is not used here")
+            .expectContains("java.net.URL.openStream is not used here")
+    }
+
+    @Test
     fun aNameIsAllowedInTheFilesOfItsRule() {
         val request =
             """
             package dev.naison.crossfin
             fun request() = java.net.URL("https://example.org").openConnection()
             """
+        val sink =
+            """
+            package dev.naison.crossfin.data.jellyfin
+            fun sink() = android.util.Log.w("tag", "text")
+            """
         check(
                 ForbiddenCallDetector.ISSUE,
                 kotlin("src/dev/naison/crossfin/data/jellyfin/Calls.kt", request).indented(),
                 kotlin("src/dev/naison/crossfin/AndroidUpdater.kt", request).indented(),
+                kotlin("src/dev/naison/crossfin/data/jellyfin/JellyfinData.android.kt", sink)
+                    .indented(),
             )
             .expectClean()
     }

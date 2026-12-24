@@ -30,6 +30,17 @@ class HelperTest {
         )
 
     @Test
+    fun `a second place with the key of a known one fails`() {
+        val twice = found + Place("A.kt a", "A.kt:9")
+        assertTrue(
+            problem("rule", "why", "instead", twice, setOf("A.kt a", "B.kt b"))!!.contains(
+                "Places that break the rule:\n  A.kt:3,9  a x2\n",
+            ),
+        )
+        assertNull(problem("rule", "why", "instead", twice, setOf("A.kt a x2", "B.kt b")))
+    }
+
+    @Test
     fun `comments and string contents are left out, code in a template is kept`() {
         val text = "a // b\n/* c\n */ d \"e \${f(\"g\")} h\" 'i' \"\"\"j\"k\"\"\" l"
         assertEquals(
@@ -41,6 +52,18 @@ class HelperTest {
             text.codeOnly(keepStrings = true),
         )
     }
+
+    @Test
+    fun `no rule of this module is skipped`() =
+        assertEquals(
+            emptyList<String>(),
+            root
+                .resolve("konsist-tests/src")
+                .walk()
+                .filter { it.isFile && Regex("""\bIgnore\b""") in it.readText().codeOnly() }
+                .map { it.name }
+                .toList(),
+        )
 
     @Test
     fun `every scope of the rules holds files`() =

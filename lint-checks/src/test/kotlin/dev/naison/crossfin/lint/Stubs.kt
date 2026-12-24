@@ -52,6 +52,11 @@ private val STUBS =
                 suspend fun <T> withContext(context: Any?, block: suspend () -> T): T = block()
                 suspend fun delay(millis: Long) {}
                 suspend fun ensureActive() {}
+                interface ChannelIterator<E> {
+                    suspend operator fun hasNext(): Boolean
+                    operator fun next(): E
+                }
+                interface Channel<E> { operator fun iterator(): ChannelIterator<E> }
                 """,
             )
             .indented(),

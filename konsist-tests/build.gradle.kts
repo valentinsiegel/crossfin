@@ -21,9 +21,9 @@ tasks.test {
         .withPathSensitivity(PathSensitivity.RELATIVE)
     inputs
         .files(
-            (modules + ".").flatMap { module ->
-                listOf("build.gradle.kts", "settings.gradle.kts", "lint.xml", "lint-baseline.xml")
-                    .map { rootDir.resolve("$module/$it") }
+            fileTree(rootDir) {
+                include("**/*.gradle.kts", "gradle.properties", "**/lint*.xml")
+                exclude("**/build", "**/.*")
             },
         )
         .withPropertyName("scannedScripts")

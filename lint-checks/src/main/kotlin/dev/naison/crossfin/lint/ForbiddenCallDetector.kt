@@ -5,32 +5,57 @@ import com.android.tools.lint.detector.api.Detector
 import com.android.tools.lint.detector.api.JavaContext
 import com.android.tools.lint.detector.api.SourceCodeScanner
 import com.intellij.psi.PsiClass
+import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiMember
 import org.jetbrains.uast.UCallExpression
+import org.jetbrains.uast.UCallableReferenceExpression
 import org.jetbrains.uast.UElement
+import org.jetbrains.uast.UImportStatement
 import org.jetbrains.uast.USimpleNameReferenceExpression
+import org.jetbrains.uast.getParentOfType
 
 /** Functions, objects and properties the project's main code does not use, by qualified name. */
 class ForbiddenCallDetector : Detector(), SourceCodeScanner {
     override fun getApplicableUastTypes(): List<Class<out UElement>> =
-        listOf(UCallExpression::class.java, USimpleNameReferenceExpression::class.java)
+        listOf(
+            UCallExpression::class.java,
+            USimpleNameReferenceExpression::class.java,
+            UCallableReferenceExpression::class.java,
+        )
 
     override fun createUastHandler(context: JavaContext): UElementHandler? {
         if (context.isTestSource) return null
         return object : UElementHandler() {
-            override fun visitCallExpression(node: UCallExpression) {
-                val callee = node.resolve() ?: return
-                // runBlocking resolves to a method named runBlockingK: the name written is tried
-                // too.
-                report(node, names(callee, callee.name) + names(callee, node.methodName.orEmpty()))
-            }
+            override fun visitCallExpression(node: UCallExpression) =
+                reference(node, node.resolve(), node.methodName)
 
             override fun visitSimpleNameReferenceExpression(node: USimpleNameReferenceExpression) {
-                if (node.identifier !in READS) return
-                when (val resolved = node.resolve()) {
+                if (node.getParentOfType<UImportStatement>() == null) {
+                    reference(node, node.resolve(), node.identifier)
+                }
+            }
+
+            override fun visitCallableReferenceExpression(node: UCallableReferenceExpression) =
+                reference(node, node.resolve(), node.callableName)
+
+            /**
+             * The names come from what [node] resolves to, so an import alias or a typealias does
+             * not hide it. A property is read through a getter. runBlocking resolves to a method
+             * named runBlockingK: the name [written] is tried too.
+             */
+            private fun reference(node: UElement, resolved: PsiElement?, written: String?) {
+                when (resolved) {
                     is PsiClass -> report(node, listOfNotNull(resolved.qualifiedName))
-                    // A property of an object is read through its getter or its field.
-                    is PsiMember -> report(node, names(resolved, node.identifier))
+                    is PsiMember ->
+                        report(
+                            node,
+                            listOfNotNull(
+                                    resolved.name,
+                                    resolved.name?.removePrefix("get"),
+                                    written,
+                                )
+                                .flatMap { names(resolved, it) },
+                        )
                 }
             }
 
@@ -68,10 +93,21 @@ class ForbiddenCallDetector : Detector(), SourceCodeScanner {
     private class Rule(val instead: String, vararg val allowedIn: String)
 
     companion object {
-        private val LOGGER = Rule("call the project's logger.")
+        private val LOGGER =
+            Rule(
+                "the project's code writes nothing to the device log. Remove the call.",
+                "/JellyfinData.android.kt",
+            )
         private val DISPATCHER =
             Rule(
-                "take the dispatcher from the project's dispatcher provider, so that a test can replace it.",
+                "take the dispatcher as a parameter that the caller or the dependency graph gives, so that a test can replace it.",
+            )
+        private val BLOCKS = Rule("it blocks the thread. Use `delay`.")
+        private val REQUEST =
+            Rule(
+                "network requests are made by the data module and by the updater.",
+                "/data/",
+                "Updater",
             )
         private val SCOPE =
             Rule(
@@ -92,22 +128,18 @@ class ForbiddenCallDetector : Detector(), SourceCodeScanner {
                 "kotlin.io.println" to LOGGER,
                 "kotlin.io.print" to LOGGER,
                 "android.util.Log.*" to LOGGER,
-                "java.lang.Thread.sleep" to Rule("it blocks the thread. Use `delay`."),
+                "java.io.PrintStream.*" to LOGGER,
+                "java.lang.Throwable.printStackTrace" to LOGGER,
+                "java.lang.Thread.sleep" to BLOCKS,
+                "java.util.concurrent.TimeUnit.sleep" to BLOCKS,
                 "kotlin.runCatching" to
                     Rule(
                         "it also catches the cancellation of the coroutine. Use `try` and catch " +
                             "the exceptions that are expected.",
                     ),
-                "java.net.URL.openConnection" to
-                    Rule(
-                        "network requests are made by the data module and by the updater.",
-                        "/data/",
-                        "Updater",
-                    ),
+                "java.net.URL.openConnection" to REQUEST,
+                "java.net.URL.openStream" to REQUEST,
             )
-
-        /** The names of [FORBIDDEN] that are read and not called. */
-        private val READS = setOf("GlobalScope", "IO", "Default", "Main", "Unconfined")
 
         val ISSUE =
             issue(

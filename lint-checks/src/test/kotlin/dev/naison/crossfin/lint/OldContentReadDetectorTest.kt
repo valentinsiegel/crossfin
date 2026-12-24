@@ -195,6 +195,85 @@ class OldContentReadDetectorTest {
     }
 
     @Test
+    fun aLocalFunctionAndAComposableParameterOfTheEnclosingFunctionAreReported() {
+        check(
+                """
+                @Composable
+                fun Settings(state: State, body: @Composable () -> Unit) {
+                    fun volume() = state.volume
+                    @Composable fun Inner() { Audio(state) }
+                    Crossfade(state, { it.page }) {
+                        Audio(volume())
+                        Inner()
+                        body()
+                    }
+                }
+                """,
+            )
+            .expectErrorCount(3)
+            .expectContains("reads volume of")
+            .expectContains("reads Inner of")
+            .expectContains("reads body of")
+    }
+
+    @Test
+    fun aContentInParenthesesOrUnderALabelIsChecked() {
+        check(
+                """
+                @Composable
+                fun Settings(state: State) {
+                    Crossfade(state.page, { it }, content = ({ Audio(state) }))
+                    Crossfade(state.page, { it }, content = here@{ Audio(state) })
+                }
+                """,
+            )
+            .expectErrorCount(2)
+            .expectContains("reads state of")
+    }
+
+    @Test
+    fun aContentThatIsNotALambdaIsReported() {
+        check(
+                """
+                @Composable
+                fun Settings(state: State, wide: Boolean) {
+                    val content: @Composable (Page) -> Unit = { Audio(state) }
+                    Crossfade(state.page, { it }, content = content)
+                    Crossfade(state.page, { it }, content = if (wide) content else content)
+                }
+
+                @Composable
+                fun <T> Wrapper(value: T, content: @Composable (T) -> Unit) {
+                    Crossfade(value, { it }, content = content)
+                }
+                """,
+            )
+            .expectErrorCount(3)
+            .expectContains("The content of Crossfade is not written as a lambda here")
+    }
+
+    @Test
+    fun anAnnotatedFunctionPassesItsContentOnAndItsCallersAreChecked() {
+        check(
+                """
+                @KeepsOldContent
+                @Composable
+                fun <T> Wrapper(value: T, content: @Composable (T) -> Unit) {
+                    Crossfade(value, { it }, content = content)
+                    Crossfade(value, { it }) { content(it) }
+                }
+
+                @Composable
+                fun Settings(state: State) {
+                    Wrapper(state.page) { Audio(state) }
+                }
+                """,
+            )
+            .expectErrorCount(1)
+            .expectContains("The content of Wrapper reads state of the enclosing function.")
+    }
+
+    @Test
     fun aStateHolderOfTheEnclosingFunctionIsReported() {
         check(
                 """

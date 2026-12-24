@@ -53,6 +53,29 @@ class WhenElseDetectorTest {
     }
 
     @Test
+    fun elseWithoutSubjectAndOverATypeParameterIsReported() {
+        check(
+                """
+                fun millis(motion: Motion) = when {
+                    motion == Motion.None || (motion == Motion.Minimal) -> 0
+                    else -> 200
+                }
+                fun text(outcome: Outcome) = when {
+                    outcome is Outcome.Failed -> outcome.why
+                    else -> ""
+                }
+                fun <T : Motion> bound(motion: T) = when (motion) {
+                    Motion.None -> 0
+                    else -> 200
+                }
+                """,
+            )
+            .expectErrorCount(3)
+            .expectContains("This when over Motion has an else branch")
+            .expectContains("over Outcome")
+    }
+
+    @Test
     fun everyCaseListedIsClean() {
         check(
                 """
@@ -74,12 +97,15 @@ class WhenElseDetectorTest {
     fun elseOverOtherTypesIsClean() {
         check(
                 """
-                fun name(count: Int, text: String, unit: java.util.concurrent.TimeUnit, plain: Plain) {
+                fun name(count: Int, text: String, unit: java.util.concurrent.TimeUnit, plain: Any, motion: Motion) {
                     when (count) { 0 -> "none"; else -> "some" }
                     when (text) { "" -> "none"; else -> "some" }
                     when (unit) { java.util.concurrent.TimeUnit.DAYS -> "days"; else -> "other" }
                     when (plain) { is Plain -> "plain"; else -> "other" }
+                    when { motion == Motion.None -> 0; count == 0 -> 1; else -> 2 }
                     when { count > 0 -> "some"; else -> "none" }
+                    when { text == "" -> "none"; else -> "some" }
+                    when { plain is Plain && count == 0 -> "plain"; else -> "other" }
                 }
                 """,
             )

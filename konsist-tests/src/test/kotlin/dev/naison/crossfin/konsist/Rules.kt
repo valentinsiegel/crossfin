@@ -38,6 +38,23 @@ internal val KoFileDeclaration.rel: String
  */
 internal data class Place(val key: String, val at: String)
 
+/**
+ * Places with the same key become one, with their number after the key: `x3`. A known-list entry
+ * then stands for that number of places and no more.
+ */
+internal fun List<Place>.counted(): List<Place> = groupBy {
+    it.key
+}
+    .map { (key, same) ->
+        if (same.size == 1) same.first()
+        else
+            Place(
+                "$key x${same.size}",
+                same.first().at +
+                    same.drop(1).joinToString("") { "," + it.at.substringAfterLast(':') },
+            )
+    }
+
 internal fun KoLocationProvider.place(name: String): Place {
     val at = location.removePrefix("$root/").substringBeforeLast(':')
     return Place("${at.substringBeforeLast(':')} $name", at)
@@ -60,8 +77,9 @@ internal fun problem(
     found: List<Place>,
     known: Set<String>,
 ): String? {
-    val new = found.filter { it.key !in known }
-    val fixed = known - found.map { it.key }.toSet()
+    val places = found.counted()
+    val new = places.filter { it.key !in known }
+    val fixed = known - places.map { it.key }.toSet()
     if (new.isEmpty() && fixed.isEmpty()) return null
     return buildString {
         appendLine("Rule: $rule.")
@@ -126,9 +144,8 @@ internal fun String.codeOnly(keepStrings: Boolean = false): String {
 private val CHAR = Regex("""'(\\.[^']*|[^\\'])'""")
 
 /**
- * The places where [pattern] matches the code of these files (see [codeOnly]), one for each
- * top-level declaration. Its key is the file, the declaration and, above one, the number of lines
- * that match: `x3`.
+ * The places where [pattern] matches the code of these files (see [codeOnly]), one for each match.
+ * The key of a place is its file and the top-level declaration it is in.
  */
 internal fun KoScope.matches(pattern: Regex, keepStrings: Boolean = false): List<Place> =
     files.flatMap { file ->
@@ -138,19 +155,8 @@ internal fun KoScope.matches(pattern: Regex, keepStrings: Boolean = false): List
                 val first = it.location.substringBeforeLast(':').substringAfterLast(':').toInt()
                 (first until first + it.text.lines().size) to (it as? KoNameProvider)?.name
             }
-        file.text
-            .codeOnly(keepStrings)
-            .lines()
-            .withIndex()
-            .filter { pattern.containsMatchIn(it.value) }
-            .groupBy({ (index) -> declarations.firstOrNull { index + 1 in it.first }?.second }) {
-                it.index + 1
-            }
-            .map { (name, lines) ->
-                val count = if (lines.size > 1) " x${lines.size}" else ""
-                Place(
-                    "${file.rel} ${name ?: "(file)"}$count",
-                    "${file.rel}:${lines.joinToString(",")}",
-                )
-            }
+        file.text.codeOnly(keepStrings).lines().flatMapIndexed { index, text ->
+            val name = declarations.firstOrNull { index + 1 in it.first }?.second ?: "(file)"
+            pattern.findAll(text).map { Place("${file.rel} $name", "${file.rel}:${index + 1}") }
+        }
     }

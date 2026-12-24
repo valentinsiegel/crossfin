@@ -3,7 +3,7 @@
 
     <issue
         id="CrossfinForbiddenCall"
-        message="`kotlinx.coroutines.Dispatchers.IO` is not used here: take the dispatcher from the project&apos;s dispatcher provider, so that a test can replace it. Do not suppress or baseline this without the owner&apos;s agreement."
+        message="`kotlinx.coroutines.Dispatchers.IO` is not used here: take the dispatcher as a parameter that the caller or the dependency graph gives, so that a test can replace it. Do not suppress or baseline this without the owner&apos;s agreement."
         errorLine1="    withContext(Dispatchers.IO) {"
         errorLine2="                            ~~">
         <location
@@ -21,28 +21,6 @@
             file="src/commonMain/kotlin/dev/naison/crossfin/data/jellyfin/JellyfinBrowse.kt"
             line="406"
             column="16"/>
-    </issue>
-
-    <issue
-        id="CrossfinForbiddenCall"
-        message="`android.util.Log` is not used here: call the project&apos;s logger. Do not suppress or baseline this without the owner&apos;s agreement."
-        errorLine1="                val cause = loggingEvent.cause?.let { &quot;\n&quot; + Log.getStackTraceString(it) }.orEmpty()"
-        errorLine2="                                                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/androidMain/kotlin/dev/naison/crossfin/data/jellyfin/JellyfinData.android.kt"
-            line="54"
-            column="62"/>
-    </issue>
-
-    <issue
-        id="CrossfinForbiddenCall"
-        message="`android.util.Log` is not used here: call the project&apos;s logger. Do not suppress or baseline this without the owner&apos;s agreement."
-        errorLine1="                Log.println("
-        errorLine2="                ^">
-        <location
-            file="src/androidMain/kotlin/dev/naison/crossfin/data/jellyfin/JellyfinData.android.kt"
-            line="55"
-            column="17"/>
     </issue>
 
     <issue
