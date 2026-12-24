@@ -25,6 +25,7 @@ import org.jellyfin.sdk.model.api.PersonKind
 import org.jellyfin.sdk.model.api.SortOrder
 import org.jellyfin.sdk.model.serializer.toUUID
 import java.time.LocalDateTime
+import kotlin.time.Duration
 
 internal val episodeFields = listOf(ItemFields.OVERVIEW, ItemFields.PEOPLE)
 
@@ -60,37 +61,43 @@ internal class JellyfinDetails(private val connection: Connection) : DetailsRepo
         }
     }
 
-    private suspend fun Connection.Signed.startEpisode(seriesId: UUID): Episode? = coroutineScope {
-        val inProgress = async {
-            api.libraryApi.getResumeItems(
-                userId = userId,
-                parentId = seriesId,
-                includeItemTypes = listOf(BaseItemKind.EPISODE),
-                limit = 1,
-                fields = episodeFields,
-                enableUserData = true,
-            ).content.items
+    /** See [Show.startEpisode]. The next episode needs the last played one first: two requests in a row. */
+    private suspend fun Connection.Signed.startEpisode(seriesId: UUID): Episode? {
+        val last = api.libraryApi.getItems(
+            userId = userId,
+            parentId = seriesId,
+            recursive = true,
+            includeItemTypes = listOf(BaseItemKind.EPISODE),
+            sortBy = listOf(ItemSortBy.DATE_PLAYED),
+            sortOrder = listOf(SortOrder.DESCENDING),
+            limit = 1,
+            fields = episodeFields,
+            enableUserData = true,
+            enableTotalRecordCount = false,
+        ).content.items.firstOrNull()
+        val watch = last?.userData.toWatchState()
+        val start = when {
+            // Sorted by play date, a show never played still gives an episode.
+            last == null || watch.lastPlayed == null -> null
+            // Not watched and without a position: stopped in its first minutes, where the server keeps none
+            // (UserDataManager.UpdatePlayState, 12.4).
+            watch.position > Duration.ZERO || !watch.played -> last
+            else -> episodesInOrder(seriesId, from = last.id, limit = 2).getOrNull(1)
         }
-        val next = async { nextUp(seriesId, episodeFields) }
-        val played = async { recentlyPlayedEpisodes(parentId = seriesId, limit = 1) }
-        val picked = continueWatching(
-            resume = inProgress.await().map { it.toItem() },
-            nextUp = next.await().map { it.toItem() },
-            played = played.await(),
-        ).firstOrNull()
-        val start = (inProgress.await() + next.await()).firstOrNull { it.id.toString() == picked?.id }
-        // Never watched gives the first episode as next up; nothing found: season 1 episode 1.
-        (start ?: firstEpisode(seriesId, season = 1) ?: firstEpisode(seriesId, season = null))?.toEpisode()
+        return (start ?: episodesInOrder(seriesId, season = 1).firstOrNull() ?: episodesInOrder(seriesId).firstOrNull())?.toEpisode()
     }
 
-    private suspend fun Connection.Signed.firstEpisode(seriesId: UUID, season: Int?) = api.showApi.getEpisodes(
-        seriesId = seriesId,
-        userId = userId,
-        season = season,
-        limit = 1,
-        fields = episodeFields,
-        enableUserData = true,
-    ).content.items.firstOrNull()
+    /** The show's episodes in the server's order, starting at [from] when given. */
+    private suspend fun Connection.Signed.episodesInOrder(seriesId: UUID, season: Int? = null, from: UUID? = null, limit: Int = 1) =
+        api.showApi.getEpisodes(
+            seriesId = seriesId,
+            userId = userId,
+            season = season,
+            startItemId = from,
+            limit = limit,
+            fields = episodeFields,
+            enableUserData = true,
+        ).content.items
 
     override suspend fun episodes(showId: String, seasonId: String): Outcome<List<Episode>> = connection.withUser {
         api.showApi.getEpisodes(
