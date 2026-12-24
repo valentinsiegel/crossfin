@@ -40,3 +40,5 @@ Do not write:
 
 `./gradlew check assembleDebug` is what CI runs. It needs JDK 21 or later and the Android SDK
 (`local.properties` with `sdk.dir`, or `ANDROID_HOME`).
+
+`./gradlew ktfmtFormat` formats the Kotlin sources and Gradle scripts; `check` fails on unformatted code.
