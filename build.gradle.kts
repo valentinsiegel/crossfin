@@ -76,12 +76,12 @@ fun com.android.build.api.dsl.Lint.configure(module: Project) {
     module.file("lint-baseline.xml").takeIf { it.exists() }?.let { baseline = it }
 }
 
-// The fast checks to run before reporting a change: format, Android Lint in every module, and the
-// tests of the project's own lint checks.
+// The fast checks to run before reporting a change: format, Android Lint in every module, the tests
+// of the project's own lint checks, and the rules of :konsist-tests.
 val staticCheck =
     tasks.register("staticCheck") {
         dependsOn(allprojects.map { "${it.path.removeSuffix(":")}:ktfmtCheck" })
-        dependsOn(":lint-checks:test")
+        dependsOn(":lint-checks:test", ":konsist-tests:test")
     }
 
 subprojects {

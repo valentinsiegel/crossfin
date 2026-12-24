@@ -25,3 +25,5 @@ include(":ui:app")
 include(":app:android")
 
 include(":lint-checks")
+
+include(":konsist-tests")
