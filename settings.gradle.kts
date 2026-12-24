@@ -23,3 +23,5 @@ include(":data:jellyfin")
 include(":ui:app")
 
 include(":app:android")
+
+include(":lint-checks")

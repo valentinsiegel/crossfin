@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<issues format="6" by="lint 9.4.1" type="baseline" client="gradle" dependencies="false" name="AGP (9.4.1)" variant="all" version="9.4.1">
+
+    <issue
+        id="CrossfinForbiddenCall"
+        message="`kotlin.runCatching` is not used here: it also catches the cancellation of the coroutine. Use `try` and catch the exceptions that are expected. Do not suppress or baseline this without the owner&apos;s agreement."
+        errorLine1="        runCatching { GITHUB_JSON.decodeFromString&lt;GitHubRelease>(json) }.getOrNull() ?: return null"
+        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/commonMain/kotlin/dev/naison/crossfin/core/Updates.kt"
+            line="71"
+            column="9"/>
+    </issue>
+
+</issues>

@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<issues format="6" by="lint 9.4.1" type="baseline" client="gradle" dependencies="false" name="AGP (9.4.1)" variant="all" version="9.4.1">
+
+    <issue
+        id="CrossfinCatchWithoutCancellation"
+        message="This catch of `Exception` also catches the cancellation of the coroutine, which then goes on. Write `catch (e: CancellationException) { throw e }` before it. Do not suppress or baseline this without the owner&apos;s agreement."
+        errorLine1="        } catch (e: Exception) {"
+        errorLine2="                 ~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/dev/naison/crossfin/AndroidUpdater.kt"
+            line="129"
+            column="18"/>
+    </issue>
+
+    <issue
+        id="CrossfinForbiddenCall"
+        message="`kotlinx.coroutines.CoroutineScope` is not used here: use a scope that is given, such as `viewModelScope` or an injected one, so that its work stops with its owner. Do not suppress or baseline this without the owner&apos;s agreement."
+        errorLine1="    private val installs = CoroutineScope(SupervisorJob() + Dispatchers.IO)"
+        errorLine2="                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/dev/naison/crossfin/AndroidUpdater.kt"
+            line="40"
+            column="28"/>
+    </issue>
+
+    <issue
+        id="CrossfinForbiddenCall"
+        message="`kotlinx.coroutines.Dispatchers.IO` is not used here: take the dispatcher from the project&apos;s dispatcher provider, so that a test can replace it. Do not suppress or baseline this without the owner&apos;s agreement."
+        errorLine1="    private val installs = CoroutineScope(SupervisorJob() + Dispatchers.IO)"
+        errorLine2="                                                                        ~~">
+        <location
+            file="src/main/kotlin/dev/naison/crossfin/AndroidUpdater.kt"
+            line="40"
+            column="73"/>
+    </issue>
+
+    <issue
+        id="CrossfinForbiddenCall"
+        message="`kotlinx.coroutines.Dispatchers.IO` is not used here: take the dispatcher from the project&apos;s dispatcher provider, so that a test can replace it. Do not suppress or baseline this without the owner&apos;s agreement."
+        errorLine1="        withContext(Dispatchers.IO) {"
+        errorLine2="                                ~~">
+        <location
+            file="src/main/kotlin/dev/naison/crossfin/AndroidUpdater.kt"
+            line="219"
+            column="33"/>
+    </issue>
+
+</issues>

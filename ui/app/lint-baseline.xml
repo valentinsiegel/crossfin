@@ -1,0 +1,499 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<issues format="6" by="lint 9.4.1" type="baseline" client="gradle" dependencies="false" name="AGP (9.4.1)" variant="all" version="9.4.1">
+
+    <issue
+        id="ModifierParameter"
+        message="Modifier parameter should be named modifier"
+        errorLine1="    buttons: Modifier,"
+        errorLine2="    ~~~~~~~">
+        <location
+            file="src/commonMain/kotlin/dev/naison/crossfin/ui/film/FilmScreen.kt"
+            line="171"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="ModifierParameter"
+        message="Modifier parameter should be named modifier"
+        errorLine1="    moves: Modifier,"
+        errorLine2="    ~~~~~">
+        <location
+            file="src/commonMain/kotlin/dev/naison/crossfin/ui/person/PersonScreen.kt"
+            line="199"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="ModifierParameter"
+        message="Modifier parameter should be named modifier"
+        errorLine1="    layer: Modifier,"
+        errorLine2="    ~~~~~">
+        <location
+            file="src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerScreen.kt"
+            line="832"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="CrossfinForbiddenCall"
+        message="`android.util.Log` is not used here: call the project&apos;s logger. Do not suppress or baseline this without the owner&apos;s agreement."
+        errorLine1="    Log.w(&quot;CrossfinDetail&quot;, message)"
+        errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/androidMain/kotlin/dev/naison/crossfin/ui/detail/Detail.android.kt"
+            line="6"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="CrossfinForbiddenCall"
+        message="`kotlinx.coroutines.CoroutineScope` is not used here: use a scope that is given, such as `viewModelScope` or an injected one, so that its work stops with its owner. Do not suppress or baseline this without the owner&apos;s agreement."
+        errorLine1="            ?: CoroutineScope(Dispatchers.Default)"
+        errorLine2="               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/androidMain/kotlin/dev/naison/crossfin/ui/player/DeviceCapabilities.kt"
+            line="101"
+            column="16"/>
+    </issue>
+
+    <issue
+        id="CrossfinForbiddenCall"
+        message="`kotlinx.coroutines.Dispatchers.Default` is not used here: take the dispatcher from the project&apos;s dispatcher provider, so that a test can replace it. Do not suppress or baseline this without the owner&apos;s agreement."
+        errorLine1="            ?: CoroutineScope(Dispatchers.Default)"
+        errorLine2="                                          ~~~~~~~">
+        <location
+            file="src/androidMain/kotlin/dev/naison/crossfin/ui/player/DeviceCapabilities.kt"
+            line="101"
+            column="43"/>
+    </issue>
+
+    <issue
+        id="CrossfinForbiddenCall"
+        message="`android.util.Log` is not used here: call the project&apos;s logger. Do not suppress or baseline this without the owner&apos;s agreement."
+        errorLine1="                        Log.w("
+        errorLine2="                        ^">
+        <location
+            file="src/androidMain/kotlin/dev/naison/crossfin/ui/player/DeviceCapabilities.kt"
+            line="106"
+            column="25"/>
+    </issue>
+
+    <issue
+        id="CrossfinForbiddenCall"
+        message="`kotlinx.coroutines.MainScope` is not used here: use a scope that is given, such as `viewModelScope` or an injected one, so that its work stops with its owner. Do not suppress or baseline this without the owner&apos;s agreement."
+        errorLine1="    private val scope = MainScope()"
+        errorLine2="                        ~~~~~~~~~~~">
+        <location
+            file="src/androidMain/kotlin/dev/naison/crossfin/ui/player/ExoPlayerEngine.kt"
+            line="90"
+            column="25"/>
+    </issue>
+
+    <issue
+        id="CrossfinForbiddenCall"
+        message="`android.util.Log` is not used here: call the project&apos;s logger. Do not suppress or baseline this without the owner&apos;s agreement."
+        errorLine1="                    Log.w(TAG, &quot;playback error ${error.errorCodeName}&quot;)"
+        errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/androidMain/kotlin/dev/naison/crossfin/ui/player/ExoPlayerEngine.kt"
+            line="133"
+            column="21"/>
+    </issue>
+
+    <issue
+        id="CrossfinForbiddenCall"
+        message="`android.util.Log` is not used here: call the project&apos;s logger. Do not suppress or baseline this without the owner&apos;s agreement."
+        errorLine1="                        Log.w(TAG, &quot;subtitle track not found&quot;)"
+        errorLine2="                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/androidMain/kotlin/dev/naison/crossfin/ui/player/ExoPlayerEngine.kt"
+            line="148"
+            column="25"/>
+    </issue>
+
+    <issue
+        id="CrossfinForbiddenCall"
+        message="`android.util.Log` is not used here: call the project&apos;s logger. Do not suppress or baseline this without the owner&apos;s agreement."
+        errorLine1="                    Log.d(TAG, &quot;first frame ${System.currentTimeMillis() - openedAt} ms after open&quot;)"
+        errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/androidMain/kotlin/dev/naison/crossfin/ui/player/ExoPlayerEngine.kt"
+            line="154"
+            column="21"/>
+    </issue>
+
+    <issue
+        id="CrossfinForbiddenCall"
+        message="`android.util.Log` is not used here: call the project&apos;s logger. Do not suppress or baseline this without the owner&apos;s agreement."
+        errorLine1="        Log.d(TAG, &quot;open ${plan.method} ${plan.container}, video ${plan.source.video?.codec}&quot;)"
+        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/androidMain/kotlin/dev/naison/crossfin/ui/player/ExoPlayerEngine.kt"
+            line="201"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="CrossfinForbiddenCall"
+        message="`android.util.Log` is not used here: call the project&apos;s logger. Do not suppress or baseline this without the owner&apos;s agreement."
+        errorLine1="            Log.w(TAG, &quot;audio $index not matched among ${groups.size} tracks&quot;)"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/androidMain/kotlin/dev/naison/crossfin/ui/player/ExoPlayerEngine.kt"
+            line="234"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="CrossfinForbiddenCall"
+        message="`kotlin.runCatching` is not used here: it also catches the cancellation of the coroutine. Use `try` and catch the exceptions that are expected. Do not suppress or baseline this without the owner&apos;s agreement."
+        errorLine1="            val cues = runCatching {"
+        errorLine2="                       ^">
+        <location
+            file="src/androidMain/kotlin/dev/naison/crossfin/ui/player/ExoPlayerEngine.kt"
+            line="300"
+            column="24"/>
+    </issue>
+
+    <issue
+        id="CrossfinForbiddenCall"
+        message="`kotlinx.coroutines.Dispatchers.IO` is not used here: take the dispatcher from the project&apos;s dispatcher provider, so that a test can replace it. Do not suppress or baseline this without the owner&apos;s agreement."
+        errorLine1="                    withContext(Dispatchers.IO) { parseSubtitles(it, track.urlFormat) }"
+        errorLine2="                                            ~~">
+        <location
+            file="src/androidMain/kotlin/dev/naison/crossfin/ui/player/ExoPlayerEngine.kt"
+            line="302"
+            column="45"/>
+    </issue>
+
+    <issue
+        id="CrossfinForbiddenCall"
+        message="`android.util.Log` is not used here: call the project&apos;s logger. Do not suppress or baseline this without the owner&apos;s agreement."
+        errorLine1="                Log.w(TAG, &quot;subtitle file ${track.urlFormat} not loaded&quot;)"
+        errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/androidMain/kotlin/dev/naison/crossfin/ui/player/ExoPlayerEngine.kt"
+            line="309"
+            column="17"/>
+    </issue>
+
+    <issue
+        id="CrossfinForbiddenCall"
+        message="`java.net.URL.openConnection` is not used here: network requests are made by the data module and by the updater. Do not suppress or baseline this without the owner&apos;s agreement."
+        errorLine1="        val connection = URL(url).openConnection() as HttpURLConnection"
+        errorLine2="                         ~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/androidMain/kotlin/dev/naison/crossfin/ui/player/ExoPlayerEngine.kt"
+            line="357"
+            column="26"/>
+    </issue>
+
+    <issue
+        id="CrossfinForbiddenCall"
+        message="`kotlinx.coroutines.Dispatchers.IO` is not used here: take the dispatcher from the project&apos;s dispatcher provider, so that a test can replace it. Do not suppress or baseline this without the owner&apos;s agreement."
+        errorLine1="        val read = async(Dispatchers.IO) { connection.inputStream.use { it.readBytes() } }"
+        errorLine2="                                     ~~">
+        <location
+            file="src/androidMain/kotlin/dev/naison/crossfin/ui/player/ExoPlayerEngine.kt"
+            line="360"
+            column="38"/>
+    </issue>
+
+    <issue
+        id="CrossfinForbiddenCall"
+        message="`kotlinx.coroutines.Dispatchers.IO` is not used here: take the dispatcher from the project&apos;s dispatcher provider, so that a test can replace it. Do not suppress or baseline this without the owner&apos;s agreement."
+        errorLine1="            withContext(NonCancellable + Dispatchers.IO) { connection.disconnect() }"
+        errorLine2="                                                     ~~">
+        <location
+            file="src/androidMain/kotlin/dev/naison/crossfin/ui/player/ExoPlayerEngine.kt"
+            line="365"
+            column="54"/>
+    </issue>
+
+    <issue
+        id="CrossfinForbiddenCall"
+        message="`kotlinx.coroutines.Dispatchers.IO` is not used here: take the dispatcher from the project&apos;s dispatcher provider, so that a test can replace it. Do not suppress or baseline this without the owner&apos;s agreement."
+        errorLine1="    override suspend fun used(): Long = withContext(Dispatchers.IO) { disk?.size ?: 0L }"
+        errorLine2="                                                                ~~">
+        <location
+            file="src/commonMain/kotlin/dev/naison/crossfin/ui/settings/ImageCache.kt"
+            line="22"
+            column="65"/>
+    </issue>
+
+    <issue
+        id="CrossfinForbiddenCall"
+        message="`kotlinx.coroutines.Dispatchers.IO` is not used here: take the dispatcher from the project&apos;s dispatcher provider, so that a test can replace it. Do not suppress or baseline this without the owner&apos;s agreement."
+        errorLine1="    override suspend fun clear() = withContext(Dispatchers.IO) { disk?.clear() ?: Unit }"
+        errorLine2="                                                           ~~">
+        <location
+            file="src/commonMain/kotlin/dev/naison/crossfin/ui/settings/ImageCache.kt"
+            line="24"
+            column="60"/>
+    </issue>
+
+    <issue
+        id="CrossfinForbiddenCall"
+        message="`kotlinx.coroutines.runBlocking` is not used here: it blocks the thread. Make the caller a suspend function. Do not suppress or baseline this without the owner&apos;s agreement."
+        errorLine1="            val megabytes = runBlocking { settings.advanced.first().imageCacheMegabytes }"
+        errorLine2="                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/androidMain/kotlin/dev/naison/crossfin/ui/settings/ImageCacheSize.kt"
+            line="20"
+            column="29"/>
+    </issue>
+
+    <issue
+        id="CrossfinForbiddenCall"
+        message="`kotlin.runCatching` is not used here: it also catches the cancellation of the coroutine. Use `try` and catch the exceptions that are expected. Do not suppress or baseline this without the owner&apos;s agreement."
+        errorLine1="        runCatching { Locale.forLanguageTag(it).isO3Language }.getOrDefault(&quot;&quot;)"
+        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/androidMain/kotlin/dev/naison/crossfin/ui/player/LanguageName.android.kt"
+            line="33"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="CrossfinForbiddenCall"
+        message="`kotlinx.coroutines.CoroutineScope` is not used here: use a scope that is given, such as `viewModelScope` or an injected one, so that its work stops with its owner. Do not suppress or baseline this without the owner&apos;s agreement."
+        errorLine1="        CoroutineScope(viewModelScope.coroutineContext + Job(viewModelScope.coroutineContext.job))"
+        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/commonMain/kotlin/dev/naison/crossfin/ui/library/LibraryViewModel.kt"
+            line="300"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="CrossfinForbiddenCall"
+        message="`kotlinx.coroutines.Dispatchers.Default` is not used here: take the dispatcher from the project&apos;s dispatcher provider, so that a test can replace it. Do not suppress or baseline this without the owner&apos;s agreement."
+        errorLine1="            _projects.value = withContext(Dispatchers.Default) { reader.read() }"
+        errorLine2="                                                      ~~~~~~~">
+        <location
+            file="src/commonMain/kotlin/dev/naison/crossfin/ui/licences/Licences.kt"
+            line="49"
+            column="55"/>
+    </issue>
+
+    <issue
+        id="CrossfinForbiddenCall"
+        message="`kotlinx.coroutines.Dispatchers.Main` is not used here: take the dispatcher from the project&apos;s dispatcher provider, so that a test can replace it. Do not suppress or baseline this without the owner&apos;s agreement."
+        errorLine1="suspend fun mainDelay(millis: Long) = withContext(Dispatchers.Main) { delay(millis) }"
+        errorLine2="                                                              ~~~~">
+        <location
+            file="src/commonMain/kotlin/dev/naison/crossfin/ui/design/Motion.kt"
+            line="183"
+            column="63"/>
+    </issue>
+
+    <issue
+        id="CrossfinForbiddenCall"
+        message="`kotlinx.coroutines.CoroutineScope` is not used here: use a scope that is given, such as `viewModelScope` or an injected one, so that its work stops with its owner. Do not suppress or baseline this without the owner&apos;s agreement."
+        errorLine1="    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)"
+        errorLine2="                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerViewModel.kt"
+            line="191"
+            column="25"/>
+    </issue>
+
+    <issue
+        id="CrossfinForbiddenCall"
+        message="`kotlinx.coroutines.Dispatchers.Main` is not used here: take the dispatcher from the project&apos;s dispatcher provider, so that a test can replace it. Do not suppress or baseline this without the owner&apos;s agreement."
+        errorLine1="    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)"
+        errorLine2="                                                                     ~~~~">
+        <location
+            file="src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerViewModel.kt"
+            line="191"
+            column="70"/>
+    </issue>
+
+    <issue
+        id="CrossfinOldContentOuterRead"
+        message="The content of `Crossfade` reads `poster` of the enclosing function. `Crossfade` also composes the content that is going away, which then gets the new `poster`. Put what the content shows in the value given to `Crossfade` and read it from the lambda&apos;s parameter. Do not suppress or baseline this without the owner&apos;s agreement."
+        errorLine1="                        if (cards != null) Grid(shown, cards, actions, focus, tab, poster, arrival)"
+        errorLine2="                                                                                   ~~~~~~">
+        <location
+            file="src/commonMain/kotlin/dev/naison/crossfin/ui/library/LibraryScreen.kt"
+            line="144"
+            column="84"/>
+    </issue>
+
+    <issue
+        id="CrossfinOldContentOuterRead"
+        message="The content of `Crossfade` reads `rows` of the enclosing function. `Crossfade` also composes the content that is going away, which then gets the new `rows`. Put what the content shows in the value given to `Crossfade` and read it from the lambda&apos;s parameter. Do not suppress or baseline this without the owner&apos;s agreement."
+        errorLine1="                        rows != null,"
+        errorLine2="                        ~~~~">
+        <location
+            file="src/commonMain/kotlin/dev/naison/crossfin/ui/search/SearchScreen.kt"
+            line="144"
+            column="25"/>
+    </issue>
+
+    <issue
+        id="CrossfinOldContentOuterRead"
+        message="The content of `Crossfade` reads `state` of the enclosing function. `Crossfade` also composes the content that is going away, which then gets the new `state`. Put what the content shows in the value given to `Crossfade` and read it from the lambda&apos;s parameter. Do not suppress or baseline this without the owner&apos;s agreement."
+        errorLine1="                            state.failed -> Failed(Modifier.arrive(arrival))"
+        errorLine2="                            ~~~~~">
+        <location
+            file="src/commonMain/kotlin/dev/naison/crossfin/ui/search/SearchScreen.kt"
+            line="150"
+            column="29"/>
+    </issue>
+
+    <issue
+        id="CrossfinOldContentOuterRead"
+        message="The content of `Crossfade` reads `state` of the enclosing function. `Crossfade` also composes the content that is going away, which then gets the new `state`. Put what the content shows in the value given to `Crossfade` and read it from the lambda&apos;s parameter. Do not suppress or baseline this without the owner&apos;s agreement."
+        errorLine1="                            state.holding?.id,"
+        errorLine2="                            ~~~~~">
+        <location
+            file="src/commonMain/kotlin/dev/naison/crossfin/ui/show/ShowScreen.kt"
+            line="290"
+            column="29"/>
+    </issue>
+
+    <issue
+        id="CrossfinOldContentOuterRead"
+        message="The content of `Crossfade` reads `show` of the enclosing function. `Crossfade` also composes the content that is going away, which then gets the new `show`. Put what the content shows in the value given to `Crossfade` and read it from the lambda&apos;s parameter. Do not suppress or baseline this without the owner&apos;s agreement."
+        errorLine1="            EpisodeText(show, text)"
+        errorLine2="                        ~~~~">
+        <location
+            file="src/commonMain/kotlin/dev/naison/crossfin/ui/show/ShowScreen.kt"
+            line="538"
+            column="25"/>
+    </issue>
+
+    <issue
+        id="CrossfinWhenElseOnOwnType"
+        message="This `when` over `SettingWindow` has an `else` branch: write one branch for each case it stands for. Do not suppress or baseline this without the owner&apos;s agreement."
+        errorLine1="        else ->"
+        errorLine2="        ^">
+        <location
+            file="src/commonMain/kotlin/dev/naison/crossfin/ui/settings/Advanced.kt"
+            line="271"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="CrossfinWhenElseOnOwnType"
+        message="This `when` over `SettingWindow` has an `else` branch: write one branch for each case it stands for. Do not suppress or baseline this without the owner&apos;s agreement."
+        errorLine1="        else ->"
+        errorLine2="        ^">
+        <location
+            file="src/commonMain/kotlin/dev/naison/crossfin/ui/settings/Display.kt"
+            line="174"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="CrossfinWhenElseOnOwnType"
+        message="This `when` over `HomeToast` has an `else` branch: write one branch for each case it stands for. Do not suppress or baseline this without the owner&apos;s agreement."
+        errorLine1="            else ->"
+        errorLine2="            ^">
+        <location
+            file="src/commonMain/kotlin/dev/naison/crossfin/ui/home/HomeScreen.kt"
+            line="175"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="CrossfinWhenElseOnOwnType"
+        message="This `when` over `DataError` has an `else` branch: write one branch for each case it stands for. Do not suppress or baseline this without the owner&apos;s agreement."
+        errorLine1="                            else -> it.copy(unreachable = true)"
+        errorLine2="                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/commonMain/kotlin/dev/naison/crossfin/ui/signin/PasswordViewModel.kt"
+            line="106"
+            column="29"/>
+    </issue>
+
+    <issue
+        id="CrossfinWhenElseOnOwnType"
+        message="This `when` over `CreditType` has an `else` branch: write one branch for each case it stands for. Do not suppress or baseline this without the owner&apos;s agreement."
+        errorLine1="                else -> null"
+        errorLine2="                ~~~~~~~~~~~~">
+        <location
+            file="src/commonMain/kotlin/dev/naison/crossfin/ui/person/PersonScreen.kt"
+            line="237"
+            column="17"/>
+    </issue>
+
+    <issue
+        id="CrossfinWhenElseOnOwnType"
+        message="This `when` over `SettingWindow` has an `else` branch: write one branch for each case it stands for. Do not suppress or baseline this without the owner&apos;s agreement."
+        errorLine1="        else ->"
+        errorLine2="        ^">
+        <location
+            file="src/commonMain/kotlin/dev/naison/crossfin/ui/settings/Playback.kt"
+            line="237"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="CrossfinWhenElseOnOwnType"
+        message="This `when` over `ShownMethod` has an `else` branch: write one branch for each case it stands for. Do not suppress or baseline this without the owner&apos;s agreement."
+        errorLine1="                    else -> Res.string.stats_transcoding_info"
+        errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerParts.kt"
+            line="1022"
+            column="21"/>
+    </issue>
+
+    <issue
+        id="CrossfinWhenElseOnOwnType"
+        message="This `when` over `PlayerMenu` has an `else` branch: write one branch for each case it stands for. Do not suppress or baseline this without the owner&apos;s agreement."
+        errorLine1="            else -> Unit"
+        errorLine2="            ~~~~~~~~~~~~">
+        <location
+            file="src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerScreen.kt"
+            line="550"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="CrossfinWhenElseOnOwnType"
+        message="This `when` over `PlayerMenu` has an `else` branch: write one branch for each case it stands for. Do not suppress or baseline this without the owner&apos;s agreement."
+        errorLine1="            else -> null"
+        errorLine2="            ~~~~~~~~~~~~">
+        <location
+            file="src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerScreen.kt"
+            line="1115"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="CrossfinWhenElseOnOwnType"
+        message="This `when` over `SettingWindow` has an `else` branch: write one branch for each case it stands for. Do not suppress or baseline this without the owner&apos;s agreement."
+        errorLine1="        else ->"
+        errorLine2="        ^">
+        <location
+            file="src/commonMain/kotlin/dev/naison/crossfin/ui/settings/Subtitles.kt"
+            line="307"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="CrossfinWhenElseOnOwnType"
+        message="This `when` over `UpdateCheck` has an `else` branch: write one branch for each case it stands for. Do not suppress or baseline this without the owner&apos;s agreement."
+        errorLine1="            else -> viewModelScope.launch { latest(toast = true) }"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/commonMain/kotlin/dev/naison/crossfin/ui/update/Updates.kt"
+            line="115"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="FrequentlyChangingValue"
+        message="Reading a value annotated with @FrequentlyChangingValue inside composition"
+        errorLine1="        if (scroll.value > 0) {"
+        errorLine2="                   ~~~~~">
+        <location
+            file="src/commonMain/kotlin/dev/naison/crossfin/ui/design/Scrolling.kt"
+            line="414"
+            column="20"/>
+    </issue>
+
+</issues>

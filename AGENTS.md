@@ -42,3 +42,7 @@ Do not write:
 (`local.properties` with `sdk.dir`, or `ANDROID_HOME`).
 
 `./gradlew ktfmtFormat` formats the Kotlin sources and Gradle scripts; `check` fails on unformatted code.
+
+`./gradlew staticCheck` runs the fast checks: the format, Android Lint in every module and the tests of the lint rules. Run it before reporting a change.
+
+The project's own lint rules are in `lint-checks/`, each with its tests; their ids start with `Crossfin`.

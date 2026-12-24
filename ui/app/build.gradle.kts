@@ -8,7 +8,6 @@ plugins {
     alias(libs.plugins.android.kmpLibrary)
     alias(libs.plugins.metro)
     alias(libs.plugins.roborazzi)
-    id("com.android.lint")
 }
 
 kotlin {

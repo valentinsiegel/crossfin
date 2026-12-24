@@ -1,5 +1,6 @@
 plugins {
     base
+    alias(libs.plugins.kotlin.jvm) apply false
     alias(libs.plugins.kotlin.multiplatform) apply false
     alias(libs.plugins.kotlin.compose) apply false
     alias(libs.plugins.kotlin.serialization) apply false
@@ -9,6 +10,107 @@ plugins {
     alias(libs.plugins.metro) apply false
     alias(libs.plugins.roborazzi) apply false
     alias(libs.plugins.ktfmt)
+}
+
+// Android Lint ids of the platform and of the libraries that fail the build here. Without this list
+// most of them are warnings or hints.
+val lintErrors =
+    listOf(
+        // Compose: state, recomposition, modifiers, names.
+        "AutoboxingStateCreation",
+        "AutoboxingStateValueProperty",
+        "FrequentlyChangingValue",
+        "MutableCollectionMutableState",
+        "ProduceStateDoesNotAssignValue",
+        "RememberInComposition",
+        "OpaqueUnitKey",
+        "ModifierParameter",
+        "ModifierFactoryExtensionFunction",
+        "ModifierFactoryReturnType",
+        "ModifierFactoryUnreferencedReceiver",
+        "UnnecessaryComposedModifier",
+        "SuspiciousModifierThen",
+        "SuspiciousCompositionLocalModifierRead",
+        "ComposableNaming",
+        "CompositionLocalNaming",
+        // Android.
+        "UseKtx",
+        "HardwareIds",
+        "StaticFieldLeak",
+        "Recycle",
+        "ObsoleteSdkInt",
+        "DiscouragedApi",
+        "UnusedResources",
+        // Android TV.
+        "MissingTvBanner",
+        "MissingLeanbackLauncher",
+        "MissingLeanbackSupport",
+        "PermissionImpliesUnsupportedHardware",
+        "UnsupportedTvHardware",
+        "ImpliedTouchscreenHardware",
+    )
+
+// Android Lint ids that are switched off, each with its reason.
+val lintDisabled =
+    listOf(
+        // These three depend on what was published that day: a library release must not fail a
+        // build.
+        "GradleDependency",
+        "NewerVersionAvailable",
+        "AndroidGradlePluginVersion",
+        // A Jellyfin server on a home network is reached over http.
+        "InsecureBaseConfiguration",
+        // The banner is the app's logo: its long path is drawn once, by the TV launcher.
+        "VectorPath",
+        // Only the Layout Inspector reads these properties.
+        "ModifierNodeInspectableProperties",
+        // The Compose ids above are unknown in a module without Compose.
+        "UnknownIssueId",
+    )
+
+fun com.android.build.api.dsl.Lint.configure(module: Project) {
+    abortOnError = true
+    error += lintErrors
+    disable += lintDisabled
+    // Findings that were there when a check was added. A module without the file has none.
+    module.file("lint-baseline.xml").takeIf { it.exists() }?.let { baseline = it }
+}
+
+// The fast checks to run before reporting a change: format, Android Lint in every module, and the
+// tests of the project's own lint checks.
+val staticCheck =
+    tasks.register("staticCheck") {
+        dependsOn(allprojects.map { "${it.path.removeSuffix(":")}:ktfmtCheck" })
+        dependsOn(":lint-checks:test")
+    }
+
+subprojects {
+    // Android Lint runs in every Android module, with the project's own checks (:lint-checks).
+    pluginManager.withPlugin("com.android.kotlin.multiplatform.library") {
+        apply(plugin = "com.android.lint")
+        extensions.configure<org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension> {
+            targets
+                .withType<com.android.build.api.dsl.KotlinMultiplatformAndroidLibraryTarget>()
+                .configureEach { lint.configure(project) }
+        }
+    }
+    pluginManager.withPlugin("com.android.application") {
+        extensions.configure<com.android.build.api.dsl.ApplicationExtension> {
+            lint.configure(project)
+        }
+    }
+    listOf("com.android.lint", "com.android.application").forEach { id ->
+        pluginManager.withPlugin(id) {
+            dependencies.add("lintChecks", project(":lint-checks"))
+            val lint = "$path:lint"
+            staticCheck { dependsOn(lint) }
+        }
+    }
+
+    // A compiler warning fails the build, in main and test code.
+    tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask<*>>().configureEach {
+        compilerOptions.allWarningsAsErrors = true
+    }
 }
 
 // Format check of every module's Kotlin sources and Gradle scripts, part of `check`.

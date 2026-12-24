@@ -57,6 +57,7 @@ fun Motion.normalCrossing(millis: Int): Crossing? =
  * contents at most: a change during another drops the oldest, and the one coming in fades out from
  * where it is. The content going away keeps the value it had and cannot take the focus.
  */
+@KeepsOldContent
 @Composable
 fun <T> Crossfade(
     value: T,
