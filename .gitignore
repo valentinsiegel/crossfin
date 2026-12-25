@@ -12,6 +12,9 @@ local.properties
 *.aab
 *.keystore
 *.jks
+*.p12
+*.pem
+.env
 
 # IDE
 .idea/
