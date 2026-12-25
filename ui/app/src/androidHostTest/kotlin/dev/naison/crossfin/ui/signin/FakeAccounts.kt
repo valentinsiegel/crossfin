@@ -105,9 +105,13 @@ class FakeAccounts : AccountRepository {
 
     override suspend fun trackOverride(id: String) = trackOverrides[id] ?: TrackOverride()
 
-    override suspend fun changeTrackOverride(id: String, change: (TrackOverride) -> TrackOverride) {
+    override suspend fun changeTrackOverride(
+        id: String,
+        change: (TrackOverride) -> TrackOverride,
+    ): Outcome<Unit> {
         val changed = change(trackOverride(id))
         if (changed == TrackOverride()) trackOverrides.remove(id) else trackOverrides[id] = changed
+        return Outcome.Success(Unit)
     }
 
     private suspend fun <T> waitFor(answer: CompletableDeferred<T>): T =

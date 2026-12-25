@@ -10,11 +10,13 @@ import dev.naison.crossfin.core.Animations
 import dev.naison.crossfin.core.AudioSettings
 import dev.naison.crossfin.core.AutoSignIn
 import dev.naison.crossfin.core.ClockSetting
+import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.DisplaySettings
 import dev.naison.crossfin.core.HdrChoice
 import dev.naison.crossfin.core.HdrSetting
 import dev.naison.crossfin.core.HomeRow
 import dev.naison.crossfin.core.HomeSettings
+import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.core.Passthrough
 import dev.naison.crossfin.core.PictureFit
 import dev.naison.crossfin.core.PlaybackSettings
@@ -72,17 +74,27 @@ class DeviceSettingsTest {
         assertEquals(Animations.Normal, DeviceSettings(prefs).animations.first())
     }
 
+    private val broken =
+        object : DataStore<Preferences> {
+            override val data = flow<Preferences> { throw IOException("unreadable") }
+
+            override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences) =
+                throw IOException("unreadable")
+        }
+
     @Test
     fun aFileThatCannotBeReadCountsAsNormal() = runBlocking {
-        val broken =
-            object : DataStore<Preferences> {
-                override val data = flow<Preferences> { throw IOException("unreadable") }
-
-                override suspend fun updateData(
-                    transform: suspend (t: Preferences) -> Preferences,
-                ) = throw IOException("unreadable")
-            }
         assertEquals(Animations.Normal, DeviceSettings(broken).animations.first())
+    }
+
+    @Test
+    fun aChangeThatCannotBeWrittenIsAFailure() = runBlocking {
+        val settings = DeviceSettings(broken)
+        val failure = Outcome.Failure(DataError.Unexpected)
+        assertEquals(failure, settings.setAnimations(Animations.Minimal))
+        assertEquals(failure, settings.setHdr(HdrSetting.Hdr10, HdrChoice.Off))
+        assertEquals(failure, settings.setScreensaver(ScreensaverSettings()))
+        assertEquals(failure, settings.setPlayback(PlaybackSettings()))
     }
 
     @Test

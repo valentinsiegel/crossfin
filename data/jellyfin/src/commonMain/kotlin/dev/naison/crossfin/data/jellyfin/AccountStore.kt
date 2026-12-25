@@ -1,6 +1,7 @@
 package dev.naison.crossfin.data.jellyfin
 
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.IOException
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
@@ -12,7 +13,6 @@ import dev.naison.crossfin.core.User
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import java.io.IOException
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.flow.Flow
@@ -21,7 +21,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
-import kotlinx.serialization.json.Json
 
 @Serializable
 internal data class StoredAccount(
@@ -32,9 +31,11 @@ internal data class StoredAccount(
     val userName: String,
     val token: String,
 ) {
-    fun toAccount() = Account(Server(serverId, serverName, address), User(userId, userName))
+    fun toAccount(): Account =
+        Account(Server(serverId, serverName, address), User(userId, userName))
 
-    fun isSameAs(account: Account) = serverId == account.server.id && userId == account.user.id
+    fun isSameAs(account: Account): Boolean =
+        serverId == account.server.id && userId == account.user.id
 }
 
 /** Device id, accounts and each account's track overrides, saved on this device. */
@@ -71,7 +72,7 @@ internal class AccountStore(private val store: DataStore<Preferences>) {
     suspend fun save(account: StoredAccount) {
         store.edit { prefs ->
             prefs[accountsKey] =
-                Json.encodeToString(
+                STORED.encodeToString(
                     prefs.accounts().filterNot { it.key() == account.key() } + account,
                 )
             prefs[lastKey] = account.key()
@@ -85,7 +86,7 @@ internal class AccountStore(private val store: DataStore<Preferences>) {
     suspend fun remove(account: StoredAccount) {
         store.edit { prefs ->
             prefs[accountsKey] =
-                Json.encodeToString(prefs.accounts().filterNot { it.key() == account.key() })
+                STORED.encodeToString(prefs.accounts().filterNot { it.key() == account.key() })
             if (prefs[lastKey] == account.key()) prefs.remove(lastKey)
             prefs
                 .asMap()
@@ -115,7 +116,7 @@ internal class AccountStore(private val store: DataStore<Preferences>) {
         store.edit { prefs ->
             val changed = change(prefs[key].toOverride())
             if (changed == TrackOverride()) prefs.remove(key)
-            else prefs[key] = Json.encodeToString(changed)
+            else prefs[key] = STORED.encodeToString(changed)
         }
     }
 
@@ -126,7 +127,7 @@ internal class AccountStore(private val store: DataStore<Preferences>) {
 
     private fun String?.toOverride(): TrackOverride =
         try {
-            this?.let { LENIENT.decodeFromString<TrackOverride>(it) } ?: TrackOverride()
+            this?.let { STORED.decodeFromString<TrackOverride>(it) } ?: TrackOverride()
         } catch (e: SerializationException) {
             TrackOverride()
         }
@@ -134,12 +135,10 @@ internal class AccountStore(private val store: DataStore<Preferences>) {
     // Unreadable saved accounts count as none: the user signs in again.
     private fun Preferences.accounts(): List<StoredAccount> =
         try {
-            this[accountsKey]?.let { Json.decodeFromString<List<StoredAccount>>(it) }.orEmpty()
+            this[accountsKey]?.let { STORED.decodeFromString<List<StoredAccount>>(it) }.orEmpty()
         } catch (e: SerializationException) {
             emptyList()
         }
 
     private fun StoredAccount.key() = "$serverId/$userId"
 }
-
-private val LENIENT = Json { ignoreUnknownKeys = true }

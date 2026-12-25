@@ -1,5 +1,6 @@
 package dev.naison.crossfin.data.jellyfin
 
+import androidx.datastore.core.IOException
 import dev.naison.crossfin.core.Account
 import dev.naison.crossfin.core.AccountRepository
 import dev.naison.crossfin.core.ConnectResult
@@ -44,7 +45,10 @@ internal class JellyfinAccounts(
     override val currentAccount: StateFlow<Account?> = connection.account
 
     override val savedAccounts: Flow<List<Account>> =
-        store.accounts.map { list -> list.map { it.toAccount() } }.catch { emit(emptyList()) }
+        store.accounts
+            .map { list -> list.map { it.toAccount() } }
+            // A file that cannot be read counts as no account.
+            .catch { if (it is IOException) emit(emptyList()) else throw it }
 
     // The SDK opens its UDP socket outside any try: a failure ends the search with what was found.
     override fun findServers(): Flow<Server> =
@@ -67,8 +71,10 @@ internal class JellyfinAccounts(
             if (best == null || id == null) null
             else Server(id = id, name = info.serverName.orEmpty(), address = best.address)
         }
-        return (found as? Outcome.Success)?.value?.let { ConnectResult.Found(it) }
-            ?: ConnectResult.NotFound(candidates)
+        return when (found) {
+            is Outcome.Success -> found.value?.let { ConnectResult.Found(it) }
+            is Outcome.Failure -> null
+        } ?: ConnectResult.NotFound(candidates)
     }
 
     override suspend fun publicUsers(server: Server): Outcome<List<User>> = call {
@@ -110,7 +116,7 @@ internal class JellyfinAccounts(
         val code = request.code
         emit(QuickConnectState.Waiting(code))
         while (!request.authenticated) {
-            delay(quickConnectPollInterval)
+            delay(QUICK_CONNECT_POLL_INTERVAL)
             request =
                 when (val polled = call { api.getQuickConnectState(request.secret).content }) {
                     is Outcome.Success -> polled.value
@@ -134,7 +140,11 @@ internal class JellyfinAccounts(
     }
 
     override suspend fun lastAccount(): Account? =
-        (call { store.last() } as? Outcome.Success)?.value?.toAccount()
+        when (val last = call { store.last() }) {
+            is Outcome.Success -> last.value?.toAccount()
+            // A file that cannot be read counts as no account.
+            is Outcome.Failure -> null
+        }
 
     override suspend fun open(account: Account): Outcome<Unit> {
         val stored =
@@ -162,6 +172,8 @@ internal class JellyfinAccounts(
         )
     }
 
+    private val languageChanges = Mutex()
+
     // The server takes the whole configuration: the one it has now, with these two fields changed.
     // One change at a time, so that a change does not send back a configuration read before the
     // previous one was saved.
@@ -182,14 +194,13 @@ internal class JellyfinAccounts(
             }
         }
 
-    private val languageChanges = Mutex()
-
     override suspend fun trackOverride(id: String): TrackOverride =
         connection.current.value?.let { store.trackOverride(it.account, id) } ?: TrackOverride()
 
-    override suspend fun changeTrackOverride(id: String, change: (TrackOverride) -> TrackOverride) {
-        connection.current.value?.let { store.changeTrackOverride(it.account, id, change) }
-    }
+    override suspend fun changeTrackOverride(
+        id: String,
+        change: (TrackOverride) -> TrackOverride,
+    ): Outcome<Unit> = connection.withUser { store.changeTrackOverride(account, id, change) }
 
     override suspend fun signOut(): Outcome<Unit> {
         val current = connection.current.value ?: return Outcome.Success(Unit)
@@ -220,6 +231,6 @@ internal class JellyfinAccounts(
 
     private companion object {
         // Same interval as jellyfin-androidtv.
-        val quickConnectPollInterval = 5.seconds
+        val QUICK_CONNECT_POLL_INTERVAL = 5.seconds
     }
 }

@@ -28,7 +28,6 @@ class TextRulesTest : Rules() {
             found = main.matches(Regex("""\bas\??\s+(\w+\.)?Success\b""")),
             known =
                 setOf(
-                    "data/jellyfin/src/commonMain/kotlin/dev/naison/crossfin/data/jellyfin/JellyfinAccounts.kt JellyfinAccounts x2",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/home/HomeViewModel.kt HomeViewModel x2",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerViewModel.kt PlayerViewModel x4",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/screensaver/Screensaver.kt ScreensaverModel",

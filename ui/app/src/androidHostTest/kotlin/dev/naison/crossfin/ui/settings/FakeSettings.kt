@@ -23,17 +23,20 @@ class FakeSettings(animations: Animations = Animations.Normal) : SettingsReposit
     override val screensaver = MutableStateFlow(ScreensaverSettings())
     override val hdr = MutableStateFlow(emptyMap<HdrSetting, HdrChoice>())
 
-    override suspend fun setHdr(format: HdrSetting, choice: HdrChoice) {
+    override suspend fun setHdr(format: HdrSetting, choice: HdrChoice): Outcome<Unit> {
         hdr.value =
             if (choice == HdrChoice.Auto) hdr.value - format else hdr.value + (format to choice)
+        return Outcome.Success(Unit)
     }
 
-    override suspend fun setAnimations(animations: Animations) {
+    override suspend fun setAnimations(animations: Animations): Outcome<Unit> {
         this.animations.value = animations
+        return Outcome.Success(Unit)
     }
 
-    override suspend fun setScreensaver(screensaver: ScreensaverSettings) {
+    override suspend fun setScreensaver(screensaver: ScreensaverSettings): Outcome<Unit> {
         this.screensaver.value = screensaver
+        return Outcome.Success(Unit)
     }
 
     override val playback = MutableStateFlow(PlaybackSettings())
@@ -44,32 +47,39 @@ class FakeSettings(animations: Animations = Animations.Normal) : SettingsReposit
     override val signIn = MutableStateFlow(SignInSettings())
     override val advanced = MutableStateFlow(AdvancedSettings())
 
-    override suspend fun setPlayback(playback: PlaybackSettings) {
+    override suspend fun setPlayback(playback: PlaybackSettings): Outcome<Unit> {
         this.playback.value = playback
+        return Outcome.Success(Unit)
     }
 
-    override suspend fun setSubtitles(subtitles: SubtitleSettings) {
+    override suspend fun setSubtitles(subtitles: SubtitleSettings): Outcome<Unit> {
         this.subtitles.value = subtitles
+        return Outcome.Success(Unit)
     }
 
-    override suspend fun setAudio(audio: AudioSettings) {
+    override suspend fun setAudio(audio: AudioSettings): Outcome<Unit> {
         this.audio.value = audio
+        return Outcome.Success(Unit)
     }
 
-    override suspend fun setHome(home: HomeSettings) {
+    override suspend fun setHome(home: HomeSettings): Outcome<Unit> {
         this.home.value = home
+        return Outcome.Success(Unit)
     }
 
-    override suspend fun setDisplay(display: DisplaySettings) {
+    override suspend fun setDisplay(display: DisplaySettings): Outcome<Unit> {
         this.display.value = display
+        return Outcome.Success(Unit)
     }
 
-    override suspend fun setSignIn(signIn: SignInSettings) {
+    override suspend fun setSignIn(signIn: SignInSettings): Outcome<Unit> {
         this.signIn.value = signIn
+        return Outcome.Success(Unit)
     }
 
-    override suspend fun setAdvanced(advanced: AdvancedSettings) {
+    override suspend fun setAdvanced(advanced: AdvancedSettings): Outcome<Unit> {
         this.advanced.value = advanced
+        return Outcome.Success(Unit)
     }
 }
 

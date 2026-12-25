@@ -115,7 +115,10 @@ interface AccountRepository {
     suspend fun trackOverride(id: String): TrackOverride
 
     /** Saves what [change] gives for the override of [id]; one without a choice is removed. */
-    suspend fun changeTrackOverride(id: String, change: (TrackOverride) -> TrackOverride)
+    suspend fun changeTrackOverride(
+        id: String,
+        change: (TrackOverride) -> TrackOverride,
+    ): Outcome<Unit>
 
     /** Ends the session on the server and removes the current account from this device. */
     suspend fun signOut(): Outcome<Unit>

@@ -95,21 +95,7 @@ class DeclarationRulesTest : Rules() {
                     .some("suspend function of a core interface")
                     .filterNot { (_, f) -> f.returnType?.name.orEmpty().startsWith("Outcome<") }
                     .map { (i, f) -> f.place("${i.name}.${f.name}") },
-            known =
-                notAnOutcomeByDesign +
-                    setOf(
-                        "core/src/commonMain/kotlin/dev/naison/crossfin/core/Settings.kt SettingsRepository.setHdr",
-                        "core/src/commonMain/kotlin/dev/naison/crossfin/core/Settings.kt SettingsRepository.setAnimations",
-                        "core/src/commonMain/kotlin/dev/naison/crossfin/core/Settings.kt SettingsRepository.setScreensaver",
-                        "core/src/commonMain/kotlin/dev/naison/crossfin/core/Settings.kt SettingsRepository.setPlayback",
-                        "core/src/commonMain/kotlin/dev/naison/crossfin/core/Settings.kt SettingsRepository.setSubtitles",
-                        "core/src/commonMain/kotlin/dev/naison/crossfin/core/Settings.kt SettingsRepository.setAudio",
-                        "core/src/commonMain/kotlin/dev/naison/crossfin/core/Settings.kt SettingsRepository.setHome",
-                        "core/src/commonMain/kotlin/dev/naison/crossfin/core/Settings.kt SettingsRepository.setDisplay",
-                        "core/src/commonMain/kotlin/dev/naison/crossfin/core/Settings.kt SettingsRepository.setSignIn",
-                        "core/src/commonMain/kotlin/dev/naison/crossfin/core/Settings.kt SettingsRepository.setAdvanced",
-                        "core/src/commonMain/kotlin/dev/naison/crossfin/core/Accounts.kt AccountRepository.changeTrackOverride",
-                    ),
+            known = notAnOutcomeByDesign,
         )
 
     /** The annotations that make the dependency graph call a constructor or a function. */
