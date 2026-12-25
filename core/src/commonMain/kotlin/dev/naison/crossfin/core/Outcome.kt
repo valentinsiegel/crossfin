@@ -35,3 +35,8 @@ inline fun <T, R> Outcome<T>.map(transform: (T) -> R): Outcome<R> =
         is Outcome.Success -> Outcome.Success(transform(value))
         is Outcome.Failure -> this
     }
+
+/** Writes a failure to the log: for a result that nothing shows. [what] names the call. */
+fun Outcome<*>.logFailure(what: String) {
+    if (this is Outcome.Failure) log("$what failed: $error")
+}

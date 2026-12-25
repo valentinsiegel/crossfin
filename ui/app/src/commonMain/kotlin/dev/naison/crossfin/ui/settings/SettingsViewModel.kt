@@ -25,6 +25,7 @@ import dev.naison.crossfin.core.SettingsRepository
 import dev.naison.crossfin.core.SignInSettings
 import dev.naison.crossfin.core.SubtitleSettings
 import dev.naison.crossfin.core.homeRows
+import dev.naison.crossfin.core.logFailure
 import dev.naison.crossfin.ui.Screen
 import dev.naison.crossfin.ui.update.UpdateState
 import dev.naison.crossfin.ui.update.Updates
@@ -354,7 +355,7 @@ class SettingsViewModel(
 
     override fun chooseAnimations(animations: Animations) {
         _state.update { it.copy(animations = animations, pickAnimations = false) }
-        viewModelScope.launch { settings.setAnimations(animations) }
+        viewModelScope.launch { settings.setAnimations(animations).logFailure("saving a setting") }
     }
 
     override fun closeAnimations() = _state.update { it.copy(pickAnimations = false) }
@@ -445,7 +446,7 @@ class SettingsViewModel(
                 if (choice == HdrChoice.Auto) state.hdr - format else state.hdr + (format to choice)
             state.copy(hdr = hdr, hdrPick = null)
         }
-        viewModelScope.launch { settings.setHdr(format, choice) }
+        viewModelScope.launch { settings.setHdr(format, choice).logFailure("saving a setting") }
     }
 
     override fun closeHdrPick() = _state.update { it.copy(hdrPick = null) }
@@ -539,11 +540,11 @@ class SettingsViewModel(
         read: (SettingsUiState) -> T,
         write: SettingsUiState.(T) -> SettingsUiState,
         change: (T) -> T,
-        save: suspend (T) -> Unit,
+        save: suspend (T) -> Outcome<Unit>,
     ) {
         val changed = change(read(_state.value))
         _state.update { it.write(changed) }
-        viewModelScope.launch { save(changed) }
+        viewModelScope.launch { save(changed).logFailure("saving a setting") }
     }
 
     private fun <T> follow(flow: Flow<T>, write: SettingsUiState.(T) -> SettingsUiState) {

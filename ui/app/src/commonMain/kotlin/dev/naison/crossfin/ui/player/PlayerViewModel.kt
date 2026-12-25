@@ -34,6 +34,7 @@ import dev.naison.crossfin.core.TrackOverride
 import dev.naison.crossfin.core.TranscodeReason
 import dev.naison.crossfin.core.TranscodeReport
 import dev.naison.crossfin.core.Trickplay
+import dev.naison.crossfin.core.logFailure
 import dev.naison.crossfin.ui.Screen
 import dev.naison.crossfin.ui.WatchChanges
 import dev.naison.crossfin.ui.design.Picture
@@ -1238,7 +1239,7 @@ class PlayerViewModel(
             return
         }
         upNextTimer =
-            countdown(time ?: UNTIL_END_FULL_CARD, _upNextFill) {
+            countdown(time ?: PlaybackSettings.SKIP_BUTTON_TIME, _upNextFill) {
                 if (auto) playNow() else _state.update { it.copy(upNext = null) }
             }
     }
@@ -1759,7 +1760,11 @@ class PlayerViewModel(
                 ?.firstOrNull { it.index == index }
                 ?.takeIf { index != preferred.audioIndex }
                 ?.let { AudioChoice(it.language, index) }
-        viewModelScope.launch { accounts.changeTrackOverride(id) { it.copy(audio = choice) } }
+        viewModelScope.launch {
+            accounts
+                .changeTrackOverride(id) { it.copy(audio = choice) }
+                .logFailure("saving a track choice")
+        }
     }
 
     /** As [saveAudio], for the subtitles of [plan], off included. */
@@ -1776,7 +1781,11 @@ class PlayerViewModel(
                     track?.isExternalFile == true,
                     track?.index,
                 )
-        viewModelScope.launch { accounts.changeTrackOverride(id) { it.copy(subtitles = choice) } }
+        viewModelScope.launch {
+            accounts
+                .changeTrackOverride(id) { it.copy(subtitles = choice) }
+                .logFailure("saving a track choice")
+        }
     }
 
     override fun toastShown() = _state.update { it.copy(failedTrack = null) }
@@ -1921,12 +1930,6 @@ class PlayerViewModel(
         /** Chapter pictures of PlayerChapters: 256 × 144 px. */
         const val CHAPTER_WIDTH = 256
         const val CHAPTER_HEIGHT = 144
-
-        /**
-         * The full "Up next" card's time when the setting is "Until the end", which it shows after:
-         * the default of the setting.
-         */
-        val UNTIL_END_FULL_CARD = 10.seconds
 
         /**
          * The language settings are awaited this long after the plan, before the item starts

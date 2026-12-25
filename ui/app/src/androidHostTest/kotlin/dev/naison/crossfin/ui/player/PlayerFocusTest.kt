@@ -740,7 +740,7 @@ class PlayerFocusTest {
                     "the card shows over the controls",
                     tv.withActivity { it.cardBounds("Up next") },
                 )
-                tv.wait(PlaybackSettings().skipButtonTime!!.inWholeMilliseconds.toInt())
+                tv.wait(PlaybackSettings.SKIP_BUTTON_TIME.inWholeMilliseconds.toInt())
                 assertEquals(
                     "prepare e7 0s a=null s=null",
                     playback.calls.last { it.startsWith("prepare") },
@@ -799,7 +799,7 @@ class PlayerFocusTest {
                     "the card shows over the menu",
                     tv.withActivity { it.cardBounds("Up next") },
                 )
-                tv.wait(PlaybackSettings().skipButtonTime!!.inWholeMilliseconds.toInt())
+                tv.wait(PlaybackSettings.SKIP_BUTTON_TIME.inWholeMilliseconds.toInt())
                 assertEquals(
                     "prepare e7 0s a=null s=null",
                     playback.calls.last { it.startsWith("prepare") },

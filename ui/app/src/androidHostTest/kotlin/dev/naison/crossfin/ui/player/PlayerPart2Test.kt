@@ -76,7 +76,7 @@ private val FRENCH =
     )
 
 /** "Skip button" time at its default. */
-private val SKIP_TIME = PlaybackSettings().skipButtonTime!!
+private val SKIP_TIME = PlaybackSettings.SKIP_BUTTON_TIME
 
 /** The file of PlStats. */
 private val BoardsStats =
@@ -330,10 +330,6 @@ class PlayerPart2Test {
         assertSame(withCard, vm.state.value)
         assertEquals(0.5f, vm.upNextFill.value, 0.05f)
     }
-
-    @Test
-    fun theFullCardShownAfterTheEndStaysForTheDefaultOfTheSkipButtonTime() =
-        assertEquals(SKIP_TIME, PlayerViewModel.UNTIL_END_FULL_CARD)
 
     @Test
     fun eachKindShowsItsSkipButtonForItsTimeAndOkSkips() {

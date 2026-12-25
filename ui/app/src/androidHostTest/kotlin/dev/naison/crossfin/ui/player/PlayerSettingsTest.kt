@@ -225,7 +225,7 @@ class PlayerSettingsTest {
         engine.ended()
         run()
         assertEquals(true, vm.state.value.upNext?.full)
-        run(PlaybackSettings().skipButtonTime!!)
+        run(PlaybackSettings.SKIP_BUTTON_TIME)
         assertEquals("item e7", playback.calls.last { it.startsWith("item") })
     }
 

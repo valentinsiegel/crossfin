@@ -76,12 +76,20 @@ data class PlaybackSettings(
     val stillWatchingAfter: Int? = 3,
     val segments: Map<SegmentKind, SegmentAction> =
         SegmentKind.entries.associateWith { SegmentAction.ShowSkipButton },
-    val skipButtonTime: Duration? = 10.seconds,
+    val skipButtonTime: Duration? = SKIP_BUTTON_TIME,
     val maxBitrate: Int? = null,
     val pictureFit: PictureFit = PictureFit.Fit,
     val jumpLength: Duration = 10.seconds,
     val resumeEarlier: Duration = Duration.ZERO,
-)
+) {
+    companion object {
+        /**
+         * The default of [skipButtonTime]: also the time of the full "Up next" card, which is shown
+         * after the end, when the setting is "Until the end".
+         */
+        val SKIP_BUTTON_TIME = 10.seconds
+    }
+}
 
 /** Choices of the subtitle look (SetSubsSize, SetSubsColour, SetSubsBg, SetSubsPos). */
 enum class SubtitleSize {

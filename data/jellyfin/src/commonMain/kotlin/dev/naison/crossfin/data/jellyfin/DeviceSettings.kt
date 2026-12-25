@@ -125,7 +125,7 @@ internal class DeviceSettings(private val store: DataStore<Preferences>) : Setti
     override val playback: Flow<PlaybackSettings> =
         group("playback", PlaybackSettings()).map {
             if (it.skipButtonTime == 8.seconds)
-                it.copy(skipButtonTime = PlaybackSettings().skipButtonTime)
+                it.copy(skipButtonTime = PlaybackSettings.SKIP_BUTTON_TIME)
             else it
         }
 
