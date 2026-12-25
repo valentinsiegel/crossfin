@@ -31,12 +31,18 @@ class ForbiddenCallDetectorTest {
         check(ForbiddenCallDetector.ISSUE, kotlin(source).indented())
             .expectErrorCount(14)
             .expectContains("kotlinx.coroutines.runBlocking is not used here: it blocks")
-            .expectContains("kotlinx.coroutines.GlobalScope is not used here: use a scope")
+            .expectContains(
+                "kotlinx.coroutines.GlobalScope is not used here: use a scope that is given",
+            )
             .expectContains("kotlinx.coroutines.CoroutineScope is not used here")
             .expectContains("kotlinx.coroutines.MainScope is not used here")
-            .expectContains("kotlinx.coroutines.Dispatchers.IO is not used here: take the")
+            .expectContains(
+                "kotlinx.coroutines.Dispatchers.IO is not used here: take AppCoroutines",
+            )
             .expectContains("kotlinx.coroutines.Dispatchers.Default is not used here")
-            .expectContains("kotlinx.coroutines.Dispatchers.Main is not used here")
+            .expectContains(
+                "kotlinx.coroutines.Dispatchers.Main is not used here: to wait on the main",
+            )
             .expectContains("kotlinx.coroutines.Dispatchers.Unconfined is not used here")
             .expectContains("kotlin.io.println is not used here: the project's code writes nothing")
             .expectContains("kotlin.io.print is not used here")
@@ -121,14 +127,43 @@ class ForbiddenCallDetectorTest {
             package dev.naison.crossfin.data.jellyfin
             fun sink() = android.util.Log.w("tag", "text")
             """
+        val coroutines =
+            """
+            package dev.naison.crossfin
+            import kotlinx.coroutines.*
+            val app = listOf(CoroutineScope(SupervisorJob() + Dispatchers.Main), Dispatchers.IO)
+            """
+        val wait =
+            """
+            package dev.naison.crossfin.ui.design
+            import kotlinx.coroutines.*
+            suspend fun mainDelay(millis: Long) = withContext(Dispatchers.Main) { delay(millis) }
+            """
         check(
                 ForbiddenCallDetector.ISSUE,
                 kotlin("src/dev/naison/crossfin/data/jellyfin/Calls.kt", request).indented(),
                 kotlin("src/dev/naison/crossfin/AndroidUpdater.kt", request).indented(),
                 kotlin("src/dev/naison/crossfin/data/jellyfin/JellyfinData.android.kt", sink)
                     .indented(),
+                kotlin("src/dev/naison/crossfin/CrossfinApp.kt", coroutines).indented(),
+                kotlin("src/dev/naison/crossfin/ui/design/Motion.kt", wait).indented(),
             )
             .expectClean()
+    }
+
+    @Test
+    fun theFileThatWaitsOnTheMainThreadNamesNoOtherDispatcherAndNoScope() {
+        val other =
+            """
+            package dev.naison.crossfin.ui.design
+            import kotlinx.coroutines.*
+            val other = listOf(Dispatchers.IO, MainScope())
+            """
+        check(
+                ForbiddenCallDetector.ISSUE,
+                kotlin("src/dev/naison/crossfin/ui/design/Motion.kt", other).indented(),
+            )
+            .expectErrorCount(2)
     }
 
     @Test

@@ -61,7 +61,7 @@ internal class JellyfinAccounts(
         val candidates = jellyfin.discovery.getAddressCandidates(address.trim()).toList()
         // Results keep the order of the candidates; the SDK recommends the first GREAT, else the
         // first GOOD.
-        val found = call {
+        val found = connection.call {
             val results = jellyfin.discovery.getRecommendedServers(candidates)
             val best =
                 results.firstOrNull { it.score == RecommendedServerInfoScore.GREAT }
@@ -77,7 +77,7 @@ internal class JellyfinAccounts(
         } ?: ConnectResult.NotFound(candidates)
     }
 
-    override suspend fun publicUsers(server: Server): Outcome<List<User>> = call {
+    override suspend fun publicUsers(server: Server): Outcome<List<User>> = connection.call {
         connection.api(server.address).userApi.getPublicUsers().content.map {
             User(id = it.id.toString(), name = it.name.orEmpty())
         }
@@ -87,7 +87,7 @@ internal class JellyfinAccounts(
         server: Server,
         userName: String,
         password: String,
-    ): Outcome<Account> = call {
+    ): Outcome<Account> = connection.call {
         val result =
             connection
                 .api(server.address)
@@ -97,18 +97,20 @@ internal class JellyfinAccounts(
         save(server, result)
     }
 
-    override suspend fun isQuickConnectEnabled(server: Server): Outcome<Boolean> = call {
+    override suspend fun isQuickConnectEnabled(server: Server): Outcome<Boolean> = connection.call {
         connection.api(server.address).authenticationApi.getQuickConnectEnabled().content
     }
 
     override fun quickConnect(server: Server): Flow<QuickConnectState> = flow {
         val api =
-            when (val client = call { connection.api(server.address).authenticationApi }) {
+            when (
+                val client = connection.call { connection.api(server.address).authenticationApi }
+            ) {
                 is Outcome.Success -> client.value
                 is Outcome.Failure -> return@flow emit(QuickConnectState.Failed(null, client.error))
             }
         var request =
-            when (val started = call { api.initiateQuickConnect().content }) {
+            when (val started = connection.call { api.initiateQuickConnect().content }) {
                 is Outcome.Success -> started.value
                 is Outcome.Failure ->
                     return@flow emit(QuickConnectState.Failed(null, started.error))
@@ -118,7 +120,11 @@ internal class JellyfinAccounts(
         while (!request.authenticated) {
             delay(QUICK_CONNECT_POLL_INTERVAL)
             request =
-                when (val polled = call { api.getQuickConnectState(request.secret).content }) {
+                when (
+                    val polled = connection.call {
+                        api.getQuickConnectState(request.secret).content
+                    }
+                ) {
                     is Outcome.Success -> polled.value
                     is Outcome.Failure ->
                         return@flow emit(
@@ -132,7 +138,9 @@ internal class JellyfinAccounts(
         emit(QuickConnectState.Accepted(code))
         val secret = request.secret
         when (
-            val signed = call { save(server, api.authenticateWithQuickConnect(secret).content) }
+            val signed = connection.call {
+                save(server, api.authenticateWithQuickConnect(secret).content)
+            }
         ) {
             is Outcome.Success -> emit(QuickConnectState.SignedIn(signed.value))
             is Outcome.Failure -> emit(QuickConnectState.Failed(code, signed.error))
@@ -140,7 +148,7 @@ internal class JellyfinAccounts(
     }
 
     override suspend fun lastAccount(): Account? =
-        when (val last = call { store.last() }) {
+        when (val last = connection.call { store.last() }) {
             is Outcome.Success -> last.value?.toAccount()
             // A file that cannot be read counts as no account.
             is Outcome.Failure -> null
@@ -148,11 +156,15 @@ internal class JellyfinAccounts(
 
     override suspend fun open(account: Account): Outcome<Unit> {
         val stored =
-            when (val read = call { store.accounts.first().firstOrNull { it.isSameAs(account) } }) {
+            when (
+                val read = connection.call {
+                    store.accounts.first().firstOrNull { it.isSameAs(account) }
+                }
+            ) {
                 is Outcome.Success -> read.value ?: return Outcome.Failure(DataError.Unauthorized)
                 is Outcome.Failure -> return read
             }
-        return call {
+        return connection.call {
             connection.api(stored.address, stored.token).userApi.getCurrentUser()
             connection.signIn(stored)
             store.setLast(stored)
@@ -204,10 +216,10 @@ internal class JellyfinAccounts(
 
     override suspend fun signOut(): Outcome<Unit> {
         val current = connection.current.value ?: return Outcome.Success(Unit)
-        val ended = call { current.api.sessionApi.reportSessionEnded() }
+        val ended = connection.call { current.api.sessionApi.reportSessionEnded() }
         // 401: the server had already ended this sign in.
         if (ended is Outcome.Failure && ended.error != DataError.Unauthorized) return ended
-        return call {
+        return connection.call {
             store.remove(current.account)
             connection.signOut()
         }

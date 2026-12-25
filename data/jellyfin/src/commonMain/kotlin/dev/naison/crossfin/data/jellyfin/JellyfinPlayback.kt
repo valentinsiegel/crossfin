@@ -2,6 +2,7 @@ package dev.naison.crossfin.data.jellyfin
 
 import dev.naison.crossfin.core.AudioTrack
 import dev.naison.crossfin.core.Conversion
+import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.Item
 import dev.naison.crossfin.core.ItemKind
 import dev.naison.crossfin.core.MediaSegment
@@ -21,6 +22,9 @@ import dev.naison.crossfin.core.TranscodeReport
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
 import kotlin.time.Duration
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -53,6 +57,16 @@ import org.jellyfin.sdk.model.serializer.toUUIDOrNull
 
 /** Jellyfin's subtitle index for "no subtitles". */
 private const val NO_SUBTITLES = -1
+
+/** The timeouts of Media3's DefaultHttpDataSource, which reads the video. */
+private const val TIMEOUT_MS = 8_000
+
+/**
+ * The server answers a subtitle file of a track in the video once it has read that track out of the
+ * whole file (SubtitleEncoder, 12.4), then keeps it: more than 2 minutes the first time for a film
+ * on the test server, at once after.
+ */
+private const val SUBTITLE_READ_TIMEOUT_MS = 300_000
 
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
@@ -346,6 +360,29 @@ internal class JellyfinPlayback(
                 failed = failed,
             ),
         )
+    }
+
+    override suspend fun subtitleFile(track: SubtitleTrack): Outcome<ByteArray> {
+        val url = track.url ?: return Outcome.Failure(DataError.NotFound)
+        // The server's file of a track in the video takes long the first time; a file of its own
+        // answers at once.
+        val readTimeout = if (url == track.fileUrl) SUBTITLE_READ_TIMEOUT_MS else TIMEOUT_MS
+        return connection.call {
+            coroutineScope {
+                val file =
+                    URL(url).openConnection() as? HttpURLConnection ?: throw IOException("not HTTP")
+                file.connectTimeout = TIMEOUT_MS
+                file.readTimeout = readTimeout
+                val read = async { file.inputStream.use { it.readBytes() } }
+                try {
+                    read.await()
+                } finally {
+                    // A cancel closes the connection: a blocked read does not see a cancel by
+                    // itself.
+                    file.disconnect()
+                }
+            }
+        }
     }
 
     /**

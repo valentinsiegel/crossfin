@@ -2,6 +2,7 @@ package dev.naison.crossfin.data.jellyfin
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import dev.naison.crossfin.core.AppCoroutines
 import dev.naison.crossfin.core.Repositories
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.DependencyGraph
@@ -23,6 +24,7 @@ internal interface JellyfinData : Repositories {
             @Provides jellyfin: Jellyfin,
             @Provides store: DataStore<Preferences>,
             @Provides @Named("deviceName") deviceName: String,
+            @Provides coroutines: AppCoroutines,
         ): JellyfinData
     }
 }
@@ -31,4 +33,6 @@ internal fun JellyfinData(
     jellyfin: Jellyfin,
     store: DataStore<Preferences>,
     deviceName: String,
-): JellyfinData = createGraphFactory<JellyfinData.Factory>().create(jellyfin, store, deviceName)
+    coroutines: AppCoroutines,
+): JellyfinData =
+    createGraphFactory<JellyfinData.Factory>().create(jellyfin, store, deviceName, coroutines)

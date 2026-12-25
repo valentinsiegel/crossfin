@@ -419,4 +419,11 @@ interface PlaybackRepository {
      */
     suspend fun reportStop(plan: PlaybackPlan, position: Duration, failed: Boolean): Outcome<Unit> =
         reportStop(plan, position)
+
+    /**
+     * The separate subtitle file of [track], at [SubtitleTrack.url]. For a track inside the video
+     * ([SubtitleTrack.fileUrl]) the server may take minutes the first time. A cancel closes the
+     * connection.
+     */
+    suspend fun subtitleFile(track: SubtitleTrack): Outcome<ByteArray>
 }

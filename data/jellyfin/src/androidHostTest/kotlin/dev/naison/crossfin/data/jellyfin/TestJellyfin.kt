@@ -1,8 +1,13 @@
 package dev.naison.crossfin.data.jellyfin
 
 import android.content.ContextWrapper
+import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.Preferences
+import dev.naison.crossfin.core.AppCoroutines
 import java.nio.file.Files
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.jellyfin.sdk.createJellyfin
 import org.jellyfin.sdk.model.ClientInfo
@@ -19,28 +24,35 @@ internal fun testJellyfin() = createJellyfin {
 }
 
 /**
- * A [JellyfinData] signed in to the fake server at [address]. On a new file each time: DataStore
- * allows one instance per file in a process.
+ * A [JellyfinData] that keeps its settings in [store]: by default a new file each time, as
+ * DataStore allows one instance per file in a process. The real dispatchers: these tests talk to a
+ * server on a socket.
  */
-internal fun signedInData(address: String): JellyfinData =
+internal fun testData(
+    store: DataStore<Preferences> = PreferenceDataStoreFactory.create {
+        Files.createTempDirectory("store").resolve("test.preferences_pb").toFile()
+    },
+): JellyfinData =
     JellyfinData(
-            testJellyfin(),
-            PreferenceDataStoreFactory.create {
-                Files.createTempDirectory("store").resolve("test.preferences_pb").toFile()
-            },
-            "Crossfin host test",
-        )
-        .also {
-            runBlocking {
-                it.connection.signIn(
-                    StoredAccount(
-                        "s",
-                        "Server",
-                        address,
-                        "00000000000000000000000000000001",
-                        "One",
-                        "t",
-                    ),
-                )
-            }
+        testJellyfin(),
+        store,
+        "Crossfin host test",
+        AppCoroutines(CoroutineScope(Dispatchers.Default), Dispatchers.IO, Dispatchers.Default),
+    )
+
+/** A [JellyfinData] signed in to the fake server at [address]. */
+internal fun signedInData(address: String): JellyfinData =
+    testData().also {
+        runBlocking {
+            it.connection.signIn(
+                StoredAccount(
+                    "s",
+                    "Server",
+                    address,
+                    "00000000000000000000000000000001",
+                    "One",
+                    "t",
+                ),
+            )
         }
+    }

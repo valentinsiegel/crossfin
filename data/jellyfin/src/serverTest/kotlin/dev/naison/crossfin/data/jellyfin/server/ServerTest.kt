@@ -13,7 +13,7 @@ import dev.naison.crossfin.core.QuickConnectState
 import dev.naison.crossfin.core.SearchKind
 import dev.naison.crossfin.core.picture
 import dev.naison.crossfin.data.jellyfin.JellyfinData
-import dev.naison.crossfin.data.jellyfin.testJellyfin
+import dev.naison.crossfin.data.jellyfin.testData
 import dev.naison.crossfin.data.jellyfin.useAndroidLog
 import java.io.File
 import java.net.HttpURLConnection
@@ -81,8 +81,7 @@ class ServerTest {
      */
     private fun testJellyfinData(name: String): JellyfinData {
         val file = File("build/test-datastore/$name.preferences_pb")
-        val store = PreferenceDataStoreFactory.create { file }
-        return JellyfinData(testJellyfin(), store, "Crossfin host test")
+        return testData(PreferenceDataStoreFactory.create { file })
     }
 
     /** Fails without printing the two values, which hold server data. */

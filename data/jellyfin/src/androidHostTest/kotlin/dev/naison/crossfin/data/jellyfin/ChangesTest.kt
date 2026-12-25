@@ -1,10 +1,8 @@
 package dev.naison.crossfin.data.jellyfin
 
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
-import java.nio.file.Files
 import java.security.MessageDigest
 import java.util.Base64
 import java.util.concurrent.LinkedBlockingQueue
@@ -81,14 +79,7 @@ class ChangesTest {
     private fun connection() =
         assertNotNull(connections.poll(10, TimeUnit.SECONDS), "the app did not connect")
 
-    private val data =
-        JellyfinData(
-            testJellyfin(),
-            PreferenceDataStoreFactory.create {
-                Files.createTempDirectory("store").resolve("test.preferences_pb").toFile()
-            },
-            "Crossfin host test",
-        )
+    private val data = testData()
     private val scope = CoroutineScope(Dispatchers.Default)
     private val changes = Channel<Unit>(Channel.UNLIMITED)
 

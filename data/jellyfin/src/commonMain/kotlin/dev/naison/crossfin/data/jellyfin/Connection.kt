@@ -1,18 +1,22 @@
 package dev.naison.crossfin.data.jellyfin
 
 import dev.naison.crossfin.core.Account
+import dev.naison.crossfin.core.AppCoroutines
 import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.Outcome
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.Named
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import org.jellyfin.sdk.Jellyfin
 import org.jellyfin.sdk.api.client.ApiClient
+import org.jellyfin.sdk.api.client.exception.ApiClientException
 import org.jellyfin.sdk.model.DeviceInfo
 import org.jellyfin.sdk.model.UUID
 import org.jellyfin.sdk.model.serializer.toUUID
@@ -24,6 +28,7 @@ internal class Connection(
     private val jellyfin: Jellyfin,
     val store: AccountStore,
     @Named("deviceName") private val deviceName: String,
+    private val coroutines: AppCoroutines,
 ) {
     class Signed(val account: StoredAccount, val api: ApiClient) {
         val userId: UUID = account.userId.toUUID()
@@ -60,4 +65,21 @@ internal class Connection(
         val current = signed.value ?: return Outcome.Failure(DataError.Unauthorized)
         return call { current.block() }
     }
+
+    /**
+     * Runs [block] off the main thread (the SDK reads and decodes the response in the calling
+     * coroutine) and turns every failure but cancellation into an [Outcome.Failure].
+     */
+    suspend fun <T> call(block: suspend () -> T): Outcome<T> =
+        withContext(coroutines.io) {
+            try {
+                Outcome.Success(block())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ApiClientException) {
+                Outcome.Failure(e.toDataError())
+            } catch (e: Exception) {
+                Outcome.Failure(DataError.Unexpected)
+            }
+        }
 }

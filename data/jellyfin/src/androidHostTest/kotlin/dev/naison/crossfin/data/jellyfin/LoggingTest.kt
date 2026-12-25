@@ -30,7 +30,7 @@ class LoggingTest {
         try {
             // The SDK logs this request's URL at INFO, then fails: nothing listens on port 1.
             val outcome = runBlocking {
-                call {
+                testData().connection.call {
                     testJellyfin().createApi("http://127.0.0.1:1").systemApi.getPublicSystemInfo()
                 }
             }

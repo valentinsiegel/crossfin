@@ -98,9 +98,21 @@ class ForbiddenCallDetector : Detector(), SourceCodeScanner {
                 "the project's code writes nothing to the device log. Remove the call.",
                 "/JellyfinData.android.kt",
             )
+        /** The file that creates the app's `AppCoroutines`, which the dependency graphs give. */
+        private const val APP = "/CrossfinApp.kt"
         private val DISPATCHER =
             Rule(
-                "take the dispatcher as a parameter that the caller or the dependency graph gives, so that a test can replace it.",
+                "take `AppCoroutines` (module core) in the constructor, which the dependency " +
+                    "graph gives, and use its `io` or `default`, so that a test can replace it.",
+                APP,
+            )
+        private val MAIN =
+            Rule(
+                "to wait on the main thread's clock, call `mainDelay`; for work on the main " +
+                    "thread that goes on after its screen, launch in the `scope` of " +
+                    "`AppCoroutines` (module core), taken in the constructor.",
+                APP,
+                "/ui/design/Motion.kt",
             )
         private val BLOCKS = Rule("it blocks the thread. Use `delay`.")
         private val REQUEST =
@@ -111,7 +123,10 @@ class ForbiddenCallDetector : Detector(), SourceCodeScanner {
             )
         private val SCOPE =
             Rule(
-                "use a scope that is given, such as `viewModelScope` or an injected one, so that its work stops with its owner.",
+                "use a scope that is given: `viewModelScope`, `rememberCoroutineScope()`, or " +
+                    "for work that goes on after its screen the `scope` of `AppCoroutines` " +
+                    "(module core), taken in the constructor.",
+                APP,
             )
 
         private val FORBIDDEN: Map<String, Rule> =
@@ -123,7 +138,7 @@ class ForbiddenCallDetector : Detector(), SourceCodeScanner {
                 "kotlinx.coroutines.MainScope" to SCOPE,
                 "kotlinx.coroutines.Dispatchers.IO" to DISPATCHER,
                 "kotlinx.coroutines.Dispatchers.Default" to DISPATCHER,
-                "kotlinx.coroutines.Dispatchers.Main" to DISPATCHER,
+                "kotlinx.coroutines.Dispatchers.Main" to MAIN,
                 "kotlinx.coroutines.Dispatchers.Unconfined" to DISPATCHER,
                 "kotlin.io.println" to LOGGER,
                 "kotlin.io.print" to LOGGER,

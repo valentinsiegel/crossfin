@@ -4,7 +4,10 @@ import com.sun.net.httpserver.HttpServer
 import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.core.PlayerCapabilities
 import dev.naison.crossfin.core.SubtitleDelivery
+import dev.naison.crossfin.core.SubtitleTrack
+import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.ServerSocket
 import java.util.concurrent.Executors
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -13,6 +16,9 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import org.jellyfin.sdk.model.api.MediaProtocol
@@ -118,14 +124,21 @@ class SubtitleFileTest {
         HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
             executor = Executors.newCachedThreadPool()
             createContext("/") { exchange ->
-                val playbackInfo = exchange.requestURI.path.endsWith("/PlaybackInfo")
+                val path = exchange.requestURI.path
                 val bytes =
-                    if (playbackInfo)
-                        Json.encodeToString(PlaybackInfoResponse.serializer(), answer).toByteArray()
-                    else ByteArray(0)
+                    when {
+                        path.endsWith("/PlaybackInfo") ->
+                            Json.encodeToString(PlaybackInfoResponse.serializer(), answer)
+                                .toByteArray()
+                        path.endsWith("/Stream.srt") -> "1".toByteArray()
+                        else -> null
+                    }
                 exchange.responseHeaders.add("Content-Type", "application/json")
-                exchange.sendResponseHeaders(if (playbackInfo) 200 else 500, bytes.size.toLong())
-                exchange.responseBody.use { it.write(bytes) }
+                exchange.sendResponseHeaders(
+                    if (bytes != null) 200 else 500,
+                    (bytes?.size ?: 0).toLong(),
+                )
+                exchange.responseBody.use { it.write(bytes ?: ByteArray(0)) }
             }
             start()
         }
@@ -173,5 +186,45 @@ class SubtitleFileTest {
         assertTrue(picture.picture)
         assertNull(external.fileUrl, "a file already")
         assertFalse(external.picture)
+    }
+
+    private fun track(url: String) =
+        SubtitleTrack(
+            3,
+            null,
+            null,
+            "srt",
+            false,
+            false,
+            false,
+            SubtitleDelivery.External,
+            url,
+            "srt",
+            null,
+        )
+
+    @Test
+    fun aSubtitleFileIsReadAndAMissingOneIsAFailure() = runBlocking {
+        val file = data.playback.subtitleFile(track("$address/Subtitles/3/Stream.srt"))
+        assertEquals("1", (file as Outcome.Success).value.decodeToString())
+        assertTrue(data.playback.subtitleFile(track("$address/missing")) is Outcome.Failure)
+    }
+
+    @Test
+    fun aCancelClosesTheConnectionOfAFileThatDoesNotCome() {
+        ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { silent ->
+            silent.soTimeout = 5_000
+            val url = "http://127.0.0.1:${silent.localPort}/Subtitles/3/Stream.srt"
+            val scope = CoroutineScope(Dispatchers.Default)
+            val read = scope.async { data.playback.subtitleFile(track(url)) }
+            silent.accept().use { socket ->
+                socket.soTimeout = 5_000
+                read.cancel()
+                // The request, then the end of the stream once the connection is closed; a read
+                // timeout fails the test.
+                val input = socket.getInputStream()
+                while (input.read() != -1) {}
+            }
+        }
     }
 }
