@@ -18,7 +18,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,6 +43,7 @@ import androidx.navigation3.ui.NavDisplay
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import coil3.SingletonImageLoader
 import coil3.compose.LocalPlatformContext
 import dev.naison.crossfin.core.Animations
 import dev.naison.crossfin.core.DisplaySettings
@@ -101,7 +101,9 @@ import dev.naison.crossfin.ui.start.StartScreen
 import dev.naison.crossfin.ui.update.Updates
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.createGraphFactory
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
@@ -126,7 +128,10 @@ fun App(
 ) {
     // Held by a view model of the activity, so that it survives a recreation (TV language change)
     // together with the screens' view models, whose navigation acts on it.
-    val backStack = viewModel { BackStack() }.screens
+    val stack = viewModel { BackStack() }
+    val backStack = stack.screens
+    SideEffect { stack.exit = onExit }
+    val exit: () -> Unit = { stack.exit() }
     val updates = updater?.let { viewModel { Updates(it) } }
     if (updates != null) {
         // Resumed, not started: the TV's settings can open as a side panel, which only pauses the
@@ -141,21 +146,21 @@ fun App(
         remember(repositories, updates, version) {
             createGraphFactory<UiGraph.Factory>().create(repositories, updates, version, licences)
         }
-    val animations by repositories.settings.animations.collectAsState(Animations.Normal)
     val known = viewModel { graph.knownSettings }
+    val animations by known.animations.collectAsState()
     val display by known.display.collectAsState()
     val push: (Screen) -> Unit = { backStack.add(it) }
     val back: () -> Unit = {
-        if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) else onExit()
+        if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) else exit()
     }
     val replace: (List<Screen>) -> Unit = { screens ->
         backStack.addAll(screens)
         backStack.removeRange(0, backStack.size - screens.size)
     }
     ProvideTextStyles {
-        ProvideMotion(animations) {
+        ProvideMotion(animations ?: Animations.Normal) {
             CompositionLocalProvider(LocalDisplay provides (display ?: DisplaySettings())) {
-                Screens(repositories, graph, known, backStack, push, back, replace, onExit)
+                Screens(repositories, graph, known, backStack, push, back, replace, exit)
             }
         }
     }
@@ -214,10 +219,10 @@ private fun Screens(
     }
     val playing = remember { mutableStateOf(false) }
     var saverShown by remember { mutableStateOf(false) }
-    var keys by remember { mutableIntStateOf(0) }
+    // A flow, not a state: a key press does not compose the app again.
+    val keys = remember { MutableStateFlow(0) }
     val saver = saverSettings
     LaunchedEffect(
-        keys,
         saverShown,
         saver?.inApp,
         saver?.startAfter,
@@ -235,13 +240,16 @@ private fun Screens(
                 saverShown
         )
             return@LaunchedEffect
-        mainDelay(saver.startAfter.inWholeMilliseconds)
-        saverShown = true
+        // Each key starts the wait again.
+        keys.collectLatest {
+            mainDelay(saver.startAfter.inWholeMilliseconds)
+            saverShown = true
+        }
     }
     Box(
         Modifier.fillMaxSize().onPreviewKeyEvent { event ->
             if (!saverShown) {
-                keys++
+                keys.value++
                 return@onPreviewKeyEvent false
             }
             // The release of the key that closes it goes nowhere either.
@@ -381,8 +389,9 @@ private fun Screens(
                                     graph.home.create(push, replace, onExit, known.home.value)
                                 }
                                 val state by vm.state.collectAsState()
-                                LifecycleStartEffect(vm) {
-                                    vm.onShown()
+                                // Under the screensaver Home is hidden: its carousel stops.
+                                LifecycleStartEffect(vm, saverShown) {
+                                    if (!saverShown) vm.onShown()
                                     onStopOrDispose { vm.onHidden() }
                                 }
                                 OnServerChange(changes, vm::refresh)
@@ -399,7 +408,7 @@ private fun Screens(
                                     graph.settings.create(
                                         replace,
                                         back,
-                                        CoilImageCache(context),
+                                        CoilImageCache(SingletonImageLoader.get(context)),
                                         push,
                                     )
                                 }
@@ -613,21 +622,28 @@ private val OPAQUE =
     )
 
 /**
- * Settings › Display and Home screen as last read, null until then. The start screen moves on once
- * both are read ([read]): no screen shows the defaults before the stored values.
+ * Settings › Display, Home screen and the animations as last read, null until then. The start
+ * screen moves on once they are read ([read]): no screen shows the defaults before the stored
+ * values.
  */
 @Inject
 internal class KnownSettings(settings: SettingsRepository) : ViewModel() {
     val display = settings.display.stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val home = settings.home.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val animations = settings.animations.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     suspend fun read() {
         display.filterNotNull().first()
         home.filterNotNull().first()
+        animations.filterNotNull().first()
     }
 }
 
-/** The app's back stack. */
+/**
+ * The app's back stack, and [exit], which leaves the app through the activity that shows it now:
+ * the screens' view models outlive the activity that created them (TV language change).
+ */
 private class BackStack : ViewModel() {
     val screens = mutableStateListOf<Screen>(Screen.Start)
+    var exit: () -> Unit = {}
 }

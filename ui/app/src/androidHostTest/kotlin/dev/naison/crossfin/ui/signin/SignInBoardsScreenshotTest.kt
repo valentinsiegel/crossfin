@@ -173,10 +173,10 @@ open class SignInBoardsScreenshotTest {
     @Test
     fun signQuickErr() = capture { Quick(QuickConnectState.Failed(CODE, DataError.Unreachable)) }
 
-    @Test fun startScreen() = capture { StartLogo(STILL) }
+    @Test fun startScreen() = capture { StartLogo({ STILL }) }
 
     /** Board StartAnim's picture: the line growing, nothing else shown yet. */
-    @Test fun startAnim() = capture { StartLogo(25) }
+    @Test fun startAnim() = capture { StartLogo({ 25 }) }
 
     @get:Rule val test = TestName()
 
