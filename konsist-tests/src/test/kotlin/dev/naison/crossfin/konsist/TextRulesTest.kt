@@ -89,7 +89,6 @@ class TextRulesTest : Rules() {
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/screensaver/Screensaver.kt CORNER_DARK",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/screensaver/Screensaver.kt BOTTOM_DARK",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/screensaver/Screensaver.kt BOTTOM_MIDDLE",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/search/SearchScreen.kt LINE",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/settings/Home.kt ROW_CURRENT",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/settings/Home.kt ARROW_UNUSABLE",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/settings/Subtitles.kt PREVIEW_FRAME",

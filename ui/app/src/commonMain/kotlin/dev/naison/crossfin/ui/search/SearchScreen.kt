@@ -6,7 +6,6 @@ import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -73,6 +72,7 @@ import dev.naison.crossfin.ui.design.Message
 import dev.naison.crossfin.ui.design.Motion
 import dev.naison.crossfin.ui.design.NoScrollToFocus
 import dev.naison.crossfin.ui.design.PosterCardPlaceholder
+import dev.naison.crossfin.ui.design.ScreenMargin
 import dev.naison.crossfin.ui.design.ServerError
 import dev.naison.crossfin.ui.design.TitledRowPlaceholder
 import dev.naison.crossfin.ui.design.TopBar
@@ -118,15 +118,14 @@ fun SearchScreen(
         var keysFocused by remember { mutableStateOf(false) }
         Box(Modifier.fillMaxSize()) {
             TopBar(onBack = actions::back)
-            QueryLine(state.query, cursor = keysFocused, Modifier.offset(96.bp, 134.bp))
+            QueryLine(state.query, cursor = keysFocused, Modifier.offset(ScreenMargin, 134.bp))
             Keys(
                 actions,
                 focus,
-                Modifier.offset(96.bp, 230.bp).onFocusChanged { keysFocused = it.hasFocus },
+                Modifier.offset(ScreenMargin, 230.bp).onFocusChanged { keysFocused = it.hasFocus },
             )
-            val rows = state.rows
             val blank = state.query.isBlank()
-            val arrival = rememberArrival(rows != null)
+            val arrival = rememberArrival(state.rows != null)
             // The first letter typed: at Normal the placeholders fade in over the hint
             // (AnSearchNorm).
             val wasBlank = remember { booleanArrayOf(blank) }
@@ -135,8 +134,9 @@ fun SearchScreen(
                 if (wasBlank[0] && !blank) motion.normalCrossing(AnSearch.NORMAL_PLACEHOLDERS)
                 else null
             wasBlank[0] = blank
-            Crossfade(blank, { it }, crossing, Modifier.fillMaxSize()) { hint ->
-                if (hint) {
+            Crossfade(state, { it.query.isBlank() }, crossing, Modifier.fillMaxSize()) { shown ->
+                val rows = shown.rows
+                if (shown.query.isBlank()) {
                     Hint()
                 } else {
                     Loadable(
@@ -147,9 +147,9 @@ fun SearchScreen(
                     ) {
                         when {
                             rows == null -> Unit
-                            state.failed -> Failed(Modifier.arrive(arrival))
+                            shown.failed -> Failed(Modifier.arrive(arrival))
                             rows.isEmpty() ->
-                                NoResults(state.query.trim(), Modifier.arrive(arrival))
+                                NoResults(shown.query.trim(), Modifier.arrive(arrival))
                             else -> Results(rows, arrival, actions, focus)
                         }
                     }
@@ -176,7 +176,7 @@ private fun QueryLine(query: String, cursor: Boolean, modifier: Modifier) {
     Row(
         modifier.size(496.bp, 64.bp).drawBehind {
             val line = 2.bp.toPx()
-            drawRect(LINE, Offset(0f, size.height - line), Size(size.width, line))
+            drawRect(Colors.SearchLine, Offset(0f, size.height - line), Size(size.width, line))
         },
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -253,7 +253,7 @@ private fun Keys(actions: SearchActions, focus: FocusMemory, modifier: Modifier)
                     Key(
                         key.toString(),
                         { actions.type(key.lowercase()) },
-                        Modifier.width(76.bp).focusMemory(focus, "key:$key"),
+                        Modifier.width(76.bp).focusMemory(focus, gridKey(key)),
                     )
                 }
             }
@@ -366,7 +366,7 @@ private fun Results(
             else list.scrollToItem(i)
         }
     }
-    BoxWithConstraints(
+    Box(
         Modifier.fillMaxSize()
             .drawWithContent {
                 clipRect(left = RESULTS_CLIP.toPx(), top = RESULTS_TOP.toPx()) {
@@ -380,8 +380,9 @@ private fun Results(
             LazyColumn(
                 Modifier.fillMaxSize(),
                 list,
-                // Room under the last row, so that it can also scroll to the top.
-                contentPadding = PaddingValues(top = RESULTS_TOP, bottom = maxHeight - RESULTS_TOP),
+                // Room under the last row, so that it can also scroll to the top: the rest of the
+                // screen's 1080 px.
+                contentPadding = PaddingValues(top = RESULTS_TOP, bottom = 1080.bp - RESULTS_TOP),
                 verticalArrangement = Arrangement.spacedBy(36.bp),
             ) {
                 itemsIndexed(rows, { _, row -> row.kind }) { i, row ->
@@ -431,7 +432,9 @@ private fun ResultsRow(
 
 private fun resultKey(kind: SearchKind, card: ItemCard) = "$kind:${card.id}"
 
-internal const val KEY_A = "key:A"
+private fun gridKey(key: Char) = "key:$key"
+
+internal val KEY_A = gridKey('A')
 private const val SPACE = "space"
 private const val DELETE = "delete"
 
@@ -444,7 +447,6 @@ private val BAND_BOX = BandBox(640f, 100f, 1280f, 980f)
 
 /** Left edge of what the results draw: between the keys (592 px) and the first card's glow. */
 private val RESULTS_CLIP = 600.bp
-private val LINE = Color(0x4DFFFFFF)
 
 /** Share of the query line that fades at its start when the text is longer (board SeLong): 14 %. */
 private const val QUERY_FADE = 0.14f

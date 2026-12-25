@@ -67,6 +67,12 @@ object Colors {
     /** Selected, not focused: 2 px outline. */
     val Selected = Color(0xBFFFFFFF)
 
+    /** Carousel dots of the slides not shown, and the track of the current one. */
+    val CarouselDot = Color(0x66FFFFFF)
+
+    /** Line under the text typed in Search. */
+    val SearchLine = Color(0x4DFFFFFF)
+
     val Window = Color(0xFF121212)
     val WindowBorder = Color(0x1FFFFFFF)
     val WindowShadow = Color(0xB3000000)
