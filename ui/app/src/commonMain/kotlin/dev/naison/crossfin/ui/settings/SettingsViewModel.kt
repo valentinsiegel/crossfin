@@ -56,53 +56,64 @@ enum class SettingsPage {
  * window), "Rows and their order" (SetRows1) and "Clear image cache?" (SetAdvClear).
  */
 sealed interface SettingWindow {
-    data object StillWatching : SettingWindow
+    /** The windows of each category: its function draws them all. */
+    sealed interface Playback : SettingWindow
 
-    data class Segment(val kind: SegmentKind) : SettingWindow
+    sealed interface SubtitlesAudio : SettingWindow
 
-    data object SkipButtonTime : SettingWindow
+    sealed interface Home : SettingWindow
 
-    data object VideoQuality : SettingWindow
+    sealed interface Display : SettingWindow
 
-    data object PictureFit : SettingWindow
+    sealed interface Advanced : SettingWindow
 
-    data object JumpLength : SettingWindow
+    data object StillWatching : Playback
 
-    data object ResumeEarlier : SettingWindow
+    data class Segment(val kind: SegmentKind) : Playback
 
-    data object SubtitleLanguage : SettingWindow
+    data object SkipButtonTime : Playback
 
-    data object TextSize : SettingWindow
+    data object VideoQuality : Playback
 
-    data object TextColour : SettingWindow
+    data object PictureFit : Playback
 
-    data object Background : SettingWindow
+    data object JumpLength : Playback
 
-    data object Position : SettingWindow
+    data object ResumeEarlier : Playback
 
-    data object AudioLanguage : SettingWindow
+    data object SubtitleLanguage : SubtitlesAudio
 
-    data object SoundOutput : SettingWindow
+    data object TextSize : SubtitlesAudio
 
-    data object Rows : SettingWindow
+    data object TextColour : SubtitlesAudio
 
-    data object KeepInContinueWatching : SettingWindow
+    data object Background : SubtitlesAudio
 
-    data object Clock : SettingWindow
+    data object Position : SubtitlesAudio
 
-    data object TimeFormat : SettingWindow
+    data object AudioLanguage : SubtitlesAudio
+
+    data object SoundOutput : SubtitlesAudio
+
+    data object Rows : Home
+
+    data object KeepInContinueWatching : Home
+
+    data object Clock : Display
+
+    data object TimeFormat : Display
 
     data object AutoSignIn : SettingWindow
 
-    data object H264Level : SettingWindow
+    data object H264Level : Advanced
 
-    data object HevcLevel : SettingWindow
+    data object HevcLevel : Advanced
 
-    data class PassthroughChoice(val format: Passthrough) : SettingWindow
+    data class PassthroughChoice(val format: Passthrough) : Advanced
 
-    data object ImageCacheSize : SettingWindow
+    data object ImageCacheSize : Advanced
 
-    data object ClearImageCache : SettingWindow
+    data object ClearImageCache : Advanced
 }
 
 /**
@@ -305,15 +316,9 @@ class SettingsViewModel(
     private var signingOut: Job? = null
 
     init {
-        viewModelScope.launch {
-            settings.animations.collect { value -> _state.update { it.copy(animations = value) } }
-        }
-        viewModelScope.launch {
-            settings.screensaver.collect { value -> _state.update { it.copy(saver = value) } }
-        }
-        viewModelScope.launch {
-            settings.hdr.collect { value -> _state.update { it.copy(hdr = value) } }
-        }
+        follow(settings.animations) { copy(animations = it) }
+        follow(settings.screensaver) { copy(saver = it) }
+        follow(settings.hdr) { copy(hdr = it) }
         follow(settings.playback) { copy(playback = it) }
         follow(settings.subtitles) { copy(subtitles = it) }
         follow(settings.audio) { copy(audio = it) }
@@ -326,19 +331,20 @@ class SettingsViewModel(
         viewModelScope.launch { readImageCache() }
         viewModelScope.launch { loadLibraries() }
         viewModelScope.launch {
-            (screensaver.ages() as? Outcome.Success)?.let { ages ->
-                _state.update { it.copy(ages = ages.value) }
+            when (val ages = screensaver.ages()) {
+                is Outcome.Success -> _state.update { it.copy(ages = ages.value) }
+                // "Age rating" then offers the age chosen and "No limit" only.
+                is Outcome.Failure -> Unit
             }
         }
         viewModelScope.launch {
-            (accounts.serverVersion() as? Outcome.Success)?.let { version ->
-                _state.update { it.copy(serverVersion = version.value) }
+            when (val version = accounts.serverVersion()) {
+                is Outcome.Success -> _state.update { it.copy(serverVersion = version.value) }
+                // "Server version" stays empty.
+                is Outcome.Failure -> Unit
             }
         }
-        if (updates != null)
-            viewModelScope.launch {
-                updates.state.collect { value -> _state.update { it.copy(update = value) } }
-            }
+        if (updates != null) follow(updates.state) { copy(update = it) }
     }
 
     override fun showPage(page: SettingsPage) = _state.update { it.copy(page = page) }
@@ -352,11 +358,8 @@ class SettingsViewModel(
 
     override fun closeAnimations() = _state.update { it.copy(pickAnimations = false) }
 
-    override fun changeScreensaver(change: (ScreensaverSettings) -> ScreensaverSettings) {
-        val changed = change(_state.value.saver)
-        _state.update { it.copy(saver = changed) }
-        viewModelScope.launch { settings.setScreensaver(changed) }
-    }
+    override fun changeScreensaver(change: (ScreensaverSettings) -> ScreensaverSettings) =
+        changeGroup({ it.saver }, { copy(saver = it) }, change, settings::setScreensaver)
 
     // The libraries are needed to show the window: asked again if they had not arrived.
     override fun openSaverWindow(window: SaverWindow) {
@@ -547,11 +550,14 @@ class SettingsViewModel(
         viewModelScope.launch { flow.collect { value -> _state.update { it.write(value) } } }
     }
 
-    private suspend fun loadLanguages(): Boolean {
-        val languages = (accounts.languages() as? Outcome.Success)?.value ?: return false
-        _state.update { it.copy(languages = it.languages ?: languages) }
-        return true
-    }
+    private suspend fun loadLanguages(): Boolean =
+        when (val languages = accounts.languages()) {
+            is Outcome.Success -> {
+                _state.update { it.copy(languages = it.languages ?: languages.value) }
+                true
+            }
+            is Outcome.Failure -> false
+        }
 
     private suspend fun readImageCache() {
         val used = imageCache?.used() ?: return
@@ -561,11 +567,14 @@ class SettingsViewModel(
     private fun SettingWindow.isLanguage() =
         this == SettingWindow.SubtitleLanguage || this == SettingWindow.AudioLanguage
 
-    private suspend fun loadLibraries(): Boolean {
-        val libraries = (home.libraries() as? Outcome.Success)?.value ?: return false
-        _state.update { it.copy(libraries = libraries) }
-        return true
-    }
+    private suspend fun loadLibraries(): Boolean =
+        when (val libraries = home.libraries()) {
+            is Outcome.Success -> {
+                _state.update { it.copy(libraries = libraries.value) }
+                true
+            }
+            is Outcome.Failure -> false
+        }
 
     /** "Who's watching?" of the account's server; Back from there goes to the server choice. */
     private fun whoIsWatching() {

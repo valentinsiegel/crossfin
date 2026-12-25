@@ -4,17 +4,6 @@
     <issue
         id="ModifierParameter"
         message="Modifier parameter should be named modifier"
-        errorLine1="    moves: Modifier,"
-        errorLine2="    ~~~~~">
-        <location
-            file="src/commonMain/kotlin/dev/naison/crossfin/ui/person/PersonScreen.kt"
-            line="199"
-            column="5"/>
-    </issue>
-
-    <issue
-        id="ModifierParameter"
-        message="Modifier parameter should be named modifier"
         errorLine1="    layer: Modifier,"
         errorLine2="    ~~~~~">
         <location
@@ -206,7 +195,7 @@
         errorLine2="                                                                ~~">
         <location
             file="src/commonMain/kotlin/dev/naison/crossfin/ui/settings/ImageCache.kt"
-            line="22"
+            line="30"
             column="65"/>
     </issue>
 
@@ -217,7 +206,7 @@
         errorLine2="                                                           ~~">
         <location
             file="src/commonMain/kotlin/dev/naison/crossfin/ui/settings/ImageCache.kt"
-            line="24"
+            line="32"
             column="60"/>
     </issue>
 
@@ -257,11 +246,11 @@
     <issue
         id="CrossfinForbiddenCall"
         message="`kotlinx.coroutines.Dispatchers.Default` is not used here: take the dispatcher as a parameter that the caller or the dependency graph gives, so that a test can replace it. Do not suppress or baseline this without the owner&apos;s agreement."
-        errorLine1="            _projects.value = withContext(Dispatchers.Default) { reader.read() }"
+        errorLine1="            _projects.value = withContext(Dispatchers.Default) { reader.readOrEmpty() }"
         errorLine2="                                                      ~~~~~~~">
         <location
             file="src/commonMain/kotlin/dev/naison/crossfin/ui/licences/Licences.kt"
-            line="49"
+            line="59"
             column="55"/>
     </issue>
 
@@ -300,61 +289,6 @@
 
     <issue
         id="CrossfinWhenElseOnOwnType"
-        message="This `when` over `SettingWindow` has an `else` branch: write one branch for each case it stands for. Do not suppress or baseline this without the owner&apos;s agreement."
-        errorLine1="        else ->"
-        errorLine2="        ^">
-        <location
-            file="src/commonMain/kotlin/dev/naison/crossfin/ui/settings/Advanced.kt"
-            line="271"
-            column="9"/>
-    </issue>
-
-    <issue
-        id="CrossfinWhenElseOnOwnType"
-        message="This `when` over `SettingWindow` has an `else` branch: write one branch for each case it stands for. Do not suppress or baseline this without the owner&apos;s agreement."
-        errorLine1="        else ->"
-        errorLine2="        ^">
-        <location
-            file="src/commonMain/kotlin/dev/naison/crossfin/ui/settings/Display.kt"
-            line="174"
-            column="9"/>
-    </issue>
-
-    <issue
-        id="CrossfinWhenElseOnOwnType"
-        message="This `when` over `DataError` has an `else` branch: write one branch for each case it stands for. Do not suppress or baseline this without the owner&apos;s agreement."
-        errorLine1="                            else -> it.copy(unreachable = true)"
-        errorLine2="                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/commonMain/kotlin/dev/naison/crossfin/ui/signin/PasswordViewModel.kt"
-            line="106"
-            column="29"/>
-    </issue>
-
-    <issue
-        id="CrossfinWhenElseOnOwnType"
-        message="This `when` over `CreditType` has an `else` branch: write one branch for each case it stands for. Do not suppress or baseline this without the owner&apos;s agreement."
-        errorLine1="                else -> null"
-        errorLine2="                ~~~~~~~~~~~~">
-        <location
-            file="src/commonMain/kotlin/dev/naison/crossfin/ui/person/PersonScreen.kt"
-            line="237"
-            column="17"/>
-    </issue>
-
-    <issue
-        id="CrossfinWhenElseOnOwnType"
-        message="This `when` over `SettingWindow` has an `else` branch: write one branch for each case it stands for. Do not suppress or baseline this without the owner&apos;s agreement."
-        errorLine1="        else ->"
-        errorLine2="        ^">
-        <location
-            file="src/commonMain/kotlin/dev/naison/crossfin/ui/settings/Playback.kt"
-            line="237"
-            column="9"/>
-    </issue>
-
-    <issue
-        id="CrossfinWhenElseOnOwnType"
         message="This `when` over `ShownMethod` has an `else` branch: write one branch for each case it stands for. Do not suppress or baseline this without the owner&apos;s agreement."
         errorLine1="                    else -> Res.string.stats_transcoding_info"
         errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
@@ -383,28 +317,6 @@
         <location
             file="src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerScreen.kt"
             line="1115"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="CrossfinWhenElseOnOwnType"
-        message="This `when` over `SettingWindow` has an `else` branch: write one branch for each case it stands for. Do not suppress or baseline this without the owner&apos;s agreement."
-        errorLine1="        else ->"
-        errorLine2="        ^">
-        <location
-            file="src/commonMain/kotlin/dev/naison/crossfin/ui/settings/Subtitles.kt"
-            line="307"
-            column="9"/>
-    </issue>
-
-    <issue
-        id="CrossfinWhenElseOnOwnType"
-        message="This `when` over `UpdateCheck` has an `else` branch: write one branch for each case it stands for. Do not suppress or baseline this without the owner&apos;s agreement."
-        errorLine1="            else -> viewModelScope.launch { latest(toast = true) }"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/commonMain/kotlin/dev/naison/crossfin/ui/update/Updates.kt"
-            line="115"
             column="13"/>
     </issue>
 

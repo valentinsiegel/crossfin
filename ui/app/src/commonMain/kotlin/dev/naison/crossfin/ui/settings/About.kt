@@ -36,8 +36,6 @@ import dev.naison.crossfin.ui.resources.settings_checking
 import dev.naison.crossfin.ui.resources.settings_licences
 import dev.naison.crossfin.ui.resources.settings_licences_text
 import dev.naison.crossfin.ui.resources.settings_not_checked
-import dev.naison.crossfin.ui.resources.settings_off
-import dev.naison.crossfin.ui.resources.settings_on
 import dev.naison.crossfin.ui.resources.settings_server
 import dev.naison.crossfin.ui.resources.settings_server_version
 import dev.naison.crossfin.ui.resources.settings_server_version_text
@@ -70,6 +68,7 @@ import dev.naison.crossfin.ui.resources.update_you_have
 import dev.naison.crossfin.ui.resources.whats_new_version
 import dev.naison.crossfin.ui.update.UpdateCheck
 import dev.naison.crossfin.ui.update.UpdateFailure
+import dev.naison.crossfin.ui.update.UpdateState
 import dev.naison.crossfin.ui.update.UpdateWindow
 import org.jetbrains.compose.resources.stringResource
 
@@ -129,11 +128,7 @@ internal fun About(state: SettingsUiState, actions: SettingsActions, focus: Focu
                     ),
                     actions::toggleAutomaticUpdates,
                     Modifier.focusMemory(focus, "update-automatically"),
-                    value =
-                        stringResource(
-                            if (update.automatic) Res.string.settings_on
-                            else Res.string.settings_off,
-                        ),
+                    value = onOff(update.automatic),
                     divider = true,
                     toggle = update.automatic,
                     enabled = update.canBeAutomatic,
@@ -238,8 +233,8 @@ internal fun AboutWindows(state: SettingsUiState, actions: SettingsActions) {
 
 /** The toasts of an update that failed (ToastErrors, SetAboutFail). */
 @Composable
-internal fun updateFailureToast(state: SettingsUiState): ToastData? {
-    val update = state.update ?: return null
+internal fun updateFailureToast(update: UpdateState?): ToastData? {
+    if (update == null) return null
     return when (update.failure) {
         UpdateFailure.Check ->
             ToastData(

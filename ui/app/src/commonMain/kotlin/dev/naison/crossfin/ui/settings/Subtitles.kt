@@ -17,7 +17,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import dev.naison.crossfin.core.SoundOutput
 import dev.naison.crossfin.core.SubtitleBackground
@@ -111,7 +110,7 @@ internal fun Subtitles(state: SettingsUiState, actions: SettingsActions, focus: 
                 languages?.let { languageText(it.subtitles, Res.string.settings_none) },
                 SettingWindow.SubtitleLanguage,
                 "subtitle-language",
-                state,
+                state.window,
                 actions,
                 focus,
             )
@@ -134,7 +133,7 @@ internal fun Subtitles(state: SettingsUiState, actions: SettingsActions, focus: 
                 stringResource(sizeName(subtitles.size)),
                 SettingWindow.TextSize,
                 "text-size",
-                state,
+                state.window,
                 actions,
                 focus,
             )
@@ -144,7 +143,7 @@ internal fun Subtitles(state: SettingsUiState, actions: SettingsActions, focus: 
                 stringResource(colourName(subtitles.colour)),
                 SettingWindow.TextColour,
                 "text-colour",
-                state,
+                state.window,
                 actions,
                 focus,
             )
@@ -154,7 +153,7 @@ internal fun Subtitles(state: SettingsUiState, actions: SettingsActions, focus: 
                 stringResource(backgroundName(subtitles.background)),
                 SettingWindow.Background,
                 "background",
-                state,
+                state.window,
                 actions,
                 focus,
             )
@@ -164,7 +163,7 @@ internal fun Subtitles(state: SettingsUiState, actions: SettingsActions, focus: 
                 stringResource(positionName(subtitles.position)),
                 SettingWindow.Position,
                 "position",
-                state,
+                state.window,
                 actions,
                 focus,
                 divider = false,
@@ -184,7 +183,7 @@ internal fun Audio(state: SettingsUiState, actions: SettingsActions, focus: Focu
                 languages?.let { languageText(it.audio, Res.string.settings_original_language) },
                 SettingWindow.AudioLanguage,
                 "audio-language",
-                state,
+                state.window,
                 actions,
                 focus,
                 divider = false,
@@ -197,7 +196,7 @@ internal fun Audio(state: SettingsUiState, actions: SettingsActions, focus: Focu
                 stringResource(soundOutputName(state.audio.soundOutput)),
                 SettingWindow.SoundOutput,
                 "sound-output",
-                state,
+                state.window,
                 actions,
                 focus,
                 divider = false,
@@ -212,7 +211,7 @@ internal fun Audio(state: SettingsUiState, actions: SettingsActions, focus: Focu
  */
 @Composable
 internal fun LanguageWindow(
-    window: SettingWindow,
+    window: SettingWindow.SubtitlesAudio,
     state: SettingsUiState,
     actions: SettingsActions,
 ) {
@@ -304,7 +303,7 @@ internal fun LanguageWindow(
             ) { position ->
                 actions.changeSubtitles { it.copy(position = position) }
             }
-        else ->
+        SettingWindow.SoundOutput ->
             Choices(
                 Res.string.settings_sound_output,
                 Res.string.settings_sound_output_text,
@@ -359,7 +358,7 @@ private fun PositionPreview(look: SubtitleSettings) =
                     Modifier.align(Alignment.BottomCenter)
                         .padding(bottom = bottom.bp)
                         .size((textSize * 9.5f).roundToInt().bp, POSITION_BAR_HEIGHT.bp)
-                        .background(POSITION_BAR, Corners.Full),
+                        .background(Colors.PreviewPositionBar, Corners.Full),
                 )
             }
         SampleText(look, WINDOW_TEXT_SCALE, previewBottom(look.position))
@@ -383,7 +382,8 @@ private fun PreviewBox(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val frame =
-        if (height == WINDOW_PREVIEW_HEIGHT) Modifier.border(2.bp, PREVIEW_FRAME, Corners.Card)
+        if (height == WINDOW_PREVIEW_HEIGHT)
+            Modifier.border(2.bp, Colors.PreviewFrame, Corners.Card)
         else Modifier
     Box(
         modifier
@@ -397,7 +397,7 @@ private fun PreviewBox(
         BasicText(
             stringResource(label),
             Modifier.offset(x = 14.bp, y = 12.bp)
-                .background(PREVIEW_LABEL, Corners.Full)
+                .background(Colors.PreviewLabel, Corners.Full)
                 .padding(horizontal = 12.bp, vertical = 2.bp),
             style =
                 Type.SettingDescription.copy(
@@ -428,7 +428,7 @@ private fun DrawScope.checker() {
         var x = 0
         while (x * cell < size.width) {
             drawRect(
-                if ((x + y) % 2 == 1) CHECKER_LIGHT else CHECKER_DARK,
+                if ((x + y) % 2 == 1) Colors.PreviewCheckerLight else Colors.PreviewCheckerDark,
                 Offset(x * cell, y * cell),
                 Size(cell, cell),
             )
@@ -509,8 +509,3 @@ private const val WINDOW_PREVIEW_HEIGHT = 359
 private const val WINDOW_TEXT_SCALE = 0.7f
 private const val POSITION_BAR_HEIGHT = 9
 private val WINDOW_PREVIEW = Modifier.padding(start = 4.bp, end = 4.bp, bottom = 8.bp)
-private val PREVIEW_FRAME = Color(0x99FFFFFF)
-private val POSITION_BAR = Color(0x4DFFFFFF)
-private val PREVIEW_LABEL = Color(0x99000000)
-private val CHECKER_LIGHT = Color(0xFF6E6E6E)
-private val CHECKER_DARK = Color(0xFF525252)

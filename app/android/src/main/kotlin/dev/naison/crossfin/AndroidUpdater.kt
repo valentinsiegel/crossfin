@@ -135,7 +135,9 @@ class AndroidUpdater(private val context: Context) : Updater {
                 session.fsync(output)
             }
             installed = commitAndWait(session)
-        } catch (e: Exception) {
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
             // I/O failures, and whatever else the installer throws: an update never stops the app.
         } finally {
             if (!installed) {
@@ -224,14 +226,16 @@ class AndroidUpdater(private val context: Context) : Updater {
     private suspend fun <T> request(
         address: String,
         accept: String? = null,
-        read: suspend kotlinx.coroutines.CoroutineScope.(HttpURLConnection) -> Outcome<T>,
+        read: suspend CoroutineScope.(HttpURLConnection) -> Outcome<T>,
     ): Outcome<T> =
         withContext(Dispatchers.IO) {
             if (!address.startsWith("https://")) {
                 return@withContext Outcome.Failure(DataError.Unreachable)
             }
-            val connection = URL(address).openConnection() as HttpURLConnection
+            var connection: HttpURLConnection? = null
             try {
+                // In the try: an address that is not a URL of the web is a failure like the others.
+                connection = URL(address).openConnection() as HttpURLConnection
                 connection.connectTimeout = TIMEOUT
                 connection.readTimeout = TIMEOUT
                 connection.setRequestProperty("User-Agent", "Crossfin")
@@ -241,12 +245,12 @@ class AndroidUpdater(private val context: Context) : Updater {
                 else read(connection)
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 // I/O failures, and whatever else the connection throws: an update never stops the
                 // app.
                 Outcome.Failure(DataError.Unreachable)
             } finally {
-                connection.disconnect()
+                connection?.disconnect()
             }
         }
 }

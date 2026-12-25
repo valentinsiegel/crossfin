@@ -22,6 +22,9 @@ import androidx.compose.ui.focus.onFocusChanged
 class FocusMemory internal constructor(private val saved: MutableState<String>) {
     private val requesters = HashMap<String, FocusRequester>()
 
+    /** The modifier of each key, built once: see [focusMemory]. */
+    internal val modifiers = HashMap<String, Modifier>()
+
     val key: String
         get() = saved.value
 
@@ -71,7 +74,13 @@ fun FocusGone(focus: FocusMemory, keys: Set<String>?, gone: suspend (key: String
 
 /**
  * Marks this element as [key] in [memory]: the memory is updated when it, or a child, takes the
- * focus.
+ * focus. The modifier of a key is the same object at each call: an element that gets it again is
+ * not composed again for it.
  */
 fun Modifier.focusMemory(memory: FocusMemory, key: String): Modifier =
-    focusRequester(memory.requester(key)).onFocusChanged { if (it.hasFocus) memory.select(key) }
+    this then
+        memory.modifiers.getOrPut(key) {
+            Modifier.focusRequester(memory.requester(key)).onFocusChanged {
+                if (it.hasFocus) memory.select(key)
+            }
+        }

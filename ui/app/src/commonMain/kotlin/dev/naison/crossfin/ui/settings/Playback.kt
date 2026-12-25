@@ -76,7 +76,7 @@ internal fun Playback(state: SettingsUiState, actions: SettingsActions, focus: F
                 stillWatchingText(playback.stillWatchingAfter),
                 SettingWindow.StillWatching,
                 "still-watching",
-                state,
+                state.window,
                 actions,
                 focus,
                 divider = false,
@@ -92,7 +92,7 @@ internal fun Playback(state: SettingsUiState, actions: SettingsActions, focus: F
                     stringResource(segmentActionName(action)),
                     SettingWindow.Segment(kind),
                     "segment-${kind.name}",
-                    state,
+                    state.window,
                     actions,
                     focus,
                 )
@@ -103,7 +103,7 @@ internal fun Playback(state: SettingsUiState, actions: SettingsActions, focus: F
                 skipTimeText(playback.skipButtonTime),
                 SettingWindow.SkipButtonTime,
                 "skip-button",
-                state,
+                state.window,
                 actions,
                 focus,
                 divider = false,
@@ -116,7 +116,7 @@ internal fun Playback(state: SettingsUiState, actions: SettingsActions, focus: F
                 qualityText(playback.maxBitrate),
                 SettingWindow.VideoQuality,
                 "quality",
-                state,
+                state.window,
                 actions,
                 focus,
             )
@@ -126,7 +126,7 @@ internal fun Playback(state: SettingsUiState, actions: SettingsActions, focus: F
                 stringResource(fitName(playback.pictureFit)),
                 SettingWindow.PictureFit,
                 "fit",
-                state,
+                state.window,
                 actions,
                 focus,
             )
@@ -136,7 +136,7 @@ internal fun Playback(state: SettingsUiState, actions: SettingsActions, focus: F
                 durationText(playback.jumpLength),
                 SettingWindow.JumpLength,
                 "jump",
-                state,
+                state.window,
                 actions,
                 focus,
             )
@@ -146,7 +146,7 @@ internal fun Playback(state: SettingsUiState, actions: SettingsActions, focus: F
                 durationText(playback.resumeEarlier),
                 SettingWindow.ResumeEarlier,
                 "resume",
-                state,
+                state.window,
                 actions,
                 focus,
                 divider = false,
@@ -160,7 +160,7 @@ internal fun Playback(state: SettingsUiState, actions: SettingsActions, focus: F
  */
 @Composable
 internal fun PlaybackWindow(
-    window: SettingWindow,
+    window: SettingWindow.Playback,
     state: SettingsUiState,
     actions: SettingsActions,
 ) {
@@ -234,7 +234,7 @@ internal fun PlaybackWindow(
             ) { length ->
                 actions.changePlayback { it.copy(jumpLength = length) }
             }
-        else ->
+        SettingWindow.ResumeEarlier ->
             Choices(
                 Res.string.settings_resume,
                 Res.string.settings_resume_text,

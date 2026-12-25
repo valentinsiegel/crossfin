@@ -57,7 +57,7 @@ internal fun Account(state: SettingsUiState, actions: SettingsActions, focus: Fo
                 autoSignInName(state.signIn.autoSignIn, state.accounts),
                 SettingWindow.AutoSignIn,
                 "auto-sign-in",
-                state,
+                state.window,
                 actions,
                 focus,
             )

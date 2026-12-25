@@ -82,7 +82,7 @@ import kotlinx.coroutines.launch
  */
 
 /** Corner of the clock, in the order it moves: clockwise from the top right. */
-enum class ClockCorner {
+internal enum class ClockCorner {
     TopRight,
     BottomRight,
     BottomLeft,
@@ -102,10 +102,10 @@ internal fun ClockCorner.next(logo: Boolean): ClockCorner {
  * A picture to show: the backdrop's URL, the logo's, and the title's name, shown when it has no
  * logo.
  */
-data class SaverSlide(val picture: String, val logo: String?, val name: String)
+internal data class SaverSlide(val picture: String, val logo: String?, val name: String)
 
 /** [logo]: "Show the logo". */
-data class ScreensaverUiState(
+internal data class ScreensaverUiState(
     val slide: SaverSlide? = null,
     val logo: Boolean = false,
     val corner: ClockCorner = ClockCorner.TopRight,
@@ -139,7 +139,7 @@ internal fun choosePictures(
  * "Move the clock" is on. [screen]: the TV's screen mode in pixels. The settings are read when it
  * starts.
  */
-class ScreensaverModel(
+internal class ScreensaverModel(
     private val home: HomeRepository,
     private val screensaver: ScreensaverRepository,
     private val settings: SettingsRepository,
@@ -172,9 +172,10 @@ class ScreensaverModel(
                     emptyList()
                 } else {
                     val perLibrary = (BATCH + libraries.size - 1) / libraries.size
-                    (screensaver.pictures(libraries, saver.maxAge, perLibrary) as? Outcome.Success)
-                        ?.value
-                        .orEmpty()
+                    when (val answer = screensaver.pictures(libraries, saver.maxAge, perLibrary)) {
+                        is Outcome.Success -> answer.value
+                        is Outcome.Failure -> emptyList()
+                    }
                 }
             var shown = 0
             for (picture in choosePictures(pictures, screen.takeIf { saver.highResolution })) {
@@ -211,7 +212,7 @@ class ScreensaverModel(
 
 /** The screensaver with its pictures, for as long as it is composed and its screen is in front. */
 @Composable
-fun Screensaver(
+internal fun Screensaver(
     home: HomeRepository,
     screensaver: ScreensaverRepository,
     settings: SettingsRepository,
@@ -229,15 +230,15 @@ fun Screensaver(
 
 /**
  * Root of Android's screensaver (a DreamService): the app's screensaver with the app's settings,
- * shown once Settings › Display is read. In a process started for it, nobody is signed in yet: it
- * opens the account the app opens at start ("Sign in automatically"); with none, it shows no
- * pictures.
+ * shown once Settings › Display and the animations are read. In a process started for it, nobody is
+ * signed in yet: it opens the account the app opens at start ("Sign in automatically"); with none,
+ * it shows no pictures.
  */
 @Composable
 fun SystemScreensaver(repositories: Repositories) {
     val accounts = repositories.accounts
     val settings = repositories.settings
-    val animations by settings.animations.collectAsState(Animations.Normal)
+    val animations by settings.animations.collectAsState(null)
     val display by settings.display.collectAsState(null)
     val account by accounts.currentAccount.collectAsState()
     LaunchedEffect(accounts) {
@@ -248,9 +249,9 @@ fun SystemScreensaver(repositories: Repositories) {
             ?.let { accounts.open(it) }
     }
     ProvideTextStyles {
-        ProvideMotion(animations) {
+        ProvideMotion(animations ?: Animations.Normal) {
             CompositionLocalProvider(LocalDisplay provides (display ?: DisplaySettings())) {
-                ScreensaverHost(display != null) {
+                ScreensaverHost(display != null && animations != null) {
                     key(account) {
                         Screensaver(
                             repositories.home,
@@ -271,7 +272,7 @@ fun SystemScreensaver(repositories: Repositories) {
  * composed.
  */
 @Composable
-fun ScreensaverHost(shown: Boolean, content: @Composable () -> Unit) {
+internal fun ScreensaverHost(shown: Boolean, content: @Composable () -> Unit) {
     val motion = LocalMotion.current
     val black = remember { Animatable(0f) }
     val inside = remember { Animatable(0f) }
@@ -301,7 +302,7 @@ fun ScreensaverHost(shown: Boolean, content: @Composable () -> Unit) {
  * (AnSaverNorm).
  */
 @Composable
-fun ScreensaverScreen(state: ScreensaverUiState) {
+internal fun ScreensaverScreen(state: ScreensaverUiState) {
     var shown by remember { mutableStateOf<SaverSlide?>(null) }
     val next = state.slide
     Box(Modifier.fillMaxSize().background(Colors.Background)) {
@@ -361,8 +362,8 @@ fun ScreensaverScreen(state: ScreensaverUiState) {
                 Modifier.fillMaxSize().drawBehind {
                     cssGradient(
                         0f,
-                        0f to BOTTOM_DARK,
-                        0.22f to BOTTOM_MIDDLE,
+                        0f to Colors.SaverLogoShade,
+                        0.22f to Colors.SaverLogoShadeMiddle,
                         0.42f to Color.Transparent,
                     )
                 },
@@ -375,7 +376,11 @@ fun ScreensaverScreen(state: ScreensaverUiState) {
         ) { corner ->
             Box(
                 Modifier.fillMaxSize().drawBehind {
-                    cssGradient(corner.shadeAngle, 0f to CORNER_DARK, 0.22f to Color.Transparent)
+                    cssGradient(
+                        corner.shadeAngle,
+                        0f to Colors.SaverClockShade,
+                        0.22f to Color.Transparent,
+                    )
                 },
             ) {
                 BasicText(
@@ -425,7 +430,3 @@ private fun DrawScope.cssGradient(angle: Float, vararg stops: Pair<Float, Color>
         ),
     )
 }
-
-private val CORNER_DARK = Color(0x8C000000)
-private val BOTTOM_DARK = Color(0xE0000000)
-private val BOTTOM_MIDDLE = Color(0x59000000)

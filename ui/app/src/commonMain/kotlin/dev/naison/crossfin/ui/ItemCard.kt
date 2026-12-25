@@ -1,6 +1,7 @@
 package dev.naison.crossfin.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import dev.naison.crossfin.core.ImageUrls
 import dev.naison.crossfin.core.Item
@@ -141,7 +142,7 @@ fun ItemCardRow(
 ) {
     TitledRow(
         title,
-        cards.withIndex().toList(),
+        remember(cards) { cards.withIndex().toList() },
         { key(it.index, it.value) },
         modifier,
         count = count,

@@ -123,7 +123,8 @@ fun LicenceScreen(project: LicensedProject, onBack: () -> Unit) {
     val back = remember { FocusRequester() }
     val list = rememberLazyListState()
     val scroller = rememberTextScroller(list)
-    val step = with(LocalDensity.current) { SCROLL_STEP.toPx() }
+    val lineHeight = Type.LicenceText.lineHeight
+    val step = with(LocalDensity.current) { lineHeight.toPx() * SCROLL_LINES }
     Box(
         Modifier.fillMaxSize().onPreviewKeyEvent {
             val by =
@@ -151,7 +152,7 @@ fun LicenceScreen(project: LicensedProject, onBack: () -> Unit) {
                 list,
                 contentPadding =
                     PaddingValues(start = 41.bp, top = 37.bp, end = 65.bp, bottom = 37.bp),
-                verticalArrangement = Arrangement.spacedBy(24.bp),
+                verticalArrangement = Arrangement.spacedBy(PARAGRAPH_SPACE),
                 userScrollEnabled = false,
             ) {
                 items(project.paragraphs) {
@@ -195,24 +196,27 @@ private fun Header(title: String, line: String) {
  */
 @Composable
 private fun ScrollBar(list: LazyListState, paragraphs: List<String>, modifier: Modifier) {
-    // Where each paragraph starts, in board px, then the end of the last one.
-    val starts =
+    // The lines before each paragraph, then the lines of the whole text.
+    val lines =
         remember(paragraphs) {
-            paragraphs.runningFold(0) { y, text ->
-                y + text.lines().sumOf { it.length / LINE_LENGTH + 1 } * 38 + 24
+            paragraphs.runningFold(0) { lines, text ->
+                lines + text.lines().sumOf { it.length / LINE_LENGTH + 1 }
             }
         }
+    val lineHeight = Type.LicenceText.lineHeight
     Box(
         modifier.drawBehind {
             if (!list.canScrollForward && !list.canScrollBackward) return@drawBehind
             val corners = CornerRadius(size.width / 2)
-            drawRoundRect(SCROLL_TRACK, cornerRadius = corners)
+            drawRoundRect(Colors.ScrollTrack, cornerRadius = corners)
             val shown = list.layoutInfo.viewportSize.height.toFloat()
-            val total = starts.last().bp.toPx().coerceAtLeast(shown + 1f)
+            // Where paragraph i starts; with the count of paragraphs, the end of the last one.
+            fun start(i: Int) = lines[i] * lineHeight.toPx() + i * PARAGRAPH_SPACE.toPx()
+            val total = start(paragraphs.size).coerceAtLeast(shown + 1f)
             val at =
                 if (list.canScrollForward)
-                    (starts[list.firstVisibleItemIndex].bp.toPx() +
-                        list.firstVisibleItemScrollOffset) / (total - shown)
+                    (start(list.firstVisibleItemIndex) + list.firstVisibleItemScrollOffset) /
+                        (total - shown)
                 else 1f
             val length = size.height * shown / total
             drawRoundRect(
@@ -271,6 +275,8 @@ private fun rememberTextScroller(list: LazyListState): TextScroller {
 /** About how many characters a line of a licence holds. */
 private const val LINE_LENGTH = 105
 
-/** How far Up and Down scroll a licence: 5 lines. */
-private val SCROLL_STEP = 190.bp
-private val SCROLL_TRACK = Color(0x24FFFFFF)
+/** How far Up and Down scroll a licence, in lines. */
+private const val SCROLL_LINES = 5
+
+/** Between two paragraphs of a licence. */
+private val PARAGRAPH_SPACE = 24.bp

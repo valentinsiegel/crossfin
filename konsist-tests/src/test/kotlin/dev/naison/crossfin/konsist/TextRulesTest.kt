@@ -26,9 +26,6 @@ class TextRulesTest : Rules() {
             known =
                 setOf(
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerViewModel.kt PlayerViewModel x4",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/screensaver/Screensaver.kt ScreensaverModel",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/settings/SettingsViewModel.kt SettingsViewModel x4",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/update/Updates.kt Updates x2",
                 ),
         )
 
@@ -43,7 +40,6 @@ class TextRulesTest : Rules() {
                     .matches(Regex("""\bColor\s*\(""")),
             known =
                 setOf(
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/licences/LicencesScreen.kt SCROLL_TRACK",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerParts.kt segmentColor x5",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerParts.kt FullScreenCard x3",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerParts.kt BAR_TRACK",
@@ -61,19 +57,6 @@ class TextRulesTest : Rules() {
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/SubtitleLook.kt subtitleColour x6",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/SubtitleLook.kt subtitleBackground x2",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/SubtitleLook.kt outline",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/screensaver/Screensaver.kt CORNER_DARK",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/screensaver/Screensaver.kt BOTTOM_DARK",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/screensaver/Screensaver.kt BOTTOM_MIDDLE",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/settings/Home.kt ROW_CURRENT",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/settings/Home.kt ARROW_UNUSABLE",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/settings/Subtitles.kt PREVIEW_FRAME",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/settings/Subtitles.kt POSITION_BAR",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/settings/Subtitles.kt PREVIEW_LABEL",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/settings/Subtitles.kt CHECKER_LIGHT",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/settings/Subtitles.kt CHECKER_DARK",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/signin/AddressScreen.kt TRIED_BACKGROUND",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/signin/QuickConnectScreen.kt CODE_STALE",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/signin/SignInParts.kt TILE_OUTLINE",
                 ),
         )
 
@@ -102,7 +85,6 @@ class TextRulesTest : Rules() {
                 ),
             known =
                 setOf(
-                    "app/android/src/main/kotlin/dev/naison/crossfin/AndroidUpdater.kt AndroidUpdater",
                     "ui/app/src/androidMain/kotlin/dev/naison/crossfin/ui/player/ExoPlayerEngine.kt EngineTrack",
                     "ui/app/src/androidMain/kotlin/dev/naison/crossfin/ui/player/ExoPlayerEngine.kt CueTimeline",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerParts.kt SlidingPictures",

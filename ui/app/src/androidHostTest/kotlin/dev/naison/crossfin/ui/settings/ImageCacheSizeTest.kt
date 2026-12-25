@@ -23,6 +23,7 @@ class ImageCacheSizeTest {
             FakeSettings().apply { advanced.value = AdvancedSettings(imageCacheMegabytes = 100) }
         useImageCacheSize(settings)
         val cache = SingletonImageLoader.get(ApplicationProvider.getApplicationContext()).diskCache
-        assertEquals(100L * 1024 * 1024, cache?.maxSize)
+        // In megabytes of 1 000 000 bytes, as "… MB used" counts them.
+        assertEquals(100_000_000L, cache?.maxSize)
     }
 }

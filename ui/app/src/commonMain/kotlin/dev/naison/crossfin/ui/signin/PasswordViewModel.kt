@@ -75,8 +75,11 @@ class PasswordViewModel(
 
     init {
         viewModelScope.launch {
-            val enabled = accounts.isQuickConnectEnabled(server)
-            if (enabled is Outcome.Success) _state.update { it.copy(quickConnect = enabled.value) }
+            when (val enabled = accounts.isQuickConnectEnabled(server)) {
+                is Outcome.Success -> _state.update { it.copy(quickConnect = enabled.value) }
+                // No answer: Quick Connect is not offered.
+                is Outcome.Failure -> Unit
+            }
         }
     }
 
@@ -103,7 +106,9 @@ class PasswordViewModel(
                                 it.copy(error = SignInError.WrongPassword, password = "")
                             DataError.Forbidden ->
                                 it.copy(error = SignInError.Blocked, password = "")
-                            else -> it.copy(unreachable = true)
+                            DataError.Unreachable,
+                            DataError.NotFound,
+                            DataError.Unexpected -> it.copy(unreachable = true)
                         }
                     }
             }

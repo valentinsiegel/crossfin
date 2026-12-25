@@ -21,7 +21,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -95,7 +94,9 @@ fun QuickConnectScreen(state: QuickConnectState?, onNewCode: () -> Unit, onBack:
                         .wrapContentHeight(unbounded = true)
                         .semantics { contentDescription = label },
                     style =
-                        Type.QuickConnectCode.copy(color = if (ended) CODE_STALE else Colors.Text),
+                        Type.QuickConnectCode.copy(
+                            color = if (ended) Colors.CodeStale else Colors.Text,
+                        ),
                 )
             }
             Box(Modifier.padding(top = 8.bp)) { Line(state) }
@@ -124,7 +125,9 @@ fun QuickConnectScreen(state: QuickConnectState?, onNewCode: () -> Unit, onBack:
                             size = ButtonSize.Wide,
                         )
                     }
-                    else ->
+                    is QuickConnectState.Waiting,
+                    is QuickConnectState.SignedIn,
+                    null ->
                         Button(
                             stringResource(Res.string.sign_use_password),
                             onBack,
@@ -186,5 +189,3 @@ private fun Line(state: QuickConnectState?) {
         null -> {}
     }
 }
-
-private val CODE_STALE = Color(0xFF6E6E6E)

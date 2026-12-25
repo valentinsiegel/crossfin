@@ -121,7 +121,7 @@ internal fun Advanced(state: SettingsUiState, actions: SettingsActions, focus: F
                 levelText(advanced.h264Level),
                 SettingWindow.H264Level,
                 "h264",
-                state,
+                state.window,
                 actions,
                 focus,
             )
@@ -131,7 +131,7 @@ internal fun Advanced(state: SettingsUiState, actions: SettingsActions, focus: F
                 levelText(advanced.hevcLevel),
                 SettingWindow.HevcLevel,
                 "hevc",
-                state,
+                state.window,
                 actions,
                 focus,
             )
@@ -170,7 +170,7 @@ internal fun Advanced(state: SettingsUiState, actions: SettingsActions, focus: F
                     choiceText(advanced.passthrough[format] ?: HdrChoice.Auto),
                     SettingWindow.PassthroughChoice(format),
                     "passthrough-${format.name}",
-                    state,
+                    state.window,
                     actions,
                     focus,
                     divider = format != Passthrough.entries.last(),
@@ -184,7 +184,7 @@ internal fun Advanced(state: SettingsUiState, actions: SettingsActions, focus: F
                 cacheSizeText(advanced.imageCacheMegabytes),
                 SettingWindow.ImageCacheSize,
                 "cache-size",
-                state,
+                state.window,
                 actions,
                 focus,
             )
@@ -196,7 +196,7 @@ internal fun Advanced(state: SettingsUiState, actions: SettingsActions, focus: F
                 },
                 SettingWindow.ClearImageCache,
                 "clear-cache",
-                state,
+                state.window,
                 actions,
                 focus,
                 divider = false,
@@ -210,7 +210,7 @@ internal fun Advanced(state: SettingsUiState, actions: SettingsActions, focus: F
  */
 @Composable
 internal fun AdvancedWindow(
-    window: SettingWindow,
+    window: SettingWindow.Advanced,
     state: SettingsUiState,
     actions: SettingsActions,
 ) {
@@ -268,7 +268,7 @@ internal fun AdvancedWindow(
             ) { size ->
                 actions.changeAdvanced { it.copy(imageCacheMegabytes = size) }
             }
-        else ->
+        SettingWindow.ClearImageCache ->
             ConfirmWindow(
                 stringResource(Res.string.settings_clear_cache_title),
                 stringResource(
@@ -276,8 +276,8 @@ internal fun AdvancedWindow(
                     megabytes(state.imageCacheUsed ?: 0),
                 ),
                 stringResource(Res.string.settings_clear),
-                actions::clearImageCache,
-                actions::closeWindow,
+                onConfirm = actions::clearImageCache,
+                onCancel = actions::closeWindow,
                 width = 680,
             )
     }
@@ -303,8 +303,8 @@ private fun cacheSizeText(megabytes: Int) =
     if (megabytes >= 1000) stringResource(Res.string.settings_one_gigabyte)
     else stringResource(Res.string.settings_megabytes, megabytes)
 
-/** Bytes in whole megabytes of 1 000 000 bytes, as the TV's own storage settings count them. */
-private fun megabytes(bytes: Long) = ((bytes + 500_000) / 1_000_000).toInt()
+/** Bytes in whole megabytes. */
+private fun megabytes(bytes: Long) = ((bytes + MEGABYTE / 2) / MEGABYTE).toInt()
 
 /** The levels of SetAdvLevel, × 10; HEVC has the same list without 4.2 (HandSettings). */
 private val H264_LEVELS = listOf(null, 40, 41, 42, 50, 51, 52, 60, 61, 62)

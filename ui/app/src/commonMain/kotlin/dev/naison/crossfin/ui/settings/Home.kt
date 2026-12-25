@@ -106,7 +106,7 @@ internal fun HomeScreenPage(state: SettingsUiState, actions: SettingsActions, fo
                 },
                 SettingWindow.Rows,
                 "rows",
-                state,
+                state.window,
                 actions,
                 focus,
                 divider = false,
@@ -130,7 +130,7 @@ internal fun HomeScreenPage(state: SettingsUiState, actions: SettingsActions, fo
                 keepText(home.keepInContinueWatching),
                 SettingWindow.KeepInContinueWatching,
                 "keep-show",
-                state,
+                state.window,
                 actions,
                 focus,
             )
@@ -166,18 +166,25 @@ internal fun HomeScreenPage(state: SettingsUiState, actions: SettingsActions, fo
  * a show in “Continue watching”" (SetHomeKeep).
  */
 @Composable
-internal fun HomeWindow(window: SettingWindow, state: SettingsUiState, actions: SettingsActions) {
-    if (window == SettingWindow.Rows)
-        return RowsWindow(state.homeRows.orEmpty(), state.libraries.orEmpty(), actions)
-    Choices(
-        Res.string.settings_keep_show,
-        Res.string.settings_keep_show_text,
-        KEEP,
-        state.home.keepInContinueWatching,
-        actions,
-        { keepText(it) },
-    ) { days ->
-        actions.changeHome { it.copy(keepInContinueWatching = days) }
+internal fun HomeWindow(
+    window: SettingWindow.Home,
+    state: SettingsUiState,
+    actions: SettingsActions,
+) {
+    when (window) {
+        SettingWindow.Rows ->
+            RowsWindow(state.homeRows.orEmpty(), state.libraries.orEmpty(), actions)
+        SettingWindow.KeepInContinueWatching ->
+            Choices(
+                Res.string.settings_keep_show,
+                Res.string.settings_keep_show_text,
+                KEEP,
+                state.home.keepInContinueWatching,
+                actions,
+                { keepText(it) },
+            ) { days ->
+                actions.changeHome { it.copy(keepInContinueWatching = days) }
+            }
     }
 }
 
@@ -257,7 +264,7 @@ private fun RowLine(
     Row(
         Modifier.fillMaxWidth()
             .height(72.bp)
-            .background(if (current) ROW_CURRENT else Color.Transparent, Corners.Card)
+            .background(if (current) Colors.RowCurrent else Color.Transparent, Corners.Card)
             .onFocusChanged { onFocus(it.hasFocus) }
             .padding(start = 20.bp, end = 14.bp),
         verticalAlignment = Alignment.CenterVertically,
@@ -336,7 +343,7 @@ private fun RoundButton(
         Icon(
             icon,
             24.bp,
-            if (focused) Color.Black else if (enabled) Colors.Text else ARROW_UNUSABLE,
+            if (focused) Color.Black else if (enabled) Colors.Text else Colors.ArrowUnusable,
         )
     }
 }
@@ -376,6 +383,3 @@ private fun keepText(days: Int?): String =
 
 /** The choices of SetHomeKeep, in days. */
 private val KEEP = listOf(30, 90, 180, 365, null)
-
-private val ROW_CURRENT = Color(0x14FFFFFF)
-private val ARROW_UNUSABLE = Color(0x4DFFFFFF)

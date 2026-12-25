@@ -94,11 +94,12 @@ class SubtitleBoardsScreenshotTest {
             look.background,
         )
 
-    private fun window(window: SettingWindow, look: SubtitleSettings) = captureBoard {
-        LanguageWindow(
-            window,
-            SettingsUiState("Alex", "Home", subtitles = look),
-            object : SettingsActions {},
-        )
-    }
+    private fun window(window: SettingWindow.SubtitlesAudio, look: SubtitleSettings) =
+        captureBoard {
+            LanguageWindow(
+                window,
+                SettingsUiState("Alex", "Home", subtitles = look),
+                object : SettingsActions {},
+            )
+        }
 }

@@ -196,7 +196,7 @@ private fun Header(person: PersonDetail, arrival: Arrival, known: BooleanArray) 
 private fun CreditRow(
     kind: CreditRow,
     credits: List<CreditCard>,
-    moves: Modifier,
+    modifier: Modifier,
     arrival: Arrival,
     actions: PersonActions,
     focus: FocusMemory,
@@ -216,7 +216,7 @@ private fun CreditRow(
         { _, card -> cardKey(kind, card) },
         focus,
         actions::open,
-        cardModifier = moves,
+        cardModifier = modifier,
         subtitle = { secondLine(credits[it]) },
         arrival = arrival,
     )
@@ -234,7 +234,11 @@ private fun secondLine(card: CreditCard): String? {
             when (it) {
                 CreditType.Director -> director
                 CreditType.Writer -> writer
-                else -> null
+                CreditType.Actor,
+                CreditType.GuestStar,
+                CreditType.Producer,
+                CreditType.Composer,
+                CreditType.Other -> null
             }
         }
         .joinToString(", ")

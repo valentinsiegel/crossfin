@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,7 +58,7 @@ import org.jetbrains.compose.resources.stringResource
 
 /** Back button at the top left of the sign in screens, except the first one. */
 @Composable
-fun BoxScope.SignInBack(onBack: () -> Unit) {
+internal fun BoxScope.SignInBack(onBack: () -> Unit) {
     IconButton(
         Icons.Back,
         stringResource(Res.string.back),
@@ -72,7 +73,7 @@ fun BoxScope.SignInBack(onBack: () -> Unit) {
  * [buttons].
  */
 @Composable
-fun FormScreen(
+internal fun FormScreen(
     title: String,
     avatar: @Composable BoxScope.() -> Unit,
     onBack: () -> Unit,
@@ -117,12 +118,12 @@ fun FormScreen(
 
 /** First letter of the user in the avatar of the password form. */
 @Composable
-fun AvatarLetter(name: String) {
+internal fun AvatarLetter(name: String) {
     BasicText(initial(name), style = Type.AvatarLetter)
 }
 
 @Composable
-fun AvatarIcon(icon: ImageVector) {
+internal fun AvatarIcon(icon: ImageVector) {
     Icon(icon, 52.bp, Colors.Text)
 }
 
@@ -133,7 +134,7 @@ fun AvatarIcon(icon: ImageVector) {
  * line crossfades to the result's (AnFindNorm).
  */
 @Composable
-fun TileScreen(
+internal fun TileScreen(
     title: String,
     text: String?,
     onBack: (() -> Unit)?,
@@ -152,7 +153,7 @@ fun TileScreen(
             val crossing =
                 if (waited[0] && !waiting) LocalMotion.current.normalCrossing(AnFind.NORMAL_LINE)
                 else null
-            waited[0] = waiting
+            SideEffect { waited[0] = waiting }
             Crossfade(line, { it }, crossing) { shown ->
                 if (shown.text != null) {
                     Row(
@@ -181,7 +182,7 @@ fun TileScreen(
 private data class TileLine(val text: String?, val waiting: Boolean)
 
 /** What a tile shows in its circle. */
-sealed interface TileContent {
+internal sealed interface TileContent {
     /** A user (letter) or a server (icon): dark circle, white content. */
     data class Item(val letter: String? = null, val icon: ImageVector? = null) : TileContent
 
@@ -199,7 +200,7 @@ sealed interface TileContent {
 
 /** Round tile with its [name] under it, and an optional grey [detail] line (the server address). */
 @Composable
-fun Tile(
+internal fun Tile(
     content: TileContent,
     name: String,
     onClick: () -> Unit,
@@ -228,7 +229,10 @@ fun Tile(
                     },
                     CircleShape,
                 )
-                .then(if (action) Modifier.border(2.bp, TILE_OUTLINE, CircleShape) else Modifier),
+                .then(
+                    if (action) Modifier.border(2.bp, Colors.TileOutline, CircleShape)
+                    else Modifier,
+                ),
             contentAlignment = Alignment.Center,
         ) {
             val color =
@@ -273,7 +277,7 @@ fun Tile(
  * waiting, [restore] puts the focus back (boards SignAddrWait, SignPassWait).
  */
 @Composable
-fun WaitFocus(waiting: Boolean, cancel: FocusRequester, restore: suspend () -> Unit) {
+internal fun WaitFocus(waiting: Boolean, cancel: FocusRequester, restore: suspend () -> Unit) {
     LaunchedEffect(waiting) {
         if (waiting) {
             withFrameNanos {}
@@ -285,6 +289,4 @@ fun WaitFocus(waiting: Boolean, cancel: FocusRequester, restore: suspend () -> U
 }
 
 /** Upper-case first letter of a name, for the avatars. */
-fun initial(name: String): String = name.trim().take(1).uppercase()
-
-private val TILE_OUTLINE = Color(0x66FFFFFF)
+internal fun initial(name: String): String = name.trim().take(1).uppercase()

@@ -23,6 +23,16 @@ fun interface LicencesReader {
     fun read(): List<LicensedProject>
 }
 
+/**
+ * What [LicencesReader.read] gives; nothing when the file is missing or not as the build writes it.
+ */
+internal fun LicencesReader.readOrEmpty(): List<LicensedProject> =
+    try {
+        read()
+    } catch (_: Exception) {
+        emptyList()
+    }
+
 /** Reads licences.json, which the build writes (task licencesJson of app/android). */
 fun parseLicences(json: String): List<LicensedProject> {
     val file = Json.decodeFromString<LicencesFile>(json)
@@ -37,7 +47,7 @@ private class LicencesFile(val projects: List<Project>, val texts: List<List<Str
 
 /**
  * The list of the screen "Open-source licences", empty until [reader] has read it, off the main
- * thread.
+ * thread; it stays empty when the licences cannot be read.
  */
 @Inject
 class LicencesViewModel(reader: LicencesReader) : ViewModel() {
@@ -46,7 +56,7 @@ class LicencesViewModel(reader: LicencesReader) : ViewModel() {
 
     init {
         viewModelScope.launch {
-            _projects.value = withContext(Dispatchers.Default) { reader.read() }
+            _projects.value = withContext(Dispatchers.Default) { reader.readOrEmpty() }
         }
     }
 }
