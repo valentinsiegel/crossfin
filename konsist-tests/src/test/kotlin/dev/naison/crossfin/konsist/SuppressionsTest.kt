@@ -90,7 +90,6 @@ class SuppressionsTest : Rules() {
             "ui/app/lint-baseline.xml CrossfinWhenElseOnOwnType PlayerScreen.kt x2",
             "ui/app/lint-baseline.xml CrossfinWhenElseOnOwnType Subtitles.kt",
             "ui/app/lint-baseline.xml CrossfinWhenElseOnOwnType Updates.kt",
-            "ui/app/lint-baseline.xml FrequentlyChangingValue Scrolling.kt",
             "ui/app/lint-baseline.xml ModifierParameter FilmScreen.kt",
             "ui/app/lint-baseline.xml ModifierParameter PersonScreen.kt",
             "ui/app/lint-baseline.xml ModifierParameter PlayerScreen.kt",

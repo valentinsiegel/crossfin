@@ -485,15 +485,4 @@
             column="13"/>
     </issue>
 
-    <issue
-        id="FrequentlyChangingValue"
-        message="Reading a value annotated with @FrequentlyChangingValue inside composition"
-        errorLine1="        if (scroll.value > 0) {"
-        errorLine2="                   ~~~~~">
-        <location
-            file="src/commonMain/kotlin/dev/naison/crossfin/ui/design/Scrolling.kt"
-            line="414"
-            column="20"/>
-    </issue>
-
 </issues>
