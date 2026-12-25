@@ -143,25 +143,23 @@ class TextRulesTest : Rules() {
                 ),
         )
 
+    // `src/serverTest` is left out: its tests are run by `:data:jellyfin:serverTest` only.
     @Test
     fun `tests read no environment variable and no local-properties, and skip nothing`() =
         check(
             why =
                 "A test that reaches a real server, or is skipped without one, proves nothing in `check`.",
             instead =
-                "a fake server (`TestJellyfin`); a test of a real server lives outside `check`.",
+                "a fake server (`TestJellyfin`); a test of a real server lives in `src/serverTest`.",
             found =
-                tests.matches(
-                    Regex(
-                        """System\.get(env|Property)|\bProperties\(|\bAssume\b|\bassume[A-Z]\w*\(|\bIgnore\b|local\.properties""",
+                tests
+                    .slice { it.sourceSetName != "serverTest" }
+                    .matches(
+                        Regex(
+                            """System\.get(env|Property)|\bProperties\(|\bAssume\b|\bassume[A-Z]\w*\(|\bIgnore\b|local\.properties""",
+                        ),
+                        keepStrings = true,
                     ),
-                    keepStrings = true,
-                ),
-            known =
-                setOf(
-                    "data/jellyfin/src/androidHostTest/kotlin/dev/naison/crossfin/data/jellyfin/ServerTest.kt org.junit.Assume.assumeTrue",
-                    "data/jellyfin/src/androidHostTest/kotlin/dev/naison/crossfin/data/jellyfin/ServerTest.kt ServerTest x15",
-                ),
         )
 
     private companion object {

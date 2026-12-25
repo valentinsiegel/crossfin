@@ -1,6 +1,5 @@
 package dev.naison.crossfin.data.jellyfin
 
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import dev.naison.crossfin.core.Outcome
@@ -9,7 +8,6 @@ import dev.naison.crossfin.core.SourceFacts
 import dev.naison.crossfin.core.TranscodeReason
 import dev.naison.crossfin.core.TranscodeReport
 import java.net.InetSocketAddress
-import java.nio.file.Files
 import java.util.concurrent.Executors
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -50,29 +48,7 @@ class TranscodeReportTest {
         responseBody.use { it.write(bytes) }
     }
 
-    private val data =
-        JellyfinData(
-                testJellyfin(),
-                PreferenceDataStoreFactory.create {
-                    Files.createTempDirectory("store").resolve("test.preferences_pb").toFile()
-                },
-                "Crossfin host test",
-            )
-            .also {
-                val address = "http://127.0.0.1:${server.address.port}"
-                runBlocking {
-                    it.connection.signIn(
-                        StoredAccount(
-                            "s",
-                            "Server",
-                            address,
-                            "00000000000000000000000000000001",
-                            "One",
-                            "t",
-                        ),
-                    )
-                }
-            }
+    private val data = signedInData("http://127.0.0.1:${server.address.port}")
 
     @AfterTest
     fun stop() {
