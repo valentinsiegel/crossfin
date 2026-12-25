@@ -10,16 +10,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import dev.naison.crossfin.core.TimeFormat as CoreTimeFormat
 import dev.naison.crossfin.ui.resources.Res
 import dev.naison.crossfin.ui.resources.clock_am
 import dev.naison.crossfin.ui.resources.clock_pm
-import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 
 /** Setting "Time format", kept in core with the other settings. */
-typealias TimeFormat = dev.naison.crossfin.core.TimeFormat
+typealias TimeFormat = CoreTimeFormat
 
-/** Whether the TV's own setting is 24-hour. */
+/** Whether the TV's own setting is 24-hour. Follows changes. */
 @Composable internal expect fun systemUses24Hour(): Boolean
 
 /** Milliseconds since local midnight, now. */
@@ -47,7 +47,7 @@ internal fun minuteOfDay(): Int {
     if (fixed == null) {
         LaunchedEffect(Unit) {
             while (true) {
-                delay(MILLIS_PER_MINUTE - millis % MILLIS_PER_MINUTE)
+                mainDelay(MILLIS_PER_MINUTE - millis % MILLIS_PER_MINUTE)
                 millis = localMillisOfDay()
             }
         }

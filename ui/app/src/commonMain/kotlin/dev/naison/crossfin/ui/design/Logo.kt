@@ -64,20 +64,25 @@ fun Logo(
 ) {
     var size by remember(url) { mutableStateOf(DpSize.Zero) }
     var image by remember(url) { mutableStateOf<Image?>(null) }
+    val context = LocalPlatformContext.current
     val request =
-        ImageRequest.Builder(LocalPlatformContext.current)
-            .data(url)
-            .size(CoilSize.ORIGINAL)
-            .transformations(CropTransparentMargins)
-            .build()
+        remember(context, url) {
+            ImageRequest.Builder(context)
+                .data(url)
+                .size(CoilSize.ORIGINAL)
+                .transformations(CropTransparentMargins)
+                .build()
+        }
     val fade = rememberLateFade(url)
+    // Remembered: a new one at each composition would make the shadow again.
+    val shadowed =
+        remember(image, shadow) {
+            if (shadow != null) Modifier.imageShadow(image, shadow) else Modifier
+        }
     AsyncImage(
         request,
         title,
-        modifier
-            .size(size)
-            .then(fade.modifier)
-            .then(if (shadow != null) Modifier.imageShadow(image, shadow) else Modifier),
+        modifier.size(size).then(fade.modifier).then(shadowed),
         onSuccess = {
             fade.arrived(it)
             val w = it.painter.intrinsicSize.width

@@ -13,9 +13,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -24,9 +26,12 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.node.DrawModifierNode
+import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.offset
@@ -173,7 +178,9 @@ private fun Tabs(
     val scroll = rememberScrollState()
     // The scroll range does not depend on the room: the strip and its content grow by the same
     // width.
-    val room = if (scroll.maxValue > 0) 0.bp else GLOW_ROOM
+    // Composed again when the tabs start or stop fitting, not at each change of the range.
+    val scrolls by remember(scroll) { derivedStateOf { scroll.maxValue > 0 } }
+    val room = if (scrolls) 0.bp else GLOW_ROOM
     Box(
         Modifier.layout { measurable, constraints ->
                 val roomPx = room.roundToPx()
@@ -218,27 +225,45 @@ private fun Tabs(
  * (HandNew6): a side fades once more than [hiddenAtLeast] is hidden there.
  */
 fun Modifier.edgeFade(scroll: ScrollState, hiddenAtLeast: Dp = 0.bp): Modifier =
-    graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).drawWithContent {
+    // In a layer of its own: the fades erase the strip (DstIn), not what is drawn behind it.
+    graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen) then
+        EdgeFadeElement(scroll, hiddenAtLeast)
+
+private data class EdgeFadeElement(val scroll: ScrollState, val hiddenAtLeast: Dp) :
+    ModifierNodeElement<EdgeFadeNode>() {
+    override fun create() = EdgeFadeNode(scroll, hiddenAtLeast)
+
+    override fun update(node: EdgeFadeNode) {
+        node.scroll = scroll
+        node.hiddenAtLeast = hiddenAtLeast
+    }
+}
+
+private class EdgeFadeNode(var scroll: ScrollState, var hiddenAtLeast: Dp) :
+    Modifier.Node(), DrawModifierNode {
+    /** The fades of a strip [width] px wide, built once for that width. */
+    private var width = Float.NaN
+    private lateinit var start: Brush
+    private lateinit var end: Brush
+
+    override fun ContentDrawScope.draw() {
         drawContent()
-        val fade = size.width * EDGE_FADE
-        val edge = hiddenAtLeast.toPx()
-        if (scroll.value > edge) {
-            drawRect(
-                Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), 0f, fade),
-                blendMode = BlendMode.DstIn,
-            )
-        }
-        if (scroll.maxValue - scroll.value > edge) {
-            drawRect(
+        if (size.width != width) {
+            width = size.width
+            val fade = width * EDGE_FADE
+            start = Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), 0f, fade)
+            end =
                 Brush.horizontalGradient(
                     listOf(Color.Black, Color.Transparent),
-                    size.width - fade,
-                    size.width,
-                ),
-                blendMode = BlendMode.DstIn,
-            )
+                    width - fade,
+                    width,
+                )
         }
+        val edge = hiddenAtLeast.toPx()
+        if (scroll.value > edge) drawRect(start, blendMode = BlendMode.DstIn)
+        if (scroll.maxValue - scroll.value > edge) drawRect(end, blendMode = BlendMode.DstIn)
     }
+}
 
 /**
  * Nothing is above the top bar. A page that scrolls keeps its rows above the screen laid out, where

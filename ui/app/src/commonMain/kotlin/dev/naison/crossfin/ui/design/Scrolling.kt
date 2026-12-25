@@ -24,6 +24,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -33,14 +34,19 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.node.DrawModifierNode
+import androidx.compose.ui.node.LayoutModifierNode
+import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
@@ -160,19 +166,44 @@ fun Modifier.slideTo(
     slide: Slide,
     unbounded: Boolean = false,
     position: Density.() -> Float,
-): Modifier = layout { measurable, constraints ->
-    val placeable =
-        measurable.measure(
-            if (unbounded) constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity)
-            else constraints,
-        )
-    layout(
-        constraints.constrainWidth(placeable.width),
-        constraints.constrainHeight(placeable.height),
-    ) {
-        val y = position()
-        slide.moveTo(y)
-        placeable.placeWithLayer(0, 0) { translationY = y + slide.offset }
+): Modifier = this then SlideToElement(slide, unbounded, position)
+
+private data class SlideToElement(
+    val slide: Slide,
+    val unbounded: Boolean,
+    val position: Density.() -> Float,
+) : ModifierNodeElement<SlideToNode>() {
+    override fun create() = SlideToNode(slide, unbounded, position)
+
+    override fun update(node: SlideToNode) {
+        node.slide = slide
+        node.unbounded = unbounded
+        node.position = position
+    }
+}
+
+private class SlideToNode(
+    var slide: Slide,
+    var unbounded: Boolean,
+    var position: Density.() -> Float,
+) : Modifier.Node(), LayoutModifierNode {
+    override fun MeasureScope.measure(
+        measurable: Measurable,
+        constraints: Constraints,
+    ): MeasureResult {
+        val placeable =
+            measurable.measure(
+                if (unbounded) constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity)
+                else constraints,
+            )
+        return layout(
+            constraints.constrainWidth(placeable.width),
+            constraints.constrainHeight(placeable.height),
+        ) {
+            val y = position()
+            slide.moveTo(y)
+            placeable.placeWithLayer(0, 0) { translationY = y + slide.offset }
+        }
     }
 }
 
@@ -186,15 +217,30 @@ fun Modifier.slideTo(
 fun Modifier.slidingPage(
     slide: Slide,
     still: ContentDrawScope.() -> Unit = { drawContent() },
-): Modifier = drawWithContent {
-    if (!slide.running) return@drawWithContent still()
-    val strip = TOP_STRIP.toPx()
-    clipRect(top = strip) { this@drawWithContent.drawContent() }
-    val top = slide.share { it == 0f }
-    if (top > 0f) {
-        clipRect(bottom = strip) {
-            translate(top = -slide.drawnAt) { this@drawWithContent.drawContent() }
-            drawRect(Color.Black, size = Size(size.width, strip), alpha = 1f - top)
+): Modifier = this then SlidingPageElement(slide, still)
+
+private data class SlidingPageElement(val slide: Slide, val still: ContentDrawScope.() -> Unit) :
+    ModifierNodeElement<SlidingPageNode>() {
+    override fun create() = SlidingPageNode(slide, still)
+
+    override fun update(node: SlidingPageNode) {
+        node.slide = slide
+        node.still = still
+    }
+}
+
+private class SlidingPageNode(var slide: Slide, var still: ContentDrawScope.() -> Unit) :
+    Modifier.Node(), DrawModifierNode {
+    override fun ContentDrawScope.draw() {
+        if (!slide.running) return still()
+        val strip = TOP_STRIP.toPx()
+        clipRect(top = strip) { this@draw.drawContent() }
+        val top = slide.share { it == 0f }
+        if (top > 0f) {
+            clipRect(bottom = strip) {
+                translate(top = -slide.drawnAt) { this@draw.drawContent() }
+                drawRect(Color.Black, size = Size(size.width, strip), alpha = 1f - top)
+            }
         }
     }
 }
@@ -236,24 +282,25 @@ internal constructor(
     /** Card [index] took the focus. */
     fun focus(index: Int) {
         resume = null
-        move(index, null)
+        move(index)
     }
 
     /**
-     * Moves the row for card [index] with the focus; [resumed]: the end and time of a slide that a
-     * reorder stopped.
+     * Moves the row for card [index] with the focus. [resumedFrom] and [resumedTime]: where a slide
+     * that a reorder stopped was going (the card at the row's start) and how far it was in its
+     * time.
      */
-    private fun move(index: Int, resumed: Pair<Float, Float>?) {
+    private fun move(index: Int, resumedFrom: Float? = null, resumedTime: Float = 0f) {
         val info = state.layoutInfo
         if (info.visibleItemsInfo.isEmpty()) return
         val pitch = pitch(info)
         val now = scrolled(pitch)
         val at = if (job?.isActive == true) aim else now / pitch
-        val from = resumed?.first ?: at
+        val from = resumedFrom ?: at
         val first = place(index, from, info, pitch) ?: from
         if (first == at) return
         job?.cancel()
-        if (resumed != null || animated()) {
+        if (resumedFrom != null || animated()) {
             Keys.rowSlides()
             aim = first
             // Each frame places the card that ends at the row's start, not the row by a distance: a
@@ -261,7 +308,7 @@ internal constructor(
             val anchor = floor(first).toInt()
             val end = -(first - anchor) * pitch
             // A stopped slide goes on from its time, on the rest of its curve.
-            val start = resumed?.second ?: 0f
+            val start = resumedTime
             val done = Ease.transform(start)
             time = start
             job = scope.launch {
@@ -324,10 +371,10 @@ internal constructor(
         val card = info.visibleItemsInfo.firstOrNull { it.key == focused }
         val index = focused?.let { keys.indexOf(it) } ?: -1
         if (resume?.key != focused) resume = null
-        if (card != null && index >= 0) {
+        if (card != null && focused != null && index >= 0) {
             // The slide's end is an index: the cards before the focused one change, so it is kept
             // as the focused card's place.
-            if (job?.isActive == true) resume = Resume(focused!!, card.index - aim, time)
+            if (job?.isActive == true) resume = Resume(focused, card.index - aim, time)
             job?.cancel()
             val pitch = pitch(info)
             val first = (index - card.offset / pitch).coerceAtLeast(0f)
@@ -348,7 +395,11 @@ internal constructor(
         val stopped = resume?.takeIf { it.key == key }
         resume = null
         if (index >= 0)
-            move(index, stopped?.let { (index - it.place).coerceAtLeast(0f) to it.time })
+            move(
+                index,
+                stopped?.let { (index - it.place).coerceAtLeast(0f) },
+                stopped?.time ?: 0f,
+            )
     }
 
     /**
@@ -400,6 +451,8 @@ fun ScrollingPage(
             PageScroll(with(density) { focusTop.toPx() }, with(density) { focusBottom.toPx() })
         }
     val slide = rememberSlide(AnFocus.NORMAL)
+    // Composed again when lines start or stop being hidden above, not at each scroll position.
+    val scrolled by remember(scroll) { derivedStateOf { scroll.value > 0 } }
     Box(modifier) {
         CompositionLocalProvider(LocalBringIntoViewSpec provides spec) {
             Column(
@@ -411,15 +464,12 @@ fun ScrollingPage(
                 content()
             }
         }
-        if (scroll.value > 0) {
+        if (scrolled) {
             // The room over the usual 16 px, there for the first line's glow, shows no line.
             val hidden = top - 16.bp
             Box(Modifier.fillMaxWidth().height(hidden).background(Color.Black))
             Box(
-                Modifier.offset(y = hidden)
-                    .fillMaxWidth()
-                    .height(56.bp)
-                    .background(Brush.verticalGradient(listOf(Color.Black, Color.Transparent))),
+                Modifier.offset(y = hidden).fillMaxWidth().height(56.bp).background(FADE_FROM_TOP),
             )
         }
         if (scroll.canScrollForward) {
@@ -427,27 +477,51 @@ fun ScrollingPage(
                 Modifier.align(Alignment.BottomStart)
                     .fillMaxWidth()
                     .height(88.bp)
-                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black))),
+                    .background(FADE_TO_BOTTOM),
             )
         }
     }
 }
+
+/** The dark fades over the lines of a [ScrollingPage] at its top and at its bottom. */
+private val FADE_FROM_TOP = Brush.verticalGradient(listOf(Color.Black, Color.Transparent))
+private val FADE_TO_BOTTOM = Brush.verticalGradient(listOf(Color.Transparent, Color.Black))
 
 /**
  * Scrolls up and down by [scroll], which jumps; the drawing slides there from where it was with
  * [slide].
  */
 private fun Modifier.slidingScroll(scroll: ScrollState, slide: Slide): Modifier =
-    verticalScroll(scroll)
-        // Drawn, not laid out, where it was: the next focus move measures from the real place.
-        .layout { measurable, constraints ->
-            val placeable = measurable.measure(constraints)
-            layout(placeable.width, placeable.height) {
-                slide.moveTo(-scroll.value.toFloat())
-                placeable.place(0, 0)
-            }
+    verticalScroll(scroll) then SlidingScrollElement(scroll, slide)
+
+private data class SlidingScrollElement(val scroll: ScrollState, val slide: Slide) :
+    ModifierNodeElement<SlidingScrollNode>() {
+    override fun create() = SlidingScrollNode(scroll, slide)
+
+    override fun update(node: SlidingScrollNode) {
+        node.scroll = scroll
+        node.slide = slide
+    }
+}
+
+private class SlidingScrollNode(var scroll: ScrollState, var slide: Slide) :
+    Modifier.Node(), LayoutModifierNode, DrawModifierNode {
+    override fun MeasureScope.measure(
+        measurable: Measurable,
+        constraints: Constraints,
+    ): MeasureResult {
+        val placeable = measurable.measure(constraints)
+        return layout(placeable.width, placeable.height) {
+            slide.moveTo(-scroll.value.toFloat())
+            placeable.place(0, 0)
         }
-        .drawWithContent { translate(top = slide.offset) { this@drawWithContent.drawContent() } }
+    }
+
+    // Drawn, not laid out, where it was: the next focus move measures from the real place.
+    override fun ContentDrawScope.draw() {
+        translate(top = slide.offset) { this@draw.drawContent() }
+    }
+}
 
 /**
  * How a settings page scrolls to the focused line: at once, as little as it takes to show it [top]

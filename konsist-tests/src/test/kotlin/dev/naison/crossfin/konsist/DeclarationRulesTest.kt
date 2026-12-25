@@ -327,13 +327,6 @@ class DeclarationRulesTest : Rules() {
                 setOf(
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/home/Carousel.kt HeroLayer.zoomJob",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/home/Carousel.kt HeroMotion.changes",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/design/Crossfade.kt Shown.changes",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/design/Loading.kt Arrival.open",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/design/Loading.kt Arrival.motion",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/design/Loading.kt Leave.motion",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/design/Loading.kt Leave.lastDelay",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/design/Cards.kt Mark.lastProgress",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/design/Cards.kt Mark.marks",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerMotion.kt Presence.instantIn",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerMotion.kt Presence.value",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerMotion.kt Presence.leaving",

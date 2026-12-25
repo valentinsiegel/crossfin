@@ -95,7 +95,7 @@ fun TitledRowPlaceholder(
     delay: (Int) -> Int = AnLoad::cardDelay,
     card: @Composable () -> Unit,
 ) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(if (small) 12.bp else 16.bp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(titleGap(small))) {
         LeaveAfter(delay(0)) {
             Box(
                 Modifier.height(if (small) 36.bp else 42.bp),
@@ -104,7 +104,7 @@ fun TitledRowPlaceholder(
                 Placeholder(titleWidth.bp, if (small) 22.bp else 24.bp)
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(20.bp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(CARD_GAP)) {
             repeat(count) { LeaveAfter(delay(it), card) }
         }
     }
@@ -131,7 +131,7 @@ fun <T> TitledRow(
     val arrive = { i: Int ->
         if (arrival != null) Modifier.arrive(arrival, AnLoad.cardDelay(i)) else Modifier
     }
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(if (small) 12.bp else 16.bp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(titleGap(small))) {
         RowTitle(title, arrive(0).padding(start = ScreenMargin), count, small)
         val scroller = rememberRowScroller(state)
         // The key of the card that has the focus: when the items change under it (the card played
@@ -149,7 +149,7 @@ fun <T> TitledRow(
                 Modifier.focusRestorer(),
                 state = state,
                 contentPadding = PaddingValues(horizontal = ScreenMargin),
-                horizontalArrangement = Arrangement.spacedBy(20.bp),
+                horizontalArrangement = Arrangement.spacedBy(CARD_GAP),
             ) {
                 itemsIndexed(items, { _, it -> key(it) }) { i, it ->
                     val stacking = remember { Stacking() }
@@ -172,3 +172,9 @@ fun <T> TitledRow(
         }
     }
 }
+
+/** Space between the title of a row and its cards, in a row and in its placeholder. */
+private fun titleGap(small: Boolean) = if (small) 12.bp else 16.bp
+
+/** Space between two cards of a row, in a row and in its placeholder. */
+private val CARD_GAP = 20.bp

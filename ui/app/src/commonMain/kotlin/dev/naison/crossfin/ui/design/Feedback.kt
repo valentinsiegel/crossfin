@@ -11,7 +11,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -19,6 +18,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -34,6 +34,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -82,34 +83,41 @@ fun Spinner(modifier: Modifier = Modifier, label: String = stringResource(Res.st
                     1f,
                     infiniteRepeatable(tween(FLOW_CYCLE, easing = LinearEasing)),
                 )
-    Canvas(
+    Spacer(
         modifier
             .size(72.bp)
             .semantics { contentDescription = label }
             .graphicsLayer {
                 rotationZ = 360f * (cycle?.value ?: 0f)
+            }
+            .drawWithCache {
+                val gradient =
+                    Brush.linearGradient(
+                        RingColors,
+                        start = Offset.Zero,
+                        end = Offset(size.width, size.height),
+                    )
+                val inset = 4.bp.toPx()
+                val diameter = size.width - 2 * inset
+                val line = Stroke(7.bp.toPx(), cap = StrokeCap.Round)
+                onDrawBehind {
+                    val phase = cycle?.value ?: 0.5f
+                    val growing = phase < 0.5f
+                    val t = FlowEase.transform(if (growing) phase * 2f else (1f - phase) * 2f)
+                    // The trailing end moves 50° as the arc grows, then catches up over the
+                    // remaining 310°.
+                    drawArc(
+                        gradient,
+                        startAngle = if (growing) 50f * t else 360f - 310f * t,
+                        sweepAngle = 21f + 242f * t,
+                        useCenter = false,
+                        topLeft = Offset(inset, inset),
+                        size = Size(diameter, diameter),
+                        style = line,
+                    )
+                }
             },
-    ) {
-        val phase = cycle?.value ?: 0.5f
-        val growing = phase < 0.5f
-        val t = FlowEase.transform(if (growing) phase * 2f else (1f - phase) * 2f)
-        // The trailing end moves 50° as the arc grows, then catches up over the remaining 310°.
-        val inset = 4.bp.toPx()
-        val diameter = size.width - 2 * inset
-        drawArc(
-            Brush.linearGradient(
-                RingColors,
-                start = Offset.Zero,
-                end = Offset(size.width, size.height),
-            ),
-            startAngle = if (growing) 50f * t else 360f - 310f * t,
-            sweepAngle = 21f + 242f * t,
-            useCenter = false,
-            topLeft = Offset(inset, inset),
-            size = Size(diameter, diameter),
-            style = Stroke(7.bp.toPx(), cap = StrokeCap.Round),
-        )
-    }
+    )
 }
 
 /**

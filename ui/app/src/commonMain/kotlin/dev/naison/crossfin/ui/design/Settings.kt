@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -25,9 +24,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -37,6 +39,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 /**
@@ -140,13 +143,13 @@ fun SettingRow(
         when {
             focused -> Color.Black
             enabled -> Colors.Text
-            else -> SETTING_DIMMED_NAME
+            else -> Colors.SettingDimmedName
         }
     val secondary =
         when {
-            focused -> SETTING_FOCUSED_SECONDARY
+            focused -> Colors.FocusedSecondary
             enabled -> Colors.TextSecondary
-            else -> SETTING_DIMMED
+            else -> Colors.SettingDimmed
         }
     Row(
         modifier
@@ -158,7 +161,7 @@ fun SettingRow(
                 if (divider && !focused)
                     Modifier.drawBehind {
                         drawRect(
-                            SETTING_DIVIDER,
+                            Colors.SettingDivider,
                             Offset(0f, size.height),
                             Size(size.width, 1.bp.toPx()),
                         )
@@ -198,7 +201,7 @@ fun SettingRow(
         }
         if (toggle != null) {
             if (enabled) Toggle(toggle, toggleColor(true, focused), toggleColor(false, focused))
-            else Toggle(toggle, SETTING_TOGGLE_DIMMED, SETTING_TOGGLE_DIMMED)
+            else Toggle(toggle, Colors.ToggleDimmed, Colors.ToggleDimmed)
         }
         if (arrow) Icon(Icons.ChevronRight, 24.bp, primary)
     }
@@ -211,20 +214,41 @@ fun SettingRow(
 @Composable
 internal fun Toggle(on: Boolean, onColor: Color, offColor: Color) {
     val motion = LocalMotion.current
-    val knob by
+    val knob =
         animateFloatAsState(
             if (on) 1f else 0f,
             if (motion == Motion.Normal) ease(AnSwitch.NORMAL) else snap(),
         )
-    val color = lerp(offColor, onColor, knob)
+    // The knob's place and the colour are read when the switch is laid out and drawn: a slide does
+    // not compose it again at each frame.
     Box(
-        Modifier.size(60.bp, 32.bp).border(2.bp, color, Corners.Full).padding(4.bp),
+        Modifier.size(60.bp, 32.bp)
+            .drawWithCache {
+                // The pill's 2 px outline, drawn as Modifier.border draws it.
+                val line = Stroke(ceil(2.bp.toPx()))
+                val half = line.width / 2
+                onDrawBehind {
+                    drawRoundRect(
+                        lerp(offColor, onColor, knob.value),
+                        topLeft = Offset(half, half),
+                        size = Size(size.width - line.width, size.height - line.width),
+                        cornerRadius = CornerRadius(size.height / 2 - half),
+                        style = line,
+                    )
+                }
+            }
+            .padding(4.bp),
         contentAlignment = Alignment.CenterStart,
     ) {
         Box(
-            Modifier.offset { IntOffset((KNOB_TRAVEL.toPx() * knob).roundToInt(), 0) }
+            Modifier.offset { IntOffset((KNOB_TRAVEL.toPx() * knob.value).roundToInt(), 0) }
                 .size(20.bp)
-                .background(color, CircleShape),
+                .drawBehind {
+                    drawRoundRect(
+                        lerp(offColor, onColor, knob.value),
+                        cornerRadius = CornerRadius(size.minDimension / 2),
+                    )
+                },
         )
     }
 }
@@ -237,15 +261,8 @@ private val KNOB_TRAVEL = 28.bp
  */
 internal fun toggleColor(on: Boolean, focused: Boolean): Color =
     when {
-        focused -> if (on) Color.Black else TOGGLE_OFF_FOCUSED
-        else -> if (on) Colors.Text else TOGGLE_OFF
+        focused -> if (on) Color.Black else Colors.ToggleOffFocused
+        else -> if (on) Colors.Text else Colors.ToggleOff
     }
 
-private val TOGGLE_OFF = Color(0x66FFFFFF)
-private val TOGGLE_OFF_FOCUSED = Color(0x73000000)
 private val SECTION_HEADER = RoundedCornerShape(topStart = 23.bp, topEnd = 23.bp)
-private val SETTING_DIVIDER = Color(0x1AFFFFFF)
-private val SETTING_FOCUSED_SECONDARY = Color(0xFF444444)
-private val SETTING_DIMMED_NAME = Color(0x73FFFFFF)
-private val SETTING_DIMMED = Color(0xFF8A8A8A)
-private val SETTING_TOGGLE_DIMMED = Color(0x33FFFFFF)

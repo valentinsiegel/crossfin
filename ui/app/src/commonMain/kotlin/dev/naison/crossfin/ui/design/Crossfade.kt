@@ -27,7 +27,12 @@ import kotlinx.coroutines.launch
  * the boards' new picture fading in over the old one is drawn as the old fading out while the new
  * fades in.
  */
-class Crossing(val outMillis: Int, val inMillis: Int, val inDelay: Int = 0, val inScale: Float = 1f)
+data class Crossing(
+    val outMillis: Int,
+    val inMillis: Int,
+    val inDelay: Int = 0,
+    val inScale: Float = 1f,
+)
 
 /** Tab, season, Settings category (AnTabMin, AnTabNorm); null at None. */
 fun Motion.tabCrossing(): Crossing? =
@@ -111,7 +116,6 @@ private class Entry<T>(val key: Any?, value: T) {
     var layered by mutableStateOf(false)
 }
 
-@Stable
 private class Shown<T>(value: T, key: Any?) {
     val entries = mutableStateListOf(Entry(key, value))
 

@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import coil3.compose.AsyncImage
@@ -62,7 +63,7 @@ fun ImageUrls.url(image: Image?, picture: Picture): String? = image?.let {
 
 /** What a picture shows, to choose its "no picture" icon (board ShImgKinds). */
 enum class ImageKind(
-    internal val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    internal val icon: ImageVector,
     internal val iconSize: Int,
 ) {
     Film(Icons.NoImageFilm, 72),
@@ -111,7 +112,7 @@ fun rememberLateFade(model: Any?): LateFade {
  */
 @Composable
 fun ItemImage(
-    model: Any?,
+    model: String?,
     kind: ImageKind,
     modifier: Modifier = Modifier,
     alpha: Float = 1f,
@@ -139,6 +140,6 @@ fun ItemImage(
 
 /** Photo at the top left of the cast detail: 232×348 px, larger "no picture" icon. */
 @Composable
-fun Portrait(model: Any?, modifier: Modifier = Modifier) {
+fun Portrait(model: String?, modifier: Modifier = Modifier) {
     ItemImage(model, ImageKind.Person, modifier.size(232.bp, 348.bp), iconSize = 104.bp)
 }

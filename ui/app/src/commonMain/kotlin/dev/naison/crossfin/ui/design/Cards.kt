@@ -22,7 +22,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -74,7 +73,7 @@ enum class PosterSize(internal val width: Int) {
 @Composable
 fun PosterCard(
     title: String,
-    image: Any?,
+    image: String?,
     kind: ImageKind,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -117,7 +116,7 @@ fun PosterCard(
 fun ContinueCard(
     title: String,
     subtitle: String,
-    image: Any?,
+    image: String?,
     kind: ImageKind,
     progress: Float?,
     onClick: () -> Unit,
@@ -143,7 +142,7 @@ fun ContinueCard(
         }
     Column(
         modifier
-            .offset(x = (-4).bp)
+            .offset(x = CONTINUE_SHIFT)
             .graphicsLayer { translationX = (slide - push) * shift }
             .widenWhenFocused(focused, CONTINUE_ENLARGE)
             .focusClick(
@@ -155,9 +154,15 @@ fun ContinueCard(
             )
             .semantics(mergeDescendants = true) { role = Role.Button }
             .width(CONTINUE_WIDTH),
-        verticalArrangement = Arrangement.spacedBy(10.bp),
+        verticalArrangement = Arrangement.spacedBy(CONTINUE_TEXT_GAP),
     ) {
-        CardFrame(396, 225, focused, modifier = Modifier.padding(6.bp), selected = selected) {
+        CardFrame(
+            CONTINUE_PICTURE_WIDTH,
+            CONTINUE_PICTURE_HEIGHT,
+            focused,
+            modifier = Modifier.padding(CONTINUE_RING_ROOM),
+            selected = selected,
+        ) {
             ItemImage(image, kind, Modifier.fillMaxSize().padding(3.bp), shape = Corners.Picture)
             if (progress != null) {
                 Box(
@@ -171,7 +176,7 @@ fun ContinueCard(
                     progress,
                     Modifier.align(Alignment.BottomCenter)
                         .padding(start = 19.bp, end = 19.bp, bottom = 17.bp),
-                    track = Color(0x4DFFFFFF),
+                    track = Colors.ContinueTrack,
                     roundFill = true,
                 )
             }
@@ -190,7 +195,7 @@ fun ContinueCard(
 fun EpisodeCard(
     title: String,
     subtitle: String?,
-    image: Any?,
+    image: String?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     progress: Float? = null,
@@ -208,10 +213,10 @@ fun EpisodeCard(
         modifier
             .focusClick(onClick, { focused = it }, onLongClick = onLongClick, enlarge = 1.06f)
             .semantics(mergeDescendants = true) { role = Role.Button }
-            .width(320.bp),
+            .width(EPISODE_WIDTH.bp),
         verticalArrangement = Arrangement.spacedBy(CARD_TEXT_GAP),
     ) {
-        CardFrame(320, 180, focused, selected = selected) {
+        CardFrame(EPISODE_WIDTH, EPISODE_HEIGHT, focused, selected = selected) {
             ItemImage(
                 image,
                 ImageKind.Episode,
@@ -234,7 +239,7 @@ fun EpisodeCard(
                             if (progress == null) Modifier.graphicsLayer { alpha = 1f - mark.rest }
                             else Modifier,
                         ),
-                    track = Color(0x59FFFFFF),
+                    track = Colors.EpisodeTrack,
                     roundFill = false,
                 )
             }
@@ -277,7 +282,6 @@ fun EpisodeCard(
  * [rest] in [AnMark.NORMAL_REST] (the picture dims, the title turns grey, the progress bar fades
  * out), played by [play]. At Minimal, and for the other changes, at once.
  */
-@Stable
 private class Mark {
     var check by mutableFloatStateOf(1f)
         private set
@@ -337,7 +341,7 @@ private class Mark {
 fun PersonCard(
     name: String,
     role: String?,
-    image: Any?,
+    image: String?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -346,10 +350,10 @@ fun PersonCard(
         modifier
             .focusClick(onClick, { focused = it }, enlarge = 1.06f)
             .semantics(mergeDescendants = true) { this.role = Role.Button }
-            .width(168.bp),
+            .width(PERSON_WIDTH.bp),
         verticalArrangement = Arrangement.spacedBy(CARD_TEXT_GAP),
     ) {
-        CardFrame(168, 252, focused) {
+        CardFrame(PERSON_WIDTH, PERSON_HEIGHT, focused) {
             ItemImage(
                 image,
                 ImageKind.Person,
@@ -379,21 +383,25 @@ fun PosterCardPlaceholder(
 /** Loading placeholder of an episode card. */
 @Composable
 fun EpisodeCardPlaceholder(modifier: Modifier = Modifier) =
-    CardPlaceholder(320, 180, listOf(224, 134), modifier)
+    CardPlaceholder(EPISODE_WIDTH, EPISODE_HEIGHT, listOf(224, 134), modifier)
 
 /** Loading placeholder of a person card. */
 @Composable
 fun PersonCardPlaceholder(modifier: Modifier = Modifier) =
-    CardPlaceholder(168, 252, listOf(117, 70), modifier)
+    CardPlaceholder(PERSON_WIDTH, PERSON_HEIGHT, listOf(117, 70), modifier)
 
 /** Loading placeholder of a "Continue watching" card. */
 @Composable
 fun ContinueCardPlaceholder(modifier: Modifier = Modifier) {
     Column(
-        modifier.offset(x = (-4).bp).width(408.bp),
-        verticalArrangement = Arrangement.spacedBy(10.bp),
+        modifier.offset(x = CONTINUE_SHIFT).width(CONTINUE_WIDTH),
+        verticalArrangement = Arrangement.spacedBy(CONTINUE_TEXT_GAP),
     ) {
-        Box(Modifier.padding(6.bp).size(396.bp, 225.bp).placeholderFill(Corners.Card))
+        Box(
+            Modifier.padding(CONTINUE_RING_ROOM)
+                .size(CONTINUE_PICTURE_WIDTH.bp, CONTINUE_PICTURE_HEIGHT.bp)
+                .placeholderFill(Corners.Card),
+        )
         Column(Modifier.padding(horizontal = 4.bp)) {
             PlaceholderLine(250, 33)
             PlaceholderLine(120, 27)
@@ -405,10 +413,7 @@ fun ContinueCardPlaceholder(modifier: Modifier = Modifier) {
 @Composable
 fun QualityBadge(text: String, modifier: Modifier = Modifier) {
     Box(
-        modifier
-            .height(30.bp)
-            .border(2.bp, Color(0x99FFFFFF), RoundedCornerShape(6.bp))
-            .padding(horizontal = 9.bp),
+        modifier.height(30.bp).border(2.bp, Colors.QualityBadge, BADGE).padding(horizontal = 9.bp),
         contentAlignment = Alignment.Center,
     ) {
         BasicText(text, style = Type.BadgeLabel, maxLines = 1)
@@ -419,9 +424,7 @@ fun QualityBadge(text: String, modifier: Modifier = Modifier) {
 @Composable
 fun RatingBadge(text: String, modifier: Modifier = Modifier) {
     Box(
-        modifier
-            .border(2.bp, Colors.TextSecondary, RoundedCornerShape(6.bp))
-            .padding(horizontal = 7.bp),
+        modifier.border(2.bp, Colors.TextSecondary, BADGE).padding(horizontal = 7.bp),
     ) {
         BasicText(text, style = Type.Rating.copy(color = Colors.TextSecondary), maxLines = 1)
     }
@@ -544,16 +547,31 @@ private fun CountBadge(count: Int, modifier: Modifier) {
 private fun Modifier.badgeShadow() =
     dropShadow(
         Corners.Full,
-        Shadow(radius = 8.bp, color = Color(0x99000000), offset = DpOffset(0.bp, 2.bp)),
+        Shadow(radius = 8.bp, color = Colors.BadgeShadow, offset = DpOffset(0.bp, 2.bp)),
     )
 
 /** Opacity of a watched episode's picture. */
 private const val WATCHED_ALPHA = 0.55f
 
+/** Sizes that a card and its loading placeholder share, in board px. */
+private const val EPISODE_WIDTH = 320
+private const val EPISODE_HEIGHT = 180
+private const val PERSON_WIDTH = 168
+private const val PERSON_HEIGHT = 252
+private const val CONTINUE_PICTURE_WIDTH = 396
+private const val CONTINUE_PICTURE_HEIGHT = 225
+
+/** A "Continue watching" card: its picture with 6 px of room for the ring on each side. */
 private val CONTINUE_WIDTH = 408.bp
+private val CONTINUE_RING_ROOM = 6.bp
+private val CONTINUE_SHIFT = (-4).bp
+private val CONTINUE_TEXT_GAP = 10.bp
 private const val CONTINUE_ENLARGE = 1.08f
 
 /** 4 px gap, plus the 6 px of the ring's room that the boards keep under the picture. */
 private val CARD_TEXT_GAP = 10.bp
 
-private val PROGRESS_SHADE = Brush.verticalGradient(listOf(Color.Transparent, Color(0xBF000000)))
+private val PROGRESS_SHADE = Brush.verticalGradient(listOf(Color.Transparent, Colors.ProgressShade))
+
+/** Corners of the labels of the film detail. */
+private val BADGE = RoundedCornerShape(6.bp)

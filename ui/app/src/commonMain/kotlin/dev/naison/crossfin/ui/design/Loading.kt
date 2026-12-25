@@ -21,8 +21,9 @@ import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
@@ -111,7 +112,7 @@ internal fun ProvideLoadingBand(motion: Motion, content: @Composable () -> Unit)
  * The box the band crosses, in board px: from its left edge minus the band's width to its right
  * edge.
  */
-class BandBox(val left: Float, val top: Float, val width: Float, val height: Float)
+data class BandBox(val left: Float, val top: Float, val width: Float, val height: Float)
 
 /** The window: the band of AnLoadNorm. */
 private val WINDOW = BandBox(0f, 0f, BOARD_WIDTH, BOARD_HEIGHT)
@@ -136,13 +137,10 @@ private data class FillElement(val shape: Shape, val band: Boolean) :
     ModifierNodeElement<FillNode>() {
     override fun create() = FillNode(shape, band)
 
-    override fun update(node: FillNode) {
-        node.shape = shape
-        node.band = band
-    }
+    override fun update(node: FillNode) = node.update(shape, band)
 }
 
-private class FillNode(var shape: Shape, var band: Boolean) :
+private class FillNode(private var shape: Shape, private var band: Boolean) :
     Modifier.Node(),
     DrawModifierNode,
     LayoutAwareModifierNode,
@@ -151,6 +149,16 @@ private class FillNode(var shape: Shape, var band: Boolean) :
     private var coordinates: LayoutCoordinates? = null
     private var leave: Leave? = null
     private var delay = -1
+
+    /** The shape at [outlineSize], built once: the band draws it at each frame. */
+    private var outline: Outline? = null
+    private var outlineSize = Size.Unspecified
+
+    fun update(shape: Shape, band: Boolean) {
+        if (shape != this.shape) outline = null
+        this.shape = shape
+        this.band = band
+    }
 
     override fun onDetach() {
         counted?.let { it.placeholders-- }
@@ -168,10 +176,15 @@ private class FillNode(var shape: Shape, var band: Boolean) :
         if (delay < 0) {
             leave = currentValueOf(LocalLeave)
             delay = currentValueOf(LocalLeaveDelay)
-            leave?.let { it.lastDelay = maxOf(it.lastDelay, delay) }
+            leave?.waitFor(delay)
         }
         if (leave?.gone(delay) == true) return drawContent()
-        val outline = shape.createOutline(size, layoutDirection, this)
+        val outline =
+            outline?.takeIf { outlineSize == size }
+                ?: shape.createOutline(size, layoutDirection, this).also {
+                    outline = it
+                    outlineSize = size
+                }
         drawOutline(outline, Colors.Placeholder)
         drawContent()
         if (!band) return
@@ -196,7 +209,7 @@ private class FillNode(var shape: Shape, var band: Boolean) :
         val centre = Offset(bandLeft + w / 2, bandTop + h / 2)
         val brush =
             Brush.linearGradient(
-                *BAND_STOPS,
+                *LoadingBandStops,
                 start = centre - Offset(dx, dy) * half,
                 end = centre + Offset(dx, dy) * half,
             )
@@ -212,27 +225,14 @@ private const val BOARD_HEIGHT = 1080f
 private const val ANGLE = 1.7453293f
 
 /**
- * #1C1C1C under the band, colour-dodged by its gradient (#000000 at the edges, #595959 in the
- * middle): base / (1 - band), sampled along the gradient.
- */
-private val BAND_STOPS: Array<Pair<Float, Color>> =
-    Array(9) { i ->
-        val stop = i / 8f
-        val band = 0x59 / 255f * (1f - kotlin.math.abs(stop - 0.5f) * 2f)
-        val base = 0x1C / 255f
-        val v = (base / (1f - band)).coerceAtMost(1f)
-        stop to Color(v, v, v)
-    }
-
-/**
  * When the parts of a screen arrive: [rememberArrival] opens it for the frame in which one of them
  * arrives, and what [arrive] marks and appears in that frame fades in. A key pressed meanwhile ends
  * the fades at once.
  */
 @Stable
 class Arrival internal constructor() {
-    internal var open = false
-    internal var motion = Motion.None
+    internal var open by mutableStateOf(false)
+    internal var motion by mutableStateOf(Motion.None)
 }
 
 /**
@@ -251,9 +251,9 @@ fun rememberArrival(vararg loaded: Boolean): Arrival {
         before[i] = now
     }
     val arrivals = remember { IntArray(1) }
-    // Plain fields written in composition: they must be set before the nodes of that composition
-    // attach (ArriveNode reads them then), which an effect would be too late for. Nothing observes
-    // them, so writing them triggers no recomposition; the effect closes the arrival.
+    // Written in composition: they must be set before the nodes of that composition attach
+    // (ArriveNode reads them then), which an effect would be too late for. No composable reads
+    // `open`, so writing it triggers no recomposition; the effect closes the arrival.
     if (arrived && arrival.motion != Motion.None) {
         arrival.open = true
         arrivals[0]++
@@ -278,10 +278,22 @@ internal class Leave {
 
     /** Ms since the content arrived, read when drawing. */
     var elapsed by mutableFloatStateOf(0f)
-    var motion = Motion.None
+    private var motion = Motion.None
 
     /** The latest [LeaveAfter] delay among the placeholders. */
-    var lastDelay = 0
+    private var lastDelay = 0
+
+    /** The content arrives at [motion]. */
+    fun start(motion: Motion) {
+        this.motion = motion
+        elapsed = 0f
+        leaving = true
+    }
+
+    /** A placeholder stays until the part that arrives [delay] ms after the top part is there. */
+    fun waitFor(delay: Int) {
+        lastDelay = maxOf(lastDelay, delay)
+    }
 
     /** Whether the placeholder of the part arriving [delay] ms after the top part is gone. */
     fun gone(delay: Int): Boolean {
@@ -325,9 +337,7 @@ fun Loadable(
     // Written in composition, as rememberUpdatedState does: the frame in which the content arrives
     // composes the placeholder under it. The fade itself runs in the effect below.
     if (loaded && !before[0] && arrival.motion != Motion.None) {
-        leave.motion = arrival.motion
-        leave.elapsed = 0f
-        leave.leaving = true
+        leave.start(arrival.motion)
     } else if (!loaded) {
         leave.leaving = false
     }
@@ -397,10 +407,13 @@ private data class ArriveElement(val arrival: Arrival, val appearance: Appearanc
     ModifierNodeElement<ArriveNode>() {
     override fun create() = ArriveNode(arrival, appearance)
 
-    override fun update(node: ArriveNode) = Unit
+    override fun update(node: ArriveNode) {
+        node.arrival = arrival
+        node.appearance = appearance
+    }
 }
 
-private class ArriveNode(private val arrival: Arrival, private val appearance: Appearance) :
+private class ArriveNode(var arrival: Arrival, var appearance: Appearance) :
     Modifier.Node(), LayoutModifierNode {
     private var progress by mutableFloatStateOf(1f)
 
