@@ -11,6 +11,7 @@
          device (the saved sign in holds an access token): allowBackup="false" up to Android 11, the data
          extraction rules from Android 12, so no fullBackupContent is needed. -->
     <application
+        android:name=".CrossfinApp"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         tools:ignore="DataExtractionRules"

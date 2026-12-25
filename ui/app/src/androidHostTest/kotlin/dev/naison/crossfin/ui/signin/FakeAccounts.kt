@@ -6,6 +6,7 @@ import dev.naison.crossfin.core.ConnectResult
 import dev.naison.crossfin.core.LanguageSettings
 import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.core.QuickConnectState
+import dev.naison.crossfin.core.Secret
 import dev.naison.crossfin.core.Server
 import dev.naison.crossfin.core.TrackOverride
 import dev.naison.crossfin.core.User
@@ -33,11 +34,12 @@ class FakeAccounts : AccountRepository {
     var openAnswer: Outcome<Unit> = Outcome.Success(Unit)
     val opened = mutableListOf<Account>()
     var cancelled = 0
-    val signIns = mutableListOf<Triple<Server, String, String>>()
+    val signIns = mutableListOf<Triple<Server, String, Secret>>()
 
     override val currentAccount = MutableStateFlow<Account?>(null)
     var saved: List<Account> = emptyList()
-    override val savedAccounts: Flow<List<Account>> get() = flowOf(saved)
+    override val savedAccounts: Flow<List<Account>>
+        get() = flowOf(saved)
 
     /** One flow per search, in order; no flow left: nothing found. */
     var searches = ArrayDeque<Flow<Server>>()
@@ -51,14 +53,20 @@ class FakeAccounts : AccountRepository {
         return usersAnswer
     }
 
-    override suspend fun signIn(server: Server, userName: String, password: String): Outcome<Account> {
+    override suspend fun signIn(
+        server: Server,
+        userName: String,
+        password: Secret,
+    ): Outcome<Account> {
         signIns += Triple(server, userName, password)
         return waitFor(signInAnswer)
     }
 
-    override suspend fun isQuickConnectEnabled(server: Server): Outcome<Boolean> = quickConnectEnabled
+    override suspend fun isQuickConnectEnabled(server: Server): Outcome<Boolean> =
+        quickConnectEnabled
 
-    override fun quickConnect(server: Server): Flow<QuickConnectState> = quickConnectFlows.removeFirst()
+    override fun quickConnect(server: Server): Flow<QuickConnectState> =
+        quickConnectFlows.removeFirst()
 
     override suspend fun lastAccount(): Account? = last
 
@@ -98,17 +106,22 @@ class FakeAccounts : AccountRepository {
 
     override suspend fun trackOverride(id: String) = trackOverrides[id] ?: TrackOverride()
 
-    override suspend fun changeTrackOverride(id: String, change: (TrackOverride) -> TrackOverride) {
+    override suspend fun changeTrackOverride(
+        id: String,
+        change: (TrackOverride) -> TrackOverride,
+    ): Outcome<Unit> {
         val changed = change(trackOverride(id))
         if (changed == TrackOverride()) trackOverrides.remove(id) else trackOverrides[id] = changed
+        return Outcome.Success(Unit)
     }
 
-    private suspend fun <T> waitFor(answer: CompletableDeferred<T>): T = try {
-        answer.await()
-    } catch (e: CancellationException) {
-        cancelled++
-        throw e
-    }
+    private suspend fun <T> waitFor(answer: CompletableDeferred<T>): T =
+        try {
+            answer.await()
+        } catch (e: CancellationException) {
+            cancelled++
+            throw e
+        }
 }
 
 val SERVER = Server("id", "Home", "http://192.168.1.20:8096")

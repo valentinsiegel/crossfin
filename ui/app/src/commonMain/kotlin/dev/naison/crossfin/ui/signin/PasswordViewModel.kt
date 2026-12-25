@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dev.naison.crossfin.core.AccountRepository
 import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.Outcome
+import dev.naison.crossfin.core.Secret
 import dev.naison.crossfin.core.Server
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
@@ -35,7 +36,7 @@ data class PasswordUiState(
     val userName: String,
     val askUserName: Boolean,
     val expired: Boolean = false,
-    val password: String = "",
+    val password: Secret = Secret(""),
     val passwordShown: Boolean = false,
     val signingIn: Boolean = false,
     val error: SignInError? = null,
@@ -43,7 +44,8 @@ data class PasswordUiState(
     val unreachable: Boolean = false,
 ) {
     /** Sign in is greyed out until the username is filled in; an empty password is allowed. */
-    val canSignIn: Boolean get() = userName.isNotBlank()
+    val canSignIn: Boolean
+        get() = userName.isNotBlank()
 }
 
 /** Password forms: boards SignPass…, SignCredEmpty, SignCred, SignQcOff, SignExpired. */
@@ -57,23 +59,34 @@ class PasswordViewModel(
 ) : ViewModel() {
     @AssistedFactory
     fun interface Factory {
-        fun create(server: Server, userName: String?, expired: Boolean, onSignedIn: () -> Unit): PasswordViewModel
+        fun create(
+            server: Server,
+            userName: String?,
+            expired: Boolean,
+            onSignedIn: () -> Unit,
+        ): PasswordViewModel
     }
 
-    private val _state = MutableStateFlow(PasswordUiState(userName.orEmpty(), askUserName = userName == null, expired = expired))
+    private val _state =
+        MutableStateFlow(
+            PasswordUiState(userName.orEmpty(), askUserName = userName == null, expired = expired),
+        )
     val state: StateFlow<PasswordUiState> = _state.asStateFlow()
     private var signIn: Job? = null
 
     init {
         viewModelScope.launch {
-            val enabled = accounts.isQuickConnectEnabled(server)
-            if (enabled is Outcome.Success) _state.update { it.copy(quickConnect = enabled.value) }
+            when (val enabled = accounts.isQuickConnectEnabled(server)) {
+                is Outcome.Success -> _state.update { it.copy(quickConnect = enabled.value) }
+                // No answer: Quick Connect is not offered.
+                is Outcome.Failure -> Unit
+            }
         }
     }
 
     fun onUserNameChange(userName: String) = _state.update { it.copy(userName = userName) }
 
-    fun onPasswordChange(password: String) = _state.update { it.copy(password = password) }
+    fun onPasswordChange(password: Secret) = _state.update { it.copy(password = password) }
 
     fun onPasswordShownChange(shown: Boolean) = _state.update { it.copy(passwordShown = shown) }
 
@@ -87,13 +100,18 @@ class PasswordViewModel(
             _state.update { it.copy(signingIn = false) }
             when (result) {
                 is Outcome.Success -> onSignedIn()
-                is Outcome.Failure -> _state.update {
-                    when (result.error) {
-                        DataError.Unauthorized -> it.copy(error = SignInError.WrongPassword, password = "")
-                        DataError.Forbidden -> it.copy(error = SignInError.Blocked, password = "")
-                        else -> it.copy(unreachable = true)
+                is Outcome.Failure ->
+                    _state.update {
+                        when (result.error) {
+                            DataError.Unauthorized ->
+                                it.copy(error = SignInError.WrongPassword, password = Secret(""))
+                            DataError.Forbidden ->
+                                it.copy(error = SignInError.Blocked, password = Secret(""))
+                            DataError.Unreachable,
+                            DataError.NotFound,
+                            DataError.Unexpected -> it.copy(unreachable = true)
+                        }
                     }
-                }
             }
         }
     }

@@ -79,63 +79,120 @@ import dev.naison.crossfin.ui.resources.settings_shown
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
-/** Settings › Home screen (boards SetHome, SetHomeCont, SetHomeExit). "Rows and their order" has no value until the libraries arrive. */
+/**
+ * Settings › Home screen (boards SetHome, SetHomeCont, SetHomeExit). "Rows and their order" has no
+ * value until the libraries arrive.
+ */
 @Composable
-internal fun HomeScreenPage(state: SettingsUiState, actions: SettingsActions, focus: FocusMemory) = Page(stringResource(Res.string.settings_home)) {
-    val home = state.home
-    SettingsSection(stringResource(Res.string.settings_layout)) {
-        Switch(Res.string.settings_carousel, Res.string.settings_carousel_text, home.carousel, "carousel", focus) { actions.changeHome { it.copy(carousel = !it.carousel) } }
-        val rows = state.homeRows
-        ChoiceRow(
-            Res.string.settings_rows,
-            Res.string.settings_rows_text,
-            rows?.let { pluralStringResource(Res.plurals.settings_rows_count, it.size, it.size) },
-            SettingWindow.Rows,
-            "rows",
-            state,
-            actions,
-            focus,
-            divider = false,
-        )
-    }
-    SettingsSection(stringResource(Res.string.settings_content)) {
-        Switch(Res.string.settings_play_directly, Res.string.settings_play_directly_text, home.playContinueWatchingDirectly, "play-directly", focus) {
-            actions.changeHome { it.copy(playContinueWatchingDirectly = !it.playContinueWatchingDirectly) }
+internal fun HomeScreenPage(state: SettingsUiState, actions: SettingsActions, focus: FocusMemory) =
+    Page(stringResource(Res.string.settings_home)) {
+        val home = state.home
+        SettingsSection(stringResource(Res.string.settings_layout)) {
+            Switch(
+                Res.string.settings_carousel,
+                Res.string.settings_carousel_text,
+                home.carousel,
+                "carousel",
+                focus,
+            ) {
+                actions.changeHome { it.copy(carousel = !it.carousel) }
+            }
+            val rows = state.homeRows
+            ChoiceRow(
+                Res.string.settings_rows,
+                Res.string.settings_rows_text,
+                rows?.let {
+                    pluralStringResource(Res.plurals.settings_rows_count, it.size, it.size)
+                },
+                SettingWindow.Rows,
+                "rows",
+                state.window,
+                actions,
+                focus,
+                divider = false,
+            )
         }
-        ChoiceRow(
-            Res.string.settings_keep_show,
-            Res.string.settings_keep_show_text,
-            keepText(home.keepInContinueWatching),
-            SettingWindow.KeepInContinueWatching,
-            "keep-show",
-            state,
-            actions,
-            focus,
-        )
-        Switch(Res.string.settings_hide_watched, Res.string.settings_hide_watched_text, home.hideWatchedInRecentlyAdded, "hide-watched", focus, divider = false) {
-            actions.changeHome { it.copy(hideWatchedInRecentlyAdded = !it.hideWatchedInRecentlyAdded) }
+        SettingsSection(stringResource(Res.string.settings_content)) {
+            Switch(
+                Res.string.settings_play_directly,
+                Res.string.settings_play_directly_text,
+                home.playContinueWatchingDirectly,
+                "play-directly",
+                focus,
+            ) {
+                actions.changeHome {
+                    it.copy(playContinueWatchingDirectly = !it.playContinueWatchingDirectly)
+                }
+            }
+            ChoiceRow(
+                Res.string.settings_keep_show,
+                Res.string.settings_keep_show_text,
+                keepText(home.keepInContinueWatching),
+                SettingWindow.KeepInContinueWatching,
+                "keep-show",
+                state.window,
+                actions,
+                focus,
+            )
+            Switch(
+                Res.string.settings_hide_watched,
+                Res.string.settings_hide_watched_text,
+                home.hideWatchedInRecentlyAdded,
+                "hide-watched",
+                focus,
+                divider = false,
+            ) {
+                actions.changeHome {
+                    it.copy(hideWatchedInRecentlyAdded = !it.hideWatchedInRecentlyAdded)
+                }
+            }
+        }
+        SettingsSection(stringResource(Res.string.settings_leaving)) {
+            Switch(
+                Res.string.settings_ask_leaving,
+                Res.string.settings_ask_leaving_text,
+                home.askBeforeLeaving,
+                "ask-leaving",
+                focus,
+                divider = false,
+            ) {
+                actions.changeHome { it.copy(askBeforeLeaving = !it.askBeforeLeaving) }
+            }
         }
     }
-    SettingsSection(stringResource(Res.string.settings_leaving)) {
-        Switch(Res.string.settings_ask_leaving, Res.string.settings_ask_leaving_text, home.askBeforeLeaving, "ask-leaving", focus, divider = false) {
-            actions.changeHome { it.copy(askBeforeLeaving = !it.askBeforeLeaving) }
-        }
-    }
-}
 
-/** The windows of Settings › Home screen: "Rows and their order" (SetRows1, SetRowsSwitch) and "Keep a show in “Continue watching”" (SetHomeKeep). */
+/**
+ * The windows of Settings › Home screen: "Rows and their order" (SetRows1, SetRowsSwitch) and "Keep
+ * a show in “Continue watching”" (SetHomeKeep).
+ */
 @Composable
-internal fun HomeWindow(window: SettingWindow, state: SettingsUiState, actions: SettingsActions) {
-    if (window == SettingWindow.Rows) return RowsWindow(state.homeRows.orEmpty(), state.libraries.orEmpty(), actions)
-    Choices(Res.string.settings_keep_show, Res.string.settings_keep_show_text, KEEP, state.home.keepInContinueWatching, actions, { keepText(it) }) { days ->
-        actions.changeHome { it.copy(keepInContinueWatching = days) }
+internal fun HomeWindow(
+    window: SettingWindow.Home,
+    state: SettingsUiState,
+    actions: SettingsActions,
+) {
+    when (window) {
+        SettingWindow.Rows ->
+            RowsWindow(state.homeRows.orEmpty(), state.libraries.orEmpty(), actions)
+        SettingWindow.KeepInContinueWatching ->
+            Choices(
+                Res.string.settings_keep_show,
+                Res.string.settings_keep_show_text,
+                KEEP,
+                state.home.keepInContinueWatching,
+                actions,
+                { keepText(it) },
+            ) { days ->
+                actions.changeHome { it.copy(keepInContinueWatching = days) }
+            }
     }
 }
 
 /**
- * "Rows and their order" (SetRows1, SetRowsSwitch): one line per row of Home, with its place, up and down arrows
- * and its switch. OK on an arrow moves the row, on the switch shows or hides it, at once; the window stays open
- * and Back closes it (NavWin). The focus moves with the row, and starts on the first line's down arrow.
+ * "Rows and their order" (SetRows1, SetRowsSwitch): one line per row of Home, with its place, up
+ * and down arrows and its switch. OK on an arrow moves the row, on the switch shows or hides it, at
+ * once; the window stays open and Back closes it (NavWin). The focus moves with the row, and starts
+ * on the first line's down arrow.
  */
 @Composable
 private fun RowsWindow(rows: List<HomeRow>, libraries: List<Library>, actions: SettingsActions) {
@@ -143,7 +200,11 @@ private fun RowsWindow(rows: List<HomeRow>, libraries: List<Library>, actions: S
     // The row first when the window opens takes the focus once, wherever it moves after.
     val start = remember { rows.firstOrNull()?.id }
     Window(900) {
-        BasicText(stringResource(Res.string.settings_rows), Modifier.padding(horizontal = 20.bp), style = Type.WindowTitle)
+        BasicText(
+            stringResource(Res.string.settings_rows),
+            Modifier.padding(horizontal = 20.bp),
+            style = Type.WindowTitle,
+        )
         BasicText(
             stringResource(Res.string.settings_rows_window_text),
             Modifier.padding(start = 20.bp, top = 8.bp, end = 20.bp, bottom = 18.bp),
@@ -151,27 +212,49 @@ private fun RowsWindow(rows: List<HomeRow>, libraries: List<Library>, actions: S
         )
         rows.forEachIndexed { i, row ->
             key(row.id) {
-                RowLine(i + 1, rows.size, rowName(row.id, libraries), row, focusedRow == row.id, actions, first = row.id == start) { focused ->
-                    if (focused) focusedRow = row.id else if (focusedRow == row.id) focusedRow = null
+                RowLine(
+                    i + 1,
+                    rows.size,
+                    rowName(row.id, libraries),
+                    row,
+                    focusedRow == row.id,
+                    actions,
+                    first = row.id == start,
+                ) { focused ->
+                    if (focused) focusedRow = row.id
+                    else if (focusedRow == row.id) focusedRow = null
                 }
             }
         }
     }
 }
 
-/** Line [place] of [count] of "Rows and their order"; [current]: the line with the focus, in semibold on a light band. */
+/**
+ * Line [place] of [count] of "Rows and their order"; [current]: the line with the focus, in
+ * semibold on a light band.
+ */
 @Composable
-private fun RowLine(place: Int, count: Int, name: String, row: HomeRow, current: Boolean, actions: SettingsActions, first: Boolean, onFocus: (Boolean) -> Unit) {
+private fun RowLine(
+    place: Int,
+    count: Int,
+    name: String,
+    row: HomeRow,
+    current: Boolean,
+    actions: SettingsActions,
+    first: Boolean,
+    onFocus: (Boolean) -> Unit,
+) {
     val upArrow = remember { FocusRequester() }
     val downArrow = remember { FocusRequester() }
     val switch = remember { FocusRequester() }
     val up = place > 1
     val down = place < count
-    // An arrow that cannot be used once its row has moved (the row is now first or last) hands the focus to the other one.
+    // An arrow that cannot be used once its row has moved (the row is now first or last) hands the
+    // focus to the other one.
     var refocus by remember { mutableStateOf<FocusRequester?>(null) }
     LaunchedEffect(refocus, place) {
         val target = refocus ?: return@LaunchedEffect
-        withFrameNanos { }
+        withFrameNanos {}
         target.requestFocus()
         refocus = null
     }
@@ -179,16 +262,24 @@ private fun RowLine(place: Int, count: Int, name: String, row: HomeRow, current:
         LaunchedEffect(Unit) { (if (down) downArrow else switch).requestFocus() }
     }
     Row(
-        Modifier
-            .fillMaxWidth()
+        Modifier.fillMaxWidth()
             .height(72.bp)
-            .background(if (current) ROW_CURRENT else Color.Transparent, Corners.Card)
+            .background(if (current) Colors.RowCurrent else Color.Transparent, Corners.Card)
             .onFocusChanged { onFocus(it.hasFocus) }
             .padding(start = 20.bp, end = 14.bp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.bp),
     ) {
-        BasicText("$place", Modifier.width(28.bp), style = Type.MenuRowFocused.copy(color = Colors.TextSecondary, fontSize = Type.SettingValue.fontSize, textAlign = TextAlign.Center))
+        BasicText(
+            "$place",
+            Modifier.width(28.bp),
+            style =
+                Type.MenuRowFocused.copy(
+                    color = Colors.TextSecondary,
+                    fontSize = Type.SettingValue.fontSize,
+                    textAlign = TextAlign.Center,
+                ),
+        )
         BasicText(
             name,
             Modifier.weight(1f),
@@ -200,13 +291,21 @@ private fun RowLine(place: Int, count: Int, name: String, row: HomeRow, current:
             actions.moveRow(row.id, -1)
             if (place == 2) refocus = downArrow
         }
-        RoundButton(Icons.ArrowDown, stringResource(Res.string.settings_move_down), down, downArrow) {
+        RoundButton(
+            Icons.ArrowDown,
+            stringResource(Res.string.settings_move_down),
+            down,
+            downArrow,
+        ) {
             actions.moveRow(row.id, 1)
             if (place == count - 1) refocus = upArrow
         }
         BasicText(
-            stringResource(if (row.shown) Res.string.settings_shown else Res.string.settings_hidden),
-            // The board's 96 px box; a longer word ("Masquée") stays on one line, past the start of the box.
+            stringResource(
+                if (row.shown) Res.string.settings_shown else Res.string.settings_hidden,
+            ),
+            // The board's 96 px box; a longer word ("Masquée") stays on one line, past the start of
+            // the box.
             Modifier.width(96.bp).wrapContentWidth(Alignment.End, unbounded = true),
             style = Type.SettingValue.copy(color = Colors.TextSecondary, textAlign = TextAlign.End),
             softWrap = false,
@@ -216,13 +315,21 @@ private fun RowLine(place: Int, count: Int, name: String, row: HomeRow, current:
     }
 }
 
-/** An up or down arrow of "Rows and their order": a 48 px circle; [enabled] false at the end of the list, faded and skipped by the focus. */
+/**
+ * An up or down arrow of "Rows and their order": a 48 px circle; [enabled] false at the end of the
+ * list, faded and skipped by the focus.
+ */
 @Composable
-private fun RoundButton(icon: ImageVector, label: String, enabled: Boolean, focus: FocusRequester, onClick: () -> Unit) {
+private fun RoundButton(
+    icon: ImageVector,
+    label: String,
+    enabled: Boolean,
+    focus: FocusRequester,
+    onClick: () -> Unit,
+) {
     var focused by remember { mutableStateOf(false) }
     Box(
-        Modifier
-            .focusRequester(focus)
+        Modifier.focusRequester(focus)
             .focusClick(onClick, { focused = it }, enabled, enlarge = 1.06f)
             .semantics {
                 role = Role.Button
@@ -233,7 +340,11 @@ private fun RoundButton(icon: ImageVector, label: String, enabled: Boolean, focu
             .background(if (focused) Colors.Text else Colors.ButtonGrey, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, 24.bp, if (focused) Color.Black else if (enabled) Colors.Text else ARROW_UNUSABLE)
+        Icon(
+            icon,
+            24.bp,
+            if (focused) Color.Black else if (enabled) Colors.Text else Colors.ArrowUnusable,
+        )
     }
 }
 
@@ -242,8 +353,7 @@ private fun RoundButton(icon: ImageVector, label: String, enabled: Boolean, focu
 private fun RowSwitch(on: Boolean, focus: FocusRequester, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     Box(
-        Modifier
-            .focusRequester(focus)
+        Modifier.focusRequester(focus)
             .focusClick(onClick, { focused = it }, enlarge = 1.06f)
             .semantics { role = Role.Switch }
             .size(82.bp, 48.bp)
@@ -264,14 +374,12 @@ private fun rowName(id: String, libraries: List<Library>): String {
 
 /** "1 month", "1 year", "Always" (SetHomeKeep). */
 @Composable
-private fun keepText(days: Int?): String = when {
-    days == null -> stringResource(Res.string.settings_always)
-    days >= 365 -> stringResource(Res.string.settings_one_year)
-    else -> (days / 30).let { pluralStringResource(Res.plurals.settings_months, it, it) }
-}
+private fun keepText(days: Int?): String =
+    when {
+        days == null -> stringResource(Res.string.settings_always)
+        days >= 365 -> stringResource(Res.string.settings_one_year)
+        else -> (days / 30).let { pluralStringResource(Res.plurals.settings_months, it, it) }
+    }
 
 /** The choices of SetHomeKeep, in days. */
 private val KEEP = listOf(30, 90, 180, 365, null)
-
-private val ROW_CURRENT = Color(0x14FFFFFF)
-private val ARROW_UNUSABLE = Color(0x4DFFFFFF)

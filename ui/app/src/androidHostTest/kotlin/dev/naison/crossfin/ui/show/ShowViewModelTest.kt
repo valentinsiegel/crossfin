@@ -1,23 +1,26 @@
 package dev.naison.crossfin.ui.show
 
-import dev.naison.crossfin.ui.newViewModel
-import dev.naison.crossfin.core.ItemKind
-import dev.naison.crossfin.core.Season
-import dev.naison.crossfin.ui.played
+import android.os.Looper
 import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.Episode
+import dev.naison.crossfin.core.ItemKind
 import dev.naison.crossfin.core.Outcome
-import dev.naison.crossfin.ui.signin.ACCOUNT
-import dev.naison.crossfin.ui.signin.FakeAccounts
+import dev.naison.crossfin.core.Season
 import dev.naison.crossfin.ui.FakeImages
-import dev.naison.crossfin.ui.signin.SERVER
 import dev.naison.crossfin.ui.Screen
+import dev.naison.crossfin.ui.WatchChanges
 import dev.naison.crossfin.ui.design.EpisodeAction
 import dev.naison.crossfin.ui.detail.WatchToast
 import dev.naison.crossfin.ui.idle
+import dev.naison.crossfin.ui.newViewModel
+import dev.naison.crossfin.ui.played
 import dev.naison.crossfin.ui.player.PlayerStops
-import android.os.Looper
-import org.robolectric.Shadows.shadowOf
+import dev.naison.crossfin.ui.signin.ACCOUNT
+import dev.naison.crossfin.ui.signin.FakeAccounts
+import dev.naison.crossfin.ui.signin.SERVER
+import dev.naison.crossfin.ui.testCoroutines
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -26,32 +29,59 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.minutes
+import org.robolectric.Shadows.shadowOf
 
 @RunWith(RobolectricTestRunner::class)
 class ShowViewModelTest {
+    private val watchChanges = WatchChanges()
+    private val playerStops = PlayerStops(testCoroutines(), watchChanges)
+
     /** Season n: episode 1 watched, 2 in progress, 3 and 4 not watched. */
-    private fun season(n: Int) = listOf(ep(n, 1, played = true), ep(n, 2, position = 9.minutes), ep(n, 3), ep(n, 4))
+    private fun season(n: Int) =
+        listOf(ep(n, 1, played = true), ep(n, 2, position = 9.minutes), ep(n, 3), ep(n, 4))
 
     /** Answers waiting for the test, by season id; a season without one answers at once. */
     private val waiting = mutableMapOf<String, CompletableDeferred<Outcome<List<Episode>>>>()
 
-    private val details = FakeDetailsRepository().apply {
-        episodesAnswer = { id -> waiting.remove(id)?.await() ?: Outcome.Success(season(id.removePrefix("s").toInt())) }
-    }
+    private val details =
+        FakeDetailsRepository().apply {
+            episodesAnswer = { id ->
+                waiting.remove(id)?.await() ?: Outcome.Success(season(id.removePrefix("s").toInt()))
+            }
+        }
     private val accounts = FakeAccounts().apply { currentAccount.value = ACCOUNT }
     private val opened = mutableListOf<Screen>()
     private var replaced: List<Screen>? = null
 
     private fun vm(episodeId: String? = null, seasonId: String? = null, seasonNumber: Int? = null) =
-        newViewModel { ShowViewModel(details, accounts, FakeImages, "show", episodeId, seasonId, seasonNumber, null, true, { opened += it }, { replaced = it }, { opened += Screen.Home }) }
+        newViewModel {
+            ShowViewModel(
+                details,
+                accounts,
+                FakeImages,
+                watchChanges,
+                playerStops,
+                "show",
+                episodeId,
+                seasonId,
+                seasonNumber,
+                null,
+                true,
+                { opened += it },
+                { replaced = it },
+                { opened += Screen.Home },
+            )
+        }
 
     @Test
     fun specialsAreNotCountedInTheSeasons() {
         val vm = vm()
         val show = testShow(ep(1, 1))
-        details.showAnswer.complete(Outcome.Success(show.copy(seasons = listOf(Season("s0", "Specials", 0, watch())) + show.seasons)))
+        details.showAnswer.complete(
+            Outcome.Success(
+                show.copy(seasons = listOf(Season("s0", "Specials", 0, watch())) + show.seasons),
+            ),
+        )
         idle()
         assertEquals(2, vm.state.value.show?.seasonCount)
         assertEquals("Specials", vm.state.value.seasons.first().name)
@@ -60,19 +90,46 @@ class ShowViewModelTest {
     @Test
     fun aShowWithSpecialsOnlyHasNoCount() {
         val vm = vm()
-        details.showAnswer.complete(Outcome.Success(testShow(null).copy(seasons = listOf(Season("s0", "Specials", 0, watch())))))
+        details.showAnswer.complete(
+            Outcome.Success(
+                testShow(null).copy(seasons = listOf(Season("s0", "Specials", 0, watch()))),
+            ),
+        )
         idle()
         assertEquals(0, vm.state.value.show?.seasonCount)
     }
 
     @Test
     fun whatTheCardKnowsShowsWhileTheShowLoads() {
-        val card = dev.naison.crossfin.ui.item("show", ItemKind.Series, name = "New Girl").copy(year = 2011, endYear = 2018, officialRating = "TV-14")
-        val vm = newViewModel { ShowViewModel(details, accounts, FakeImages, "show", null, null, null, card, true, { opened += it }, { replaced = it }, {}) }
+        val card =
+            dev.naison.crossfin.ui
+                .item("show", ItemKind.Series, name = "New Girl")
+                .copy(year = 2011, endYear = 2018, officialRating = "TV-14")
+        val vm = newViewModel {
+            ShowViewModel(
+                details,
+                accounts,
+                FakeImages,
+                watchChanges,
+                playerStops,
+                "show",
+                null,
+                null,
+                null,
+                card,
+                true,
+                { opened += it },
+                { replaced = it },
+                {},
+            )
+        }
         idle()
         // Board SdLoadKnown.
         assertNull(vm.state.value.show)
-        assertEquals(ShowFacts("New Girl", null, "url:show", 2011, 2018, 0, null, "TV-14"), vm.state.value.known)
+        assertEquals(
+            ShowFacts("New Girl", null, "url:show", 2011, 2018, 0, null, "TV-14"),
+            vm.state.value.known,
+        )
         details.showAnswer.complete(Outcome.Success(testShow(ep(2, 3))))
         idle()
         assertEquals("New Girl", vm.state.value.show?.name)
@@ -90,8 +147,27 @@ class ShowViewModelTest {
     @Test
     fun theTitleKeepsItsPlaceholderWhenTheOpenerDoesNotKnowTheLogo() {
         val card = dev.naison.crossfin.ui.item("show", ItemKind.Series, name = "New Girl")
-        fun known(item: dev.naison.crossfin.core.Item, logoKnown: Boolean) =
-            newViewModel { ShowViewModel(details, accounts, FakeImages, "show", null, null, null, item, logoKnown, {}, {}, {}) }.state.value.titleKnown
+        fun known(item: dev.naison.crossfin.core.Item, logoKnown: Boolean) = newViewModel {
+            ShowViewModel(
+                details,
+                accounts,
+                FakeImages,
+                watchChanges,
+                playerStops,
+                "show",
+                null,
+                null,
+                null,
+                item,
+                logoKnown,
+                {},
+                {},
+                {},
+            )
+        }
+            .state
+            .value
+            .titleKnown
         assertTrue(known(card, logoKnown = true))
         assertFalse(known(card, logoKnown = false))
         assertFalse(known(card.copy(name = ""), logoKnown = true))
@@ -131,8 +207,7 @@ class ShowViewModelTest {
         val vm = loaded(ep(2, 3))
         vm.play(vm.state.value.current!!)
         // The player went on to the next episode and stopped there.
-        PlayerStops.positions.clear()
-        PlayerStops.send("s2e4", 7.minutes) {}
+        playerStops.send("s2e4", 7.minutes) {}
         details.showAnswer = CompletableDeferred(Outcome.Failure(DataError.Unreachable))
         details.episodesAnswer = { Outcome.Failure(DataError.Unreachable) }
         vm.onShown()
@@ -146,7 +221,8 @@ class ShowViewModelTest {
 
     @Test
     fun anEpisodeCardOpensTheShowOnItsSeasonAndCard() {
-        // OK on an episode in Search or on a cast page (HandNew14): its season selected, focus and header on it.
+        // OK on an episode in Search or on a cast page (HandNew14): its season selected, focus and
+        // header on it.
         val vm = vm(episodeId = "s1e3", seasonId = "s1")
         details.showAnswer.complete(Outcome.Success(testShow(ep(2, 3))))
         idle()
@@ -164,9 +240,11 @@ class ShowViewModelTest {
         return vm
     }
 
-    private fun wait(seasonId: String) = CompletableDeferred<Outcome<List<Episode>>>().also { waiting[seasonId] = it }
+    private fun wait(seasonId: String) =
+        CompletableDeferred<Outcome<List<Episode>>>().also { waiting[seasonId] = it }
 
-    private val ShowViewModel.ids get() = state.value.episodes?.map { it.id }
+    private val ShowViewModel.ids
+        get() = state.value.episodes?.map { it.id }
 
     @Test
     fun loadingUntilTheShowAnswers() {
@@ -358,7 +436,11 @@ class ShowViewModelTest {
     @Test
     fun aWatchedEpisodeWithAPositionIsInProgress() {
         // The server keeps a resume position on an episode marked watched (issue #42).
-        details.episodesAnswer = { Outcome.Success(listOf(ep(2, 1, played = true, position = 11.minutes), ep(2, 2), ep(2, 3))) }
+        details.episodesAnswer = {
+            Outcome.Success(
+                listOf(ep(2, 1, played = true, position = 11.minutes), ep(2, 2), ep(2, 3)),
+            )
+        }
         val vm = loaded(ep(2, 3))
         val episode = vm.state.value.episodes!![0]
         assertTrue(episode.inProgress)
@@ -428,7 +510,14 @@ class ShowViewModelTest {
         vm()
         details.showAnswer.complete(Outcome.Failure(DataError.Unauthorized))
         idle()
-        assertEquals(listOf(Screen.Servers, Screen.Users(SERVER), Screen.Password(SERVER, "Alex", expired = true)), replaced)
+        assertEquals(
+            listOf(
+                Screen.Servers,
+                Screen.Users(SERVER),
+                Screen.Password(SERVER, "Alex", expired = true),
+            ),
+            replaced,
+        )
     }
 
     @Test
@@ -446,7 +535,15 @@ class ShowViewModelTest {
         val vm = loaded(ep(2, 3))
         vm.play(vm.state.value.current!!)
         details.showAnswer = CompletableDeferred()
-        details.episodesAnswer = { Outcome.Success(listOf(ep(2, 1, played = true), ep(2, 2, played = true), ep(2, 3, position = 5.minutes))) }
+        details.episodesAnswer = {
+            Outcome.Success(
+                listOf(
+                    ep(2, 1, played = true),
+                    ep(2, 2, played = true),
+                    ep(2, 3, position = 5.minutes),
+                ),
+            )
+        }
         vm.onShown()
         idle()
         assertEquals("New Girl", vm.state.value.show?.name)
@@ -486,7 +583,8 @@ class ShowViewModelTest {
 
     /** The show with [seasons], as the server answers once its content changed. */
     private fun changed(seasons: List<Season>) {
-        details.showAnswer = CompletableDeferred(Outcome.Success(testShow(ep(1, 3)).copy(seasons = seasons)))
+        details.showAnswer =
+            CompletableDeferred(Outcome.Success(testShow(ep(1, 3)).copy(seasons = seasons)))
     }
 
     private fun season(id: String, number: Int) = Season(id, "Season $number", number, watch())

@@ -11,12 +11,14 @@ kotlin {
     android {
         namespace = "dev.naison.crossfin.data.jellyfin"
         compileSdk {
-            version = release(libs.versions.androidCompileSdk.get().toInt()) {
-                minorApiLevel = libs.versions.androidCompileSdkMinor.get().toInt()
-            }
+            version =
+                release(libs.versions.androidCompileSdk.get().toInt()) {
+                    minorApiLevel = libs.versions.androidCompileSdkMinor.get().toInt()
+                }
         }
         minSdk = libs.versions.androidMinSdk.get().toInt()
-        // The Context stub (TestJellyfin) and android.util.Log return defaults instead of throwing in host tests.
+        // The Context stub (TestJellyfin) and android.util.Log return defaults instead of throwing
+        // in host tests.
         withHostTest { isReturnDefaultValues = true }
     }
 
@@ -31,26 +33,26 @@ kotlin {
         commonTest.dependencies {
             implementation(kotlin("test"))
         }
+        getByName("androidHostTest").kotlin.srcDir("src/serverTest/kotlin")
     }
 }
 
-// Test server credentials from local.properties, passed to host tests only as environment variables
-// (system properties would appear in --info logs). Tests skip when absent.
-val testCredentials: Provider<Map<String, String>> = providers
-    .fileContents(rootProject.layout.projectDirectory.file("local.properties"))
-    .asText
-    .map { text ->
-        val properties = Properties().apply { load(text.reader()) }
-        mapOf(
-            "CROSSFIN_TEST_SERVER" to "crossfin.test.server",
-            "CROSSFIN_TEST_USER" to "crossfin.test.user",
-            "CROSSFIN_TEST_PASSWORD" to "crossfin.test.password",
-        ).mapNotNull { (env, key) -> properties.getProperty(key)?.let { env to it } }.toMap()
+// The program of src/serverTest signs in to a real Jellyfin server. It is compiled with the host
+// tests and run by this task only: `check` does not run it and reads no credential.
+tasks.register<JavaExec>("serverTest") {
+    group = "verification"
+    description = "Checks the data layer against the server of local.properties."
+    classpath = tasks.named<Test>("testAndroidHostTest").get().classpath
+    mainClass = "dev.naison.crossfin.data.jellyfin.server.ServerTestKt"
+    // Read when the task runs, and given as environment variables: system properties would appear
+    // in --info logs.
+    val localProperties = rootProject.layout.projectDirectory.file("local.properties").asFile
+    doFirst {
+        val properties = Properties().apply { localProperties.reader().use(::load) }
+        listOf("server", "user", "password").forEach { key ->
+            properties.getProperty("crossfin.test.$key")?.let {
+                environment("CROSSFIN_TEST_${key.uppercase()}", it)
+            }
+        }
     }
-    .orElse(emptyMap())
-
-tasks.withType<Test>().configureEach {
-    val credentials = testCredentials.get()
-    inputs.property("crossfinTestKeys", credentials.keys.sorted())
-    environment(credentials)
 }

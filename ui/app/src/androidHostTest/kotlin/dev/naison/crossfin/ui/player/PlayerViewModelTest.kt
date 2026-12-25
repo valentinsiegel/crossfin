@@ -1,16 +1,23 @@
 package dev.naison.crossfin.ui.player
 
-import dev.naison.crossfin.ui.newViewModel
 import android.os.Looper
 import androidx.lifecycle.ViewModelStore
 import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.ItemKind
 import dev.naison.crossfin.core.Neighbours
 import dev.naison.crossfin.core.Outcome
-import dev.naison.crossfin.ui.signin.ACCOUNT
-import dev.naison.crossfin.ui.settings.FakeSettings
 import dev.naison.crossfin.ui.FakeImages
 import dev.naison.crossfin.ui.Screen
+import dev.naison.crossfin.ui.WatchChanges
+import dev.naison.crossfin.ui.newViewModel
+import dev.naison.crossfin.ui.settings.FakeSettings
+import dev.naison.crossfin.ui.signin.ACCOUNT
+import dev.naison.crossfin.ui.testCoroutines
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.toJavaDuration
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -19,14 +26,11 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
-import kotlin.time.toJavaDuration
 
 @RunWith(RobolectricTestRunner::class)
 class PlayerViewModelTest {
+    private val watchChanges = WatchChanges()
+    private val playerStops = PlayerStops(testCoroutines(), watchChanges)
     private val playback = FakePlayback()
     private val engine = FakeEngine()
     private val accounts = playerAccounts()
@@ -34,7 +38,23 @@ class PlayerViewModelTest {
     private var replaced: List<Screen>? = null
     private val store = ViewModelStore()
 
-    private fun player(start: Duration = 10.minutes) = newViewModel(store) { PlayerViewModel(playback, accounts, FakeSettings(), FakeImages, engine, "e6", start, OPENING, { replaced = it }) { exits += it } }
+    private fun player(start: Duration = 10.minutes) =
+        newViewModel(store) {
+            PlayerViewModel(
+                playback,
+                accounts,
+                FakeSettings(),
+                FakeImages,
+                playerStops,
+                engine,
+                "e6",
+                start,
+                OPENING,
+                { replaced = it },
+            ) {
+                exits += it
+            }
+        }
 
     /** Runs what is due on the main thread, then lets [time] pass. */
     private fun run(time: Duration = Duration.ZERO) {
@@ -131,7 +151,14 @@ class PlayerViewModelTest {
     @Test
     fun aMenuStaysWithoutAKeyUntilBackThenTheControlsHide3SecondsLater() {
         val vm = playing()
-        for (menu in listOf(PlayerMenu.Audio, PlayerMenu.Subtitles, PlayerMenu.Options, PlayerMenu.Speed, PlayerMenu.Quality)) {
+        for (menu in
+            listOf(
+                PlayerMenu.Audio,
+                PlayerMenu.Subtitles,
+                PlayerMenu.Options,
+                PlayerMenu.Speed,
+                PlayerMenu.Quality,
+            )) {
             vm.showControls()
             vm.onKey()
             vm.openMenu(menu)
@@ -225,7 +252,11 @@ class PlayerViewModelTest {
         assertEquals(10.seconds, vm.state.value.subtitleDelay)
         vm.subtitleDelayReleased()
         vm.moveSubtitleDelay(later = false, repeat = false)
-        assertEquals("a new press starts at 50 ms", 9_950.milliseconds, vm.state.value.subtitleDelay)
+        assertEquals(
+            "a new press starts at 50 ms",
+            9_950.milliseconds,
+            vm.state.value.subtitleDelay,
+        )
         hold(10.seconds, later = false)
         assertEquals((-10).seconds, vm.state.value.subtitleDelay)
         assertEquals((-10).seconds, engine.subtitleDelay)
@@ -241,7 +272,11 @@ class PlayerViewModelTest {
         vm.back()
         run(10.seconds)
         assertEquals(listOf(PlayerExit()), exits)
-        assertEquals("one stop report", listOf("stop p1 12m"), playback.reports.filter { it.startsWith("stop") })
+        assertEquals(
+            "one stop report",
+            listOf("stop p1 12m"),
+            playback.reports.filter { it.startsWith("stop") },
+        )
         assertEquals("stop p1 12m", playback.reports.last())
     }
 
@@ -288,7 +323,11 @@ class PlayerViewModelTest {
         assertEquals("stop p1 12m", playback.reports.last())
         assertFalse(engine.playing)
         run(10.seconds)
-        assertEquals("nothing is sent after the player closed", "stop p1 12m", playback.reports.last())
+        assertEquals(
+            "nothing is sent after the player closed",
+            "stop p1 12m",
+            playback.reports.last(),
+        )
     }
 
     @Test
@@ -347,12 +386,13 @@ class PlayerViewModelTest {
     @Test
     fun aSpeedTrackOrQualityChoiceIgnoresBackForOneSecond() {
         val vm = playing()
-        val choices = listOf<Pair<String, () -> Unit>>(
-            "speed" to { vm.chooseSpeed(1.5f) },
-            "audio" to { vm.chooseAudio(1) },
-            "subtitles" to { vm.chooseSubtitle(null) },
-            "quality" to { vm.chooseQuality(null) },
-        )
+        val choices =
+            listOf<Pair<String, () -> Unit>>(
+                "speed" to { vm.chooseSpeed(1.5f) },
+                "audio" to { vm.chooseAudio(1) },
+                "subtitles" to { vm.chooseSubtitle(null) },
+                "quality" to { vm.chooseQuality(null) },
+            )
         for ((name, choose) in choices) {
             vm.showControls()
             choose()
@@ -531,7 +571,11 @@ class PlayerViewModelTest {
         assertEquals(listOf("subtitle 3"), engine.selected)
         vm.chooseSubtitle(4)
         run()
-        assertEquals("a file is read by the engine, the video goes on", listOf("p1 10m s=null"), engine.opened)
+        assertEquals(
+            "a file is read by the engine, the video goes on",
+            listOf("p1 10m s=null"),
+            engine.opened,
+        )
         vm.chooseSubtitle(null)
         run()
         assertEquals(listOf("subtitle 3", "subtitle 4", "subtitle null"), engine.selected)
@@ -609,7 +653,8 @@ class PlayerViewModelTest {
     @Test
     fun nextStopsThisEpisodeAndPlaysTheNextWhereItStopped() {
         // Watched, it still plays where it stopped (issue #42).
-        playback.neighboursAnswer = Outcome.Success(Neighbours(null, neighbour("e7", 3.minutes, played = true)))
+        playback.neighboursAnswer =
+            Outcome.Success(Neighbours(null, neighbour("e7", 3.minutes, played = true)))
         val vm = playing()
         assertEquals("e7", vm.state.value.next?.id)
         engine.position = 50.minutes
@@ -619,7 +664,10 @@ class PlayerViewModelTest {
         assertEquals("stop p1 50m", playback.reports.last())
         assertTrue(vm.state.value.loading)
         assertEquals(PlayerTitle("Black Sails", "Name e7", 1, 7), vm.state.value.title)
-        assertEquals("prepare e7 3m a=null s=null", playback.calls.last { it.startsWith("prepare") })
+        assertEquals(
+            "prepare e7 3m a=null s=null",
+            playback.calls.last { it.startsWith("prepare") },
+        )
         next.complete(Outcome.Success(plan("p2", itemId = "e7")))
         playback.item("e7").complete(Outcome.Success(playerItem("e7")))
         run()
@@ -642,8 +690,14 @@ class PlayerViewModelTest {
     fun trackLabelsFollowTheServer() {
         val vm = playing()
         assertEquals(TrackOption(1, "English", null, "Dolby Digital+ 5.1"), vm.state.value.audio[0])
-        assertEquals(TrackOption(2, "Commentary", "English", "Dolby Digital Stereo"), vm.state.value.audio[1])
+        assertEquals(
+            TrackOption(2, "Commentary", "English", "Dolby Digital Stereo"),
+            vm.state.value.audio[1],
+        )
         assertEquals(TrackOption(3, "French", null, "SRT"), vm.state.value.subtitles[0])
-        assertEquals(TrackOption(4, "English", null, "SRT", external = true), vm.state.value.subtitles[1])
+        assertEquals(
+            TrackOption(4, "English", null, "SRT", external = true),
+            vm.state.value.subtitles[1],
+        )
     }
 }

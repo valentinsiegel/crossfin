@@ -23,16 +23,20 @@ class FakeSettings(animations: Animations = Animations.Normal) : SettingsReposit
     override val screensaver = MutableStateFlow(ScreensaverSettings())
     override val hdr = MutableStateFlow(emptyMap<HdrSetting, HdrChoice>())
 
-    override suspend fun setHdr(format: HdrSetting, choice: HdrChoice) {
-        hdr.value = if (choice == HdrChoice.Auto) hdr.value - format else hdr.value + (format to choice)
+    override suspend fun setHdr(format: HdrSetting, choice: HdrChoice): Outcome<Unit> {
+        hdr.value =
+            if (choice == HdrChoice.Auto) hdr.value - format else hdr.value + (format to choice)
+        return Outcome.Success(Unit)
     }
 
-    override suspend fun setAnimations(animations: Animations) {
+    override suspend fun setAnimations(animations: Animations): Outcome<Unit> {
         this.animations.value = animations
+        return Outcome.Success(Unit)
     }
 
-    override suspend fun setScreensaver(screensaver: ScreensaverSettings) {
+    override suspend fun setScreensaver(screensaver: ScreensaverSettings): Outcome<Unit> {
         this.screensaver.value = screensaver
+        return Outcome.Success(Unit)
     }
 
     override val playback = MutableStateFlow(PlaybackSettings())
@@ -43,23 +47,57 @@ class FakeSettings(animations: Animations = Animations.Normal) : SettingsReposit
     override val signIn = MutableStateFlow(SignInSettings())
     override val advanced = MutableStateFlow(AdvancedSettings())
 
-    override suspend fun setPlayback(playback: PlaybackSettings) { this.playback.value = playback }
-    override suspend fun setSubtitles(subtitles: SubtitleSettings) { this.subtitles.value = subtitles }
-    override suspend fun setAudio(audio: AudioSettings) { this.audio.value = audio }
-    override suspend fun setHome(home: HomeSettings) { this.home.value = home }
-    override suspend fun setDisplay(display: DisplaySettings) { this.display.value = display }
-    override suspend fun setSignIn(signIn: SignInSettings) { this.signIn.value = signIn }
-    override suspend fun setAdvanced(advanced: AdvancedSettings) { this.advanced.value = advanced }
+    override suspend fun setPlayback(playback: PlaybackSettings): Outcome<Unit> {
+        this.playback.value = playback
+        return Outcome.Success(Unit)
+    }
+
+    override suspend fun setSubtitles(subtitles: SubtitleSettings): Outcome<Unit> {
+        this.subtitles.value = subtitles
+        return Outcome.Success(Unit)
+    }
+
+    override suspend fun setAudio(audio: AudioSettings): Outcome<Unit> {
+        this.audio.value = audio
+        return Outcome.Success(Unit)
+    }
+
+    override suspend fun setHome(home: HomeSettings): Outcome<Unit> {
+        this.home.value = home
+        return Outcome.Success(Unit)
+    }
+
+    override suspend fun setDisplay(display: DisplaySettings): Outcome<Unit> {
+        this.display.value = display
+        return Outcome.Success(Unit)
+    }
+
+    override suspend fun setSignIn(signIn: SignInSettings): Outcome<Unit> {
+        this.signIn.value = signIn
+        return Outcome.Success(Unit)
+    }
+
+    override suspend fun setAdvanced(advanced: AdvancedSettings): Outcome<Unit> {
+        this.advanced.value = advanced
+        return Outcome.Success(Unit)
+    }
 }
 
-/** [ScreensaverRepository] with fixed answers. [requests]: the libraries and ages of each pictures request. */
+/**
+ * [ScreensaverRepository] with fixed answers. [requests]: the libraries and ages of each pictures
+ * request.
+ */
 class FakeScreensaver(
     var picturesAnswer: Outcome<List<SaverPicture>> = Outcome.Success(emptyList()),
     var agesAnswer: Outcome<List<Int>> = Outcome.Success(emptyList()),
 ) : ScreensaverRepository {
     val requests = mutableListOf<Pair<List<String>, Int?>>()
 
-    override suspend fun pictures(libraryIds: List<String>, maxAge: Int?, count: Int): Outcome<List<SaverPicture>> {
+    override suspend fun pictures(
+        libraryIds: List<String>,
+        maxAge: Int?,
+        count: Int,
+    ): Outcome<List<SaverPicture>> {
         requests += libraryIds to maxAge
         return picturesAnswer
     }

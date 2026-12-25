@@ -15,14 +15,22 @@ class UpdatesTest {
 
     @Test
     fun releaseHasItsApkAndOneNotePerLine() {
-        val json = """
+        val json =
+            """
             {"tag_name":"v0.2.57","name":"0.2.57","body":"- The player shows the clock\r\n- Faster start\n\nnot a change",
              "assets":[{"name":"notes.txt","browser_download_url":"https://x/notes.txt","size":3},
                        {"name":"crossfin-debug.apk","browser_download_url":"https://x/crossfin-debug.apk","size":2},
                        {"name":"crossfin-0.2.57.apk","browser_download_url":"https://x/crossfin-0.2.57.apk","size":1}]}
-        """.trimIndent()
+            """
+                .trimIndent()
         assertEquals(
-            AppRelease(57, "0.2.57", listOf("The player shows the clock", "Faster start"), "https://x/crossfin-0.2.57.apk", 1),
+            AppRelease(
+                57,
+                "0.2.57",
+                listOf("The player shows the clock", "Faster start"),
+                "https://x/crossfin-0.2.57.apk",
+                1,
+            ),
             parseRelease(json),
         )
     }
@@ -30,8 +38,16 @@ class UpdatesTest {
     @Test
     fun releaseWithoutApkOrTagNumberCannotBeUsed() {
         assertNull(parseRelease("""{"tag_name":"v0.2.57","assets":[]}"""))
-        assertNull(parseRelease("""{"tag_name":"v0.2.57","assets":[{"name":"crossfin-0.2.56.apk","browser_download_url":"u","size":1}]}"""))
-        assertNull(parseRelease("""{"tag_name":"latest","assets":[{"name":"crossfin-latest.apk","browser_download_url":"u","size":1}]}"""))
+        assertNull(
+            parseRelease(
+                """{"tag_name":"v0.2.57","assets":[{"name":"crossfin-0.2.56.apk","browser_download_url":"u","size":1}]}""",
+            ),
+        )
+        assertNull(
+            parseRelease(
+                """{"tag_name":"latest","assets":[{"name":"crossfin-latest.apk","browser_download_url":"u","size":1}]}""",
+            ),
+        )
         assertNull(parseRelease("""{"message":"Not Found"}"""))
         assertNull(parseRelease("not json"))
     }

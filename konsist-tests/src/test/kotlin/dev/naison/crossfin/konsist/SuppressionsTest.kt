@@ -1,0 +1,203 @@
+package dev.naison.crossfin.konsist
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+/** The list of everything that switches a check off, in code, build scripts and XML. */
+class SuppressionsTest : Rules() {
+    /** Each suppression with its reason. `x2`: the file holds it twice. */
+    private val suppressions =
+        mapOf(
+            "app/android/src/main/AndroidManifest.xml tools:ignore=\"DataExtractionRules\"" to
+                "Nothing is backed up: `allowBackup` is false and the extraction rules exclude all, so no `fullBackupContent` is needed.",
+            "app/android/src/main/kotlin/dev/naison/crossfin/AndroidUpdater.kt @Suppress(\"DEPRECATION\") intent.getParcelableExtra(Intent.EXTRA_INTENT)" to
+                "Before Android 13, `getParcelableExtra` exists only without the class argument.",
+            "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/design/Scrolling.kt @Suppress(\"OVERRIDE_DEPRECATION\") override val scrollAnimationSpec: AnimationSpec<Float> = snap()" to
+                "`PageScroll` overrides the deprecated `scrollAnimationSpec` so that the scroll is not animated.",
+            "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/design/Fields.kt @Suppress(\"DEPRECATION\") @Composable x3" to
+                "The fields use the `BasicTextField` that takes a value and `VisualTransformation`, both deprecated for the one that takes a state.",
+            "build.gradle.kts lint disable GradleDependency" to
+                "The result depends on what was published that day: a library release must not fail a build.",
+            "build.gradle.kts lint disable NewerVersionAvailable" to
+                "The result depends on what was published that day: a library release must not fail a build.",
+            "build.gradle.kts lint disable AndroidGradlePluginVersion" to
+                "The result depends on what was published that day: a library release must not fail a build.",
+            "build.gradle.kts lint disable InsecureBaseConfiguration" to
+                "A Jellyfin server on a home network is reached over http.",
+            "build.gradle.kts lint disable VectorPath" to
+                "The banner is the app's logo, drawn once by the TV launcher.",
+            "build.gradle.kts disable += \"ModifierNodeInspectableProperties\"" to
+                "Only the Layout Inspector reads these properties.",
+        )
+
+    /** The lines of the build scripts that set an option of a check, each with what it does. */
+    private val options =
+        mapOf(
+            "build.gradle.kts error += lintErrors" to "Makes the ids of the list errors.",
+            "build.gradle.kts error += lintComposeErrors" to "Makes the ids of the list errors.",
+            "build.gradle.kts lintErrors holds 14 ids" to "An id taken out is no longer an error.",
+            "build.gradle.kts lintComposeErrors holds 16 ids" to
+                "An id taken out is no longer an error.",
+            "build.gradle.kts disable += lintDisabled" to
+                "Applies the `lintDisabled` list, whose entries are in `suppressions`.",
+            "build.gradle.kts compilerOptions.allWarningsAsErrors = true" to
+                "A compiler warning fails the build.",
+            "konsist-tests/build.gradle.kts exclude(\"**/build\", \"**/.*\")" to
+                "The inputs of these tests leave out build results and hidden directories.",
+        )
+
+    /** The annotation by its name: with a package, a use-site target, in brackets or imported. */
+    private val annotation = Regex("""\b(Suppress\w*|TargetApi)\b""")
+    private val arguments = Regex("""\s*\([^)]*\)""")
+    private val noinspection = Regex("""noinspection \w+""")
+    private val xml =
+        Regex("""tools:(ignore|targetApi)\s*=\s*(["'])[^"']*\2|<!--\s*suppress[^>]*-->""")
+
+    /** What a build script or `gradle.properties` can use to switch a check off or make it mild. */
+    private val option =
+        Regex(
+            """\b(disable|baseline|lintConfig|abortOnError|\w*[wW]arningsAsErrors|suppressWarnings|freeCompilerArgs|ignore\w*|checkOnly|error|fatal|warning|informational|quiet|checkReleaseBuilds|checkDependencies|onlyIf|\w*[eE]xclu\w*)\b|[eE]nabled\s*[=(]\s*false""",
+        )
+    private val idList = Regex("""val (lint\w+) =\s*listOf\(([^)]*)\)""")
+
+    /**
+     * What switches a check off in the file [name] with this [text], each with its line. In Kotlin
+     * and Java: the annotation with the line that follows it, so that it cannot move to a wider
+     * declaration. In a build script: the whole line of each option.
+     */
+    private fun found(name: String, text: String): List<Pair<String, Int>> {
+        val extension = name.substringAfterLast('.')
+        fun lines(code: String) =
+            option.findAll(code).map {
+                val first = code.lastIndexOf('\n', it.range.first) + 1
+                code.substring(first).substringBefore('\n').trim() to first
+            }
+        return when {
+                extension == "xml" ->
+                    if (name.startsWith("lint")) sequenceOf("" to 0)
+                    else xml.findAll(text).map { it.value to it.range.first }
+                extension == "properties" ->
+                    lines(text.lines().joinToString("\n") { if (it.startsWith("#")) "" else it })
+                else -> {
+                    val code = text.codeOnly(keepStrings = true)
+                    annotation.findAll(text.codeOnly()).map {
+                        val end = it.range.last + 1
+                        val given = arguments.matchAt(code, end)?.value.orEmpty()
+                        val next = code.substring(end + given.length).trim().substringBefore('\n')
+                        "@${it.value}$given $next" to it.range.first
+                    } +
+                        noinspection.findAll(text).map { it.value to it.range.first } +
+                        (if (extension == "kts") lines(code).distinct() else emptySequence()) +
+                        idList.findAll(code).flatMap { list ->
+                            val (name, ids) = list.destructured
+                            val each =
+                                ids.split(',')
+                                    .map { it.trim().trim('"') }
+                                    .filter(String::isNotEmpty)
+                            if (name == "lintDisabled")
+                                each.map { "lint disable $it" to list.range.first }
+                            else listOf("$name holds ${each.size} ids" to list.range.first)
+                        }
+                }
+            }
+            .toList()
+            .map { (what, offset) -> what to text.take(offset).count { it == '\n' } + 1 }
+    }
+
+    @Test
+    fun `every suppression is on the list of this test, with its reason`() {
+        // The sources of the modules, and every build script and lint file of the repository.
+        val files =
+            modules.flatMap { module ->
+                root.resolve("$module/src").walk().filter {
+                    it.extension in setOf("kt", "kts", "java", "xml")
+                }
+            } +
+                root
+                    .walk()
+                    .onEnter { it == root || it.name != "build" && !it.name.startsWith(".") }
+                    .filter { it.isFile && it.name.matches(SCANNED) }
+        check(
+            why = "A suppression hides a finding from everyone after it.",
+            instead = "code that passes the check.",
+            found =
+                files.some("file").flatMap { file ->
+                    val path = file.relativeTo(root).path
+                    found(file.name, file.readText()).map { (what, line) ->
+                        Place("$path $what".trim(), "$path:$line")
+                    }
+                },
+            known = suppressions.keys + options.keys,
+        )
+    }
+
+    @Test
+    fun `every way to write a suppression is found`() {
+        fun texts(name: String, vararg lines: String) =
+            found(name, lines.joinToString("\n")).map { it.first }
+        assertEquals(
+            listOf(
+                "@Suppress as Quiet",
+                "@Suppress(\"A\") fun a() {}",
+                "@Suppress(\"B\") ] fun b() {}",
+                "@Suppress(\"C\") val c = 1",
+                "@TargetApi(34) fun d() {}",
+                "@SuppressLint class E",
+                "noinspection F",
+            ),
+            texts(
+                "A.kt",
+                "import kotlin.Suppress as Quiet",
+                "@kotlin.Suppress(\"A\") fun a() {}",
+                "@[Suppress(\"B\")] fun b() {}",
+                "@get:Suppress(\"C\") val c = 1",
+                "@android.annotation.TargetApi(34) fun d() {}",
+                "@SuppressLint",
+                "class E",
+                "//noinspection F",
+                "val text = \"@Suppress in a string\" // @Suppress in a comment",
+            ),
+        )
+        assertEquals(
+            listOf("@SuppressWarnings(\"deprecation\") void a() {}"),
+            texts("A.java", "@SuppressWarnings(\"deprecation\") void a() {}"),
+        )
+        assertEquals(
+            listOf("tools:ignore='A'", "tools:targetApi=\"34\"", "<!--suppress B -->"),
+            texts("a.xml", "<a tools:ignore='A' tools:targetApi=\"34\"/>", "<!--suppress B -->"),
+        )
+        // A lint configuration and a lint baseline are suppressions as whole files.
+        assertEquals(listOf(""), texts("lint.xml", "<lint/>"))
+        assertEquals(listOf(""), texts("lint-baseline.xml", "<issues/>"))
+        val options =
+            arrayOf(
+                "lint { abortOnError = false; warningsAsErrors = false }",
+                "lint.lintConfig = file(\"quiet.xml\")",
+                "lint.error -= \"UseKtx\"",
+                "disable += lintDisabled + \"Recycle\"",
+                "compilerOptions.allWarningsAsErrors.set(false)",
+                "compilerOptions { suppressWarnings = true }",
+                "freeCompilerArgs.add(\"-Xsuppress-warning=DEPRECATION\")",
+                "tasks.withType<Test>().configureEach { exclude(\"**/Zz*\") }",
+                "tasks.named(\"lint\") { enabled = false }",
+                "tasks.named(\"ktfmtCheck\") { onlyIf { false } }",
+            )
+        assertEquals(options.toList(), texts("build.gradle.kts", "plugins { base }", *options))
+        assertEquals(
+            listOf("kotlin.suppressWarnings=true"),
+            texts("gradle.properties", "# no warning", "kotlin.suppressWarnings=true"),
+        )
+        assertEquals(
+            listOf("lint disable A", "lint disable B", "lintErrors holds 2 ids"),
+            texts(
+                "build.gradle.kts",
+                "val lintDisabled = listOf(\"A\", // why\n \"B\")",
+                "val lintErrors =\n listOf(\"C\", \"D\")",
+            ),
+        )
+    }
+
+    private companion object {
+        val SCANNED = Regex(""".*\.gradle\.kts|gradle\.properties|lint.*\.xml""")
+    }
+}

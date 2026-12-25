@@ -38,5 +38,15 @@ Do not write:
 
 ## Build
 
-`./gradlew check assembleDebug` is what CI runs. It needs JDK 21 or later and the Android SDK
-(`local.properties` with `sdk.dir`, or `ANDROID_HOME`).
+`./gradlew check assembleDebug :app:android:assembleRelease` is what CI runs. It needs JDK 21 or later and
+the Android SDK (`local.properties` with `sdk.dir`, or `ANDROID_HOME`). Without the release key the release
+APK is built unsigned.
+
+`./gradlew ktfmtFormat` formats the Kotlin sources and Gradle scripts; `check` fails on unformatted code.
+
+`./gradlew staticCheck` runs the fast checks: the format, Android Lint in every Android module, the tests of the lint rules and the rules of `konsist-tests/`. Run it before reporting a change.
+
+The project's own lint rules are in `lint-checks/`, each with its tests; their ids start with `Crossfin`.
+
+The rules on declarations, imports and code text are tests in `konsist-tests/`, one test per rule. Its
+`SuppressionsTest` lists every suppression with its reason; there is no lint baseline.

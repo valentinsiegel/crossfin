@@ -12,16 +12,19 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import dev.naison.crossfin.ui.screensaver.SystemScreensaver
 
 /**
- * Android's screensaver: the app's screensaver, with its pictures and settings. Android decides when it
- * starts; any key ends it. A DreamService is no activity: Compose needs the lifecycle and saved state
- * owners an activity would give.
+ * Android's screensaver: the app's screensaver, with its pictures and settings. Android decides
+ * when it starts; any key ends it. A DreamService is no activity: Compose needs the lifecycle and
+ * saved state owners an activity would give.
  */
 class ScreensaverService : DreamService(), SavedStateRegistryOwner {
     private val lifecycleRegistry = LifecycleRegistry(this)
     private val savedState = SavedStateRegistryController.create(this).apply { performAttach() }
 
-    override val lifecycle: Lifecycle get() = lifecycleRegistry
-    override val savedStateRegistry: SavedStateRegistry get() = savedState.savedStateRegistry
+    override val lifecycle: Lifecycle
+        get() = lifecycleRegistry
+
+    override val savedStateRegistry: SavedStateRegistry
+        get() = savedState.savedStateRegistry
 
     override fun onCreate() {
         super.onCreate()
@@ -33,12 +36,12 @@ class ScreensaverService : DreamService(), SavedStateRegistryOwner {
         super.onAttachedToWindow()
         isInteractive = false
         isFullscreen = true
-        val repositories = repositories()
+        val graph = (application as CrossfinApp).ui
         setContentView(
             ComposeView(this).apply {
                 setViewTreeLifecycleOwner(this@ScreensaverService)
                 setViewTreeSavedStateRegistryOwner(this@ScreensaverService)
-                setContent { SystemScreensaver(repositories) }
+                setContent { SystemScreensaver(graph) }
             },
         )
     }

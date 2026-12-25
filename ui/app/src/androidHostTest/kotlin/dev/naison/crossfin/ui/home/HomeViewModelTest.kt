@@ -1,40 +1,42 @@
 package dev.naison.crossfin.ui.home
 
-import dev.naison.crossfin.core.LibraryKind
-import dev.naison.crossfin.core.Library
-import dev.naison.crossfin.ui.FakeImages
-import dev.naison.crossfin.ui.FILMS
-import dev.naison.crossfin.ui.SHOWS
-import dev.naison.crossfin.ui.Screen
-import dev.naison.crossfin.ui.newViewModel
-import dev.naison.crossfin.ui.runQueued
-import dev.naison.crossfin.ui.played
-import dev.naison.crossfin.ui.WatchChanges
-import dev.naison.crossfin.ui.signin.FakeAccounts
-import dev.naison.crossfin.ui.settings.FakeSettings
-import dev.naison.crossfin.core.HomeRow
-import dev.naison.crossfin.core.HomeSettings
-import dev.naison.crossfin.ui.signin.ACCOUNT
-import dev.naison.crossfin.ui.signin.SERVER
-import dev.naison.crossfin.ui.show.FakeDetailsRepository
-import dev.naison.crossfin.ui.item
 import android.os.Looper
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelStore
 import dev.naison.crossfin.core.DataError
+import dev.naison.crossfin.core.HomeRow
+import dev.naison.crossfin.core.HomeSettings
 import dev.naison.crossfin.core.ItemKind
+import dev.naison.crossfin.core.Library
+import dev.naison.crossfin.core.LibraryKind
 import dev.naison.crossfin.core.Outcome
+import dev.naison.crossfin.ui.FILMS
+import dev.naison.crossfin.ui.FakeImages
+import dev.naison.crossfin.ui.SHOWS
+import dev.naison.crossfin.ui.Screen
+import dev.naison.crossfin.ui.WatchChanges
 import dev.naison.crossfin.ui.design.EpisodeAction
 import dev.naison.crossfin.ui.detail.WatchToast
-import dev.naison.crossfin.ui.home.ContinueEntry
-import dev.naison.crossfin.ui.home.HomeToast
-import dev.naison.crossfin.ui.home.HomeViewModel
-import dev.naison.crossfin.ui.home.SLIDE_TIME
-import dev.naison.crossfin.ui.home.Slide
+import dev.naison.crossfin.ui.item
+import dev.naison.crossfin.ui.newViewModel
+import dev.naison.crossfin.ui.played
+import dev.naison.crossfin.ui.player.PlayerStops
+import dev.naison.crossfin.ui.runQueued
+import dev.naison.crossfin.ui.settings.FakeSettings
+import dev.naison.crossfin.ui.show.FakeDetailsRepository
+import dev.naison.crossfin.ui.signin.ACCOUNT
+import dev.naison.crossfin.ui.signin.FakeAccounts
+import dev.naison.crossfin.ui.signin.SERVER
+import dev.naison.crossfin.ui.testCoroutines
 import dev.naison.crossfin.ui.update.FakeUpdater
 import dev.naison.crossfin.ui.update.UpdateNews
 import dev.naison.crossfin.ui.update.Updates
 import dev.naison.crossfin.ui.update.release
+import kotlin.time.AbstractLongTimeSource
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.DurationUnit
+import kotlin.time.toJavaDuration
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -44,15 +46,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
-import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
-import kotlin.time.AbstractLongTimeSource
-import kotlin.time.DurationUnit
-import kotlin.time.toJavaDuration
 
 /** Home view model with fake repositories, on the main looper as in the app. */
 @RunWith(RobolectricTestRunner::class)
 class HomeViewModelTest {
+    private val watchChanges = WatchChanges()
+    private val playerStops = PlayerStops(testCoroutines(), watchChanges)
     private val home = FakeHome()
     private val details = FakeDetailsRepository()
     private val accounts = FakeAccounts().apply { currentAccount.value = ACCOUNT }
@@ -62,22 +61,51 @@ class HomeViewModelTest {
     private var navigated: List<Screen>? = null
     private var exited = false
 
-    private inline fun <reified VM : ViewModel> create(noinline make: () -> VM): VM = newViewModel(store, make)
+    private inline fun <reified VM : ViewModel> create(noinline make: () -> VM): VM =
+        newViewModel(store, make)
 
-    private fun homeViewModel() = create { HomeViewModel(home, details, accounts, FakeImages, settings, { opened += it }, { navigated = it }, { exited = true }, UPTIME) }
+    private fun homeViewModel() = create {
+        HomeViewModel(
+            home,
+            details,
+            accounts,
+            FakeImages,
+            settings,
+            watchChanges,
+            playerStops,
+            { opened += it },
+            { navigated = it },
+            { exited = true },
+            UPTIME,
+            null,
+            null,
+        )
+    }
 
-    private fun wait(time: kotlin.time.Duration) = shadowOf(Looper.getMainLooper()).idleFor(time.toJavaDuration())
+    private fun wait(time: kotlin.time.Duration) =
+        shadowOf(Looper.getMainLooper()).idleFor(time.toJavaDuration())
 
     /** Three slides, a film in progress and a next episode, one film row and an empty show row. */
     private fun loaded(): HomeViewModel {
-        home.featuredAnswer = Outcome.Success(listOf(featured(item("f1")), featured(item("s1", ItemKind.Series)), featured(item("f2"))))
-        home.continueAnswer = Outcome.Success(
-            listOf(
-                item("f3", position = 25.minutes),
-                item("e1", ItemKind.Episode, seriesId = "s2", season = 1, episode = 2),
-            ),
-        )
-        home.latestAnswer = { if (it == FILMS.id) Outcome.Success(listOf(item("f4"))) else Outcome.Success(emptyList()) }
+        home.featuredAnswer =
+            Outcome.Success(
+                listOf(
+                    featured(item("f1")),
+                    featured(item("s1", ItemKind.Series)),
+                    featured(item("f2")),
+                ),
+            )
+        home.continueAnswer =
+            Outcome.Success(
+                listOf(
+                    item("f3", position = 25.minutes),
+                    item("e1", ItemKind.Episode, seriesId = "s2", season = 1, episode = 2),
+                ),
+            )
+        home.latestAnswer = {
+            if (it == FILMS.id) Outcome.Success(listOf(item("f4")))
+            else Outcome.Success(emptyList())
+        }
         home.librariesAnswer.complete(Outcome.Success(listOf(FILMS, SHOWS)))
         return homeViewModel().also { runQueued() }
     }
@@ -87,12 +115,17 @@ class HomeViewModelTest {
         val vm = homeViewModel()
         runQueued()
         assertNull("loading", vm.state.value.content)
-        home.featuredAnswer = Outcome.Success(listOf(featured(item("f1")), featured(item("s1", ItemKind.Series))))
+        home.featuredAnswer =
+            Outcome.Success(listOf(featured(item("f1")), featured(item("s1", ItemKind.Series))))
         home.librariesAnswer.complete(Outcome.Success(listOf(FILMS, SHOWS)))
         runQueued()
         val content = vm.state.value.content!!
         assertEquals(listOf("f1", "s1"), content.slides!!.map { it.id })
-        assertEquals("film: meta line; show: none", listOf(true, false), content.slides.map { it.film != null })
+        assertEquals(
+            "film: meta line; show: none",
+            listOf(true, false),
+            content.slides.map { it.film != null },
+        )
         assertEquals(listOf(FILMS, SHOWS), content.rows.map { it.library })
     }
 
@@ -130,7 +163,10 @@ class HomeViewModelTest {
         runQueued()
         assertEquals("watched f3 true", details.calls.last())
         assertNull("no bar", vm.state.value.content!!.continueWatching!!.first().progress)
-        home.continueAnswer = Outcome.Success(listOf(item("e1", ItemKind.Episode, seriesId = "s2", season = 1, episode = 2)))
+        home.continueAnswer =
+            Outcome.Success(
+                listOf(item("e1", ItemKind.Episode, seriesId = "s2", season = 1, episode = 2)),
+            )
         details.watchedAnswer.complete(Outcome.Success(Unit))
         runQueued()
         assertEquals(listOf("e1"), vm.state.value.content!!.continueWatching!!.map { it.id })
@@ -177,7 +213,14 @@ class HomeViewModelTest {
         home.librariesAnswer.complete(Outcome.Failure(DataError.Unauthorized))
         homeViewModel()
         runQueued()
-        assertEquals(listOf(Screen.Servers, Screen.Users(SERVER), Screen.Password(SERVER, "Alex", expired = true)), navigated)
+        assertEquals(
+            listOf(
+                Screen.Servers,
+                Screen.Users(SERVER),
+                Screen.Password(SERVER, "Alex", expired = true),
+            ),
+            navigated,
+        )
     }
 
     @Test
@@ -228,7 +271,11 @@ class HomeViewModelTest {
         assertEquals("the slide goes on from where it was", 0, vm.state.value.slide)
         wait(1.seconds)
         assertEquals(1, vm.state.value.slide)
-        assertEquals("the next slide starts from 0", kotlin.time.Duration.ZERO, vm.state.value.slideShown)
+        assertEquals(
+            "the next slide starts from 0",
+            kotlin.time.Duration.ZERO,
+            vm.state.value.slideShown,
+        )
     }
 
     @Test
@@ -247,7 +294,10 @@ class HomeViewModelTest {
         assertEquals(2, vm.state.value.slide)
     }
 
-    /** Scrolled off screen, the carousel waits where it is: no frame, no picture for a slide no one sees. */
+    /**
+     * Scrolled off screen, the carousel waits where it is: no frame, no picture for a slide no one
+     * sees.
+     */
     @Test
     fun carouselWaitsWhileOffScreen() {
         val vm = loaded()
@@ -283,7 +333,7 @@ class HomeViewModelTest {
     fun tryAgainCancelsAReloadInProgress() {
         val vm = loaded()
         vm.onShown()
-        WatchChanges.add()
+        watchChanges.add()
         home.continueGate = CompletableDeferred()
         vm.onHidden()
         vm.onShown()
@@ -300,7 +350,8 @@ class HomeViewModelTest {
 
     @Test
     fun logoOfASlide() {
-        home.featuredAnswer = Outcome.Success(listOf(featured(item("f1"), logo = true), featured(item("f2"))))
+        home.featuredAnswer =
+            Outcome.Success(listOf(featured(item("f1"), logo = true), featured(item("f2"))))
         home.librariesAnswer.complete(Outcome.Success(listOf(FILMS)))
         val vm = homeViewModel()
         runQueued()
@@ -338,7 +389,8 @@ class HomeViewModelTest {
     @Test
     fun playOnAShowSlidePlaysItsStartEpisode() {
         val vm = loaded()
-        details.showAnswer = CompletableDeferred(Outcome.Success(show("s1", episode("e7", 3.minutes))))
+        details.showAnswer =
+            CompletableDeferred(Outcome.Success(show("s1", episode("e7", 3.minutes))))
         vm.play(vm.state.value.content!!.slides!![1])
         runQueued()
         assertEquals(listOf(("e7" to 3.minutes)), opened.played())
@@ -349,16 +401,44 @@ class HomeViewModelTest {
     @Test
     fun aShowSlideHasYearsSeasonsWithoutSpecialsAndGenre() {
         details.seasonsAnswer = {
-            Outcome.Success(listOf(0, 1, 2).map { dev.naison.crossfin.core.Season("x$it", if (it == 0) "Specials" else "Season $it", it, dev.naison.crossfin.ui.show.watch()) })
+            Outcome.Success(
+                listOf(0, 1, 2).map {
+                    dev.naison.crossfin.core.Season(
+                        "x$it",
+                        if (it == 0) "Specials" else "Season $it",
+                        it,
+                        dev.naison.crossfin.ui.show.watch(),
+                    )
+                },
+            )
         }
-        val running = dev.naison.crossfin.core.FeaturedTitle(item("s1", ItemKind.Series).copy(year = 2019), null, listOf("Drama"), null, running = true)
-        val ended = dev.naison.crossfin.core.FeaturedTitle(item("s2", ItemKind.Series).copy(year = 2011, endYear = 2018), null, listOf("Comedy"), null)
+        val running =
+            dev.naison.crossfin.core.FeaturedTitle(
+                item("s1", ItemKind.Series).copy(year = 2019),
+                null,
+                listOf("Drama"),
+                null,
+                running = true,
+            )
+        val ended =
+            dev.naison.crossfin.core.FeaturedTitle(
+                item("s2", ItemKind.Series).copy(year = 2011, endYear = 2018),
+                null,
+                listOf("Comedy"),
+                null,
+            )
         home.featuredAnswer = Outcome.Success(listOf(running, ended))
         home.librariesAnswer.complete(Outcome.Success(listOf(SHOWS)))
         val vm = homeViewModel().also { runQueued() }
         // Board HoShowSlide; the counts come after the carousel, one request per show slide.
         val slides = vm.state.value.content!!.slides!!
-        assertEquals(listOf(dev.naison.crossfin.ui.home.ShowSlideFacts(2019, null, true, 2, "Drama"), dev.naison.crossfin.ui.home.ShowSlideFacts(2011, 2018, false, 2, "Comedy")), slides.map { it.show })
+        assertEquals(
+            listOf(
+                dev.naison.crossfin.ui.home.ShowSlideFacts(2019, null, true, 2, "Drama"),
+                dev.naison.crossfin.ui.home.ShowSlideFacts(2011, 2018, false, 2, "Comedy"),
+            ),
+            slides.map { it.show },
+        )
         assertEquals(listOf("seasons s1", "seasons s2"), details.calls)
         vm.more(slides[1])
         assertEquals("s2", (opened.single() as Screen.Show).showId)
@@ -378,9 +458,37 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun playOnAShowSlideAfterTheSignInEndedOpensThePasswordForm() {
+        val vm = loaded()
+        details.showAnswer = CompletableDeferred(Outcome.Failure(DataError.Unauthorized))
+        vm.play(vm.state.value.content!!.slides!![1])
+        runQueued()
+        assertEquals(Screen.Password(SERVER, "Alex", expired = true), navigated?.last())
+        assertNull("no toast", vm.state.value.toast)
+    }
+
+    @Test
     fun updateNewsShowsOnceAsAToast() {
-        val updates = newViewModel { Updates(FakeUpdater(versionCode = 51).apply { installing = 51 }) }
-        val vm = create { HomeViewModel(home, details, accounts, FakeImages, settings, {}, {}, {}, UPTIME, updates) }
+        val updates = newViewModel {
+            Updates(FakeUpdater(versionCode = 51).apply { installing = 51 })
+        }
+        val vm = create {
+            HomeViewModel(
+                home,
+                details,
+                accounts,
+                FakeImages,
+                settings,
+                watchChanges,
+                playerStops,
+                {},
+                {},
+                {},
+                UPTIME,
+                updates,
+                null,
+            )
+        }
         runQueued()
         assertEquals(HomeToast.Update(UpdateNews.Updated("0.2.51")), vm.state.value.toast)
         vm.toastShown()
@@ -391,8 +499,30 @@ class HomeViewModelTest {
 
     @Test
     fun updateNewsDealtWithInSettingsIsNotShown() {
-        val updates = newViewModel { Updates(FakeUpdater(latestAnswer = Outcome.Success(release(51))).apply { automatic = false }) }
-        val vm = create { HomeViewModel(home, details, accounts, FakeImages, settings, {}, {}, {}, UPTIME, updates) }
+        val updates = newViewModel {
+            Updates(
+                FakeUpdater(latestAnswer = Outcome.Success(release(51))).apply {
+                    automatic = false
+                },
+            )
+        }
+        val vm = create {
+            HomeViewModel(
+                home,
+                details,
+                accounts,
+                FakeImages,
+                settings,
+                watchChanges,
+                playerStops,
+                {},
+                {},
+                {},
+                UPTIME,
+                updates,
+                null,
+            )
+        }
         runQueued()
         assertEquals(HomeToast.Update(UpdateNews.Ready("0.2.51", 51)), vm.state.value.toast)
         // Home is not on screen: "Check for updates" in Settings opens the version found.
@@ -410,7 +540,11 @@ class HomeViewModelTest {
         vm.onHidden()
         vm.onShown()
         runQueued()
-        assertEquals("Library, Search, Settings or a detail screen: no request", calls, home.calls.size)
+        assertEquals(
+            "Library, Search, Settings or a detail screen: no request",
+            calls,
+            home.calls.size,
+        )
     }
 
     @Test
@@ -421,12 +555,19 @@ class HomeViewModelTest {
         home.calls.clear()
         home.continueAnswer = Outcome.Success(emptyList())
         home.continueGate = CompletableDeferred()
-        WatchChanges.add() // played, or marked watched on a detail screen
+        watchChanges.add() // played, or marked watched on a detail screen
         vm.onHidden()
         vm.onShown()
         runQueued()
-        assertEquals("not the libraries", listOf("featured", "continue", "latest films", "latest shows"), home.calls)
-        assertTrue("keeps showing the content", vm.state.value.content!!.continueWatching!!.isNotEmpty())
+        assertEquals(
+            "not the libraries",
+            listOf("featured", "continue", "latest films", "latest shows"),
+            home.calls,
+        )
+        assertTrue(
+            "keeps showing the content",
+            vm.state.value.content!!.continueWatching!!.isNotEmpty(),
+        )
         home.continueGate.complete(Unit)
         runQueued()
         assertTrue(vm.state.value.content!!.continueWatching!!.isEmpty())
@@ -438,7 +579,7 @@ class HomeViewModelTest {
         vm.onShown()
         runQueued()
         home.continueAnswer = Outcome.Failure(DataError.Unreachable)
-        WatchChanges.add()
+        watchChanges.add()
         vm.onHidden()
         vm.onShown()
         runQueued()
@@ -468,7 +609,10 @@ class HomeViewModelTest {
         assertNull(vm.state.value.content!!.slides)
         home.latestGate.complete(Unit)
         runQueued()
-        assertEquals(listOf(listOf("f4"), listOf("f4")), vm.state.value.content!!.rows.map { row -> row.items!!.map { it.id } })
+        assertEquals(
+            listOf(listOf("f4"), listOf("f4")),
+            vm.state.value.content!!.rows.map { row -> row.items!!.map { it.id } },
+        )
         home.featuredGate.complete(Unit)
         runQueued()
         assertEquals(listOf("f1"), vm.state.value.content!!.slides!!.map { it.id })
@@ -478,7 +622,10 @@ class HomeViewModelTest {
     fun aFailingPartIsLeftOutAndTheOthersShow() {
         home.featuredAnswer = Outcome.Failure(DataError.Unreachable)
         home.continueAnswer = Outcome.Failure(DataError.Unreachable)
-        home.latestAnswer = { if (it == FILMS.id) Outcome.Failure(DataError.Unreachable) else Outcome.Success(listOf(item("s1", ItemKind.Series))) }
+        home.latestAnswer = {
+            if (it == FILMS.id) Outcome.Failure(DataError.Unreachable)
+            else Outcome.Success(listOf(item("s1", ItemKind.Series)))
+        }
         home.librariesAnswer.complete(Outcome.Success(listOf(FILMS, SHOWS)))
         val vm = homeViewModel()
         runQueued()
@@ -486,7 +633,10 @@ class HomeViewModelTest {
         assertFalse(vm.state.value.unreachable)
         assertEquals("no carousel", emptyList<Slide>(), content.slides)
         assertEquals(emptyList<ContinueEntry>(), content.continueWatching)
-        assertEquals(listOf(emptyList(), listOf("s1")), content.rows.map { row -> row.items!!.map { it.id } })
+        assertEquals(
+            listOf(emptyList(), listOf("s1")),
+            content.rows.map { row -> row.items!!.map { it.id } },
+        )
     }
 
     @Test
@@ -495,7 +645,22 @@ class HomeViewModelTest {
         home.featuredAnswer = Outcome.Failure(DataError.Unauthorized)
         home.continueAnswer = Outcome.Failure(DataError.Unauthorized)
         home.librariesAnswer.complete(Outcome.Success(listOf(FILMS)))
-        create { HomeViewModel(home, details, accounts, FakeImages, settings, { opened += it }, { replaced++ }, {}) }
+        create {
+            HomeViewModel(
+                home,
+                details,
+                accounts,
+                FakeImages,
+                settings,
+                watchChanges,
+                playerStops,
+                { opened += it },
+                { replaced++ },
+                {},
+                updates = null,
+                known = null,
+            )
+        }
         runQueued()
         assertEquals(1, replaced)
     }
@@ -522,17 +687,29 @@ class HomeViewModelTest {
 
     @Test
     fun rowsFollowTheirOrderAndHiddenRowsAreNotAsked() {
-        settings.home.value = HomeSettings(
-            rows = listOf(HomeRow(HomeRow.recentlyAdded(SHOWS.id)), HomeRow(HomeRow.CONTINUE_WATCHING, shown = false)),
-        )
+        settings.home.value =
+            HomeSettings(
+                rows =
+                    listOf(
+                        HomeRow(HomeRow.recentlyAdded(SHOWS.id)),
+                        HomeRow(HomeRow.CONTINUE_WATCHING, shown = false),
+                    ),
+            )
         val vm = loaded()
-        assertEquals(listOf(HomeRow.recentlyAdded(SHOWS.id), HomeRow.recentlyAdded(FILMS.id)), vm.state.value.content!!.order)
+        assertEquals(
+            listOf(HomeRow.recentlyAdded(SHOWS.id), HomeRow.recentlyAdded(FILMS.id)),
+            vm.state.value.content!!.order,
+        )
         assertFalse("continue" in home.calls)
         settings.home.value = HomeSettings()
         runQueued()
         assertEquals(
             "at once",
-            listOf(HomeRow.CONTINUE_WATCHING, HomeRow.recentlyAdded(FILMS.id), HomeRow.recentlyAdded(SHOWS.id)),
+            listOf(
+                HomeRow.CONTINUE_WATCHING,
+                HomeRow.recentlyAdded(FILMS.id),
+                HomeRow.recentlyAdded(SHOWS.id),
+            ),
             vm.state.value.content!!.order,
         )
         assertNull("its place while it loads", vm.state.value.content!!.continueWatching)
@@ -549,7 +726,8 @@ class HomeViewModelTest {
         vm.onShown()
         runQueued()
         home.calls.clear()
-        settings.home.value = HomeSettings(keepInContinueWatching = null, hideWatchedInRecentlyAdded = true)
+        settings.home.value =
+            HomeSettings(keepInContinueWatching = null, hideWatchedInRecentlyAdded = true)
         vm.onHidden()
         vm.onShown()
         runQueued()
@@ -586,7 +764,11 @@ class HomeViewModelTest {
         vm.onShown()
         runQueued()
         val calls = home.calls.size
-        settings.home.value = HomeSettings(rows = listOf(HomeRow(HomeRow.recentlyAdded(SHOWS.id))), askBeforeLeaving = false)
+        settings.home.value =
+            HomeSettings(
+                rows = listOf(HomeRow(HomeRow.recentlyAdded(SHOWS.id))),
+                askBeforeLeaving = false,
+            )
         vm.onHidden()
         vm.onShown()
         runQueued()
@@ -601,14 +783,22 @@ class HomeViewModelTest {
         home.latestAnswer = { Outcome.Success(listOf(item("new $it"), item("f4"))) }
         vm.refresh()
         runQueued()
-        assertEquals("the screen stays", listOf("f4"), vm.state.value.content!!.rows.first().items!!.map { it.id })
+        assertEquals(
+            "the screen stays",
+            listOf("f4"),
+            vm.state.value.content!!.rows.first().items!!.map { it.id },
+        )
         val added = Library("more", "Documentaries", LibraryKind.Movies)
         home.librariesAnswer.complete(Outcome.Success(listOf(FILMS, SHOWS, added)))
         runQueued()
         val content = vm.state.value.content!!
         assertEquals(listOf(FILMS, SHOWS, added), content.libraries)
         assertEquals(listOf("new films", "f4"), content.rows.first().items!!.map { it.id })
-        assertEquals("a new library has its row", listOf("new more", "f4"), content.rows.last().items!!.map { it.id })
+        assertEquals(
+            "a new library has its row",
+            listOf("new more", "f4"),
+            content.rows.last().items!!.map { it.id },
+        )
         assertEquals(1, home.calls.count { it == "latest films" })
     }
 
@@ -627,6 +817,7 @@ class HomeViewModelTest {
 }
 
 /** The test clock: what Robolectric's looper moves. */
-private val UPTIME = object : AbstractLongTimeSource(DurationUnit.MILLISECONDS) {
-    override fun read() = android.os.SystemClock.uptimeMillis()
-}
+private val UPTIME =
+    object : AbstractLongTimeSource(DurationUnit.MILLISECONDS) {
+        override fun read() = android.os.SystemClock.uptimeMillis()
+    }

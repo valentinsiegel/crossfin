@@ -11,40 +11,45 @@ import dev.naison.crossfin.core.LibraryRepository
 import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.ui.ItemCard
 import dev.naison.crossfin.ui.Screen
-import dev.naison.crossfin.ui.toCard
+import dev.naison.crossfin.ui.WatchChanges
 import dev.naison.crossfin.ui.signInAgainIfEnded
+import dev.naison.crossfin.ui.toCard
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 
 /** The letter rail: `#` then A to Z. */
 val LETTERS = listOf('#') + ('A'..'Z')
 
-/** Where each letter of [LETTERS] starts in the library, in the server's order (one entry per letter). */
+/**
+ * Where each letter of [LETTERS] starts in the library, in the server's order (one entry per
+ * letter).
+ */
 data class Letters(val starts: List<LetterStart>) {
     fun indexOf(letter: Char): Int = starts.first { it.letter == letter }.index
 
     fun isEmpty(letter: Char): Boolean = starts.none { it.letter == letter && it.hasTitles }
 
-    /** The letter of the title at [index]: the last letter with titles that starts at or before it. */
-    fun letterAt(index: Int): Char = starts.lastOrNull { it.hasTitles && it.index <= index }?.letter ?: '#'
+    /**
+     * The letter of the title at [index]: the last letter with titles that starts at or before it.
+     */
+    fun letterAt(index: Int): Char =
+        starts.lastOrNull { it.hasTitles && it.index <= index }?.letter ?: '#'
 }
 
 /**
  * [posters] null: loading (board ShLoad1); else one entry per title of the library, null while its
  * page is not loaded. [letters] null while the rail loads, or for good when it failed
- * ([lettersFailed]): every letter is then usable and asks its start when pressed.
- * [libraries]: the tabs; [libraryId] the open one. [unreachable]: board ShErr1.
- * [nextPageFailed]: the toast of board LiNextErr, until shown.
+ * ([lettersFailed]): every letter is then usable and asks its start when pressed. [libraries]: the
+ * tabs; [libraryId] the open one. [unreachable]: board ShErr1. [nextPageFailed]: the toast of board
+ * LiNextErr, until shown.
  */
 data class LibraryUiState(
     val libraryId: String,
@@ -59,20 +64,32 @@ data class LibraryUiState(
 /** What the user can do on a library. Default bodies do nothing, for screenshots. */
 interface LibraryActions {
     fun openLibrary(library: Library) {}
+
     fun openSearch() {}
+
     fun openSettings() {}
+
     fun open(poster: ItemCard) {}
 
-    /** The grid shows the titles from [first] to [last]: their pages, and the ones around, are loaded. A failed page is not asked again. */
+    /**
+     * The grid shows the titles from [first] to [last]: their pages, and the ones around, are
+     * loaded. A failed page is not asked again.
+     */
     fun show(first: Int, last: Int) {}
 
-    /** The focus tries to reach the title at [index]: its page is asked if it is not there, also after a failure. */
+    /**
+     * The focus tries to reach the title at [index]: its page is asked if it is not there, also
+     * after a failure.
+     */
     fun need(index: Int) {}
 
     /** Where [letter] starts, or null when it cannot be known. */
     suspend fun indexOfLetter(letter: Char): Int? = null
+
     fun retry() {}
+
     fun back() {}
+
     fun toastShown() {}
 }
 
@@ -80,14 +97,15 @@ interface LibraryActions {
  * A library: the first page and the letter rail load in parallel; the grid shows as soon as the
  * first page is there, the rail when its starts are there. The other pages load as the grid shows
  * them, so that a jump to a letter loads only the page around it. A failed page shows the toast
- * once and is asked again only when the focus tries to reach it anew. When the server's content changed
- * ([refresh]), the titles stay until their page, asked again as the grid shows it, answers.
+ * once and is asked again only when the focus tries to reach it anew. When the server's content
+ * changed ([refresh]), the titles stay until their page, asked again as the grid shows it, answers.
  */
 @AssistedInject
 class LibraryViewModel(
     private val repository: LibraryRepository,
     private val accounts: AccountRepository,
     private val images: ImageUrls,
+    private val watchChanges: WatchChanges,
     @Assisted libraryId: String,
     @Assisted libraries: List<Library>,
     @Assisted private val navigate: (Screen) -> Unit,
@@ -108,8 +126,8 @@ class LibraryViewModel(
     private val _state = MutableStateFlow(LibraryUiState(libraryId, libraries))
     val state: StateFlow<LibraryUiState> = _state.asStateFlow()
 
-    /** Scope of the loads of the open library, a child of the view model's: cancelled when another library opens. */
-    private var session = newSession()
+    /** The loads of the open library: cancelled when another library opens. */
+    private val session = mutableListOf<Job>()
     private val loadedPages = mutableSetOf<Int>()
     private val loadingPages = mutableSetOf<Int>()
     private val failedPages = mutableSetOf<Int>()
@@ -149,7 +167,8 @@ class LibraryViewModel(
         val from = (first - PREFETCH).coerceIn(0, total - 1) / PAGE
         val to = (last + PREFETCH).coerceIn(0, total - 1) / PAGE
         for (page in from..to) {
-            if (page !in loadedPages && page !in loadingPages && page !in failedPages) loadPage(page)
+            if (page !in loadedPages && page !in loadingPages && page !in failedPages)
+                loadPage(page)
         }
     }
 
@@ -159,7 +178,9 @@ class LibraryViewModel(
     }
 
     override suspend fun indexOfLetter(letter: Char): Int? {
-        _state.value.letters?.let { return it.indexOf(letter) }
+        _state.value.letters?.let {
+            return it.indexOf(letter)
+        }
         return when (val answer = repository.indexOfLetter(_state.value.libraryId, letter)) {
             is Outcome.Success -> answer.value
             // No board has a message for it: the grid stays where it is.
@@ -170,7 +191,10 @@ class LibraryViewModel(
         }
     }
 
-    /** The server's content changed: the letters and the pages on screen are asked again, the others once the grid nears them. */
+    /**
+     * The server's content changed: the letters and the pages on screen are asked again, the others
+     * once the grid nears them.
+     */
     fun refresh() {
         val state = _state.value
         if (state.unreachable) return
@@ -182,8 +206,8 @@ class LibraryViewModel(
 
     /** Drops the requests running and asks every page again when it is needed. */
     private fun forgetPages() {
-        session.cancel()
-        session = newSession()
+        session.forEach { it.cancel() }
+        session.clear()
         loadedPages.clear()
         loadingPages.clear()
         failedPages.clear()
@@ -193,14 +217,24 @@ class LibraryViewModel(
         forgetPages()
         shown = 0 to 0
         val id = _state.value.libraryId
-        _state.update { it.copy(posters = null, letters = null, lettersFailed = false, unreachable = false, nextPageFailed = false) }
+        _state.update {
+            it.copy(
+                posters = null,
+                letters = null,
+                lettersFailed = false,
+                unreachable = false,
+                nextPageFailed = false,
+            )
+        }
         askLetters()
-        session.launch {
+        session += viewModelScope.launch {
             when (val page = repository.items(id, 0, PAGE)) {
                 is Outcome.Success -> {
                     loadedPages += 0
                     val posters = arrayOfNulls<ItemCard>(page.value.totalCount)
-                    page.value.items.forEachIndexed { i, item -> if (i < posters.size) posters[i] = item.toCard(images) }
+                    page.value.items.forEachIndexed { i, item ->
+                        if (i < posters.size) posters[i] = item.toCard(images, watchChanges.count)
+                    }
                     _state.update { it.copy(posters = posters.asList()) }
                 }
                 is Outcome.Failure -> failed(page.error, showError = true)
@@ -210,11 +244,17 @@ class LibraryViewModel(
 
     private fun askLetters() {
         val id = _state.value.libraryId
-        session.launch {
+        session += viewModelScope.launch {
             when (val answer = repository.letterStarts(id)) {
-                is Outcome.Success -> _state.update { it.copy(letters = Letters(answer.value), lettersFailed = false) }
-                // The grid works without the rail: never the full-screen error for it. Asked again, it keeps its letters.
-                is Outcome.Failure -> if (!signInAgainIfEnded(answer.error, accounts, replace)) _state.update { it.copy(lettersFailed = it.letters == null) }
+                is Outcome.Success ->
+                    _state.update {
+                        it.copy(letters = Letters(answer.value), lettersFailed = false)
+                    }
+                // The grid works without the rail: never the full-screen error for it. Asked again,
+                // it keeps its letters.
+                is Outcome.Failure ->
+                    if (!signInAgainIfEnded(answer.error, accounts, replace))
+                        _state.update { it.copy(lettersFailed = it.letters == null) }
             }
         }
     }
@@ -223,7 +263,7 @@ class LibraryViewModel(
         loadingPages += page
         failedPages -= page
         val id = _state.value.libraryId
-        session.launch {
+        session += viewModelScope.launch {
             val result = repository.items(id, page * PAGE, PAGE)
             loadingPages -= page
             when (result) {
@@ -235,34 +275,41 @@ class LibraryViewModel(
                         val posters = MutableList(result.value.totalCount) { before.getOrNull(it) }
                         result.value.items.forEachIndexed { i, item ->
                             val index = result.value.startIndex + i
-                            if (index < posters.size) posters[index] = item.toCard(images)
+                            if (index < posters.size)
+                                posters[index] = item.toCard(images, watchChanges.count)
                         }
                         state.copy(posters = posters)
                     }
                 }
                 // Asked again after a change on the server, the titles shown stay.
-                is Outcome.Failure -> if (_state.value.posters?.getOrNull(page * PAGE) != null) {
-                    loadedPages += page
-                    signInAgainIfEnded(result.error, accounts, replace)
-                } else {
-                    failedPages += page
-                    failed(result.error, showError = false)
-                }
+                is Outcome.Failure ->
+                    if (_state.value.posters?.getOrNull(page * PAGE) != null) {
+                        loadedPages += page
+                        signInAgainIfEnded(result.error, accounts, replace)
+                    } else {
+                        failedPages += page
+                        failed(result.error, showError = false)
+                    }
             }
         }
     }
 
-    private fun newSession() = CoroutineScope(viewModelScope.coroutineContext + Job(viewModelScope.coroutineContext.job))
-
-    /** [showError]: the full-screen error; else the toast. A sign in the server ended opens the password form. */
+    /**
+     * [showError]: the full-screen error; else the toast. A sign in the server ended opens the
+     * password form.
+     */
     private fun failed(error: DataError, showError: Boolean) {
         if (signInAgainIfEnded(error, accounts, replace)) return
-        _state.update { if (showError) it.copy(unreachable = true) else it.copy(nextPageFailed = true) }
+        _state.update {
+            if (showError) it.copy(unreachable = true) else it.copy(nextPageFailed = true)
+        }
     }
 }
 
 /** Titles per page: 12 rows of the grid. */
 const val PAGE = 96
 
-/** Titles loaded ahead of what the grid shows, so that holding a key does not reach unloaded rows. */
+/**
+ * Titles loaded ahead of what the grid shows, so that holding a key does not reach unloaded rows.
+ */
 private const val PREFETCH = PAGE / 2

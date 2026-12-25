@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -23,13 +24,13 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import dev.naison.crossfin.core.Animations
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
 import kotlin.coroutines.coroutineContext
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 /*
  * Animations (HandNew8 to HandNew12). Rules every animation follows (HandNew10):
@@ -39,7 +40,7 @@ import kotlin.time.TimeSource
  * - two full-screen layers at most at the same time;
  * - 100 to 300 ms for the answer to a key;
  * - a key never waits: the running animation is cut and the new one starts from where things are;
- *   while a key is held, focus moves at once ([HeldKey]);
+ *   while a key is held, focus moves at once ([Keys.held]);
  * - nothing loops but loading and the carousel.
  *
  * How to add one: put its numbers in an object named after its board pair below, read the level with
@@ -51,10 +52,14 @@ import kotlin.time.TimeSource
  */
 
 /**
- * How much the screen moves: the "Animations" setting (Settings › Display), or [None] when the TV's own
- * animation scale is 0, whatever the setting says (HandNew10).
+ * How much the screen moves: the "Animations" setting (Settings › Display), or [None] when the TV's
+ * own animation scale is 0, whatever the setting says (HandNew10).
  */
-enum class Motion { None, Minimal, Normal }
+enum class Motion {
+    None,
+    Minimal,
+    Normal,
+}
 
 /**
  * The level in force. [Motion.None] where nothing provides one, so that screenshots and focus tests
@@ -64,66 +69,77 @@ val LocalMotion = staticCompositionLocalOf { Motion.None }
 
 /**
  * Provides the level in force to [content]: [setting], or [Motion.None] while the TV's animation
- * scale is 0. A change of either applies at once. Also follows the keys for [HeldKey] and [Keys].
+ * scale is 0. A change of either applies at once. Also follows the keys, for [LocalKeys].
  */
 @Composable
 fun ProvideMotion(setting: Animations, content: @Composable () -> Unit) {
-    val motion = when {
-        systemAnimationsOff() -> Motion.None
-        setting == Animations.Minimal -> Motion.Minimal
-        else -> Motion.Normal
-    }
-    CompositionLocalProvider(LocalMotion provides motion) {
-        ProvideLoadingBand(motion) {
-            Box(
-                Modifier.onPreviewKeyEvent {
-                    HeldKey.held = it.type == KeyEventType.KeyDown && it.isRepeat()
-                    Keys.seen(it)
-                },
-            ) { content() }
+    val motion =
+        when {
+            systemAnimationsOff() -> Motion.None
+            setting == Animations.Minimal -> Motion.Minimal
+            else -> Motion.Normal
         }
+    val keys = remember { Keys() }
+    CompositionLocalProvider(LocalMotion provides motion, LocalKeys provides keys) {
+        ProvideLoadingBand(motion) { Box(Modifier.onPreviewKeyEvent(keys::seen)) { content() } }
     }
 }
-
-/** Whether the TV's own animation scale (Settings.Global.ANIMATOR_DURATION_SCALE) is 0. Follows changes. */
-@Composable
-internal expect fun systemAnimationsOff(): Boolean
 
 /**
- * Whether the key being pressed is held: the remote sends repeats. Focus then moves at once, with
- * no animation (HandNew10). Read when an animation starts.
+ * Whether the TV's own animation scale (Settings.Global.ANIMATOR_DURATION_SCALE) is 0. Follows
+ * changes.
  */
-object HeldKey {
-    var held = false
-        internal set
-}
+@Composable internal expect fun systemAnimationsOff(): Boolean
+
+/**
+ * The keys pressed last, as [ProvideMotion] saw them. Where nothing provides one (screenshots and
+ * focus tests), one that saw no key.
+ */
+internal val LocalKeys = staticCompositionLocalOf { Keys() }
 
 /** What the keys pressed last mean for the animations. */
-internal object Keys {
-    private val ARROWS = setOf(Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight)
+internal class Keys {
     private var arrowAt: TimeMark? = null
     private var swallowUp: Key? = null
+
+    /**
+     * Whether the key being pressed is held: the remote sends repeats. Focus then moves at once,
+     * with no animation (HandNew10). Read when an animation starts.
+     */
+    var held = false
+        private set
+
     /** Key downs so far: an animation that a key cuts watches it. */
     var presses by mutableIntStateOf(0)
         private set
+
     private var rowSlidePress = -1
 
-    /** Whether an arrow key was pressed just now: only a focus move it causes glides; one the app makes shows at once. */
+    /**
+     * Whether an arrow key was pressed just now: only a focus move it causes glides; one the app
+     * makes shows at once.
+     */
     fun arrowJustPressed() = arrowAt?.let { it.elapsedNow() < ARROW_MOVE } == true
 
     /** An arrow key pressed just now and not held: what it moves may glide. */
-    fun arrowMove() = arrowJustPressed() && !HeldKey.held
+    fun arrowMove() = arrowJustPressed() && !held
 
-    /** The key pressed last slides a row: the ring and the sizes follow it in [AnRow.NORMAL] (AnRowNorm). */
+    /**
+     * The key pressed last slides a row: the ring and the sizes follow it in [AnRow.NORMAL]
+     * (AnRowNorm).
+     */
     fun rowSlides() {
         rowSlidePress = presses
     }
 
     /**
-     * Milliseconds of a focus glide for the key pressed last: [AnRow.NORMAL] when it slides a row, else
-     * [AnFocus.NORMAL]. Read in composition without observing [presses]: a later key does not recompose the reader.
+     * Milliseconds of a focus glide for the key pressed last: [AnRow.NORMAL] when it slides a row,
+     * else [AnFocus.NORMAL]. Read in composition without observing [presses]: a later key does not
+     * recompose the reader.
      */
-    fun glideMillis() = if (rowSlidePress == Snapshot.withoutReadObservation { presses }) AnRow.NORMAL else AnFocus.NORMAL
+    fun glideMillis() =
+        if (rowSlidePress == Snapshot.withoutReadObservation { presses }) AnRow.NORMAL
+        else AnFocus.NORMAL
 
     /** The release of [key] goes nowhere: its press was used to cut an animation. */
     fun swallowRelease(key: Key) {
@@ -132,6 +148,7 @@ internal object Keys {
 
     /** Notes [event]; true when it is a release to swallow. */
     fun seen(event: KeyEvent): Boolean {
+        held = event.type == KeyEventType.KeyDown && event.isRepeat()
         if (event.type == KeyEventType.KeyUp && event.key == swallowUp) {
             swallowUp = null
             return true
@@ -143,13 +160,15 @@ internal object Keys {
         return false
     }
 
-    /** Longer than the frame that applies the focus change, shorter than the time a screen takes to load. */
-    private val ARROW_MOVE = 250.milliseconds
+    private companion object {
+        val ARROWS =
+            setOf(Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight)
 
-    internal fun reset() {
-        arrowAt = null
-        swallowUp = null
-        rowSlidePress = -1
+        /**
+         * Longer than the frame that applies the focus change, shorter than the time a screen takes
+         * to load.
+         */
+        val ARROW_MOVE = 250.milliseconds
     }
 }
 
@@ -159,15 +178,24 @@ internal object Keys {
  */
 suspend fun mainDelay(millis: Long) = withContext(Dispatchers.Main) { delay(millis) }
 
-/** [mainDelay] for a time that is part of an animation: it follows the TV's animation scale, as Compose's animations do. */
-suspend fun animationDelay(millis: Int) = mainDelay((millis * (coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f)).toLong())
+/**
+ * [mainDelay] for a time that is part of an animation: it follows the TV's animation scale, as
+ * Compose's animations do.
+ */
+suspend fun animationDelay(millis: Int) =
+    mainDelay((millis * (coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f)).toLong())
 
-/** Runs an animation on real time, whatever the TV's animation scale (the carousel's slide time). */
+/**
+ * Runs an animation on real time, whatever the TV's animation scale (the carousel's slide time).
+ */
 object RealTime : MotionDurationScale {
     override val scaleFactor = 1f
 }
 
-/** The curve of every animation: cubic-bezier(0.2, 0, 0, 1) (HandNew8). The linear ones use LinearEasing. */
+/**
+ * The curve of every animation: cubic-bezier(0.2, 0, 0, 1) (HandNew8). The linear ones use
+ * LinearEasing.
+ */
 val Ease: Easing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
 /** A tween of [millis] on [Ease], after [delay]. */
@@ -177,7 +205,10 @@ fun <T> ease(millis: Int, delay: Int = 0): TweenSpec<T> = tween(millis, delay, E
  * The spec of this level: [normal] at Normal, [minimal] at Minimal. Null, and [Motion.None]: at
  * once. Example: `motion.spec(ease(AnToast.NORMAL_IN), ease(AnToast.MINIMAL_IN))`.
  */
-fun <T> Motion.spec(normal: FiniteAnimationSpec<T>?, minimal: FiniteAnimationSpec<T>? = null): FiniteAnimationSpec<T> =
+fun <T> Motion.spec(
+    normal: FiniteAnimationSpec<T>?,
+    minimal: FiniteAnimationSpec<T>? = null,
+): FiniteAnimationSpec<T> =
     when (this) {
         Motion.Normal -> normal
         Motion.Minimal -> minimal
@@ -192,7 +223,10 @@ fun <T> Motion.spec(normal: FiniteAnimationSpec<T>?, minimal: FiniteAnimationSpe
 
 /** Focus (AnFocusMin, AnFocusNorm, HandNew8). Minimal: ring and size change at once. */
 object AnFocus {
-    /** The ring glides to the new element; the old one shrinks to 1, the new one grows; the next cards slide. */
+    /**
+     * The ring glides to the new element; the old one shrinks to 1, the new one grows; the next
+     * cards slide.
+     */
     const val NORMAL = 220
 }
 
@@ -234,7 +268,10 @@ object AnWin {
     /** Dark layer and window fade in together, and out. */
     const val MINIMAL = 150
 
-    /** Opening: the dark layer fades in; the window grows from [NORMAL_IN_SCALE], through [NORMAL_HALF_SCALE] half-way. */
+    /**
+     * Opening: the dark layer fades in; the window grows from [NORMAL_IN_SCALE], through
+     * [NORMAL_HALF_SCALE] half-way.
+     */
     const val NORMAL_IN = 260
     const val NORMAL_IN_SCALE = 0.5f
     const val NORMAL_HALF_SCALE = 0.8f
@@ -261,15 +298,22 @@ object AnToast {
     const val STAY = 3_000
 }
 
-/** OK pressed (AnPressMin, AnPressNorm, HandNew11). Minimal: no feedback, the action starts at once. */
+/**
+ * OK pressed (AnPressMin, AnPressNorm, HandNew11). Minimal: no feedback, the action starts at once.
+ */
 object AnPress {
-    /** The focused element shrinks by [NORMAL_SHRINK] (a card: 1.08 to 1.03), comes back, then the action starts. */
+    /**
+     * The focused element shrinks by [NORMAL_SHRINK] (a card: 1.08 to 1.03), comes back, then the
+     * action starts.
+     */
     const val NORMAL_DOWN = 60
     const val NORMAL_UP = 60
     const val NORMAL_SHRINK = 0.05f
 }
 
-/** Carousel (AnHeroMin, AnHeroNorm, HandNew8). A slide lasts SLIDE_TIME in the app (owner's rule). */
+/**
+ * Carousel (AnHeroMin, AnHeroNorm, HandNew8). A slide lasts SLIDE_TIME in the app (owner's rule).
+ */
 object AnHero {
     /** Picture and texts crossfade together; the dots change at once. */
     const val MINIMAL = 300
@@ -283,7 +327,10 @@ object AnHero {
     /** The picture grows to this, linearly, from its change to the end of its slide's crossfade. */
     const val NORMAL_ZOOM = 1.06f
 
-    /** The logo (or title) fades in and rises [NORMAL_RISE] board px, 250 to 550 ms after the change. */
+    /**
+     * The logo (or title) fades in and rises [NORMAL_RISE] board px, 250 to 550 ms after the
+     * change.
+     */
     const val NORMAL_TITLE_DELAY = 250
     const val NORMAL_TITLE = 300
     const val NORMAL_RISE = 16
@@ -301,12 +348,18 @@ object AnLoad {
     /** The content fades in once. */
     const val MINIMAL = 200
 
-    /** A light band [NORMAL_BAND_WIDTH] board px wide crosses the placeholders from left to right in [NORMAL_BAND], every [NORMAL_BAND_EVERY]. */
+    /**
+     * A light band [NORMAL_BAND_WIDTH] board px wide crosses the placeholders from left to right in
+     * [NORMAL_BAND], every [NORMAL_BAND_EVERY].
+     */
     const val NORMAL_BAND = 1_100
     const val NORMAL_BAND_EVERY = 1_600
     const val NORMAL_BAND_WIDTH = 900
 
-    /** The top part fades in; [NORMAL_CARDS_DELAY] later the cards, from left to right, [NORMAL_CARD_GAP] apart, each in [NORMAL_PART]. */
+    /**
+     * The top part fades in; [NORMAL_CARDS_DELAY] later the cards, from left to right,
+     * [NORMAL_CARD_GAP] apart, each in [NORMAL_PART].
+     */
     const val NORMAL_PART = 300
     const val NORMAL_CARDS_DELAY = 200
     const val NORMAL_CARD_GAP = 80
@@ -315,7 +368,10 @@ object AnLoad {
     fun cardDelay(index: Int) = NORMAL_CARDS_DELAY + NORMAL_CARD_GAP * index.coerceAtLeast(0)
 }
 
-/** Search results (AnSearchMin, AnSearchNorm, HandNew12). Minimal: placeholders at once, results as AnLoadMin. */
+/**
+ * Search results (AnSearchMin, AnSearchNorm, HandNew12). Minimal: placeholders at once, results as
+ * AnLoadMin.
+ */
 object AnSearch {
     /** The placeholders fade in over the hint. */
     const val NORMAL_PLACEHOLDERS = 150
@@ -330,12 +386,18 @@ object AnRow {
     const val NORMAL = 250
 }
 
-/** Vertical scrolling: Home, library grid, detail screens, lists (AnDownMin, AnDownNorm, HandNew9). Minimal: the page jumps. */
+/**
+ * Vertical scrolling: Home, library grid, detail screens, lists (AnDownMin, AnDownNorm, HandNew9).
+ * Minimal: the page jumps.
+ */
 object AnDown {
     const val NORMAL = 300
 }
 
-/** Screensaver (AnSaverMin, AnSaverNorm). Minimal: it shows, its clock changes corner and it goes at once. */
+/**
+ * Screensaver (AnSaverMin, AnSaverNorm). Minimal: it shows, its clock changes corner and it goes at
+ * once.
+ */
 object AnSaver {
     /** Black covers the screen, then the picture and the clock fade in. */
     const val NORMAL_BLACK = 400
@@ -353,7 +415,10 @@ object AnTab {
     /** Old and new content crossfade. */
     const val MINIMAL = 200
 
-    /** The old content fades out; the new one starts [NORMAL_IN_DELAY] later, fades in and grows from [NORMAL_IN_SCALE]. */
+    /**
+     * The old content fades out; the new one starts [NORMAL_IN_DELAY] later, fades in and grows
+     * from [NORMAL_IN_SCALE].
+     */
     const val NORMAL_OUT = 150
     const val NORMAL_IN_DELAY = 50
     const val NORMAL_IN = 300
@@ -371,7 +436,9 @@ object AnSwitch {
     const val NORMAL = 150
 }
 
-/** Show detail, header of the focused episode (AnHeadMin, AnHeadNorm, HandNew11). Minimal: at once. */
+/**
+ * Show detail, header of the focused episode (AnHeadMin, AnHeadNorm, HandNew11). Minimal: at once.
+ */
 object AnHead {
     /** The text crossfades. */
     const val NORMAL = 200
@@ -387,7 +454,10 @@ object AnMark {
     const val NORMAL_REST = 150
 }
 
-/** Search for servers (AnFindMin, AnFindNorm, HandNew12). Minimal: the result replaces the line at once. */
+/**
+ * Search for servers (AnFindMin, AnFindNorm, HandNew12). Minimal: the result replaces the line at
+ * once.
+ */
 object AnFind {
     /** The search line crossfades to the result line. */
     const val NORMAL_LINE = 150
@@ -398,7 +468,10 @@ object AnFind {
     const val NORMAL_CHOICE_GAP = 80
 }
 
-/** Connecting to a server (AnConnectMin, AnConnectNorm, HandNew12). Minimal: the result replaces the waiting state at once. */
+/**
+ * Connecting to a server (AnConnectMin, AnConnectNorm, HandNew12). Minimal: the result replaces the
+ * waiting state at once.
+ */
 object AnConnect {
     /** The waiting state and the result crossfade. */
     const val NORMAL = 200
@@ -406,11 +479,17 @@ object AnConnect {
 
 /** Player controls (AnOsdMin, AnOsdNorm, HandNew9). */
 object AnOsd {
-    /** They fade in and out; the subtitle changes place when they start to show and once they have gone. */
+    /**
+     * They fade in and out; the subtitle changes place when they start to show and once they have
+     * gone.
+     */
     const val MINIMAL_IN = 200
     const val MINIMAL_OUT = 300
 
-    /** The top part slides down and the bottom part up [NORMAL_SLIDE] board px while they fade in; out the reverse way. */
+    /**
+     * The top part slides down and the bottom part up [NORMAL_SLIDE] board px while they fade in;
+     * out the reverse way.
+     */
     const val NORMAL_IN = 250
     const val NORMAL_OUT = 300
     const val NORMAL_SLIDE = 24
@@ -427,22 +506,34 @@ object AnSkip {
     const val NORMAL_SLIDE = 48
 }
 
-/** Playback starts (AnPlayMin, AnPlayNorm, HandNew11). Minimal: the video replaces the loading screen at once. */
+/**
+ * Playback starts (AnPlayMin, AnPlayNorm, HandNew11). Minimal: the video replaces the loading
+ * screen at once.
+ */
 object AnPlay {
     /** The video fades in over the loading screen. */
     const val NORMAL = 300
 }
 
-/** Scrubbing starts and ends (AnScrubMin, AnScrubNorm, HandNew11). Minimal: the row replaces the buttons at once, and back. */
+/**
+ * Scrubbing starts and ends (AnScrubMin, AnScrubNorm, HandNew11). Minimal: the row replaces the
+ * buttons at once, and back.
+ */
 object AnScrub {
-    /** The buttons fade out; the picture row fades in and rises [NORMAL_RISE] board px. End: the reverse. */
+    /**
+     * The buttons fade out; the picture row fades in and rises [NORMAL_RISE] board px. End: the
+     * reverse.
+     */
     const val NORMAL = 200
     const val NORMAL_RISE = 24
 }
 
 /** One scrub step (AnStepMin, AnStepNorm, HandNew12). Minimal: the pictures jump one place. */
 object AnStep {
-    /** The pictures slide one place; the middle one grows to 520 × 292 px, the others are at [NORMAL_DIM]. */
+    /**
+     * The pictures slide one place; the middle one grows to 520 × 292 px, the others are at
+     * [NORMAL_DIM].
+     */
     const val NORMAL = 150
     const val NORMAL_DIM = 0.55f
 
@@ -450,9 +541,15 @@ object AnStep {
     const val NORMAL_TIME = 75
 }
 
-/** Long player title (AnTitleMin, AnTitleNorm, HandNew11, HandNew14, PlTitleLong). Minimal: one line ending with "…". */
+/**
+ * Long player title (AnTitleMin, AnTitleNorm, HandNew11, HandNew14, PlTitleLong). Minimal: one line
+ * ending with "…".
+ */
 object AnTitle {
-    /** After the controls show, it waits, then scrolls linearly to its end in [NORMAL_SCROLL] whatever its length, and stays. */
+    /**
+     * After the controls show, it waits, then scrolls linearly to its end in [NORMAL_SCROLL]
+     * whatever its length, and stays.
+     */
     const val NORMAL_DELAY = 500
     const val NORMAL_SCROLL = 2_000
 

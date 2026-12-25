@@ -13,7 +13,10 @@ import org.robolectric.RobolectricTestRunner
 /** Update logic with a fake updater, on the main looper as in the app. */
 @RunWith(RobolectricTestRunner::class)
 class UpdatesTest {
-    private fun create(updater: FakeUpdater) = newViewModel { Updates(updater) }.also { runQueued() }
+    private fun create(updater: FakeUpdater) = newViewModel {
+        Updates(updater)
+    }
+        .also { runQueued() }
 
     @Test
     fun sameVersionIsUpToDate() {
@@ -30,7 +33,8 @@ class UpdatesTest {
 
     @Test
     fun newerReleaseInstallsOnlyOnceTheAppIsInTheBackground() {
-        val updater = FakeUpdater(latestAnswer = Outcome.Success(release(51))).apply { installAnswer = true }
+        val updater =
+            FakeUpdater(latestAnswer = Outcome.Success(release(51))).apply { installAnswer = true }
         val updates = create(updater)
         assertEquals(UpdateCheck.Available(release(51)), updates.state.value.check)
         assertEquals(1, updater.downloads)
@@ -47,7 +51,8 @@ class UpdatesTest {
 
     @Test
     fun withoutAutomaticUpdatesHomeIsToldOncePerVersion() {
-        val updater = FakeUpdater(latestAnswer = Outcome.Success(release(51))).apply { automatic = false }
+        val updater =
+            FakeUpdater(latestAnswer = Outcome.Success(release(51))).apply { automatic = false }
         val updates = create(updater)
         assertEquals(UpdateNews.Ready("0.2.51", 51), updates.state.value.news)
         assertEquals(0, updater.downloads)
@@ -59,7 +64,8 @@ class UpdatesTest {
 
     @Test
     fun versionSeenInSettingsIsNoLongerToldOnHome() {
-        val updater = FakeUpdater(latestAnswer = Outcome.Success(release(51))).apply { automatic = false }
+        val updater =
+            FakeUpdater(latestAnswer = Outcome.Success(release(51))).apply { automatic = false }
         val updates = create(updater)
         updates.check()
         assertEquals(UpdateWindow.Ask, updates.state.value.window)
@@ -69,10 +75,11 @@ class UpdatesTest {
 
     @Test
     fun versionFoundAfterAnUpdateIsToldAtTheNextLaunch() {
-        val updater = FakeUpdater(versionCode = 51, latestAnswer = Outcome.Success(release(52))).apply {
-            automatic = false
-            installing = 51
-        }
+        val updater =
+            FakeUpdater(versionCode = 51, latestAnswer = Outcome.Success(release(52))).apply {
+                automatic = false
+                installing = 51
+            }
         val updates = create(updater)
         assertEquals(UpdateNews.Updated("0.2.51"), updates.state.value.news)
         updates.newsShown()
@@ -81,9 +88,11 @@ class UpdatesTest {
 
     @Test
     fun tvThatAsksOrNoPermissionIsNotAutomatic() {
-        val asks = FakeUpdater(installsWithoutAsking = false, latestAnswer = Outcome.Success(release(51)))
+        val asks =
+            FakeUpdater(installsWithoutAsking = false, latestAnswer = Outcome.Success(release(51)))
         assertEquals(UpdateNews.Ready("0.2.51", 51), create(asks).state.value.news)
-        val forbidden = FakeUpdater(latestAnswer = Outcome.Success(release(51))).apply { mayInstall = false }
+        val forbidden =
+            FakeUpdater(latestAnswer = Outcome.Success(release(51))).apply { mayInstall = false }
         assertEquals(UpdateNews.Ready("0.2.51", 51), create(forbidden).state.value.news)
         assertEquals(0, asks.downloads + forbidden.downloads)
         val updates = create(asks)
@@ -96,7 +105,7 @@ class UpdatesTest {
     fun firstLaunchAfterAnUpdateTellsHome() {
         val updater = FakeUpdater(versionCode = 51).apply { installing = 51 }
         assertEquals(UpdateNews.Updated("0.2.51"), create(updater).state.value.news)
-        assertEquals(0, updater.installing)
+        assertNull(updater.installing)
         assertNull(create(updater).state.value.news)
     }
 
@@ -127,7 +136,8 @@ class UpdatesTest {
 
     @Test
     fun updateNowShowsTheDownloadThenInstalls() {
-        val updater = FakeUpdater(latestAnswer = Outcome.Success(release(51))).apply { automatic = false }
+        val updater =
+            FakeUpdater(latestAnswer = Outcome.Success(release(51))).apply { automatic = false }
         val updates = create(updater)
         updates.check()
         assertEquals(UpdateWindow.Ask, updates.state.value.window)
@@ -141,7 +151,7 @@ class UpdatesTest {
         // The TV refused it.
         assertNull(updates.state.value.window)
         assertEquals(UpdateFailure.Install, updates.state.value.failure)
-        assertEquals(0, updater.installing)
+        assertNull(updater.installing)
     }
 
     @Test
@@ -159,7 +169,8 @@ class UpdatesTest {
 
     @Test
     fun failedDownloadShowsTheCheckToast() {
-        val updater = FakeUpdater(latestAnswer = Outcome.Success(release(51))).apply { automatic = false }
+        val updater =
+            FakeUpdater(latestAnswer = Outcome.Success(release(51))).apply { automatic = false }
         val updates = create(updater)
         updates.check()
         updates.updateNow()
@@ -172,7 +183,8 @@ class UpdatesTest {
 
     @Test
     fun cancelStopsTheDownload() {
-        val updater = FakeUpdater(latestAnswer = Outcome.Success(release(51))).apply { automatic = false }
+        val updater =
+            FakeUpdater(latestAnswer = Outcome.Success(release(51))).apply { automatic = false }
         val updates = create(updater)
         updates.check()
         updates.updateNow()
@@ -187,7 +199,8 @@ class UpdatesTest {
 
     @Test
     fun withoutPermissionTheTvSettingsOpenAndTheUpdateGoesOnAfter() {
-        val updater = FakeUpdater(latestAnswer = Outcome.Success(release(51))).apply { mayInstall = false }
+        val updater =
+            FakeUpdater(latestAnswer = Outcome.Success(release(51))).apply { mayInstall = false }
         val updates = create(updater)
         updates.check()
         updates.updateNow()
@@ -216,7 +229,10 @@ class UpdatesTest {
 
     @Test
     fun notesOfTheInstalledVersion() {
-        val updater = FakeUpdater().apply { releaseAnswer = Outcome.Success(release(50, listOf("New Settings screen."))) }
+        val updater =
+            FakeUpdater().apply {
+                releaseAnswer = Outcome.Success(release(50, listOf("New Settings screen.")))
+            }
         val updates = create(updater)
         updates.loadNotes()
         runQueued()

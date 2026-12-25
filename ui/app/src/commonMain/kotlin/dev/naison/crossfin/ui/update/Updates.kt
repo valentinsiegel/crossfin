@@ -14,33 +14,49 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** What "Check for updates" shows (boards SetAbout, SetAboutChecking, SetAboutFound, SetAboutFail). */
+/**
+ * What "Check for updates" shows (boards SetAbout, SetAboutChecking, SetAboutFound, SetAboutFail).
+ */
 sealed interface UpdateCheck {
     data object NotChecked : UpdateCheck
+
     data object Checking : UpdateCheck
+
     data object UpToDate : UpdateCheck
+
     data class Available(val release: AppRelease) : UpdateCheck
 }
 
 /** The windows of an update: SetAboutAsk, SetAboutDownload, SetAboutPerm. */
-enum class UpdateWindow { Ask, Download, Permission }
+enum class UpdateWindow {
+    Ask,
+    Download,
+    Permission,
+}
 
-/** A toast in Settings: "Can't check for updates" (also for a failed download), "Can't install the update". */
-enum class UpdateFailure { Check, Install }
+/**
+ * A toast in Settings: "Can't check for updates" (also for a failed download), "Can't install the
+ * update".
+ */
+enum class UpdateFailure {
+    Check,
+    Install,
+}
 
 /** A toast on Home: HoUpdated, HoUpdateReady. */
 sealed interface UpdateNews {
     val versionName: String
 
     data class Updated(override val versionName: String) : UpdateNews
+
     data class Ready(override val versionName: String, val versionCode: Int) : UpdateNews
 }
 
 /**
- * [automatic]: "Update automatically". [canBeAutomatic]: false on a TV that asks to confirm every install, where
- * [automatic] stays off (board SetAboutNoAuto).
- * [progress]: of the download, from 0 to 100. [failure], [news]: a toast to show once. [notes]: the changes of
- * the installed version, null until they arrive.
+ * [automatic]: "Update automatically". [canBeAutomatic]: false on a TV that asks to confirm every
+ * install, where [automatic] stays off (board SetAboutNoAuto). [progress]: of the download, from 0
+ * to 100. [failure], [news]: a toast to show once. [notes]: the changes of the installed version,
+ * null until they arrive.
  */
 data class UpdateState(
     val check: UpdateCheck = UpdateCheck.NotChecked,
@@ -54,14 +70,19 @@ data class UpdateState(
 )
 
 /**
- * The app's updates, for the activity's life. At launch: checks for a newer release. With "Update automatically"
- * on a TV that installs without asking, it downloads it and installs it once Crossfin is in the background;
- * else it tells Home, once per version. After an update installed by the app, the first launch tells Home.
+ * The app's updates, for the activity's life. At launch: checks for a newer release. With "Update
+ * automatically" on a TV that installs without asking, it downloads it and installs it once
+ * Crossfin is in the background; else it tells Home, once per version. After an update installed by
+ * the app, the first launch tells Home.
  */
 class Updates(private val updater: Updater) : ViewModel() {
-    private val _state = MutableStateFlow(
-        UpdateState(automatic = updater.automatic && updater.installsWithoutAsking, canBeAutomatic = updater.installsWithoutAsking),
-    )
+    private val _state =
+        MutableStateFlow(
+            UpdateState(
+                automatic = updater.automatic && updater.installsWithoutAsking,
+                canBeAutomatic = updater.installsWithoutAsking,
+            ),
+        )
     val state: StateFlow<UpdateState> = _state.asStateFlow()
 
     private var updating: Job? = null
@@ -72,14 +93,18 @@ class Updates(private val updater: Updater) : ViewModel() {
 
     init {
         val installing = updater.installing
-        if (installing != 0) {
-            updater.installing = 0
-            if (installing == updater.versionCode) _state.update { it.copy(news = UpdateNews.Updated(updater.versionName)) }
+        if (installing != null) {
+            updater.markInstalling(null)
+            if (installing == updater.versionCode)
+                _state.update { it.copy(news = UpdateNews.Updated(updater.versionName)) }
         }
         viewModelScope.launch { checkAtLaunch() }
     }
 
-    /** "Check for updates": checks, or opens SetAboutAsk for the version found, which Home then no longer tells. */
+    /**
+     * "Check for updates": checks, or opens SetAboutAsk for the version found, which Home then no
+     * longer tells.
+     */
     fun check() {
         when (_state.value.check) {
             is UpdateCheck.Available -> {
@@ -87,22 +112,30 @@ class Updates(private val updater: Updater) : ViewModel() {
                 _state.update { it.copy(window = UpdateWindow.Ask) }
             }
             UpdateCheck.Checking -> {}
-            else -> viewModelScope.launch { latest(toast = true) }
+            UpdateCheck.NotChecked,
+            UpdateCheck.UpToDate -> viewModelScope.launch { latest(toast = true) }
         }
     }
 
     /** "Update now": downloads and installs, after the TV's permission (SetAboutPerm). */
     fun updateNow() {
         val release = (_state.value.check as? UpdateCheck.Available)?.release ?: return
-        if (!updater.canInstall()) return _state.update { it.copy(window = UpdateWindow.Permission) }
+        if (!updater.canInstall())
+            return _state.update { it.copy(window = UpdateWindow.Permission) }
         if (updating?.isActive == true) return
-        _state.update { it.copy(window = UpdateWindow.Download, progress = if (downloaded == release) 100 else it.progress) }
+        _state.update {
+            it.copy(
+                window = UpdateWindow.Download,
+                progress = if (downloaded == release) 100 else it.progress,
+            )
+        }
         updating = viewModelScope.launch {
-            val failure = when {
-                !fetch(release) -> UpdateFailure.Check
-                !install(release) -> UpdateFailure.Install
-                else -> null
-            }
+            val failure =
+                when {
+                    !fetch(release) -> UpdateFailure.Check
+                    !install(release) -> UpdateFailure.Install
+                    else -> null
+                }
             _state.update { it.copy(window = null, failure = failure) }
         }
     }
@@ -121,7 +154,7 @@ class Updates(private val updater: Updater) : ViewModel() {
     fun toggleAutomatic() {
         if (!_state.value.canBeAutomatic) return
         val on = !_state.value.automatic
-        updater.automatic = on
+        updater.changeAutomatic(on)
         _state.update { it.copy(automatic = on) }
     }
 
@@ -129,7 +162,11 @@ class Updates(private val updater: Updater) : ViewModel() {
     fun loadNotes() {
         if (_state.value.notes != null || loadingNotes?.isActive == true) return
         loadingNotes = viewModelScope.launch {
-            (updater.installedRelease() as? Outcome.Success)?.let { release -> _state.update { it.copy(notes = release.value.notes) } }
+            when (val release = updater.installedRelease()) {
+                is Outcome.Success -> _state.update { it.copy(notes = release.value.notes) }
+                // The window stays without text; opening it again asks again.
+                is Outcome.Failure -> Unit
+            }
         }
     }
 
@@ -137,7 +174,7 @@ class Updates(private val updater: Updater) : ViewModel() {
 
     /** Home showed [UpdateState.news]: "Version … is available" is told once per version. */
     fun newsShown() {
-        (_state.value.news as? UpdateNews.Ready)?.let { updater.announced = it.versionCode }
+        (_state.value.news as? UpdateNews.Ready)?.let { updater.markAnnounced(it.versionCode) }
         _state.update { it.copy(news = null) }
     }
 
@@ -157,7 +194,11 @@ class Updates(private val updater: Updater) : ViewModel() {
         if (automatic()) {
             if (fetch(release)) installInBackground()
         } else if (updater.announced != release.versionCode) {
-            _state.update { it.copy(news = it.news ?: UpdateNews.Ready(release.versionName, release.versionCode)) }
+            _state.update {
+                it.copy(
+                    news = it.news ?: UpdateNews.Ready(release.versionName, release.versionCode),
+                )
+            }
         }
     }
 
@@ -166,36 +207,49 @@ class Updates(private val updater: Updater) : ViewModel() {
     /** The release newer than the installed version, or null. */
     private suspend fun latest(toast: Boolean): AppRelease? {
         _state.update { it.copy(check = UpdateCheck.Checking) }
-        val release = (updater.latest() as? Outcome.Success)?.value
+        val release =
+            when (val latest = updater.latest()) {
+                is Outcome.Success -> latest.value
+                is Outcome.Failure -> null
+            }
         val newer = release?.takeIf { it.versionCode > updater.versionCode }
         _state.update {
             it.copy(
-                check = when {
-                    newer != null -> UpdateCheck.Available(newer)
-                    release != null -> UpdateCheck.UpToDate
-                    else -> UpdateCheck.NotChecked
-                },
+                check =
+                    when {
+                        newer != null -> UpdateCheck.Available(newer)
+                        release != null -> UpdateCheck.UpToDate
+                        else -> UpdateCheck.NotChecked
+                    },
                 failure = if (release == null && toast) UpdateFailure.Check else it.failure,
             )
         }
         return newer
     }
 
-    /** Downloads [release] once: a download running in the background is the one the window shows. */
+    /**
+     * Downloads [release] once: a download running in the background is the one the window shows.
+     */
     private suspend fun fetch(release: AppRelease): Boolean {
         if (downloaded == release) return true
-        val running = download?.takeIf { it.isActive } ?: viewModelScope.async {
-            _state.update { it.copy(progress = 0) }
-            updater.download(release) { percent -> _state.update { it.copy(progress = percent) } } is Outcome.Success
-        }.also { download = it }
+        val running =
+            download?.takeIf { it.isActive }
+                ?: viewModelScope
+                    .async {
+                        _state.update { it.copy(progress = 0) }
+                        updater.download(release) { percent ->
+                            _state.update { it.copy(progress = percent) }
+                        } is Outcome.Success
+                    }
+                    .also { download = it }
         return running.await().also { if (it) downloaded = release }
     }
 
     private suspend fun install(release: AppRelease): Boolean {
-        updater.installing = release.versionCode
+        updater.markInstalling(release.versionCode)
         return updater.install().also { done ->
             if (!done) {
-                updater.installing = 0
+                updater.markInstalling(null)
                 downloaded = null
             }
         }
@@ -204,7 +258,8 @@ class Updates(private val updater: Updater) : ViewModel() {
     // Only with nothing open: an update the user started installs in front of them.
     private fun installInBackground() {
         val release = downloaded ?: return
-        if (inFront || !automatic() || _state.value.window != null || updating?.isActive == true) return
+        if (inFront || !automatic() || _state.value.window != null || updating?.isActive == true)
+            return
         updating = viewModelScope.launch { install(release) }
     }
 }

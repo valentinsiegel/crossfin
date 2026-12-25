@@ -8,16 +8,16 @@ plugins {
     alias(libs.plugins.android.kmpLibrary)
     alias(libs.plugins.metro)
     alias(libs.plugins.roborazzi)
-    id("com.android.lint")
 }
 
 kotlin {
     android {
         namespace = "dev.naison.crossfin.ui"
         compileSdk {
-            version = release(libs.versions.androidCompileSdk.get().toInt()) {
-                minorApiLevel = libs.versions.androidCompileSdkMinor.get().toInt()
-            }
+            version =
+                release(libs.versions.androidCompileSdk.get().toInt()) {
+                    minorApiLevel = libs.versions.androidCompileSdkMinor.get().toInt()
+                }
         }
         minSdk = libs.versions.androidMinSdk.get().toInt()
         androidResources { enable = true }
@@ -36,11 +36,11 @@ kotlin {
             implementation(libs.lifecycle.viewmodel.compose)
             implementation(libs.lifecycle.viewmodel.navigation3)
             implementation(libs.coil.compose)
-            implementation(libs.coil.network.okhttp)
-            implementation(libs.datastore.preferences)
+            implementation(libs.coil.network.core)
             implementation(libs.kotlinx.serialization.json)
         }
         androidMain.dependencies {
+            implementation(libs.coil.network.okhttp)
             implementation(libs.media3.exoplayer)
             implementation(libs.media3.exoplayer.hls)
             implementation(libs.media3.ui)

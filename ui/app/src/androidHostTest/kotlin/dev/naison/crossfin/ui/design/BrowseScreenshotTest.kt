@@ -1,5 +1,6 @@
 package dev.naison.crossfin.ui.design
 
+import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,13 +11,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
+import dev.naison.crossfin.ui.TEST_TIMEOUT
 import dev.naison.crossfin.ui.TV_1080P
-import android.provider.Settings
 import org.junit.Before
 import org.junit.Test
-import org.robolectric.RuntimeEnvironment
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -28,7 +29,11 @@ class BrowseScreenshotTest {
     /** The boards' clock reads 21:47; Robolectric's TV is on 12-hour unless told. */
     @Before
     fun clock24() {
-        Settings.System.putString(RuntimeEnvironment.getApplication().contentResolver, Settings.System.TIME_12_24, "24")
+        Settings.System.putString(
+            RuntimeEnvironment.getApplication().contentResolver,
+            Settings.System.TIME_12_24,
+            "24",
+        )
     }
 
     private val libraries = listOf("Films", "Séries", "Animés", "True crime")
@@ -36,15 +41,21 @@ class BrowseScreenshotTest {
     private val empty = setOf("#", "J", "Q", "U", "V", "Z")
 
     /** Board Library: Séries selected, letter A current, focus on the first poster. */
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun library() = captureBoard {
         TopBar(onBack = {}, tabs = libraries, selectedTab = 1, onSearch = {}, onSettings = {})
         Rail(focusA = false)
         val shows = (1..8).map { "Show $it" }
-        Row(Modifier.offset(x = 180.bp, y = 134.bp), horizontalArrangement = Arrangement.spacedBy(20.bp)) {
+        Row(
+            Modifier.offset(x = 180.bp, y = 134.bp),
+            horizontalArrangement = Arrangement.spacedBy(20.bp),
+        ) {
             shows.forEach {
                 PosterCard(
-                    it, PICTURE, ImageKind.Show, {},
+                    it,
+                    PICTURE,
+                    ImageKind.Show,
+                    {},
                     if (it == shows.first()) Modifier.focusedAtStart() else Modifier,
                     size = PosterSize.Grid,
                     watched = it == "Show 1",
@@ -55,44 +66,58 @@ class BrowseScreenshotTest {
     }
 
     /** Board LiLetter: focus on the letter A. */
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun letterFocused() = captureBoard {
         TopBar(onBack = {}, tabs = libraries, selectedTab = 0, onSearch = {}, onSettings = {})
         Rail(focusA = true)
     }
 
     /** Board ShLoad1: loading grid. */
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun libraryLoading() = captureBoard {
         TopBar(onBack = {}, tabs = libraries, selectedTab = 0, onSearch = {}, onSettings = {})
-        Column(Modifier.offset(x = 180.bp, y = 134.bp), verticalArrangement = Arrangement.spacedBy(26.bp)) {
+        Column(
+            Modifier.offset(x = 180.bp, y = 134.bp),
+            verticalArrangement = Arrangement.spacedBy(26.bp),
+        ) {
             repeat(2) {
-                Row(horizontalArrangement = Arrangement.spacedBy(20.bp)) { repeat(8) { PosterCardPlaceholder(size = PosterSize.Grid) } }
+                Row(horizontalArrangement = Arrangement.spacedBy(20.bp)) {
+                    repeat(8) { PosterCardPlaceholder(size = PosterSize.Grid) }
+                }
             }
         }
     }
 
     /** Board Detail: Season 4 selected, focus on episode 10 (in progress), cast row below. */
-    @Test
-    fun showDetail() = captureBoard { Detail(focusEpisode = true) }
+    @Test(timeout = TEST_TIMEOUT) fun showDetail() = captureBoard { Detail(focusEpisode = true) }
 
     /** Board SdPillFocus: focus on Season 5, Season 4 keeps its outline. */
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun seasonPillFocused() = captureBoard { Detail(focusEpisode = false) }
 
     /** Board SdLoad: placeholders of episodes and cast. */
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun showDetailLoading() = captureBoard {
-        Column(Modifier.offset(x = 96.bp, y = 616.bp), verticalArrangement = Arrangement.spacedBy(36.bp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(20.bp)) { repeat(5) { EpisodeCardPlaceholder() } }
-            Row(horizontalArrangement = Arrangement.spacedBy(20.bp)) { repeat(6) { PersonCardPlaceholder() } }
+        Column(
+            Modifier.offset(x = 96.bp, y = 616.bp),
+            verticalArrangement = Arrangement.spacedBy(36.bp),
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(20.bp)) {
+                repeat(5) { EpisodeCardPlaceholder() }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(20.bp)) {
+                repeat(6) { PersonCardPlaceholder() }
+            }
         }
     }
 
     /** Boards ShImgKinds and SdNoImg: "no picture" placeholders, an episode focused. */
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun noPicture() = captureBoard {
-        Row(Modifier.offset(x = 96.bp, y = 300.bp), horizontalArrangement = Arrangement.spacedBy(64.bp)) {
+        Row(
+            Modifier.offset(x = 96.bp, y = 300.bp),
+            horizontalArrangement = Arrangement.spacedBy(64.bp),
+        ) {
             PosterCard("Film", null, ImageKind.Film, {})
             PosterCard("TV show", null, ImageKind.Show, {})
             EpisodeCard("Episode", "22 min", null, {}, Modifier.focusedAtStart())
@@ -102,15 +127,19 @@ class BrowseScreenshotTest {
     }
 
     /** Board PersonDown: posters with a sub-line and episodes, focus on the first poster. */
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun castRows() = captureBoard {
         Column(Modifier.offset(y = 200.bp), verticalArrangement = Arrangement.spacedBy(36.bp)) {
             val shows = listOf("New Girl" to "Jess", "Ben and Kate" to "Kate", "Elf" to "Jovie")
             TitledRow("TV shows", shows, { it.first }, count = 3) { (title, role) ->
                 PosterCard(
-                    title, PICTURE, ImageKind.Show, {},
+                    title,
+                    PICTURE,
+                    ImageKind.Show,
+                    {},
                     if (title == "New Girl") Modifier.focusedAtStart() else Modifier,
-                    subtitle = role, watched = title == "New Girl",
+                    subtitle = role,
+                    watched = title == "New Girl",
                 )
             }
             val episodes = listOf("S1 E1 · Pilot", "S2 E4 · Neighbors", "S7 E8 · Engram Pattersky")
@@ -121,13 +150,23 @@ class BrowseScreenshotTest {
     }
 
     /** Board SearchKeys: letter grid, focus on K; film detail badges of board Film. */
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun searchKeysAndBadges() = captureBoard {
-        Column(Modifier.offset(x = 96.bp, y = 230.bp), verticalArrangement = Arrangement.spacedBy(8.bp)) {
+        Column(
+            Modifier.offset(x = 96.bp, y = 230.bp),
+            verticalArrangement = Arrangement.spacedBy(8.bp),
+        ) {
             val keys = ('A'..'Z').map { it.toString() } + (1..9).map { it.toString() } + "0"
             keys.chunked(6).forEach { line ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.bp)) {
-                    line.forEach { Key(it, {}, Modifier.width(76.bp).then(if (it == "K") Modifier.focusedAtStart() else Modifier)) }
+                    line.forEach {
+                        Key(
+                            it,
+                            {},
+                            Modifier.width(76.bp)
+                                .then(if (it == "K") Modifier.focusedAtStart() else Modifier),
+                        )
+                    }
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.bp)) {
@@ -135,7 +174,10 @@ class BrowseScreenshotTest {
                 Key("Delete", {}, Modifier.width(244.bp), wide = true)
             }
         }
-        Row(Modifier.offset(x = 760.bp, y = 230.bp), horizontalArrangement = Arrangement.spacedBy(8.bp)) {
+        Row(
+            Modifier.offset(x = 760.bp, y = 230.bp),
+            horizontalArrangement = Arrangement.spacedBy(8.bp),
+        ) {
             RatingBadge("12")
             QualityBadge("4K")
             QualityBadge("HDR10")
@@ -148,7 +190,11 @@ class BrowseScreenshotTest {
         Column(Modifier.offset(x = 98.bp, y = 134.bp)) {
             letters.forEach { l ->
                 Letter(
-                    l, "Jump to $l", selected = l == "A" && !focusA, enabled = l !in empty || (focusA && l == "#"), onClick = {},
+                    l,
+                    "Jump to $l",
+                    selected = l == "A" && !focusA,
+                    enabled = l !in empty || (focusA && l == "#"),
+                    onClick = {},
                     modifier = if (focusA && l == "A") Modifier.focusedAtStart() else Modifier,
                 )
             }
@@ -168,24 +214,61 @@ class BrowseScreenshotTest {
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Row(Modifier.offset(x = 92.bp, y = 540.bp), horizontalArrangement = Arrangement.spacedBy(8.bp)) {
+        Row(
+            Modifier.offset(x = 92.bp, y = 540.bp),
+            horizontalArrangement = Arrangement.spacedBy(8.bp),
+        ) {
             (1..7).forEach { n ->
-                Pill("Season $n", n == 4, {}, if (!focusEpisode && n == 5) Modifier.focusedAtStart() else Modifier)
+                Pill(
+                    "Season $n",
+                    n == 4,
+                    {},
+                    if (!focusEpisode && n == 5) Modifier.focusedAtStart() else Modifier,
+                )
             }
         }
-        val episodes = listOf("9 · Thanksgiving IV" to "21 min", "10 · Girl Fight" to "22 min", "11 · LAXmas" to "22 min", "12 · Shark" to "22 min", "13 · Coming Out" to "22 min", "14 · Swuit" to "22 min")
-        Row(Modifier.offset(x = 96.bp, y = 616.bp), horizontalArrangement = Arrangement.spacedBy(20.bp)) {
+        val episodes =
+            listOf(
+                "9 · Thanksgiving IV" to "21 min",
+                "10 · Girl Fight" to "22 min",
+                "11 · LAXmas" to "22 min",
+                "12 · Shark" to "22 min",
+                "13 · Coming Out" to "22 min",
+                "14 · Swuit" to "22 min",
+            )
+        Row(
+            Modifier.offset(x = 96.bp, y = 616.bp),
+            horizontalArrangement = Arrangement.spacedBy(20.bp),
+        ) {
             episodes.forEach { (title, length) ->
                 EpisodeCard(
-                    title, length, PICTURE, {},
-                    if (focusEpisode && title.startsWith("10")) Modifier.focusedAtStart() else Modifier,
+                    title,
+                    length,
+                    PICTURE,
+                    {},
+                    if (focusEpisode && title.startsWith("10")) Modifier.focusedAtStart()
+                    else Modifier,
                     progress = if (title.startsWith("10")) 0.42f else null,
                     watched = title.startsWith("9"),
                 )
             }
         }
-        val cast = listOf("Zooey Deschanel" to "Jessica \"Jess\" Day", "Jake Johnson" to "Nick Miller", "Max Greenfield" to "Schmidt", "Lamorne Morris" to "Winston Bishop", "Hannah Simone" to "Cecilia \"Cece\" Parikh", "Damon Wayans Jr." to "Coach")
-        TitledRow("Cast", cast, { it.first }, Modifier.offset(y = 878.bp).padding(top = 0.bp), small = true) { (name, role) ->
+        val cast =
+            listOf(
+                "Zooey Deschanel" to "Jessica \"Jess\" Day",
+                "Jake Johnson" to "Nick Miller",
+                "Max Greenfield" to "Schmidt",
+                "Lamorne Morris" to "Winston Bishop",
+                "Hannah Simone" to "Cecilia \"Cece\" Parikh",
+                "Damon Wayans Jr." to "Coach",
+            )
+        TitledRow(
+            "Cast",
+            cast,
+            { it.first },
+            Modifier.offset(y = 878.bp).padding(top = 0.bp),
+            small = true,
+        ) { (name, role) ->
             PersonCard(name, role, PICTURE, {})
         }
     }

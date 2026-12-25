@@ -17,20 +17,21 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.key
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.Stable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,8 +42,8 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -65,12 +66,17 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * Window in the centre of the screen over a dark veil. Focus stays inside it, with its own focus
- * ring ([FocusRingArea]), unless [covered]: another window is open over it ("HDR formats"). The caller
- * closes it on Back. Shown through [WindowHost], it opens and closes with the window animation of the
- * level in force.
+ * ring ([FocusRingArea]), unless [covered]: another window is open over it ("HDR formats"). The
+ * caller closes it on Back. Shown through [WindowHost], it opens and closes with the window
+ * animation of the level in force.
  */
 @Composable
-fun Window(width: Int, modifier: Modifier = Modifier, covered: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+fun Window(
+    width: Int,
+    modifier: Modifier = Modifier,
+    covered: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     val animation = LocalWindowAnimation.current
     // The element that opened the window: the one focused when it appears.
     val trail = LocalRingTrail.current
@@ -80,16 +86,21 @@ fun Window(width: Int, modifier: Modifier = Modifier, covered: Boolean = false, 
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Box(
             Modifier.matchParentSize()
-                .then(if (animation == null) Modifier else Modifier.graphicsLayer { alpha = animation.scrim.value })
+                .then(
+                    if (animation == null) Modifier
+                    else Modifier.graphicsLayer { alpha = animation.scrim.value },
+                )
                 .background(Colors.Scrim),
         )
         FocusRingArea {
             Column(
                 Modifier
-                    // While it closes, the focus goes back to the screen and cannot come in. While its
-                    // screen leaves, the focus goes to the new screen.
+                    // While it closes, the focus goes back to the screen and cannot come in. While
+                    // its screen leaves, the focus goes to the new screen.
                     .focusProperties {
-                        onExit = { if (animation?.closing != true && shown && !covered) cancelFocusChange() }
+                        onExit = {
+                            if (animation?.closing != true && shown && !covered) cancelFocusChange()
+                        }
                         onEnter = { if (animation?.closing == true) cancelFocusChange() }
                     }
                     .focusGroup()
@@ -97,10 +108,13 @@ fun Window(width: Int, modifier: Modifier = Modifier, covered: Boolean = false, 
                         if (animation == null) {
                             Modifier
                         } else {
-                            Modifier
-                                .onPlaced { panel ->
+                            Modifier.onPlaced { panel ->
                                     val centre = opener?.centreIn(panel) ?: return@onPlaced
-                                    origin = TransformOrigin(centre.x / panel.size.width, centre.y / panel.size.height)
+                                    origin =
+                                        TransformOrigin(
+                                            centre.x / panel.size.width,
+                                            centre.y / panel.size.height,
+                                        )
                                 }
                                 .graphicsLayer {
                                     alpha = animation.alpha.value
@@ -149,7 +163,9 @@ fun <T : Any> WindowHost(value: T?, byKey: Boolean = false, content: @Composable
     val opens = remember { intArrayOf(0) }
     val opening = remember(value != null) { if (value != null) ++opens[0] else opens[0] }
     val shown = value ?: kept.value ?: return
-    key(opening) { CompositionLocalProvider(LocalWindowAnimation provides animation) { content(shown) } }
+    key(opening) {
+        CompositionLocalProvider(LocalWindowAnimation provides animation) { content(shown) }
+    }
 }
 
 /** [WindowHost] for a window shown while [shown] is true. */
@@ -157,7 +173,10 @@ fun <T : Any> WindowHost(value: T?, byKey: Boolean = false, content: @Composable
 fun WindowHost(shown: Boolean, byKey: Boolean = false, content: @Composable () -> Unit) =
     WindowHost(shown.takeIf { it }, byKey) { content() }
 
-/** The values a [Window] shown by a [WindowHost] is drawn with; also the player's menus, which have no dark layer ([dims] false). */
+/**
+ * The values a [Window] shown by a [WindowHost] is drawn with; also the player's menus, which have
+ * no dark layer ([dims] false).
+ */
 @Stable
 internal class WindowAnimation(val byKey: Boolean, private val dims: Boolean = true) {
     val scrim = Animatable(0f)
@@ -184,7 +203,8 @@ internal class WindowAnimation(val byKey: Boolean, private val dims: Boolean = t
         coroutineScope {
             val millis = if (motion == Motion.Minimal) AnWin.MINIMAL else AnWin.NORMAL_OUT
             if (dims) launch { scrim.animateTo(0f, ease(millis)) }
-            if (motion == Motion.Normal) launch { scale.animateTo(AnWin.NORMAL_OUT_SCALE, ease(millis)) }
+            if (motion == Motion.Normal)
+                launch { scale.animateTo(AnWin.NORMAL_OUT_SCALE, ease(millis)) }
             alpha.animateTo(0f, ease(millis))
         }
         scale.snapTo(AnWin.NORMAL_IN_SCALE)
@@ -205,10 +225,11 @@ private val WINDOW_GROWTH = Easing { t ->
 /**
  * Window with the choices of a setting (boards SetPick2, SetAnimPick): its name, a text, one line
  * per choice, a check on the [current] one, where the focus starts. OK on a line calls [onChoose]
- * with its index; the caller closes it then, and on Back (NavWin). [checked]: the lines with a check,
- * for a window where OK turns each line on or off (board SetDisplayLibs). [details]: grey text at the end of
- * a line (SetAudioLang). [swatches]: a colour dot before each line's text (SetSubsColour). [preview]: drawn
- * between the text and the lines, with the index of the line focused (SetSubsSize, SetSubsColour).
+ * with its index; the caller closes it then, and on Back (NavWin). [checked]: the lines with a
+ * check, for a window where OK turns each line on or off (board SetDisplayLibs). [details]: grey
+ * text at the end of a line (SetAudioLang). [swatches]: a colour dot before each line's text
+ * (SetSubsColour). [preview]: drawn between the text and the lines, with the index of the line
+ * focused (SetSubsSize, SetSubsColour).
  */
 @Composable
 fun ChoiceWindow(
@@ -225,20 +246,17 @@ fun ChoiceWindow(
     preview: (@Composable (focused: Int) -> Unit)? = null,
 ) {
     val focus = remember { FocusRequester() }
-    var focused by remember { mutableStateOf(current) }
+    var focused by remember { mutableIntStateOf(current) }
     Window(width, modifier) {
-        BasicText(title, Modifier.padding(horizontal = 20.bp), style = Type.WindowTitle)
-        BasicText(
-            text,
-            Modifier.padding(start = 20.bp, top = 8.bp, end = 20.bp, bottom = 18.bp),
-            style = Type.WindowText.copy(color = Colors.TextSecondary),
-        )
+        WindowHeading(title, text)
         preview?.invoke(focused)
         choices.forEachIndexed { i, choice ->
             MenuRow(
                 choice,
                 { onChoose(i) },
-                (if (i == current) Modifier.focusRequester(focus) else Modifier).onFocusChanged { if (it.isFocused) focused = i },
+                (if (i == current) Modifier.focusRequester(focus) else Modifier).onFocusChanged {
+                    if (it.isFocused) focused = i
+                },
                 icon = Icons.Check.takeIf { checked(i) },
                 detail = details.getOrNull(i),
                 selected = checked(i),
@@ -252,15 +270,16 @@ fun ChoiceWindow(
 
 /** "Leave the app?" window (board ExitAsk). Focus starts on Leave. */
 @Composable
-fun ExitWindow(onLeave: () -> Unit, onCancel: () -> Unit, modifier: Modifier = Modifier) = ConfirmWindow(
-    stringResource(Res.string.exit_title),
-    stringResource(Res.string.exit_text),
-    stringResource(Res.string.exit_leave),
-    onLeave,
-    onCancel,
-    modifier,
-    width = 620,
-)
+fun ExitWindow(onLeave: () -> Unit, onCancel: () -> Unit, modifier: Modifier = Modifier) =
+    ConfirmWindow(
+        stringResource(Res.string.exit_title),
+        stringResource(Res.string.exit_text),
+        stringResource(Res.string.exit_leave),
+        onLeave,
+        onCancel,
+        modifier,
+        width = 620,
+    )
 
 /**
  * Window that asks to confirm an action: title, text, Cancel and [confirm] (boards ExitAsk,
@@ -275,11 +294,18 @@ fun ConfirmWindow(
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
     width: Int,
-) = TextWindow(title, text, listOf(stringResource(Res.string.cancel) to onCancel, confirm to onConfirm), width, modifier)
+) =
+    TextWindow(
+        title,
+        text,
+        listOf(stringResource(Res.string.cancel) to onCancel, confirm to onConfirm),
+        width,
+        modifier,
+    )
 
 /**
- * Window of [width] px: title, grey text, [content], then [buttons] on the right; focus starts on the last one.
- * [textBottom], [buttonsTop]: the space under the text and over the buttons.
+ * Window of [width] px: title, grey text, [content], then [buttons] on the right; focus starts on
+ * the last one. [textBottom], [buttonsTop]: the space under the text and over the buttons.
  */
 @Composable
 fun TextWindow(
@@ -294,34 +320,56 @@ fun TextWindow(
 ) {
     val focus = remember { FocusRequester() }
     Window(width, modifier) {
-        BasicText(title, Modifier.padding(horizontal = 20.bp), style = Type.WindowTitle)
-        BasicText(
-            text,
-            Modifier.padding(start = 20.bp, top = 8.bp, end = 20.bp, bottom = textBottom.bp),
-            style = Type.WindowText.copy(color = Colors.TextSecondary),
-        )
+        WindowHeading(title, text, textBottom)
         content()
         Row(
             Modifier.fillMaxWidth().padding(top = buttonsTop.bp, end = 8.bp, bottom = 4.bp),
             horizontalArrangement = Arrangement.spacedBy(20.bp, Alignment.End),
         ) {
             buttons.forEachIndexed { i, (label, onClick) ->
-                Button(label, onClick, if (i == buttons.lastIndex) Modifier.focusRequester(focus) else Modifier, size = ButtonSize.Window, grey = true)
+                Button(
+                    label,
+                    onClick,
+                    if (i == buttons.lastIndex) Modifier.focusRequester(focus) else Modifier,
+                    size = ButtonSize.Window,
+                    grey = true,
+                )
             }
         }
     }
     LaunchedEffect(Unit) { focus.requestFocus() }
 }
 
-/** State of an episode, which decides the lines of its action window. */
-enum class EpisodeState { InProgress, NotWatched, Watched }
+/** The title of a window and the grey text under it, with [bottom] px under the text. */
+@Composable
+private fun WindowHeading(title: String, text: String, bottom: Int = 18) {
+    BasicText(title, Modifier.padding(horizontal = 20.bp), style = Type.WindowTitle)
+    BasicText(
+        text,
+        Modifier.padding(start = 20.bp, top = 8.bp, end = 20.bp, bottom = bottom.bp),
+        style = Type.WindowText.copy(color = Colors.TextSecondary),
+    )
+}
 
-enum class EpisodeAction { Resume, StartOver, Play, MarkWatched, MarkUnwatched }
+/** State of an episode, which decides the lines of its action window. */
+enum class EpisodeState {
+    InProgress,
+    NotWatched,
+    Watched,
+}
+
+enum class EpisodeAction {
+    Resume,
+    StartOver,
+    Play,
+    MarkWatched,
+    MarkUnwatched,
+}
 
 /**
- * Window opened by holding OK on an episode card (boards SdHoldProg, SdHoldNew, SdHoldSeen), or on a
- * "Continue watching" card, films included.
- * [resumeAt]: the position text of an episode in progress ("9:14"). Focus starts on the first line.
+ * Window opened by holding OK on an episode card (boards SdHoldProg, SdHoldNew, SdHoldSeen), or on
+ * a "Continue watching" card, films included. [resumeAt]: the position text of an episode in
+ * progress ("9:14"). Focus starts on the first line.
  */
 @Composable
 fun EpisodeActionsWindow(
@@ -332,11 +380,13 @@ fun EpisodeActionsWindow(
     resumeAt: String = "",
 ) {
     val first = remember { FocusRequester() }
-    val actions = when (state) {
-        EpisodeState.InProgress -> listOf(EpisodeAction.Resume, EpisodeAction.StartOver, EpisodeAction.MarkWatched)
-        EpisodeState.NotWatched -> listOf(EpisodeAction.Play, EpisodeAction.MarkWatched)
-        EpisodeState.Watched -> listOf(EpisodeAction.Play, EpisodeAction.MarkUnwatched)
-    }
+    val actions =
+        when (state) {
+            EpisodeState.InProgress ->
+                listOf(EpisodeAction.Resume, EpisodeAction.StartOver, EpisodeAction.MarkWatched)
+            EpisodeState.NotWatched -> listOf(EpisodeAction.Play, EpisodeAction.MarkWatched)
+            EpisodeState.Watched -> listOf(EpisodeAction.Play, EpisodeAction.MarkUnwatched)
+        }
     Window(560, modifier) {
         BasicText(
             title,
@@ -346,13 +396,18 @@ fun EpisodeActionsWindow(
             overflow = TextOverflow.Ellipsis,
         )
         actions.forEachIndexed { i, action ->
-            val (icon, text) = when (action) {
-                EpisodeAction.Resume -> Icons.Play to stringResource(Res.string.resume_at, resumeAt)
-                EpisodeAction.StartOver -> Icons.StartOver to stringResource(Res.string.start_over)
-                EpisodeAction.Play -> Icons.Play to stringResource(Res.string.play)
-                EpisodeAction.MarkWatched -> Icons.Check to stringResource(Res.string.mark_watched)
-                EpisodeAction.MarkUnwatched -> Icons.Check to stringResource(Res.string.mark_unwatched)
-            }
+            val (icon, text) =
+                when (action) {
+                    EpisodeAction.Resume ->
+                        Icons.Play to stringResource(Res.string.resume_at, resumeAt)
+                    EpisodeAction.StartOver ->
+                        Icons.StartOver to stringResource(Res.string.start_over)
+                    EpisodeAction.Play -> Icons.Play to stringResource(Res.string.play)
+                    EpisodeAction.MarkWatched ->
+                        Icons.Check to stringResource(Res.string.mark_watched)
+                    EpisodeAction.MarkUnwatched ->
+                        Icons.Check to stringResource(Res.string.mark_unwatched)
+                }
             MenuRow(
                 text,
                 { onAction(action) },
@@ -366,14 +421,18 @@ fun EpisodeActionsWindow(
 }
 
 /**
- * Width of a player menu, as drawn: most menus, the audio menu with long track names, and [Fit]: as wide as its
- * longest line, from [Normal] to [Wide] (HandNew14, Audio and Subtitles menus).
+ * Width of a player menu, as drawn: most menus, the audio menu with long track names, and [Fit]: as
+ * wide as its longest line, from [Normal] to [Wide] (HandNew14, Audio and Subtitles menus).
  */
-enum class MenuWidth { Normal, Wide, Fit }
+enum class MenuWidth {
+    Normal,
+    Wide,
+    Fit,
+}
 
 /**
- * Player menu panel: Audio, Subtitles, Playback options (boards MenuAudio, Menu1, PlMore2). [count]:
- * grey text after the title, "18 of 45" in a list that scrolls (board PlSubsLong).
+ * Player menu panel: Audio, Subtitles, Playback options (boards MenuAudio, Menu1, PlMore2).
+ * [count]: grey text after the title, "18 of 45" in a list that scrolls (board PlSubsLong).
  */
 @Composable
 fun MenuPanel(
@@ -389,7 +448,8 @@ fun MenuPanel(
                 when (width) {
                     MenuWidth.Normal -> Modifier.width(MENU_NORMAL.bp)
                     MenuWidth.Wide -> Modifier.width(MENU_WIDE.bp)
-                    MenuWidth.Fit -> Modifier.widthIn(MENU_NORMAL.bp, MENU_WIDE.bp).width(IntrinsicSize.Max)
+                    MenuWidth.Fit ->
+                        Modifier.widthIn(MENU_NORMAL.bp, MENU_WIDE.bp).width(IntrinsicSize.Max)
                 },
             )
             .background(Colors.Menu, Corners.Window)
@@ -400,7 +460,11 @@ fun MenuPanel(
         Row(Modifier.padding(start = 20.bp, bottom = 8.bp)) {
             BasicText(title, Modifier.alignByBaseline(), style = Type.MenuTitle)
             if (count != null) {
-                BasicText(count, Modifier.alignByBaseline().padding(start = 8.bp), style = Type.MenuDetail.copy(color = Colors.TextSecondary))
+                BasicText(
+                    count,
+                    Modifier.alignByBaseline().padding(start = 8.bp),
+                    style = Type.MenuDetail.copy(color = Colors.TextSecondary),
+                )
             }
         }
         content()
@@ -411,9 +475,10 @@ fun MenuPanel(
  * Line of a menu or window. [icon]: check mark of the current choice, or the action's icon; the
  * space stays empty without one. [detail]: grey text at the end. [arrow]: the line opens a list.
  * [enabled] false: dimmed and focus skips it. [enlarge]: 1.03 when focused, as in the player menus.
- * [iconSpace] false: no icon space, the text starts at the edge (SetAdvHdr). [outlined]: the line whose
- * window is open over this one, in semibold (SetAdvHdrPick). [arrowSize], [detailStyle]: 24 px and the Settings value
- * size in the windows of Settings (SetAdvHdr). [swatch]: a colour dot before the text (SetSubsColour).
+ * [iconSpace] false: no icon space, the text starts at the edge (SetAdvHdr). [outlined]: the line
+ * whose window is open over this one, in semibold (SetAdvHdrPick). [arrowSize], [detailStyle]: 24
+ * px and the Settings value size in the windows of Settings (SetAdvHdr). [swatch]: a colour dot
+ * before the text (SetSubsColour).
  */
 @Composable
 fun MenuRow(
@@ -433,11 +498,12 @@ fun MenuRow(
     swatch: Color? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
-    val content = when {
-        focused -> Color.Black
-        enabled -> Colors.Text
-        else -> MENU_DIMMED
-    }
+    val content =
+        when {
+            focused -> Color.Black
+            enabled -> Colors.Text
+            else -> Colors.MenuDimmed
+        }
     Row(
         modifier
             .focusClick(onClick, { focused = it }, enabled, enlarge = if (enlarge) 1.03f else 1f)
@@ -459,20 +525,29 @@ fun MenuRow(
                 if (icon != null) Icon(icon, 24.bp, content)
             }
         }
-        if (swatch != null) Box(Modifier.size(28.bp).background(swatch, CircleShape).border(2.bp, SWATCH_BORDER, CircleShape))
+        if (swatch != null)
+            Box(
+                Modifier.size(28.bp)
+                    .background(swatch, CircleShape)
+                    .border(2.bp, Colors.SwatchBorder, CircleShape),
+            )
         BasicText(
             text,
             Modifier.weight(1f),
-            style = (if (focused || outlined) Type.MenuRowFocused else Type.MenuRow).copy(color = content),
+            style =
+                (if (focused || outlined) Type.MenuRowFocused else Type.MenuRow).copy(
+                    color = content,
+                ),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
         if (detail != null) {
-            val color = when {
-                focused -> MENU_DETAIL_FOCUSED
-                enabled -> Colors.TextSecondary
-                else -> MENU_DIMMED
-            }
+            val color =
+                when {
+                    focused -> Colors.FocusedSecondary
+                    enabled -> Colors.TextSecondary
+                    else -> Colors.MenuDimmed
+                }
             BasicText(detail, style = detailStyle.copy(color = color), maxLines = 1)
         }
         if (arrow) Icon(Icons.ChevronRight, arrowSize.bp, content)
@@ -482,13 +557,13 @@ fun MenuRow(
 /** Thin line between groups of menu lines. */
 @Composable
 fun MenuDivider() {
-    Box(Modifier.padding(horizontal = 20.bp, vertical = 8.bp).fillMaxWidth().height(1.bp).background(Colors.MenuDivider))
+    Box(
+        Modifier.padding(horizontal = 20.bp, vertical = 8.bp)
+            .fillMaxWidth()
+            .height(1.bp)
+            .background(Colors.MenuDivider),
+    )
 }
 
 private const val MENU_NORMAL = 500
 private const val MENU_WIDE = 820
-
-/** Text of a menu line that cannot be used (HandSystem). */
-internal val MENU_DIMMED = Color(0xFF6E6E6E)
-private val MENU_DETAIL_FOCUSED = Color(0xFF444444)
-private val SWATCH_BORDER = Color(0x99808080)

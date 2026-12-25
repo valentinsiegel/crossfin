@@ -1,21 +1,18 @@
 package dev.naison.crossfin.ui.design
 
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.os.Looper
 import android.provider.Settings
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -50,11 +47,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import org.robolectric.shadows.ShadowChoreographer
-import java.time.Duration
 
 /**
  * The animations of each level on the test clock (no real time passes). Each one is compared with
@@ -79,10 +73,12 @@ class MotionTest {
 
     @After
     fun tearDown() {
-        HeldKey.held = false
-        Keys.reset()
         releasePictures()
-        Settings.Global.putFloat(RuntimeEnvironment.getApplication().contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        Settings.Global.putFloat(
+            RuntimeEnvironment.getApplication().contentResolver,
+            Settings.Global.ANIMATOR_DURATION_SCALE,
+            1f,
+        )
     }
 
     @Test(timeout = TEST_TIMEOUT)
@@ -91,7 +87,9 @@ class MotionTest {
         var setting by mutableStateOf(Animations.Normal)
         val resolver = RuntimeEnvironment.getApplication().contentResolver
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
-            scenario.onActivity { it.setContent { ProvideMotion(setting) { seen = LocalMotion.current } } }
+            scenario.onActivity {
+                it.setContent { ProvideMotion(setting) { seen = LocalMotion.current } }
+            }
             idle(FRAME)
             assertEquals(Motion.Normal, seen)
             setting = Animations.Minimal
@@ -111,146 +109,171 @@ class MotionTest {
 
     @Test(timeout = TEST_TIMEOUT)
     fun focusGlidesAtNormalAndEndsAsWithoutAnimation() {
-        val before = picture(null, { Cards() }) { }
+        val before = picture(null, { Cards() }) {}
         val still = picture(null, { Cards() }) { press(KeyEvent.KEYCODE_DPAD_RIGHT) }
-        Tv(Motion.Normal) { Cards() }.use { tv ->
-            tv.press(KeyEvent.KEYCODE_DPAD_RIGHT)
-            assertEquals("Focus moves at once", 1, focusedCard)
-            tv.wait(AnFocus.NORMAL / 2)
-            assertBetween(before, still, tv.picture())
-            tv.wait(AnFocus.NORMAL / 2 + 40)
-            assertTrue(still.sameAs(tv.picture()))
-        }
+        Tv(Motion.Normal) { Cards() }
+            .use { tv ->
+                tv.press(KeyEvent.KEYCODE_DPAD_RIGHT)
+                assertEquals("Focus moves at once", 1, focusedCard)
+                tv.wait(AnFocus.NORMAL / 2)
+                assertBetween(before, still, tv.picture())
+                tv.wait(AnFocus.NORMAL / 2 + 40)
+                assertTrue(still.sameAs(tv.picture()))
+            }
     }
 
     @Test(timeout = TEST_TIMEOUT)
     fun aFocusTheAppGivesShowsAtOnceAtNormal() {
         val still = picture(null, { Cards() }) { press(KeyEvent.KEYCODE_DPAD_RIGHT) }
-        Tv(Motion.Normal) { Cards() }.use { tv ->
-            secondCard.requestFocus()
-            tv.wait(2 * FRAME)
-            assertEquals(1, focusedCard)
-            assertTrue(still.sameAs(tv.picture()))
-        }
+        Tv(Motion.Normal) { Cards() }
+            .use { tv ->
+                secondCard.requestFocus()
+                tv.wait(2 * FRAME)
+                assertEquals(1, focusedCard)
+                assertTrue(still.sameAs(tv.picture()))
+            }
     }
 
-    /** The ring of the element after a ringless one shows at once: it does not glide from the ring focused before. */
+    /**
+     * The ring of the element after a ringless one shows at once: it does not glide from the ring
+     * focused before.
+     */
     @Test(timeout = TEST_TIMEOUT)
     fun aRingAfterARinglessElementShowsAtOnce() {
-        val still = picture(null, { ButtonsAroundARinglessElement() }) { repeat(2) { press(KeyEvent.KEYCODE_DPAD_DOWN) } }
-        Tv(Motion.Normal) { ButtonsAroundARinglessElement() }.use { tv ->
-            tv.press(KeyEvent.KEYCODE_DPAD_DOWN)
-            tv.wait(500)
-            tv.press(KeyEvent.KEYCODE_DPAD_DOWN)
-            tv.wait(FRAME)
-            assertTrue(still.sameAs(tv.picture()))
-        }
+        val still =
+            picture(null, { ButtonsAroundARinglessElement() }) {
+                repeat(2) { press(KeyEvent.KEYCODE_DPAD_DOWN) }
+            }
+        Tv(Motion.Normal) { ButtonsAroundARinglessElement() }
+            .use { tv ->
+                tv.press(KeyEvent.KEYCODE_DPAD_DOWN)
+                tv.wait(500)
+                tv.press(KeyEvent.KEYCODE_DPAD_DOWN)
+                tv.wait(FRAME)
+                assertTrue(still.sameAs(tv.picture()))
+            }
     }
 
     @Test(timeout = TEST_TIMEOUT)
     fun focusChangesAtOnceAtMinimal() {
         val still = picture(null, { Cards() }) { press(KeyEvent.KEYCODE_DPAD_RIGHT) }
-        Tv(Motion.Minimal) { Cards() }.use { tv ->
-            tv.press(KeyEvent.KEYCODE_DPAD_RIGHT)
-            tv.wait(2 * FRAME)
-            assertTrue(still.sameAs(tv.picture()))
-        }
+        Tv(Motion.Minimal) { Cards() }
+            .use { tv ->
+                tv.press(KeyEvent.KEYCODE_DPAD_RIGHT)
+                tv.wait(2 * FRAME)
+                assertTrue(still.sameAs(tv.picture()))
+            }
     }
 
     @Test(timeout = TEST_TIMEOUT)
     fun aKeyDuringTheGlideMovesTheFocusAtOnce() {
         val still = picture(null, { Cards() }) { repeat(2) { press(KeyEvent.KEYCODE_DPAD_RIGHT) } }
-        Tv(Motion.Normal) { Cards() }.use { tv ->
-            tv.press(KeyEvent.KEYCODE_DPAD_RIGHT)
-            tv.wait(50)
-            tv.press(KeyEvent.KEYCODE_DPAD_RIGHT)
-            assertEquals(2, focusedCard)
-            tv.wait(AnFocus.NORMAL + 40)
-            assertTrue(still.sameAs(tv.picture()))
-        }
+        Tv(Motion.Normal) { Cards() }
+            .use { tv ->
+                tv.press(KeyEvent.KEYCODE_DPAD_RIGHT)
+                tv.wait(50)
+                tv.press(KeyEvent.KEYCODE_DPAD_RIGHT)
+                assertEquals(2, focusedCard)
+                tv.wait(AnFocus.NORMAL + 40)
+                assertTrue(still.sameAs(tv.picture()))
+            }
     }
 
     @Test(timeout = TEST_TIMEOUT)
     fun aHeldKeyMovesTheFocusWithNoAnimation() {
         val still = picture(null, { Cards() }) { repeat(2) { press(KeyEvent.KEYCODE_DPAD_RIGHT) } }
-        Tv(Motion.Normal) { Cards() }.use { tv ->
-            tv.key(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT)
-            tv.wait(500)
-            tv.key(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT, repeat = 1)
-            assertEquals(2, focusedCard)
-            tv.wait(2 * FRAME)
-            assertTrue(still.sameAs(tv.picture()))
-            tv.key(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_RIGHT)
-        }
+        Tv(Motion.Normal) { Cards() }
+            .use { tv ->
+                tv.key(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT)
+                tv.wait(500)
+                tv.key(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT, repeat = 1)
+                assertEquals(2, focusedCard)
+                tv.wait(2 * FRAME)
+                assertTrue(still.sameAs(tv.picture()))
+                tv.key(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_RIGHT)
+            }
     }
 
     @Test(timeout = TEST_TIMEOUT)
     fun theTabPillGlidesAtNormal() {
-        val before = picture(null, { Tabs() }) { }
+        val before = picture(null, { Tabs() }) {}
         val still = picture(null, { Tabs() }) { press(KeyEvent.KEYCODE_DPAD_RIGHT) }
-        Tv(Motion.Normal) { Tabs() }.use { tv ->
-            tv.press(KeyEvent.KEYCODE_DPAD_RIGHT)
-            tv.wait(AnTabFocus.NORMAL - 40)
-            assertBetween(before, still, tv.picture())
-            tv.wait(80)
-            assertTrue(still.sameAs(tv.picture()))
-        }
+        Tv(Motion.Normal) { Tabs() }
+            .use { tv ->
+                tv.press(KeyEvent.KEYCODE_DPAD_RIGHT)
+                tv.wait(AnTabFocus.NORMAL - 40)
+                assertBetween(before, still, tv.picture())
+                tv.wait(80)
+                assertTrue(still.sameAs(tv.picture()))
+            }
     }
 
     @Test(timeout = TEST_TIMEOUT)
-    fun okShrinksTheElementThenActsAtNormal() = Tv(Motion.Normal) { OneButton() }.use { tv ->
-        tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
-        tv.wait(AnPress.NORMAL_DOWN)
-        assertEquals("Not during the press", 0, clicks)
-        tv.wait(AnPress.NORMAL_UP + 40)
-        assertEquals(1, clicks)
-    }
+    fun okShrinksTheElementThenActsAtNormal() =
+        Tv(Motion.Normal) { OneButton() }
+            .use { tv ->
+                tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
+                tv.wait(AnPress.NORMAL_DOWN)
+                assertEquals("Not during the press", 0, clicks)
+                tv.wait(AnPress.NORMAL_UP + 40)
+                assertEquals(1, clicks)
+            }
 
     @Test(timeout = TEST_TIMEOUT)
-    fun aSecondOkDuringThePressActsAtOnceAndStartsNoNewPress() = Tv(Motion.Normal) { OneButton() }.use { tv ->
-        tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
-        tv.wait(30)
-        tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
-        assertEquals("The first press is cut and acts", 1, clicks)
-        tv.wait(AnPress.NORMAL_DOWN + AnPress.NORMAL_UP + 40)
-        assertEquals(1, clicks)
-    }
+    fun aSecondOkDuringThePressActsAtOnceAndStartsNoNewPress() =
+        Tv(Motion.Normal) { OneButton() }
+            .use { tv ->
+                tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
+                tv.wait(30)
+                tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
+                assertEquals("The first press is cut and acts", 1, clicks)
+                tv.wait(AnPress.NORMAL_DOWN + AnPress.NORMAL_UP + 40)
+                assertEquals(1, clicks)
+            }
 
     @Test(timeout = TEST_TIMEOUT)
     fun backDuringThePressActsAtOnceAndGoesNowhereElse() {
         var backs = 0
         Tv(Motion.Normal) {
-            NavigationBackHandler(rememberNavigationEventState(NavigationEventInfo.None), onBackCompleted = { backs++ })
-            OneButton()
-        }.use { tv ->
-            tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
-            tv.wait(30)
-            tv.press(KeyEvent.KEYCODE_BACK)
-            assertEquals(1, clicks)
-            tv.wait(AnPress.NORMAL_DOWN + AnPress.NORMAL_UP + 40)
-            assertEquals(1, clicks)
-            assertEquals("Back only cut the press", 0, backs)
-            tv.press(KeyEvent.KEYCODE_BACK)
-            assertEquals(1, backs)
-        }
+                NavigationBackHandler(
+                    rememberNavigationEventState(NavigationEventInfo.None),
+                    onBackCompleted = { backs++ },
+                )
+                OneButton()
+            }
+            .use { tv ->
+                tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
+                tv.wait(30)
+                tv.press(KeyEvent.KEYCODE_BACK)
+                assertEquals(1, clicks)
+                tv.wait(AnPress.NORMAL_DOWN + AnPress.NORMAL_UP + 40)
+                assertEquals(1, clicks)
+                assertEquals("Back only cut the press", 0, backs)
+                tv.press(KeyEvent.KEYCODE_BACK)
+                assertEquals(1, backs)
+            }
     }
 
     @Test(timeout = TEST_TIMEOUT)
-    fun anArrowDuringThePressActsAtOnceAndDoesNotMoveTheFocus() = Tv(Motion.Normal) { Cards() }.use { tv ->
-        tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
-        tv.wait(30)
-        tv.press(KeyEvent.KEYCODE_DPAD_RIGHT)
-        assertEquals(1, clicks)
-        tv.wait(AnPress.NORMAL_DOWN + AnPress.NORMAL_UP + 40)
-        assertEquals(1, clicks)
-        assertEquals(0, focusedCard)
-    }
+    fun anArrowDuringThePressActsAtOnceAndDoesNotMoveTheFocus() =
+        Tv(Motion.Normal) { Cards() }
+            .use { tv ->
+                tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
+                tv.wait(30)
+                tv.press(KeyEvent.KEYCODE_DPAD_RIGHT)
+                assertEquals(1, clicks)
+                tv.wait(AnPress.NORMAL_DOWN + AnPress.NORMAL_UP + 40)
+                assertEquals(1, clicks)
+                assertEquals(0, focusedCard)
+            }
 
     @Test(timeout = TEST_TIMEOUT)
-    fun okActsAtOnceAtMinimal() = Tv(Motion.Minimal) { OneButton() }.use { tv ->
-        tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
-        assertEquals(1, clicks)
-    }
+    fun okActsAtOnceAtMinimal() =
+        Tv(Motion.Minimal) { OneButton() }
+            .use { tv ->
+                tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
+                assertEquals(1, clicks)
+            }
 
     @Test(timeout = TEST_TIMEOUT)
     fun aWindowGrowsInAndOutAtNormal() = window(Motion.Normal, AnWin.NORMAL_IN, AnWin.NORMAL_OUT)
@@ -260,166 +283,188 @@ class MotionTest {
 
     @Test(timeout = TEST_TIMEOUT)
     fun backAndOkWorkWhileAWindowOpens() {
-        val closed = picture(null, { WithWindow() }) { }
-        Tv(Motion.Normal) { WithWindow() }.use { tv ->
-            open = true
-            tv.wait(60)
-            tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
-            tv.wait(AnPress.NORMAL_DOWN + AnPress.NORMAL_UP + 40)
-            assertEquals("OK on the window's focused button", 1, clicks)
-            open = false
-            tv.wait(FRAME)
-            open = true
-            tv.wait(60)
-            tv.press(KeyEvent.KEYCODE_BACK)
-            assertFalse("Back closes it at once", open)
-            tv.wait(AnWin.NORMAL_OUT + 40)
-            assertTrue(closed.sameAs(tv.picture()))
-        }
+        val closed = picture(null, { WithWindow() }) {}
+        Tv(Motion.Normal) { WithWindow() }
+            .use { tv ->
+                open = true
+                tv.wait(60)
+                tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
+                tv.wait(AnPress.NORMAL_DOWN + AnPress.NORMAL_UP + 40)
+                assertEquals("OK on the window's focused button", 1, clicks)
+                open = false
+                tv.wait(FRAME)
+                open = true
+                tv.wait(60)
+                tv.press(KeyEvent.KEYCODE_BACK)
+                assertFalse("Back closes it at once", open)
+                tv.wait(AnWin.NORMAL_OUT + 40)
+                assertTrue(closed.sameAs(tv.picture()))
+            }
     }
 
     @Test(timeout = TEST_TIMEOUT)
-    fun aWindowOpenedAgainWhileItClosesTakesTheFocus() = Tv(Motion.Normal) { WithWindow() }.use { tv ->
-        open = true
-        tv.wait(AnWin.NORMAL_IN + 40)
-        tv.press(KeyEvent.KEYCODE_BACK)
-        assertFalse(open)
-        tv.wait(AnWin.NORMAL_OUT / 3)
-        open = true
-        tv.wait(AnWin.NORMAL_IN + 40)
-        tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
-        tv.wait(AnPress.NORMAL_DOWN + AnPress.NORMAL_UP + 40)
-        assertEquals("OK on the window's button, not on the one under it", 1, clicks)
-    }
+    fun aWindowOpenedAgainWhileItClosesTakesTheFocus() =
+        Tv(Motion.Normal) { WithWindow() }
+            .use { tv ->
+                open = true
+                tv.wait(AnWin.NORMAL_IN + 40)
+                tv.press(KeyEvent.KEYCODE_BACK)
+                assertFalse(open)
+                tv.wait(AnWin.NORMAL_OUT / 3)
+                open = true
+                tv.wait(AnWin.NORMAL_IN + 40)
+                tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
+                tv.wait(AnPress.NORMAL_DOWN + AnPress.NORMAL_UP + 40)
+                assertEquals("OK on the window's button, not on the one under it", 1, clicks)
+            }
 
     @Test(timeout = TEST_TIMEOUT)
-    fun theFocusComesBackToTheOpenerAfterAWindowClosesAtNormal() = Tv(Motion.Normal) { WithWindow() }.use { tv ->
-        tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
-        tv.wait(AnPress.NORMAL_DOWN + AnPress.NORMAL_UP + AnWin.NORMAL_IN + 40)
-        assertTrue(open)
-        tv.press(KeyEvent.KEYCODE_BACK)
-        tv.wait(AnWin.NORMAL_OUT + 40)
-        tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
-        tv.wait(AnPress.NORMAL_DOWN + AnPress.NORMAL_UP + 40)
-        assertTrue("OK on the opener opens the window again", open)
-        assertEquals(0, clicks)
-    }
+    fun theFocusComesBackToTheOpenerAfterAWindowClosesAtNormal() =
+        Tv(Motion.Normal) { WithWindow() }
+            .use { tv ->
+                tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
+                tv.wait(AnPress.NORMAL_DOWN + AnPress.NORMAL_UP + AnWin.NORMAL_IN + 40)
+                assertTrue(open)
+                tv.press(KeyEvent.KEYCODE_BACK)
+                tv.wait(AnWin.NORMAL_OUT + 40)
+                tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
+                tv.wait(AnPress.NORMAL_DOWN + AnPress.NORMAL_UP + 40)
+                assertTrue("OK on the opener opens the window again", open)
+                assertEquals(0, clicks)
+            }
 
     @Test(timeout = TEST_TIMEOUT)
     fun aToastThatReplacesAnotherStaysItsFullTime() {
-        val empty = picture(null, { Toasts(ToastState()) }) { }
+        val empty = picture(null, { Toasts(ToastState()) }) {}
         val toasts = ToastState()
-        Tv(Motion.Normal) { Toasts(toasts) }.use { tv ->
-            toasts.show(TOAST)
-            tv.wait(AnToast.NORMAL_IN + 1000)
-            toasts.show(ToastData("Can't play this episode", "Playback did not start."))
-            tv.wait(AnToast.STAY - 40)
-            assertFalse("No fade in: its 3 s start at once", empty.sameAs(tv.picture()))
-            tv.wait(40 + AnToast.NORMAL_OUT + 100)
-            assertTrue(empty.sameAs(tv.picture()))
-        }
+        Tv(Motion.Normal) { Toasts(toasts) }
+            .use { tv ->
+                toasts.show(TOAST)
+                tv.wait(AnToast.NORMAL_IN + 1000)
+                toasts.show(ToastData("Can't play this episode", "Playback did not start."))
+                tv.wait(AnToast.STAY - 40)
+                assertFalse("No fade in: its 3 s start at once", empty.sameAs(tv.picture()))
+                tv.wait(40 + AnToast.NORMAL_OUT + 100)
+                assertTrue(empty.sameAs(tv.picture()))
+            }
     }
 
     @Test(timeout = TEST_TIMEOUT)
     fun aToastRisesInStaysAndFadesOutAtNormal() {
-        val empty = picture(null, { Toasts(ToastState()) }) { }
+        val empty = picture(null, { Toasts(ToastState()) }) {}
         val still = ToastState()
-        val shown = picture(null, { Toasts(still) }) { still.show(TOAST); wait(FRAME) }
+        val shown =
+            picture(null, { Toasts(still) }) {
+                still.show(TOAST)
+                wait(FRAME)
+            }
         val toasts = ToastState()
-        Tv(Motion.Normal) { Toasts(toasts) }.use { tv ->
-            toasts.show(TOAST)
-            tv.wait(AnToast.NORMAL_IN / 2)
-            assertFalse(shown.sameAs(tv.picture()))
-            tv.wait(AnToast.NORMAL_IN)
-            assertTrue(shown.sameAs(tv.picture()))
-            tv.wait(AnToast.STAY - 40)
-            assertTrue("It stays", shown.sameAs(tv.picture()))
-            tv.wait(40 + AnToast.NORMAL_OUT / 2)
-            assertFalse(shown.sameAs(tv.picture()) || empty.sameAs(tv.picture()))
-            tv.wait(AnToast.NORMAL_OUT)
-            assertTrue(empty.sameAs(tv.picture()))
-        }
+        Tv(Motion.Normal) { Toasts(toasts) }
+            .use { tv ->
+                toasts.show(TOAST)
+                tv.wait(AnToast.NORMAL_IN / 2)
+                assertFalse(shown.sameAs(tv.picture()))
+                tv.wait(AnToast.NORMAL_IN)
+                assertTrue(shown.sameAs(tv.picture()))
+                tv.wait(AnToast.STAY - 40)
+                assertTrue("It stays", shown.sameAs(tv.picture()))
+                tv.wait(40 + AnToast.NORMAL_OUT / 2)
+                assertFalse(shown.sameAs(tv.picture()) || empty.sameAs(tv.picture()))
+                tv.wait(AnToast.NORMAL_OUT)
+                assertTrue(empty.sameAs(tv.picture()))
+            }
     }
 
     @Test(timeout = TEST_TIMEOUT)
     fun aToastShowsForItsTimeWithNoAnimation() {
-        val empty = picture(null, { Toasts(ToastState()) }) { }
+        val empty = picture(null, { Toasts(ToastState()) }) {}
         val toasts = ToastState()
-        Tv(null) { Toasts(toasts) }.use { tv ->
-            toasts.show(TOAST)
-            tv.wait(AnToast.STAY - 40)
-            assertFalse(empty.sameAs(tv.picture()))
-            tv.wait(80)
-            assertTrue(empty.sameAs(tv.picture()))
-        }
+        Tv(null) { Toasts(toasts) }
+            .use { tv ->
+                toasts.show(TOAST)
+                tv.wait(AnToast.STAY - 40)
+                assertFalse(empty.sameAs(tv.picture()))
+                tv.wait(80)
+                assertTrue(empty.sameAs(tv.picture()))
+            }
     }
 
     @Test(timeout = TEST_TIMEOUT)
     fun screensChangeAtNormalAndBackActsAtOnce() {
         val one = mutableStateListOf("A")
         val two = mutableStateListOf("A", "B")
-        val first = picture(null, { Screens(one) }) { }
-        val second = picture(null, { Screens(two) }) { }
+        val first = picture(null, { Screens(one) }) {}
+        val second = picture(null, { Screens(two) }) {}
         val stack = mutableStateListOf("A")
-        Tv(Motion.Normal) { Screens(stack) }.use { tv ->
-            stack += "B"
-            tv.wait(AnNav.NORMAL_OPEN_IN_DELAY + AnNav.NORMAL_OPEN_IN / 2)
-            assertBetween(first, second, tv.picture())
-            tv.wait(AnNav.NORMAL_OPEN_IN)
-            assertTrue(second.sameAs(tv.picture()))
-            tv.press(KeyEvent.KEYCODE_BACK)
-            assertEquals(listOf("A"), stack.toList())
-            tv.wait(AnNav.NORMAL_BACK_IN_DELAY + AnNav.NORMAL_BACK_IN / 2)
-            assertBetween(second, first, tv.picture())
-            tv.wait(AnNav.NORMAL_BACK_IN)
-            assertTrue(first.sameAs(tv.picture()))
-            // Back while a screen opens.
-            stack += "B"
-            tv.wait(100)
-            tv.press(KeyEvent.KEYCODE_BACK)
-            assertEquals(listOf("A"), stack.toList())
-            tv.wait(AnNav.NORMAL_BACK_IN_DELAY + AnNav.NORMAL_BACK_IN + 40)
-            assertTrue(first.sameAs(tv.picture()))
-        }
+        Tv(Motion.Normal) { Screens(stack) }
+            .use { tv ->
+                stack += "B"
+                tv.wait(AnNav.NORMAL_OPEN_IN_DELAY + AnNav.NORMAL_OPEN_IN / 2)
+                assertBetween(first, second, tv.picture())
+                tv.wait(AnNav.NORMAL_OPEN_IN)
+                assertTrue(second.sameAs(tv.picture()))
+                tv.press(KeyEvent.KEYCODE_BACK)
+                assertEquals(listOf("A"), stack.toList())
+                tv.wait(AnNav.NORMAL_BACK_IN_DELAY + AnNav.NORMAL_BACK_IN / 2)
+                assertBetween(second, first, tv.picture())
+                tv.wait(AnNav.NORMAL_BACK_IN)
+                assertTrue(first.sameAs(tv.picture()))
+                // Back while a screen opens.
+                stack += "B"
+                tv.wait(100)
+                tv.press(KeyEvent.KEYCODE_BACK)
+                assertEquals(listOf("A"), stack.toList())
+                tv.wait(AnNav.NORMAL_BACK_IN_DELAY + AnNav.NORMAL_BACK_IN + 40)
+                assertTrue(first.sameAs(tv.picture()))
+            }
     }
 
     @Test(timeout = TEST_TIMEOUT)
     fun screensCrossfadeAtMinimal() {
         val two = mutableStateListOf("A", "B")
-        val second = picture(null, { Screens(two) }) { }
+        val second = picture(null, { Screens(two) }) {}
         val stack = mutableStateListOf("A")
-        Tv(Motion.Minimal) { Screens(stack) }.use { tv ->
-            stack += "B"
-            tv.wait(AnNav.MINIMAL / 2)
-            assertFalse(second.sameAs(tv.picture()))
-            tv.wait(AnNav.MINIMAL)
-            assertTrue(second.sameAs(tv.picture()))
-        }
+        Tv(Motion.Minimal) { Screens(stack) }
+            .use { tv ->
+                stack += "B"
+                tv.wait(AnNav.MINIMAL / 2)
+                assertFalse(second.sameAs(tv.picture()))
+                tv.wait(AnNav.MINIMAL)
+                assertTrue(second.sameAs(tv.picture()))
+            }
     }
 
     private fun window(motion: Motion, inMillis: Int, outMillis: Int) {
-        val closed = picture(null, { WithWindow() }) { }
-        val opened = picture(null, { WithWindow() }) { open = true; wait(FRAME) }
+        val closed = picture(null, { WithWindow() }) {}
+        val opened =
+            picture(null, { WithWindow() }) {
+                open = true
+                wait(FRAME)
+            }
         open = false
-        Tv(motion) { WithWindow() }.use { tv ->
-            open = true
-            tv.wait(inMillis / 2)
-            assertBetween(closed, opened, tv.picture())
-            tv.wait(inMillis)
-            assertTrue(opened.sameAs(tv.picture()))
-            open = false
-            tv.wait(outMillis / 2)
-            assertBetween(opened, closed, tv.picture())
-            tv.wait(outMillis)
-            assertTrue(closed.sameAs(tv.picture()))
-        }
+        Tv(motion) { WithWindow() }
+            .use { tv ->
+                open = true
+                tv.wait(inMillis / 2)
+                assertBetween(closed, opened, tv.picture())
+                tv.wait(inMillis)
+                assertTrue(opened.sameAs(tv.picture()))
+                open = false
+                tv.wait(outMillis / 2)
+                assertBetween(opened, closed, tv.picture())
+                tv.wait(outMillis)
+                assertTrue(closed.sameAs(tv.picture()))
+            }
     }
 
     /** Three "Continue watching" cards; the focus starts on the first. */
     @Composable
     private fun Cards() {
         var focused by remember { mutableIntStateOf(-1) }
-        Row(Modifier.padding(start = 96.bp, top = 300.bp), horizontalArrangement = Arrangement.spacedBy(20.bp)) {
+        Row(
+            Modifier.padding(start = 96.bp, top = 300.bp),
+            horizontalArrangement = Arrangement.spacedBy(20.bp),
+        ) {
             repeat(3) { i ->
                 ContinueCard(
                     "Card $i",
@@ -429,11 +474,13 @@ class MotionTest {
                     0.5f,
                     { clicks++ },
                     Modifier.onFocusChanged {
-                        if (it.isFocused) {
-                            focused = i
-                            focusedCard = i
+                            if (it.isFocused) {
+                                focused = i
+                                focusedCard = i
+                            }
                         }
-                    }.then(if (i == 0) Modifier.focusedAtStart() else Modifier).then(if (i == 1) Modifier.focusRequester(secondCard) else Modifier),
+                        .then(if (i == 0) Modifier.focusedAtStart() else Modifier)
+                        .then(if (i == 1) Modifier.focusRequester(secondCard) else Modifier),
                     pushed = focused in 0 until i,
                 )
             }
@@ -441,28 +488,51 @@ class MotionTest {
     }
 
     @Composable
-    private fun Tabs() = TopBar(tabs = listOf("Films", "Séries", "Animés"), tabFocus = focusAtStart())
+    private fun Tabs() =
+        TopBar(tabs = listOf("Films", "Séries", "Animés"), tabFocus = focusAtStart())
 
-    /** Two buttons with, between them, an element that shows its focus without the ring (the player's progress bar). */
+    /**
+     * Two buttons with, between them, an element that shows its focus without the ring (the
+     * player's progress bar).
+     */
     @Composable
     private fun ButtonsAroundARinglessElement() {
-        Column(Modifier.padding(start = 96.bp, top = 200.bp), verticalArrangement = Arrangement.spacedBy(200.bp)) {
+        Column(
+            Modifier.padding(start = 96.bp, top = 200.bp),
+            verticalArrangement = Arrangement.spacedBy(200.bp),
+        ) {
             Button("Play", { clicks++ }, Modifier.focusedAtStart())
             Box(Modifier.size(600.bp, 20.bp).withoutRing().focusable())
             Button("Back", { clicks++ })
         }
     }
 
-    @Composable
-    private fun OneButton() = Button("Play", { clicks++ }, Modifier.focusedAtStart())
+    @Composable private fun OneButton() = Button("Play", { clicks++ }, Modifier.focusedAtStart())
 
     /** A button under a window opened while [open] is true; Back closes it. */
     @Composable
     private fun WithWindow() {
         val button = remember { FocusRequester() }
-        NavigationBackHandler(rememberNavigationEventState(NavigationEventInfo.None), isBackEnabled = open, onBackCompleted = { open = false })
-        Button("Sign out", { open = true }, Modifier.focusRequester(button).padding(top = 400.bp, start = 96.bp))
-        WindowHost(open) { ConfirmWindow("Sign out?", "Alex is removed from this TV.", "Sign out", { clicks++ }, { open = false }, width = 680) }
+        NavigationBackHandler(
+            rememberNavigationEventState(NavigationEventInfo.None),
+            isBackEnabled = open,
+            onBackCompleted = { open = false },
+        )
+        Button(
+            "Sign out",
+            { open = true },
+            Modifier.focusRequester(button).padding(top = 400.bp, start = 96.bp),
+        )
+        WindowHost(open) {
+            ConfirmWindow(
+                "Sign out?",
+                "Alex is removed from this TV.",
+                "Sign out",
+                { clicks++ },
+                { open = false },
+                width = 680,
+            )
+        }
         LaunchedEffect(open) { if (!open) button.requestFocus() }
     }
 
@@ -480,7 +550,10 @@ class MotionTest {
             predictivePopTransitionSpec = { screenChange(motion, back = true) },
             entryProvider = { key ->
                 NavEntry(key) {
-                    Box(Modifier.fillMaxSize().background(if (key == "A") Color(0xFF203040) else Color(0xFF402030))) {
+                    Box(
+                        Modifier.fillMaxSize()
+                            .background(if (key == "A") Color(0xFF203040) else Color(0xFF402030)),
+                    ) {
                         BasicText(key, Modifier.padding(200.bp), style = Type.ErrorTitle)
                     }
                 }

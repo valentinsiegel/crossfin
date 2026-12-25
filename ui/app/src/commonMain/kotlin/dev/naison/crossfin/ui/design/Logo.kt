@@ -35,18 +35,21 @@ import kotlin.math.roundToInt
  */
 
 /**
- * Removes the transparent rows and columns around a logo picture, its "empty margins"; pixels almost
- * transparent (anti-aliasing) count as empty. A picture with nothing visible is an error.
+ * Removes the transparent rows and columns around a logo picture, its "empty margins"; pixels
+ * almost transparent (anti-aliasing) count as empty. A picture with nothing visible is an error.
  */
 internal expect val CropTransparentMargins: Transformation
 
-/** CSS filter: drop-shadow of [shadow] under [image] drawn at the element's size: the shadow has the picture's shape. */
+/**
+ * CSS filter: drop-shadow of [shadow] under [image] drawn at the element's size: the shadow has the
+ * picture's shape.
+ */
 internal expect fun Modifier.imageShadow(image: Image?, shadow: Shadow): Modifier
 
 /**
  * Logo picture from the server, empty margins cropped, at one board px per picture px, made smaller
- * to fit [maxWidth] × [maxHeight] board px. [onFailed]: no picture to show; the caller shows the text.
- * [onLoaded]: the picture is there. [shadow]: drawn under the picture, in its shape.
+ * to fit [maxWidth] × [maxHeight] board px. [onFailed]: no picture to show; the caller shows the
+ * text. [onLoaded]: the picture is there. [shadow]: drawn under the picture, in its shape.
  */
 @Composable
 fun Logo(
@@ -61,16 +64,25 @@ fun Logo(
 ) {
     var size by remember(url) { mutableStateOf(DpSize.Zero) }
     var image by remember(url) { mutableStateOf<Image?>(null) }
-    val request = ImageRequest.Builder(LocalPlatformContext.current)
-        .data(url)
-        .size(CoilSize.ORIGINAL)
-        .transformations(CropTransparentMargins)
-        .build()
+    val context = LocalPlatformContext.current
+    val request =
+        remember(context, url) {
+            ImageRequest.Builder(context)
+                .data(url)
+                .size(CoilSize.ORIGINAL)
+                .transformations(CropTransparentMargins)
+                .build()
+        }
     val fade = rememberLateFade(url)
+    // Remembered: a new one at each composition would make the shadow again.
+    val shadowed =
+        remember(image, shadow) {
+            if (shadow != null) Modifier.imageShadow(image, shadow) else Modifier
+        }
     AsyncImage(
         request,
         title,
-        modifier.size(size).then(fade.modifier).then(if (shadow != null) Modifier.imageShadow(image, shadow) else Modifier),
+        modifier.size(size).then(fade.modifier).then(shadowed),
         onSuccess = {
             fade.arrived(it)
             val w = it.painter.intrinsicSize.width
@@ -87,15 +99,20 @@ fun Logo(
 }
 
 /**
- * Show detail title: the logo in a box 100 px high and 720 px wide at most, bottom left, 32 px above
- * the metadata line; else the text, 72 px, or 56 px when it does not fit on one line (board SdNoImg).
+ * Show detail title: the logo in a box 100 px high and 720 px wide at most, bottom left, 32 px
+ * above the metadata line; else the text, 72 px, or 56 px when it does not fit on one line (board
+ * SdNoImg).
  */
 @Composable
 fun ShowTitle(title: String, logo: String?) {
     var failed by remember(logo) { mutableStateOf(false) }
     if (logo != null && !failed) {
-        // 32 px to the metadata line, whose own 10 px top margin counts in them, as CSS margins collapse.
-        Box(Modifier.padding(bottom = 22.bp).height(100.bp), contentAlignment = Alignment.BottomStart) {
+        // 32 px to the metadata line, whose own 10 px top margin counts in them, as CSS margins
+        // collapse.
+        Box(
+            Modifier.padding(bottom = 22.bp).height(100.bp),
+            contentAlignment = Alignment.BottomStart,
+        ) {
             Logo(logo, title, 720, 100, { failed = true })
         }
         return
@@ -104,21 +121,37 @@ fun ShowTitle(title: String, logo: String?) {
     val width = with(LocalDensity.current) { DETAIL_TEXT_WIDTH.bp.roundToPx() }
     val large = Type.DetailTitle
     val long = Type.DetailTitleLong
-    val style = remember(title, measurer, width, large, long) {
-        if (measurer.measure(title, large, maxLines = 1, constraints = Constraints(maxWidth = width)).hasVisualOverflow) long else large
-    }
+    val style =
+        remember(title, measurer, width, large, long) {
+            if (
+                measurer
+                    .measure(
+                        title,
+                        large,
+                        maxLines = 1,
+                        constraints = Constraints(maxWidth = width),
+                    )
+                    .hasVisualOverflow
+            )
+                long
+            else large
+        }
     TitleText(title, style)
 }
 
 /**
- * Film detail title: a fixed box of 760 × 326 px from 110 px from the top; the logo, 720 × 200 px at
- * most, centred top to bottom and aligned left; else the text, 72 px, at the same place.
+ * Film detail title: a fixed box of 760 × 326 px from 110 px from the top; the logo, 720 × 200 px
+ * at most, centred top to bottom and aligned left; else the text, 72 px, at the same place.
  */
 @Composable
 fun FilmTitle(title: String, logo: String?) {
     var failed by remember(logo) { mutableStateOf(false) }
-    Box(Modifier.width(DETAIL_TEXT_WIDTH.bp).height(326.bp), contentAlignment = Alignment.CenterStart) {
-        if (logo != null && !failed) Logo(logo, title, 720, 200, { failed = true }) else TitleText(title, Type.DetailTitle)
+    Box(
+        Modifier.width(DETAIL_TEXT_WIDTH.bp).height(326.bp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        if (logo != null && !failed) Logo(logo, title, 720, 200, { failed = true })
+        else TitleText(title, Type.DetailTitle)
     }
 }
 

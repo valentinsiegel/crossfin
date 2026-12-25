@@ -85,7 +85,7 @@ fun Button(
             .unavailable(!enabled)
             .focusClick(onClick, { focused = it }, enabled, enlarge = size.scale)
             .semantics { role = Role.Button }
-            .then(if (size == ButtonSize.Form) Modifier.width(640.bp) else Modifier)
+            .then(if (size == ButtonSize.Form) Modifier.width(FORM_WIDTH) else Modifier)
             .height(size.height.bp)
             .focusRing(focused, Corners.Full, ring = size.ring.bp)
             .background(
@@ -96,18 +96,26 @@ fun Button(
                 },
                 Corners.Full,
             )
-            .then(if (focused || grey) Modifier else Modifier.border(2.bp, Colors.ButtonOutline, Corners.Full))
+            .then(
+                if (focused || grey) Modifier
+                else Modifier.border(2.bp, Colors.ButtonOutline, Corners.Full),
+            )
             .padding(horizontal = size.padding.bp),
         contentAlignment = Alignment.Center,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) {
-                // The filled triangle is drawn at 24 px with a 12 px gap, stroke icons at 26 px with 10 px.
+                // The filled triangle is drawn at 24 px with a 12 px gap, stroke icons at 26 px
+                // with 10 px.
                 val iconSize = if (icon == Icons.Play) 24 else 26
                 Icon(icon, iconSize.bp, content)
                 Box(Modifier.width((36 - iconSize).bp))
             }
-            BasicText(text, style = Type.Button.copy(color = content, fontSize = size.text.bsp), maxLines = 1)
+            BasicText(
+                text,
+                style = Type.Button.copy(color = content, fontSize = size.text.bsp),
+                maxLines = 1,
+            )
         }
     }
 }
@@ -117,7 +125,13 @@ fun Button(
  * the circle when not focused; the top bar uses [Colors.TopBarButton].
  */
 @Composable
-fun IconButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, fill: Color = Colors.IconButton) {
+fun IconButton(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    fill: Color = Colors.IconButton,
+) {
     var focused by remember { mutableStateOf(false) }
     Box(
         modifier
@@ -143,9 +157,10 @@ fun IconButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier: 
 fun Tab(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     var focused by remember { mutableStateOf(false) }
     val motion = LocalMotion.current
+    val keys = LocalKeys.current
     var labelFocused by remember { mutableStateOf(false) }
     LaunchedEffect(focused) {
-        if (motion == Motion.Normal && !HeldKey.held && Keys.arrowJustPressed()) animationDelay(AnTabFocus.NORMAL_LABEL)
+        if (motion == Motion.Normal && keys.arrowMove()) animationDelay(AnTabFocus.NORMAL_LABEL)
         labelFocused = focused
     }
     Box(
@@ -160,11 +175,12 @@ fun Tab(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier
             .padding(horizontal = 26.bp, vertical = 10.bp),
     ) {
         val black = if (motion == Motion.Normal) labelFocused else focused
-        val style = when {
-            black -> Type.TabCurrent.copy(color = Color.Black)
-            selected -> Type.TabCurrent
-            else -> Type.Tab.copy(color = Colors.TextSecondary)
-        }
+        val style =
+            when {
+                black -> Type.TabCurrent.copy(color = Color.Black)
+                selected -> Type.TabCurrent
+                else -> Type.Tab.copy(color = Colors.TextSecondary)
+            }
         BasicText(text, style = style, maxLines = 1, softWrap = false)
     }
 }
@@ -187,21 +203,29 @@ fun Pill(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifie
             .padding(horizontal = 20.bp),
         contentAlignment = Alignment.Center,
     ) {
-        val color = when {
-            focused -> Color.Black
-            selected -> Colors.Text
-            else -> Colors.TextSecondary
-        }
+        val color =
+            when {
+                focused -> Color.Black
+                selected -> Colors.Text
+                else -> Colors.TextSecondary
+            }
         BasicText(text, style = Type.Pill.copy(color = color), maxLines = 1, softWrap = false)
     }
 }
 
 /**
- * Letter of the library's letter rail. [selected]: the letter of the titles on screen.
- * [enabled] false: no title starts with it; it is dimmed and focus skips it.
+ * Letter of the library's letter rail. [selected]: the letter of the titles on screen. [enabled]
+ * false: no title starts with it; it is dimmed and focus skips it.
  */
 @Composable
-fun Letter(text: String, label: String, selected: Boolean, enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun Letter(
+    text: String,
+    label: String,
+    selected: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     var focused by remember { mutableStateOf(false) }
     Box(
         modifier
@@ -217,17 +241,21 @@ fun Letter(text: String, label: String, selected: Boolean, enabled: Boolean, onC
             .selectedOutline(selected && !focused, Corners.Full),
         contentAlignment = Alignment.Center,
     ) {
-        val color = when {
-            focused -> Color.Black
-            selected -> Colors.Text
-            enabled -> LETTER
-            else -> LETTER_EMPTY
-        }
+        val color =
+            when {
+                focused -> Color.Black
+                selected -> Colors.Text
+                enabled -> Colors.Letter
+                else -> Colors.LetterEmpty
+            }
         BasicText(text, style = Type.Letter.copy(color = color), maxLines = 1)
     }
 }
 
-/** Key of the Search screen's letter grid. Its width comes from the grid; [wide] for Space and Delete. */
+/**
+ * Key of the Search screen's letter grid. Its width comes from the grid; [wide] for Space and
+ * Delete.
+ */
 @Composable
 fun Key(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, wide: Boolean = false) {
     var focused by remember { mutableStateOf(false) }
@@ -241,9 +269,11 @@ fun Key(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, wide: 
         contentAlignment = Alignment.Center,
     ) {
         val style = if (wide) Type.KeyWide else Type.Key
-        BasicText(text, style = style.copy(color = if (focused) Color.Black else Colors.Text), maxLines = 1, overflow = TextOverflow.Clip)
+        BasicText(
+            text,
+            style = style.copy(color = if (focused) Color.Black else Colors.Text),
+            maxLines = 1,
+            overflow = TextOverflow.Clip,
+        )
     }
 }
-
-private val LETTER = Color(0xFFE6E6E6)
-private val LETTER_EMPTY = Color(0xFF555555)

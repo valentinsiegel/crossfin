@@ -28,13 +28,15 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = TV_1080P)
 class StartBackTest {
-    private val resolver get() = RuntimeEnvironment.getApplication().contentResolver
+    private val resolver
+        get() = RuntimeEnvironment.getApplication().contentResolver
 
     @Before
     fun setUp() {
         registerActivity()
         InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
-        // The still start screen: its animation asks for frames without end, and the test clock then never moves on.
+        // The still start screen: its animation asks for frames without end, and the test clock
+        // then never moves on.
         Settings.Global.putFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
     }
 
@@ -43,19 +45,24 @@ class StartBackTest {
         Settings.Global.putFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
     }
 
-    /** Back before Home is there does not quit: Home opens with "Leave the app?", the focus on Leave (ExitAsk). */
+    /**
+     * Back before Home is there does not quit: Home opens with "Leave the app?", the focus on Leave
+     * (ExitAsk).
+     */
     @Test(timeout = TEST_TIMEOUT)
     fun backOnTheStartScreenAsksToLeaveOnceHomeShows() {
         val restored = CompletableDeferred<Account?>()
         val signedIn = FakeAccounts().apply { currentAccount.value = ACCOUNT }
-        val accounts = object : AccountRepository by signedIn {
-            override suspend fun lastAccount() = restored.await()
-        }
+        val accounts =
+            object : AccountRepository by signedIn {
+                override suspend fun lastAccount() = restored.await()
+            }
         val exits = mutableListOf<String>()
+        val graph = testGraph(FakeRepositories(accounts))
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
             scenario.onActivity {
                 it.setContent {
-                    App(FakeRepositories(accounts), onExit = { exits += "exit" })
+                    App(graph, onExit = { exits += "exit" })
                 }
             }
             idle()

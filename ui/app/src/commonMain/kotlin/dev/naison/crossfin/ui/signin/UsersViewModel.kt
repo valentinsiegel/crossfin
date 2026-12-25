@@ -19,13 +19,19 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-/** A tile of "Who's watching?". [saved]: the account is saved on this TV and opens without a password. */
+/**
+ * A tile of "Who's watching?". [saved]: the account is saved on this TV and opens without a
+ * password.
+ */
 data class UserTile(val user: User, val saved: Account? = null)
 
 sealed interface UsersUiState {
     data object Loading : UsersUiState
 
-    /** [users] is empty when the server shows no account and none is saved on this TV: board SignUsersNone. */
+    /**
+     * [users] is empty when the server shows no account and none is saved on this TV: board
+     * SignUsersNone.
+     */
     data class Loaded(val users: List<UserTile>) : UsersUiState
 
     /** Board ShErr1. */
@@ -33,11 +39,11 @@ sealed interface UsersUiState {
 }
 
 /**
- * Boards SignUsers, SignUsersNone: the accounts saved on this TV for this server, shown at once, then
- * after them the accounts the server shows, one tile per user. Without the server's list, the saved
- * accounts stay; with none saved, the full-screen error. A saved account opens at once, or with "Always ask for
- * the password" on, [onPassword] opens its password form; [onExpired] opens it when the server ended its sign in
- * (board SignExpired).
+ * Boards SignUsers, SignUsersNone: the accounts saved on this TV for this server, shown at once,
+ * then after them the accounts the server shows, one tile per user. Without the server's list, the
+ * saved accounts stay; with none saved, the full-screen error. A saved account opens at once, or
+ * with "Always ask for the password" on, [onPassword] opens its password form; [onExpired] opens it
+ * when the server ended its sign in (board SignExpired).
  */
 @AssistedInject
 class UsersViewModel(
@@ -50,7 +56,12 @@ class UsersViewModel(
 ) : ViewModel() {
     @AssistedFactory
     fun interface Factory {
-        fun create(server: Server, onSignedIn: () -> Unit, onPassword: (User) -> Unit, onExpired: (User) -> Unit): UsersViewModel
+        fun create(
+            server: Server,
+            onSignedIn: () -> Unit,
+            onPassword: (User) -> Unit,
+            onExpired: (User) -> Unit,
+        ): UsersViewModel
     }
 
     private val _state = MutableStateFlow<UsersUiState>(UsersUiState.Loading)
@@ -64,11 +75,16 @@ class UsersViewModel(
     fun load() {
         _state.value = UsersUiState.Loading
         viewModelScope.launch {
-            val saved = accounts.savedAccounts.first().filter { it.server.id == server.id }.map { UserTile(it.user, it) }
+            val saved =
+                accounts.savedAccounts
+                    .first()
+                    .filter { it.server.id == server.id }
+                    .map { UserTile(it.user, it) }
             if (saved.isNotEmpty()) _state.value = UsersUiState.Loaded(saved)
             when (val public = accounts.publicUsers(server)) {
                 is Outcome.Success -> {
-                    val others = public.value.filter { user -> saved.none { it.user.id == user.id } }
+                    val others =
+                        public.value.filter { user -> saved.none { it.user.id == user.id } }
                     _state.value = UsersUiState.Loaded(saved + others.map { UserTile(it) })
                 }
                 is Outcome.Failure -> if (saved.isEmpty()) _state.value = UsersUiState.Unreachable
@@ -76,7 +92,10 @@ class UsersViewModel(
         }
     }
 
-    /** A saved account: opens it with its saved sign in, or its password form ("Always ask for the password"). */
+    /**
+     * A saved account: opens it with its saved sign in, or its password form ("Always ask for the
+     * password").
+     */
     fun open(account: Account) {
         if (opening?.isActive == true) return
         opening = viewModelScope.launch {
@@ -84,7 +103,8 @@ class UsersViewModel(
             when (val opened = accounts.open(account)) {
                 is Outcome.Success -> onSignedIn()
                 is Outcome.Failure ->
-                    if (opened.error == DataError.Unauthorized) onExpired(account.user) else _state.value = UsersUiState.Unreachable
+                    if (opened.error == DataError.Unauthorized) onExpired(account.user)
+                    else _state.value = UsersUiState.Unreachable
             }
         }
     }

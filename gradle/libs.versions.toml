@@ -18,6 +18,20 @@ media3 = "1.11.1"
 junit = "4.13.2"
 robolectric = "4.18.1"
 roborazzi = "1.82.0"
+kotlinLogging = "8.0.4"
+navigationevent = "1.1.0"
+# Jellyfin's build follows its own numbers, not those of `media3`.
+media3Ffmpeg = "1.9.0+1"
+konsist = "1.0.0-beta.1"
+metro = "1.6.1"
+ktfmt = "0.29.0"
+aboutlibraries = "15.3.0"
+guava = "33.7.2-jre"
+bouncycastle = "1.85"
+jose4j = "0.9.6"
+jdom2 = "2.0.6.1"
+commonsLang3 = "3.18.0"
+httpclient = "4.5.14"
 
 [libraries]
 compose-runtime = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "compose" }
@@ -28,31 +42,47 @@ androidx-activityCompose = { module = "androidx.activity:activity-compose", vers
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
 jellyfin-core = { module = "org.jellyfin.sdk:jellyfin-core", version.ref = "jellyfin" }
-kotlin-logging = { module = "io.github.oshai:kotlin-logging", version = "8.0.4" }
+kotlin-logging = { module = "io.github.oshai:kotlin-logging", version.ref = "kotlinLogging" }
 navigation3-ui = { module = "org.jetbrains.androidx.navigation3:navigation3-ui", version.ref = "navigation3" }
-navigationevent-compose = { module = "org.jetbrains.androidx.navigationevent:navigationevent-compose", version = "1.1.0" }
+navigationevent-compose = { module = "org.jetbrains.androidx.navigationevent:navigationevent-compose", version.ref = "navigationevent" }
 lifecycle-viewmodel-compose = { module = "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "lifecycle" }
 lifecycle-viewmodel-navigation3 = { module = "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-navigation3", version.ref = "lifecycle" }
 coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
+coil-network-core = { module = "io.coil-kt.coil3:coil-network-core", version.ref = "coil" }
 coil-network-okhttp = { module = "io.coil-kt.coil3:coil-network-okhttp", version.ref = "coil" }
 datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "datastore" }
 media3-exoplayer = { module = "androidx.media3:media3-exoplayer", version.ref = "media3" }
 media3-exoplayer-hls = { module = "androidx.media3:media3-exoplayer-hls", version.ref = "media3" }
 media3-ui = { module = "androidx.media3:media3-ui", version.ref = "media3" }
 # Jellyfin's build of Media3's FFmpeg audio decoder, the one jellyfin-androidtv 0.20.2 ships (GPL-3.0).
-media3-ffmpeg-decoder = { module = "org.jellyfin.media3:media3-ffmpeg-decoder", version = "1.9.0+1" }
+media3-ffmpeg-decoder = { module = "org.jellyfin.media3:media3-ffmpeg-decoder", version.ref = "media3Ffmpeg" }
 junit = { module = "junit:junit", version.ref = "junit" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 roborazzi = { module = "io.github.takahirom.roborazzi:roborazzi", version.ref = "roborazzi" }
 roborazzi-compose = { module = "io.github.takahirom.roborazzi:roborazzi-compose", version.ref = "roborazzi" }
+konsist = { module = "com.lemonappdev:konsist", version.ref = "konsist" }
+# Not used by the code. Plugins and libraries bring these in at versions with a known vulnerability:
+# the root build script raises them to these versions.
+patched-guava = { module = "com.google.guava:guava", version.ref = "guava" }
+patched-bcprov = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bouncycastle" }
+patched-bcpkix = { module = "org.bouncycastle:bcpkix-jdk18on", version.ref = "bouncycastle" }
+patched-jose4j = { module = "org.bitbucket.b_c:jose4j", version.ref = "jose4j" }
+patched-jdom2 = { module = "org.jdom:jdom2", version.ref = "jdom2" }
+patched-commonsLang3 = { module = "org.apache.commons:commons-lang3", version.ref = "commonsLang3" }
+patched-httpclient = { module = "org.apache.httpcomponents:httpclient", version.ref = "httpclient" }
+
+[bundles]
+patched = ["patched-guava", "patched-bcprov", "patched-bcpkix", "patched-jose4j", "patched-jdom2", "patched-commonsLang3", "patched-httpclient"]
 
 [plugins]
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 compose-multiplatform = { id = "org.jetbrains.compose", version.ref = "compose" }
 android-application = { id = "com.android.application", version.ref = "agp" }
 android-kmpLibrary = { id = "com.android.kotlin.multiplatform.library", version.ref = "agp" }
-metro = { id = "dev.zacsweers.metro", version = "1.6.1" }
+metro = { id = "dev.zacsweers.metro", version.ref = "metro" }
 roborazzi = { id = "io.github.takahirom.roborazzi", version.ref = "roborazzi" }
-aboutlibraries = { id = "com.mikepenz.aboutlibraries.plugin", version = "15.3.0" }
+ktfmt = { id = "com.ncorti.ktfmt.gradle", version.ref = "ktfmt" }
+aboutlibraries = { id = "com.mikepenz.aboutlibraries.plugin", version.ref = "aboutlibraries" }

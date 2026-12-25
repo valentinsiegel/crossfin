@@ -3,11 +3,27 @@ package dev.naison.crossfin.core
 import kotlin.time.Duration
 import kotlin.time.Instant
 
-enum class ItemKind { Movie, Series, Season, Episode, Person, Other }
+enum class ItemKind {
+    Movie,
+    Series,
+    Season,
+    Episode,
+    Person,
+    Other,
+}
 
-enum class ImageType { Primary, Backdrop, Thumb, Logo, Chapter }
+enum class ImageType {
+    Primary,
+    Backdrop,
+    Thumb,
+    Logo,
+    Chapter,
+}
 
-/** A server image. Turn it into a URL with [ImageUrls]. [index]: the chapter's position for [ImageType.Chapter], the backdrop's for [ImageType.Backdrop]. */
+/**
+ * A server image. Turn it into a URL with [ImageUrls]. [index]: the chapter's position for
+ * [ImageType.Chapter], the backdrop's for [ImageType.Backdrop].
+ */
 data class Image(val itemId: String, val type: ImageType, val tag: String, val index: Int = 0)
 
 data class WatchState(
@@ -30,7 +46,10 @@ data class Item(
     val seasonNumber: Int?,
     val episodeNumber: Int?,
     val watch: WatchState,
-    /** The item's own poster; a season without one falls back to its show's. See also [HomeRepository.latest]. */
+    /**
+     * The item's own poster; a season without one falls back to its show's. See also
+     * [HomeRepository.latest].
+     */
     val primaryImage: Image?,
     /** The item's own thumb, else its show's. */
     val thumbImage: Image?,
@@ -47,7 +66,14 @@ data class Item(
 
 data class Page<out T>(val items: List<T>, val startIndex: Int, val totalCount: Int)
 
-/** Libraries whose server type is neither films nor shows are left out; null type is a mixed library. */
-enum class LibraryKind { Movies, Shows, Mixed }
+/**
+ * Libraries whose server type is neither films nor shows are left out; null type is a mixed
+ * library.
+ */
+enum class LibraryKind {
+    Movies,
+    Shows,
+    Mixed,
+}
 
 data class Library(val id: String, val name: String, val kind: LibraryKind)

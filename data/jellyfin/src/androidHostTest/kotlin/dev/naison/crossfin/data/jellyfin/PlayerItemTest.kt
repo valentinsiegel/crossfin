@@ -1,15 +1,12 @@
 package dev.naison.crossfin.data.jellyfin
 
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.ItemKind
 import dev.naison.crossfin.core.Neighbours
 import dev.naison.crossfin.core.Outcome
-import kotlinx.coroutines.runBlocking
 import java.net.InetSocketAddress
-import java.nio.file.Files
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -17,8 +14,12 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlinx.coroutines.runBlocking
 
-/** [JellyfinPlayback.playerItem] and [JellyfinPlayback.neighbours] against a fake server on localhost. */
+/**
+ * [JellyfinPlayback.playerItem] and [JellyfinPlayback.neighbours] against a fake server on
+ * localhost.
+ */
 class PlayerItemTest {
     init {
         useAndroidLog()
@@ -30,34 +31,46 @@ class PlayerItemTest {
     private var segmentsStatus = 200
     private var episodesStatus = 200
 
-    /** Answered once both requests of [JellyfinPlayback.playerItem] have arrived: they must be in flight together. */
+    /**
+     * Answered once both requests of [JellyfinPlayback.playerItem] have arrived: they must be in
+     * flight together.
+     */
     private val bothArrived = CountDownLatch(2)
 
-    private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
-        executor = Executors.newCachedThreadPool()
-        createContext("/") { exchange ->
-            val path = exchange.requestURI.path
-            synchronized(requests) { requests += path }
-            when {
-                path.startsWith("/Items/") -> {
-                    bothArrived.countDown()
-                    if (!bothArrived.await(5, TimeUnit.SECONDS)) exchange.answer(500, "")
-                    else exchange.answer(200, """{"Id":"$itemId","Type":"Episode","SeriesId":"$seriesId","Name":"E"}""")
+    private val server =
+        HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
+            executor = Executors.newCachedThreadPool()
+            createContext("/") { exchange ->
+                val path = exchange.requestURI.path
+                synchronized(requests) { requests += path }
+                when {
+                    path.startsWith("/Items/") -> {
+                        bothArrived.countDown()
+                        if (!bothArrived.await(5, TimeUnit.SECONDS)) exchange.answer(500, "")
+                        else
+                            exchange.answer(
+                                200,
+                                """{"Id":"$itemId","Type":"Episode","SeriesId":"$seriesId","Name":"E"}""",
+                            )
+                    }
+                    path.startsWith("/MediaSegments/") -> {
+                        bothArrived.countDown()
+                        bothArrived.await(5, TimeUnit.SECONDS)
+                        exchange.answer(
+                            segmentsStatus,
+                            """{"Items":[],"TotalRecordCount":0,"StartIndex":0}""",
+                        )
+                    }
+                    path.startsWith("/Shows/") ->
+                        exchange.answer(
+                            episodesStatus,
+                            """{"Items":[{"Id":"$itemId","Type":"Episode"},{"Id":"00000000000000000000000000000004","Type":"Episode"}],"TotalRecordCount":2,"StartIndex":0}""",
+                        )
+                    else -> exchange.answer(404, "")
                 }
-                path.startsWith("/MediaSegments/") -> {
-                    bothArrived.countDown()
-                    bothArrived.await(5, TimeUnit.SECONDS)
-                    exchange.answer(segmentsStatus, """{"Items":[],"TotalRecordCount":0,"StartIndex":0}""")
-                }
-                path.startsWith("/Shows/") -> exchange.answer(
-                    episodesStatus,
-                    """{"Items":[{"Id":"$itemId","Type":"Episode"},{"Id":"00000000000000000000000000000004","Type":"Episode"}],"TotalRecordCount":2,"StartIndex":0}""",
-                )
-                else -> exchange.answer(404, "")
             }
+            start()
         }
-        start()
-    }
 
     private fun HttpExchange.answer(status: Int, body: String) {
         val bytes = body.toByteArray()
@@ -66,19 +79,11 @@ class PlayerItemTest {
         responseBody.use { it.write(bytes) }
     }
 
-    // A new file per test: DataStore allows one instance per file in a process.
-    private val data = JellyfinData(
-        testJellyfin(),
-        PreferenceDataStoreFactory.create { Files.createTempDirectory("store").resolve("test.preferences_pb").toFile() },
-        "Crossfin host test",
-    ).also {
-        val address = "http://127.0.0.1:${server.address.port}"
-        runBlocking { it.connection.signIn(StoredAccount("s", "Server", address, "00000000000000000000000000000001", "One", "t")) }
-    }
+    private val data = signedInData("http://127.0.0.1:${server.address.port}")
 
     @AfterTest
     fun stop() {
-        data.connection.signOut()
+        runBlocking { data.connection.signOut() }
         server.stop(0)
     }
 
@@ -125,7 +130,11 @@ class PlayerItemTest {
 
     @Test
     fun aFilmHasNoNeighboursWithoutARequest() = runBlocking {
-        val film = (playerItem() as Outcome.Success).value.item.copy(kind = ItemKind.Movie, seriesId = null)
+        val film =
+            (playerItem() as Outcome.Success)
+                .value
+                .item
+                .copy(kind = ItemKind.Movie, seriesId = null)
         synchronized(requests) { requests.clear() }
         assertEquals(Outcome.Success(Neighbours(null, null)), data.playback.neighbours(film))
         assertEquals(emptyList(), synchronized(requests) { requests.toList() })

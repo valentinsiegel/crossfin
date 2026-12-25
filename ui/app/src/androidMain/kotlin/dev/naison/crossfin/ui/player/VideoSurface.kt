@@ -1,3 +1,5 @@
+@file:OptIn(UnstableApi::class)
+
 package dev.naison.crossfin.ui.player
 
 import android.view.Gravity
@@ -16,7 +18,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.Player
@@ -34,52 +35,64 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 
 /**
- * Test switch of debug builds: the player outputs no sound, for testing on a TV someone lives with.
- * Set once per process by the activity, which only does so when the app is debuggable.
- */
-var silentPlayback = false
-
-@Composable
-internal actual fun rememberEngineFactory(): () -> PlayerEngine {
-    val context = LocalContext.current.applicationContext
-    return remember(context) { { ExoPlayerEngine(context, silentPlayback) } }
-}
-
-/**
  * The video on a SurfaceView, the only view that shows video at the panel's own resolution when the
  * interface is drawn at 1080p on a 4K TV (developer.android.com/media/media3/ui/surface). "Picture
- * fit" as jellyfin-androidtv's zoom modes (VideoManager.setZoom): Fit shows the whole picture with black bars,
- * Auto crop fills the screen and cuts the edges, Stretch fills it and changes the picture's shape.
+ * fit" as jellyfin-androidtv's zoom modes (VideoManager.setZoom): Fit shows the whole picture with
+ * black bars, Auto crop fills the screen and cuts the edges, Stretch fills it and changes the
+ * picture's shape.
  */
-@OptIn(UnstableApi::class)
 @Composable
-internal actual fun VideoSurface(engine: PlayerEngine, keepScreenOn: Boolean, fit: PictureFit, modifier: Modifier) {
-    val player = (engine as ExoPlayerEngine).player
+internal fun VideoSurface(
+    engine: ExoPlayerEngine,
+    keepScreenOn: Boolean,
+    fit: PictureFit,
+    modifier: Modifier = Modifier,
+) {
+    val player = engine.player
     AndroidView(
         factory = { context ->
             val frame = AspectRatioFrameLayout(context)
             val surface = SurfaceView(context)
-            frame.addView(surface, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+            frame.addView(
+                surface,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                ),
+            )
             player.setVideoSurfaceView(surface)
-            val listener = object : Player.Listener {
-                override fun onVideoSizeChanged(videoSize: VideoSize) {
-                    if (videoSize.height > 0) frame.setAspectRatio(videoSize.width * videoSize.pixelWidthHeightRatio / videoSize.height)
+            val listener =
+                object : Player.Listener {
+                    override fun onVideoSizeChanged(videoSize: VideoSize) {
+                        if (videoSize.height > 0)
+                            frame.setAspectRatio(
+                                videoSize.width * videoSize.pixelWidthHeightRatio /
+                                    videoSize.height,
+                            )
+                    }
                 }
-            }
             player.addListener(listener)
             FrameLayout(context).apply {
-                addView(frame, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT, Gravity.CENTER))
+                addView(
+                    frame,
+                    FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.MATCH_PARENT,
+                        FrameLayout.LayoutParams.MATCH_PARENT,
+                        Gravity.CENTER,
+                    ),
+                )
                 tag = VideoViews(frame, surface, listener)
             }
         },
         modifier = modifier.fillMaxSize(),
         update = {
             it.keepScreenOn = keepScreenOn
-            (it.tag as VideoViews).frame.resizeMode = when (fit) {
-                PictureFit.Fit -> AspectRatioFrameLayout.RESIZE_MODE_FIT
-                PictureFit.AutoCrop -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                PictureFit.Stretch -> AspectRatioFrameLayout.RESIZE_MODE_FILL
-            }
+            (it.tag as VideoViews).frame.resizeMode =
+                when (fit) {
+                    PictureFit.Fit -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+                    PictureFit.AutoCrop -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                    PictureFit.Stretch -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+                }
         },
         onRelease = {
             val views = it.tag as VideoViews
@@ -89,28 +102,35 @@ internal actual fun VideoSurface(engine: PlayerEngine, keepScreenOn: Boolean, fi
     )
 }
 
-@OptIn(UnstableApi::class)
-private class VideoViews(val frame: AspectRatioFrameLayout, val surface: SurfaceView, val listener: Player.Listener)
+private class VideoViews(
+    val frame: AspectRatioFrameLayout,
+    val surface: SurfaceView,
+    val listener: Player.Listener,
+)
 
 /**
- * The subtitles: the player's cues for a subtitle in the stream; for a separate file, the cues the engine
- * parsed, chosen at each frame at the playing position minus the delay.
+ * The subtitles: the player's cues for a subtitle in the stream; for a separate file, the cues the
+ * engine parsed, chosen at each frame at the playing position minus the delay.
  */
-@OptIn(UnstableApi::class)
 @Composable
-internal actual fun Subtitles(engine: PlayerEngine, bottom: Int, look: SubtitleSettings, modifier: Modifier) {
-    val exo = engine as ExoPlayerEngine
-    val player = exo.player
+internal fun Subtitles(
+    engine: ExoPlayerEngine,
+    bottom: Int,
+    look: SubtitleSettings,
+    modifier: Modifier = Modifier,
+) {
+    val player = engine.player
     var cues by remember { mutableStateOf(emptyList<Cue>()) }
-    val external = exo.externalCues
+    val external = engine.externalCues
     if (external == null) {
         DisposableEffect(player) {
             cues = stackCues(player.currentCues.cues)
-            val listener = object : Player.Listener {
-                override fun onCues(cueGroup: CueGroup) {
-                    cues = stackCues(cueGroup.cues)
+            val listener =
+                object : Player.Listener {
+                    override fun onCues(cueGroup: CueGroup) {
+                        cues = stackCues(cueGroup.cues)
+                    }
                 }
-            }
             player.addListener(listener)
             onDispose { player.removeListener(listener) }
         }
@@ -120,8 +140,9 @@ internal actual fun Subtitles(engine: PlayerEngine, bottom: Int, look: SubtitleS
             var shown: CueTimeline.Shown? = null
             while (true) {
                 // Each frame while playing; while paused, often enough to follow a seek.
-                if (player.isPlaying) withFrameMillis { } else delay(PAUSED_CHECK)
-                val time = (player.currentPosition.milliseconds - exo.subtitleDelay).inWholeMicroseconds
+                if (player.isPlaying) withFrameMillis {} else delay(PAUSED_CHECK)
+                val time =
+                    (player.currentPosition.milliseconds - engine.subtitleDelay).inWholeMicroseconds
                 if (shown != null && time >= shown.from && time < shown.until) continue
                 shown = timeline.at(time)
                 cues = stackCues(shown.cues)
@@ -135,8 +156,10 @@ internal actual fun Subtitles(engine: PlayerEngine, bottom: Int, look: SubtitleS
     }
 }
 
-/** A text cue in the look of Settings, at the place the file gives it as Media3 reads it; [bottom] when it gives none. */
-@OptIn(UnstableApi::class)
+/**
+ * A text cue in the look of Settings, at the place the file gives it as Media3 reads it; [bottom]
+ * when it gives none.
+ */
 @Composable
 private fun TextCue(cue: Cue, bottom: Int, look: SubtitleSettings) {
     val text = cue.text?.toString()?.trim().orEmpty()
@@ -152,16 +175,22 @@ private fun TextCue(cue: Cue, bottom: Int, look: SubtitleSettings) {
             val height = constraints.maxHeight
             val share = if (cue.size == Cue.DIMEN_UNSET) 1f else cue.size
             val placeable = measurable.measure(Constraints(maxWidth = (width * share).roundToInt()))
-            val x = if (cue.position == Cue.DIMEN_UNSET) {
-                (width - placeable.width) / 2f
-            } else {
-                width * cue.position - placeable.width * anchorShare(cue.positionAnchor, unset = 0.5f)
-            }
-            val y = when {
-                cue.line == Cue.DIMEN_UNSET -> height - bottom.bp.toPx() - placeable.height
-                cue.lineType == Cue.LINE_TYPE_NUMBER -> cue.line * textSize.bp.toPx() * SUBTITLE_LINE_HEIGHT
-                else -> height * cue.line - placeable.height * anchorShare(cue.lineAnchor, unset = 0f)
-            }
+            val x =
+                if (cue.position == Cue.DIMEN_UNSET) {
+                    (width - placeable.width) / 2f
+                } else {
+                    width * cue.position -
+                        placeable.width * anchorShare(cue.positionAnchor, unset = 0.5f)
+                }
+            val y =
+                when {
+                    cue.line == Cue.DIMEN_UNSET -> height - bottom.bp.toPx() - placeable.height
+                    cue.lineType == Cue.LINE_TYPE_NUMBER ->
+                        cue.line * textSize.bp.toPx() * SUBTITLE_LINE_HEIGHT
+                    else ->
+                        height * cue.line -
+                            placeable.height * anchorShare(cue.lineAnchor, unset = 0f)
+                }
             layout(width, height) {
                 placeable.place(
                     x.roundToInt().coerceIn(0, maxOf(0, width - placeable.width)),
@@ -173,27 +202,32 @@ private fun TextCue(cue: Cue, bottom: Int, look: SubtitleSettings) {
 }
 
 /** How much of a cue is before its anchor. */
-private fun anchorShare(anchor: Int, unset: Float) = when (anchor) {
-    Cue.ANCHOR_TYPE_START -> 0f
-    Cue.ANCHOR_TYPE_MIDDLE -> 0.5f
-    Cue.ANCHOR_TYPE_END -> 1f
-    else -> unset
-}
+private fun anchorShare(anchor: Int, unset: Float) =
+    when (anchor) {
+        Cue.ANCHOR_TYPE_START -> 0f
+        Cue.ANCHOR_TYPE_MIDDLE -> 0.5f
+        Cue.ANCHOR_TYPE_END -> 1f
+        else -> unset
+    }
 
 /**
- * Cues at the bottom: with no line of their own (SubRip, most text subtitles), or with a line counted from the bottom,
- * as Media3 gives WebVTT cues with no line. Shown at the same time, such as a dialogue and a sign, they are joined
- * into one cue with no line, one under the other, in their order.
+ * Cues at the bottom: with no line of their own (SubRip, most text subtitles), or with a line
+ * counted from the bottom, as Media3 gives WebVTT cues with no line. Shown at the same time, such
+ * as a dialogue and a sign, they are joined into one cue with no line, one under the other, in
+ * their order.
  */
-@OptIn(UnstableApi::class)
 internal fun stackCues(cues: List<Cue>): List<Cue> {
-    val (bottom, placed) = cues.partition {
-        it.text != null && it.bitmap == null && (it.line == Cue.DIMEN_UNSET || (it.lineType == Cue.LINE_TYPE_NUMBER && it.line < 0))
-    }
+    val (bottom, placed) =
+        cues.partition {
+            it.text != null &&
+                it.bitmap == null &&
+                (it.line == Cue.DIMEN_UNSET || (it.lineType == Cue.LINE_TYPE_NUMBER && it.line < 0))
+        }
     if (bottom.isEmpty()) return cues
     // Line -1 is the last one, -2 the one above it.
     val text = bottom.sortedBy { it.line }.joinToString("\n") { it.text.toString() }
-    return placed + bottom.first().buildUpon().setText(text).setLine(Cue.DIMEN_UNSET, Cue.TYPE_UNSET).build()
+    return placed +
+        bottom.first().buildUpon().setText(text).setLine(Cue.DIMEN_UNSET, Cue.TYPE_UNSET).build()
 }
 
 private val PAUSED_CHECK = 100.milliseconds

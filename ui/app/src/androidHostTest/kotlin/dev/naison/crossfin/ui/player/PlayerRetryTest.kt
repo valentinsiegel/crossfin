@@ -9,8 +9,13 @@ import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.core.PlaybackPlan
 import dev.naison.crossfin.core.PlaybackRepository
 import dev.naison.crossfin.ui.FakeImages
+import dev.naison.crossfin.ui.WatchChanges
 import dev.naison.crossfin.ui.newViewModel
 import dev.naison.crossfin.ui.settings.FakeSettings
+import dev.naison.crossfin.ui.testCoroutines
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.toJavaDuration
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -20,13 +25,14 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.minutes
-import kotlin.time.toJavaDuration
 
-/** Player view model: one retry per item after a player error, with a stream the server converts. */
+/**
+ * Player view model: one retry per item after a player error, with a stream the server converts.
+ */
 @RunWith(RobolectricTestRunner::class)
 class PlayerRetryTest {
+    private val watchChanges = WatchChanges()
+    private val playerStops = PlayerStops(testCoroutines(), watchChanges)
     private val playback = FakePlayback()
     private val engine = FakeEngine()
     private val accounts = playerAccounts()
@@ -34,7 +40,22 @@ class PlayerRetryTest {
     private val store = ViewModelStore()
 
     private fun player(repository: PlaybackRepository = playback) =
-        newViewModel(store) { PlayerViewModel(repository, accounts, FakeSettings(), FakeImages, engine, "e6", 10.minutes, OPENING, {}) { exits += it } }
+        newViewModel(store) {
+            PlayerViewModel(
+                repository,
+                accounts,
+                FakeSettings(),
+                FakeImages,
+                playerStops,
+                engine,
+                "e6",
+                10.minutes,
+                OPENING,
+                {},
+            ) {
+                exits += it
+            }
+        }
 
     private fun run(time: Duration = Duration.ZERO) {
         shadowOf(Looper.getMainLooper()).idle()
@@ -42,7 +63,10 @@ class PlayerRetryTest {
     }
 
     /** Plays e6 with [plan]; e7 follows it. */
-    private fun playing(plan: PlaybackPlan = plan("p1"), repository: PlaybackRepository = playback): PlayerViewModel {
+    private fun playing(
+        plan: PlaybackPlan = plan("p1"),
+        repository: PlaybackRepository = playback,
+    ): PlayerViewModel {
         playback.neighboursAnswer = Outcome.Success(Neighbours(null, neighbour("e7")))
         val answer = playback.plan()
         val vm = player(repository)
@@ -55,10 +79,17 @@ class PlayerRetryTest {
         return vm
     }
 
-    private val prepares get() = playback.calls.filter { it.startsWith("prepare") }
+    private val prepares
+        get() = playback.calls.filter { it.startsWith("prepare") }
 
-    /** The engine fails at 30 min with [convert]; the retry's plan [session] is answered and shows. */
-    private fun failsAndRetries(session: String = "p2", itemId: String = "e6", convert: Conversion = Conversion.All) {
+    /**
+     * The engine fails at 30 min with [convert]; the retry's plan [session] is answered and shows.
+     */
+    private fun failsAndRetries(
+        session: String = "p2",
+        itemId: String = "e6",
+        convert: Conversion = Conversion.All,
+    ) {
         engine.position = 30.minutes
         val answer = playback.plan()
         engine.listener?.onError(convert)
@@ -76,8 +107,15 @@ class PlayerRetryTest {
         playback.plan()
         engine.listener?.onError(Conversion.All)
         run()
-        assertEquals(listOf("prepare e6 10m a=null s=null", "prepare e6 30m a=2 s=4 convert=All"), prepares)
-        assertEquals("the failed session is closed first", listOf("start p1 10m", "stop p1 30m failed"), playback.reports)
+        assertEquals(
+            listOf("prepare e6 10m a=null s=null", "prepare e6 30m a=2 s=4 convert=All"),
+            prepares,
+        )
+        assertEquals(
+            "the failed session is closed first",
+            listOf("start p1 10m", "stop p1 30m failed"),
+            playback.reports,
+        )
         assertTrue("the spinner shows meanwhile", vm.state.value.buffering)
         assertTrue(exits.isEmpty())
     }
@@ -91,12 +129,18 @@ class PlayerRetryTest {
         assertTrue(exits.isEmpty())
     }
 
-    /** Server 12.4 names a remux Transcode (only its URL copies the streams): the plan the app gets for one. */
+    /**
+     * Server 12.4 names a remux Transcode (only its URL copies the streams): the plan the app gets
+     * for one.
+     */
     @Test
     fun anErrorOnARemuxIsRetriedTheSameWay() {
         playing(plan("p1", transcoded = true))
         failsAndRetries()
-        assertEquals(listOf("prepare e6 10m a=null s=null", "prepare e6 30m a=1 s=null convert=All"), prepares)
+        assertEquals(
+            listOf("prepare e6 10m a=null s=null", "prepare e6 30m a=1 s=null convert=All"),
+            prepares,
+        )
         assertEquals("p2 30m s=null", engine.opened.last())
         assertTrue(exits.isEmpty())
     }
@@ -121,7 +165,11 @@ class PlayerRetryTest {
         engine.position = 31.minutes
         engine.listener?.onError(Conversion.All)
         run()
-        assertEquals("one retry per item, whatever its kind", listOf(PlayerExit(PlayerToast.Stopped)), exits)
+        assertEquals(
+            "one retry per item, whatever its kind",
+            listOf(PlayerExit(PlayerToast.Stopped)),
+            exits,
+        )
         assertEquals("stop p2 31m failed", playback.reports.last())
         assertEquals(2, prepares.size)
     }
@@ -145,7 +193,11 @@ class PlayerRetryTest {
         vm.next()
         run()
         assertEquals("prepare e7 0s a=null s=null", prepares.last())
-        assertEquals("the next episode lists every sound format again", ALL_SOUND, playback.audioCodecs.last())
+        assertEquals(
+            "the next episode lists every sound format again",
+            ALL_SOUND,
+            playback.audioCodecs.last(),
+        )
         next.complete(Outcome.Success(plan("p3", itemId = "e7")))
         playback.item("e7").complete(Outcome.Success(playerItem("e7")))
         run()
@@ -245,7 +297,11 @@ class PlayerRetryTest {
         change.complete(Outcome.Success(plan("cancelled", transcoded = true)))
         retry.complete(Outcome.Success(plan("p2", transcoded = true)))
         run()
-        assertEquals("one stop only: the change's", listOf("start p1 10m", "stop p1 30m"), playback.reports)
+        assertEquals(
+            "one stop only: the change's",
+            listOf("start p1 10m", "stop p1 30m"),
+            playback.reports,
+        )
         assertEquals("prepare e6 30m a=1 s=null convert=All", prepares.last())
         assertEquals(120_000_000, playback.bitrates.last())
         assertNull(vm.state.value.quality)
@@ -256,12 +312,17 @@ class PlayerRetryTest {
     @Test
     fun backDuringTheRetryStillSendsTheFailedStopOnce() {
         val stopSent = CompletableDeferred<Unit>()
-        val slowStop = object : PlaybackRepository by playback {
-            override suspend fun reportStop(plan: PlaybackPlan, position: Duration, failed: Boolean): Outcome<Unit> {
-                stopSent.await()
-                return playback.reportStop(plan, position, failed)
+        val slowStop =
+            object : PlaybackRepository by playback {
+                override suspend fun reportStop(
+                    plan: PlaybackPlan,
+                    position: Duration,
+                    failed: Boolean,
+                ): Outcome<Unit> {
+                    stopSent.await()
+                    return playback.reportStop(plan, position, failed)
+                }
             }
-        }
         val vm = playing(repository = slowStop)
         engine.position = 30.minutes
         playback.plan()

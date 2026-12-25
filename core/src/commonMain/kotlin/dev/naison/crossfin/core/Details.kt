@@ -2,7 +2,15 @@ package dev.naison.crossfin.core
 
 import kotlin.time.Duration
 
-enum class CreditType { Actor, GuestStar, Director, Writer, Producer, Composer, Other }
+enum class CreditType {
+    Actor,
+    GuestStar,
+    Director,
+    Writer,
+    Producer,
+    Composer,
+    Other,
+}
 
 /** A person in the cast or crew of an item. */
 data class Credit(
@@ -49,16 +57,22 @@ data class Show(
     val seasons: List<Season>,
     val cast: List<Credit>,
     /**
-     * The episode the screen opens on, by the rule of [HomeRepository.continueWatching] for this show: its most
-     * recently played episode when it is in progress or was stopped in its first minutes, else the
-     * episode right after it in episode order, watched or not, so a rewatch goes on from where it is. Season 1
-     * episode 1 (the first episode when there is no season 1) for a show never played or whose most recently
-     * played episode is its last one. Null when the show has no episode, or when the requests for it failed.
+     * The episode the screen opens on, by the rule of [HomeRepository.continueWatching] for this
+     * show: its most recently played episode when it is in progress or was stopped in its first
+     * minutes, else the episode right after it in episode order, watched or not, so a rewatch goes
+     * on from where it is. Season 1 episode 1 (the first episode when there is no season 1) for a
+     * show never played or whose most recently played episode is its last one. Null when the show
+     * has no episode, or when the requests for it failed.
      */
     val startEpisode: Episode?,
 )
 
-enum class HdrFormat { Hdr10, Hdr10Plus, DolbyVision, Hlg }
+enum class HdrFormat {
+    Hdr10,
+    Hdr10Plus,
+    DolbyVision,
+    Hlg,
+}
 
 /** Facts of the main video and default audio stream, for the badges of the film detail. */
 data class MediaFacts(
@@ -109,9 +123,10 @@ data class Person(
 
 interface DetailsRepository {
     /**
-     * The show item, its seasons and its most recently played episode are asked at the same time; the episode after
-     * that one, when needed, is asked next. Only the show item, or [DataError.Unauthorized] from any of them, fails
-     * the call; see [Show.seasons] and [Show.startEpisode].
+     * The show item, its seasons and its most recently played episode are asked at the same time;
+     * the episode after that one, when needed, is asked next. Only the show item, or
+     * [DataError.Unauthorized] from any of them, fails the call; see [Show.seasons] and
+     * [Show.startEpisode].
      */
     suspend fun show(id: String): Outcome<Show>
 
@@ -123,11 +138,14 @@ interface DetailsRepository {
     suspend fun film(id: String): Outcome<Film>
 
     /**
-     * The person and the three credit lists are asked at the same time. A failed list is empty; only the person
-     * item, or [DataError.Unauthorized] from any request, fails the call.
+     * The person and the three credit lists are asked at the same time. A failed list is empty;
+     * only the person item, or [DataError.Unauthorized] from any request, fails the call.
      */
     suspend fun person(id: String): Outcome<Person>
 
-    /** Marks the item watched or not; the server clears its resume position either way (server 12.4 BaseItem.MarkPlayed and MarkUnplayed). */
+    /**
+     * Marks the item watched or not; the server clears its resume position either way (server 12.4
+     * BaseItem.MarkPlayed and MarkUnplayed).
+     */
     suspend fun setWatched(itemId: String, watched: Boolean): Outcome<Unit>
 }

@@ -1,10 +1,6 @@
 package dev.naison.crossfin.ui.signin
 
-import dev.naison.crossfin.ui.design.AnFind
-import dev.naison.crossfin.ui.design.arrive
-import dev.naison.crossfin.ui.design.rememberArrival
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -14,7 +10,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import dev.naison.crossfin.core.Server
 import dev.naison.crossfin.ui.FocusMemory
+import dev.naison.crossfin.ui.design.AnFind
 import dev.naison.crossfin.ui.design.Icons
+import dev.naison.crossfin.ui.design.arrive
+import dev.naison.crossfin.ui.design.rememberArrival
 import dev.naison.crossfin.ui.focusMemory
 import dev.naison.crossfin.ui.rememberFocusMemory
 import dev.naison.crossfin.ui.resources.Res
@@ -40,16 +39,30 @@ fun ServersScreen(
     focus: FocusMemory = rememberFocusMemory(),
 ) {
     val none = state.servers.isEmpty() && state.searched
-    val text = when {
-        !state.searched -> stringResource(Res.string.sign_servers_looking)
-        state.servers.isNotEmpty() -> stringResource(Res.string.sign_servers_found)
-        none -> stringResource(Res.string.sign_servers_none)
-        else -> null
-    }
+    val text =
+        when {
+            !state.searched -> stringResource(Res.string.sign_servers_looking)
+            state.servers.isNotEmpty() -> stringResource(Res.string.sign_servers_found)
+            none -> stringResource(Res.string.sign_servers_none)
+            else -> null
+        }
     // The search ends: at Normal the choices fade in and grow, one after the other (AnFindNorm).
     val arrival = rememberArrival(state.searched)
-    val choice = { i: Int -> Modifier.arrive(arrival, AnFind.NORMAL_CHOICE_GAP * i, AnFind.NORMAL_CHOICE, AnFind.NORMAL_CHOICE_SCALE, minimal = 0) }
-    TileScreen(stringResource(Res.string.sign_connect_title), text, onBack = null, waiting = !state.searched) {
+    val choice = { i: Int ->
+        Modifier.arrive(
+            arrival,
+            AnFind.NORMAL_CHOICE_GAP * i,
+            AnFind.NORMAL_CHOICE,
+            AnFind.NORMAL_CHOICE_SCALE,
+            minimal = 0,
+        )
+    }
+    TileScreen(
+        stringResource(Res.string.sign_connect_title),
+        text,
+        onBack = null,
+        waiting = !state.searched,
+    ) {
         if (!state.searched) return@TileScreen
         itemsIndexed(state.servers, key = { _, it -> it.id }) { i, server ->
             Tile(
@@ -89,11 +102,16 @@ fun ServersScreen(
 }
 
 /**
- * Element of the server screen to focus: the one focused before while it is still on screen, else the
- * first server, else "Enter an address". Board SignServer: the first server found takes the focus
- * once, if it is still on "Enter an address" ([serverFocused]: that happened already).
+ * Element of the server screen to focus: the one focused before while it is still on screen, else
+ * the first server, else "Enter an address". Board SignServer: the first server found takes the
+ * focus once, if it is still on "Enter an address" ([serverFocused]: that happened already).
  */
-internal fun focusTarget(remembered: String, servers: List<String>, none: Boolean, serverFocused: Boolean): String {
+internal fun focusTarget(
+    remembered: String,
+    servers: List<String>,
+    none: Boolean,
+    serverFocused: Boolean,
+): String {
     val first = servers.firstOrNull()
     val onScreen = servers + ENTER_ADDRESS + if (none) listOf(SEARCH_AGAIN) else emptyList()
     return when {

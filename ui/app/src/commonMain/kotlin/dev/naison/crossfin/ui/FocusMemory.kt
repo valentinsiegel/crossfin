@@ -22,7 +22,11 @@ import androidx.compose.ui.focus.onFocusChanged
 class FocusMemory internal constructor(private val saved: MutableState<String>) {
     private val requesters = HashMap<String, FocusRequester>()
 
-    val key: String get() = saved.value
+    /** The modifier of each key, built once: see [focusMemory]. */
+    internal val modifiers = HashMap<String, Modifier>()
+
+    val key: String
+        get() = saved.value
 
     fun requester(key: String): FocusRequester = requesters.getOrPut(key) { FocusRequester() }
 
@@ -31,7 +35,7 @@ class FocusMemory internal constructor(private val saved: MutableState<String>) 
      * their items. False when that element is not on screen.
      */
     suspend fun focus(key: String = this.key): Boolean {
-        withFrameNanos { }
+        withFrameNanos {}
         return requester(key).requestFocus(FocusDirection.Enter)
     }
 
@@ -42,8 +46,8 @@ class FocusMemory internal constructor(private val saved: MutableState<String>) 
 }
 
 /**
- * A screen's [FocusMemory]. Nothing is remembered at first (key ""): each screen then puts the focus
- * on its opening element. [initial]: an element to start from, for tests.
+ * A screen's [FocusMemory]. Nothing is remembered at first (key ""): each screen then puts the
+ * focus on its opening element. [initial]: an element to start from, for tests.
  */
 @Composable
 fun rememberFocusMemory(initial: String = ""): FocusMemory {
@@ -52,8 +56,8 @@ fun rememberFocusMemory(initial: String = ""): FocusMemory {
 }
 
 /**
- * Calls [gone] when the element that had the focus was one of [keys] and is not any more: what it showed was
- * removed on the server. [keys] null: loading.
+ * Calls [gone] when the element that had the focus was one of [keys] and is not any more: what it
+ * showed was removed on the server. [keys] null: loading.
  */
 @Composable
 fun FocusGone(focus: FocusMemory, keys: Set<String>?, gone: suspend (key: String) -> Unit) {
@@ -68,6 +72,15 @@ fun FocusGone(focus: FocusMemory, keys: Set<String>?, gone: suspend (key: String
     }
 }
 
-/** Marks this element as [key] in [memory]: the memory is updated when it, or a child, takes the focus. */
+/**
+ * Marks this element as [key] in [memory]: the memory is updated when it, or a child, takes the
+ * focus. The modifier of a key is the same object at each call: an element that gets it again is
+ * not composed again for it.
+ */
 fun Modifier.focusMemory(memory: FocusMemory, key: String): Modifier =
-    focusRequester(memory.requester(key)).onFocusChanged { if (it.hasFocus) memory.select(key) }
+    this then
+        memory.modifiers.getOrPut(key) {
+            Modifier.focusRequester(memory.requester(key)).onFocusChanged {
+                if (it.hasFocus) memory.select(key)
+            }
+        }

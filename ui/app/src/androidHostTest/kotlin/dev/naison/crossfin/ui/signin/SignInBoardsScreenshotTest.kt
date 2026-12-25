@@ -9,160 +9,230 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.test.core.app.ActivityScenario
 import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.QuickConnectState
+import dev.naison.crossfin.core.Secret
 import dev.naison.crossfin.core.Server
 import dev.naison.crossfin.core.User
+import dev.naison.crossfin.ui.TEST_TIMEOUT
 import dev.naison.crossfin.ui.TV_1080P
 import dev.naison.crossfin.ui.design.Board
+import dev.naison.crossfin.ui.design.capture
 import dev.naison.crossfin.ui.design.registerActivity
 import dev.naison.crossfin.ui.rememberFocusMemory
 import dev.naison.crossfin.ui.start.STILL
 import dev.naison.crossfin.ui.start.StartLogo
-import androidx.test.core.app.ActivityScenario
-import com.github.takahirom.roborazzi.captureRoboImage
+import java.time.Duration
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TestName
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.time.Duration
 
 /** One screenshot per sign in and start board, with the boards' example texts. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = TV_1080P)
 open class SignInBoardsScreenshotTest {
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun signServer() = capture { Servers(ServersUiState(listOf(HOME), searched = true)) }
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun signServerNone() = capture { Servers(ServersUiState(searched = true)) }
 
-    @Test
-    fun signServerSearch() = capture { Servers(ServersUiState()) }
+    @Test(timeout = TEST_TIMEOUT) fun signServerSearch() = capture { Servers(ServersUiState()) }
 
-    @Test
-    fun signAddr() = capture { Address(AddressUiState()) }
+    @Test(timeout = TEST_TIMEOUT) fun signAddr() = capture { Address(AddressUiState()) }
 
     /** The keyboard is the TV's: only the field and the enabled Connect button are the app's. */
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun signAddrKb() = capture { Address(AddressUiState("192.168.1.2")) }
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun signAddrBad() = capture { Address(AddressUiState("home server", AddressMessage.Invalid)) }
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun signAddrWait() = capture { Address(AddressUiState("192.168.1.20", connecting = true)) }
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun signAddrErr() = capture {
-        val tried = listOf("https://192.168.1.20", "https://192.168.1.20:8096", "https://192.168.1.20:8920", "http://192.168.1.20", "http://192.168.1.20:8096")
+        val tried =
+            listOf(
+                "https://192.168.1.20",
+                "https://192.168.1.20:8096",
+                "https://192.168.1.20:8920",
+                "http://192.168.1.20",
+                "http://192.168.1.20:8096",
+            )
         Address(AddressUiState("192.168.1.20", AddressMessage.NotFound("192.168.1.20", tried)))
     }
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun signUsers() = capture {
-        UsersScreen("Home", UsersUiState.Loaded(listOf("Alex", "Sam", "Charlie").mapIndexed { i, name -> UserTile(User("$i", name)) }), {}, {}, {}, {})
+        UsersScreen(
+            "Home",
+            UsersUiState.Loaded(
+                listOf("Alex", "Sam", "Charlie").mapIndexed { i, name ->
+                    UserTile(User("$i", name))
+                },
+            ),
+            {},
+            {},
+            {},
+            {},
+        )
     }
 
-    @Test
-    fun signUsersNone() = capture { UsersScreen("Home", UsersUiState.Loaded(emptyList()), {}, {}, {}, {}) }
+    @Test(timeout = TEST_TIMEOUT)
+    fun signUsersNone() = capture {
+        UsersScreen("Home", UsersUiState.Loaded(emptyList()), {}, {}, {}, {})
+    }
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun signCredEmpty() = capture { Password(PasswordUiState("", askUserName = true)) }
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun signCred() = capture {
-        Password(PasswordUiState("sam", askUserName = true, password = "bluesky42", passwordShown = true), focus = SIGN_IN)
+        Password(
+            PasswordUiState(
+                "sam",
+                askUserName = true,
+                password = Secret("bluesky42"),
+                passwordShown = true,
+            ),
+            focus = SIGN_IN,
+        )
     }
 
-    @Test
-    fun signQcOff() = capture { Password(PasswordUiState("sam", askUserName = true, quickConnect = false), focus = PASSWORD) }
+    @Test(timeout = TEST_TIMEOUT)
+    fun signQcOff() = capture {
+        Password(
+            PasswordUiState("sam", askUserName = true, quickConnect = false),
+            focus = PASS_FIELD,
+        )
+    }
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun signPass() = capture { Password(PasswordUiState("Alex", askUserName = false)) }
 
-    @Test
-    fun signPassFilled() = capture { Password(PasswordUiState("Alex", askUserName = false, password = "bluesky42"), focus = SIGN_IN) }
+    @Test(timeout = TEST_TIMEOUT)
+    fun signPassFilled() = capture {
+        Password(
+            PasswordUiState("Alex", askUserName = false, password = Secret("bluesky42")),
+            focus = SIGN_IN,
+        )
+    }
 
-    @Test
-    fun signPassLong() = capture { Password(PasswordUiState("Alex", askUserName = false, password = "correct horse battery staple 2024 ok"), focus = SIGN_IN) }
+    @Test(timeout = TEST_TIMEOUT)
+    fun signPassLong() = capture {
+        Password(
+            PasswordUiState(
+                "Alex",
+                askUserName = false,
+                password = Secret("correct horse battery staple 2024 ok"),
+            ),
+            focus = SIGN_IN,
+        )
+    }
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun signPassShown() = capture {
-        Password(PasswordUiState("Alex", askUserName = false, password = "bluesky42", passwordShown = true))
+        Password(
+            PasswordUiState(
+                "Alex",
+                askUserName = false,
+                password = Secret("bluesky42"),
+                passwordShown = true,
+            ),
+        )
         MoveFocusRight()
     }
 
-    @Test
-    fun signPassWrong() = capture { Password(PasswordUiState("Alex", askUserName = false, error = SignInError.WrongPassword)) }
+    @Test(timeout = TEST_TIMEOUT)
+    fun signPassWrong() = capture {
+        Password(PasswordUiState("Alex", askUserName = false, error = SignInError.WrongPassword))
+    }
 
-    @Test
-    fun signBlocked() = capture { Password(PasswordUiState("Alex", askUserName = false, error = SignInError.Blocked)) }
+    @Test(timeout = TEST_TIMEOUT)
+    fun signBlocked() = capture {
+        Password(PasswordUiState("Alex", askUserName = false, error = SignInError.Blocked))
+    }
 
-    @Test
-    fun signPassWait() = capture { Password(PasswordUiState("Alex", askUserName = false, password = "bluesky42", signingIn = true)) }
+    @Test(timeout = TEST_TIMEOUT)
+    fun signPassWait() = capture {
+        Password(
+            PasswordUiState(
+                "Alex",
+                askUserName = false,
+                password = Secret("bluesky42"),
+                signingIn = true,
+            ),
+        )
+    }
 
-    @Test
-    fun signExpired() = capture { Password(PasswordUiState("Alex", askUserName = false, expired = true)) }
+    @Test(timeout = TEST_TIMEOUT)
+    fun signExpired() = capture {
+        Password(PasswordUiState("Alex", askUserName = false, expired = true))
+    }
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun signQuick() = capture { Quick(QuickConnectState.Waiting(CODE)) }
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun signQuickOk() = capture { Quick(QuickConnectState.Accepted(CODE)) }
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun signQuickExpired() = capture { Quick(QuickConnectState.Expired(CODE)) }
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun signQuickErr() = capture { Quick(QuickConnectState.Failed(CODE, DataError.Unreachable)) }
 
-    @Test
-    fun startScreen() = capture { StartLogo(STILL) }
+    @Test(timeout = TEST_TIMEOUT) fun startScreen() = capture { StartLogo({ STILL }) }
 
     /** Board StartAnim's picture: the line growing, nothing else shown yet. */
-    @Test
-    fun startAnim() = capture { StartLogo(25) }
+    @Test(timeout = TEST_TIMEOUT) fun startAnim() = capture { StartLogo({ 25 }) }
 
-    @get:Rule
-    val test = TestName()
+    @get:Rule val test = TestName()
 
-    /** [captureBoard] with the class in the file name, so that the French subclass has its own files. */
+    /**
+     * [captureBoard] with the class in the file name, so that the French subclass has its own
+     * files.
+     */
     private fun capture(content: @Composable BoxScope.() -> Unit) {
         registerActivity()
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
             scenario.onActivity { it.setContent { Board(content) } }
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
-            scenario.onActivity { it.window.decorView.captureRoboImage("build/outputs/roborazzi/${javaClass.simpleName}.${test.methodName}.png") }
+            scenario.capture("${javaClass.simpleName}.${test.methodName}")
         }
     }
 
-    @Composable
-    private fun Servers(state: ServersUiState) = ServersScreen(state, {}, {}, {})
+    @Composable private fun Servers(state: ServersUiState) = ServersScreen(state, {}, {}, {})
 
     @Composable
     private fun Address(state: AddressUiState) = AddressScreen(state, {}, {}, {}, {}, {})
 
     @Composable
     private fun Password(state: PasswordUiState, focus: String? = null) {
-        val memory = if (focus == null) rememberFocusMemory(if (state.askUserName) "username" else PASSWORD) else rememberFocusMemory(focus)
+        val memory =
+            if (focus == null)
+                rememberFocusMemory(if (state.askUserName) "username" else PASS_FIELD)
+            else rememberFocusMemory(focus)
         PasswordScreen(state, {}, {}, {}, {}, {}, {}, {}, memory)
     }
 
-    @Composable
-    private fun Quick(state: QuickConnectState) = QuickConnectScreen(state, {}, {})
+    @Composable private fun Quick(state: QuickConnectState) = QuickConnectScreen(state, {}, {})
 
     /** After the screen has put the focus on the password: Right, to the eye button. */
     @Composable
     private fun MoveFocusRight() {
         val focusManager = LocalFocusManager.current
         LaunchedEffect(Unit) {
-            repeat(10) { withFrameNanos { } }
+            repeat(10) { withFrameNanos {} }
             focusManager.moveFocus(FocusDirection.Right)
         }
     }

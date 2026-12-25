@@ -4,14 +4,13 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -19,6 +18,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -34,6 +34,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -42,8 +43,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -61,7 +62,10 @@ import dev.naison.crossfin.ui.resources.loading
 import dev.naison.crossfin.ui.resources.try_again
 import org.jetbrains.compose.resources.stringResource
 
-/** Grey block standing for text or a control while a screen loads. Fully round ends. [band]: see [placeholderFill]. */
+/**
+ * Grey block standing for text or a control while a screen loads. Fully round ends. [band]: see
+ * [placeholderFill].
+ */
 @Composable
 fun Placeholder(width: Dp, height: Dp, modifier: Modifier = Modifier, band: Boolean = true) {
     Box(modifier.size(width, height).placeholderFill(Corners.Full, band))
@@ -70,51 +74,93 @@ fun Placeholder(width: Dp, height: Dp, modifier: Modifier = Modifier, band: Bool
 /** Flow (PlLoad2, PlBuffer). The gradient turns steadily while the two ends of the arc move. */
 @Composable
 fun Spinner(modifier: Modifier = Modifier, label: String = stringResource(Res.string.loading)) {
-    val cycle = if (LocalMotion.current == Motion.None) null else rememberInfiniteTransition().animateFloat(
-        0f, 1f, infiniteRepeatable(tween(FLOW_CYCLE, easing = LinearEasing)),
+    val cycle =
+        if (LocalMotion.current == Motion.None) null
+        else
+            rememberInfiniteTransition()
+                .animateFloat(
+                    0f,
+                    1f,
+                    infiniteRepeatable(tween(FLOW_CYCLE, easing = LinearEasing)),
+                )
+    Spacer(
+        modifier
+            .size(72.bp)
+            .semantics { contentDescription = label }
+            .graphicsLayer {
+                rotationZ = 360f * (cycle?.value ?: 0f)
+            }
+            .drawWithCache {
+                val gradient =
+                    Brush.linearGradient(
+                        RingColors,
+                        start = Offset.Zero,
+                        end = Offset(size.width, size.height),
+                    )
+                val inset = 4.bp.toPx()
+                val diameter = size.width - 2 * inset
+                val line = Stroke(7.bp.toPx(), cap = StrokeCap.Round)
+                onDrawBehind {
+                    val phase = cycle?.value ?: 0.5f
+                    val growing = phase < 0.5f
+                    val t = FlowEase.transform(if (growing) phase * 2f else (1f - phase) * 2f)
+                    // The trailing end moves 50° as the arc grows, then catches up over the
+                    // remaining 310°.
+                    drawArc(
+                        gradient,
+                        startAngle = if (growing) 50f * t else 360f - 310f * t,
+                        sweepAngle = 21f + 242f * t,
+                        useCenter = false,
+                        topLeft = Offset(inset, inset),
+                        size = Size(diameter, diameter),
+                        style = line,
+                    )
+                }
+            },
     )
-    Canvas(modifier.size(72.bp).semantics { contentDescription = label }.graphicsLayer {
-        rotationZ = 360f * (cycle?.value ?: 0f)
-    }) {
-        val phase = cycle?.value ?: 0.5f
-        val growing = phase < 0.5f
-        val t = FlowEase.transform(if (growing) phase * 2f else (1f - phase) * 2f)
-        // The trailing end moves 50° as the arc grows, then catches up over the remaining 310°.
-        val inset = 4.bp.toPx()
-        val diameter = size.width - 2 * inset
-        drawArc(
-            Brush.linearGradient(RingColors, start = Offset.Zero, end = Offset(size.width, size.height)),
-            startAngle = if (growing) 50f * t else 360f - 310f * t,
-            sweepAngle = 21f + 242f * t,
-            useCenter = false,
-            topLeft = Offset(inset, inset),
-            size = Size(diameter, diameter),
-            style = Stroke(7.bp.toPx(), cap = StrokeCap.Round),
-        )
-    }
 }
 
 /**
- * Turns this element once every [SPINNER_TURN], linearly, at both levels (SignServerSearch, AnFind*,
- * AnConnect*); still at None. The angle is read in the layer: no new composition per frame.
+ * Turns this element once every [SPINNER_TURN], linearly, at both levels (SignServerSearch,
+ * AnFind*, AnConnect*); still at None. The angle is read in the layer: no new composition per
+ * frame.
  */
 @Composable
 fun Modifier.spin(): Modifier {
     if (LocalMotion.current == Motion.None) return this
-    val angle = rememberInfiniteTransition().animateFloat(0f, 360f, infiniteRepeatable(tween(SPINNER_TURN, easing = LinearEasing), RepeatMode.Restart))
+    val angle =
+        rememberInfiniteTransition()
+            .animateFloat(
+                0f,
+                360f,
+                infiniteRepeatable(tween(SPINNER_TURN, easing = LinearEasing), RepeatMode.Restart),
+            )
     return graphicsLayer { rotationZ = angle.value }
 }
 
-/** Failure: warning sign. Confirmation: check mark (board ToastOk). Update: arrow down (board HoUpdateReady). */
-enum class ToastKind { Failure, Confirmation, Update }
+/**
+ * Failure: warning sign. Confirmation: check mark (board ToastOk). Update: arrow down (board
+ * HoUpdateReady).
+ */
+enum class ToastKind {
+    Failure,
+    Confirmation,
+    Update,
+}
 
 /** Where a toast shows: bottom centre, or top centre in the player while its controls show. */
-enum class ToastPosition { Bottom, Top }
+enum class ToastPosition {
+    Bottom,
+    Top,
+}
 
 @Stable
 class ToastData(val title: String, val message: String, val kind: ToastKind = ToastKind.Failure)
 
-/** Holds the toast on screen. [show] replaces the current one; [ToastHost] hides it after [AnToast.STAY]. */
+/**
+ * Holds the toast on screen. [show] replaces the current one; [ToastHost] hides it after
+ * [AnToast.STAY].
+ */
 @Stable
 class ToastState {
     var current by mutableStateOf<ToastData?>(null)
@@ -143,20 +189,22 @@ fun BoxScope.ToastHost(state: ToastState, position: ToastPosition = ToastPositio
     SideEffect { before[0] = toast }
     LaunchedEffect(toast) {
         if (toast == null) return@LaunchedEffect
-        val fadeIn = when {
-            replacing -> 0
-            motion == Motion.Normal -> AnToast.NORMAL_IN
-            motion == Motion.Minimal -> AnToast.MINIMAL_IN
-            else -> 0
-        }
+        val fadeIn =
+            when {
+                replacing -> 0
+                motion == Motion.Normal -> AnToast.NORMAL_IN
+                motion == Motion.Minimal -> AnToast.MINIMAL_IN
+                else -> 0
+            }
         animationDelay(fadeIn)
         mainDelay(AnToast.STAY.toLong())
         state.dismiss(toast)
     }
-    val place = when (position) {
-        ToastPosition.Bottom -> Modifier.align(Alignment.BottomCenter).padding(bottom = 56.bp)
-        ToastPosition.Top -> Modifier.align(Alignment.TopCenter).padding(top = 54.bp)
-    }
+    val place =
+        when (position) {
+            ToastPosition.Bottom -> Modifier.align(Alignment.BottomCenter).padding(bottom = 56.bp)
+            ToastPosition.Top -> Modifier.align(Alignment.TopCenter).padding(top = 54.bp)
+        }
     if (motion == Motion.None) {
         if (toast != null) Toast(toast, place)
         return
@@ -170,7 +218,10 @@ fun BoxScope.ToastHost(state: ToastState, position: ToastPosition = ToastPositio
         enter = fadeIn(motion.spec(ease(AnToast.NORMAL_IN), ease(AnToast.MINIMAL_IN))),
         exit = fadeOut(motion.spec(ease(AnToast.NORMAL_OUT), ease(AnToast.MINIMAL_OUT))),
     ) {
-        val rise by transition.animateFloat({ ease(AnToast.NORMAL_IN) }) { if (it == EnterExitState.PreEnter && motion == Motion.Normal) 1f else 0f }
+        val rise by
+            transition.animateFloat({ ease(AnToast.NORMAL_IN) }) {
+                if (it == EnterExitState.PreEnter && motion == Motion.Normal) 1f else 0f
+            }
         val shown = toast ?: kept.value ?: return@AnimatedVisibility
         Toast(shown, Modifier.graphicsLayer { translationY = rise * AnToast.NORMAL_RISE.bp.toPx() })
     }
@@ -181,7 +232,12 @@ fun BoxScope.ToastHost(state: ToastState, position: ToastPosition = ToastPositio
  * clears it in the screen's state.
  */
 @Composable
-fun <T : Any> BoxScope.EventToast(event: T?, toast: (T) -> ToastData?, onShown: () -> Unit, position: ToastPosition = ToastPosition.Bottom) {
+fun <T : Any> BoxScope.EventToast(
+    event: T?,
+    toast: (T) -> ToastData?,
+    onShown: () -> Unit,
+    position: ToastPosition = ToastPosition.Bottom,
+) {
     val state = remember { ToastState() }
     val data by rememberUpdatedState(toast)
     LaunchedEffect(event) {
@@ -199,20 +255,29 @@ fun Toast(toast: ToastData, modifier: Modifier = Modifier) {
         modifier
             .windowSurface()
             // Boards: failures are role="alert", confirmations role="status".
-            .semantics { liveRegion = if (toast.kind == ToastKind.Failure) LiveRegionMode.Assertive else LiveRegionMode.Polite }
+            .semantics {
+                liveRegion =
+                    if (toast.kind == ToastKind.Failure) LiveRegionMode.Assertive
+                    else LiveRegionMode.Polite
+            }
             .padding(start = 24.bp, top = 18.bp, end = 32.bp, bottom = 18.bp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(18.bp),
     ) {
-        val icon = when (toast.kind) {
-            ToastKind.Failure -> Icons.ToastFailure
-            ToastKind.Confirmation -> Icons.ToastConfirmation
-            ToastKind.Update -> Icons.ToastUpdate
-        }
+        val icon =
+            when (toast.kind) {
+                ToastKind.Failure -> Icons.ToastFailure
+                ToastKind.Confirmation -> Icons.ToastConfirmation
+                ToastKind.Update -> Icons.ToastUpdate
+            }
         Icon(icon, 36.bp, Colors.Text)
         Column {
             BasicText(toast.title, style = Type.ToastTitle, maxLines = 1)
-            BasicText(toast.message, style = Type.ToastText.copy(color = Colors.TextSecondary), maxLines = 1)
+            BasicText(
+                toast.message,
+                style = Type.ToastText.copy(color = Colors.TextSecondary),
+                maxLines = 1,
+            )
         }
     }
 }
@@ -238,9 +303,10 @@ fun ServerError(onRetry: () -> Unit, onBack: () -> Unit, modifier: Modifier = Mo
 }
 
 /**
- * A message in the middle of [modifier]'s box: grey icon, title and grey text, then [content] (boards
- * ShErr1, LiEmpty, SearchNoneMsg). [boxed]: in a box narrower than the screen (SearchNoneMsg), the
- * title wraps centred and the text stays on one line; else the text wraps centred.
+ * A message in the middle of [modifier]'s box: grey icon, title and grey text, then [content]
+ * (boards ShErr1, LiEmpty, SearchNoneMsg). [boxed]: in a box narrower than the screen
+ * (SearchNoneMsg), the title wraps centred and the text stays on one line; else the text wraps
+ * centred.
  */
 @Composable
 fun Message(
@@ -251,13 +317,26 @@ fun Message(
     boxed: Boolean = false,
     content: @Composable () -> Unit = {},
 ) {
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+    Column(
+        modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
         Icon(icon, 96.bp, Colors.TextSecondary)
-        BasicText(title, Modifier.padding(top = 28.bp), style = if (boxed) Type.ErrorTitle.copy(textAlign = TextAlign.Center) else Type.ErrorTitle)
+        BasicText(
+            title,
+            Modifier.padding(top = 28.bp),
+            style =
+                if (boxed) Type.ErrorTitle.copy(textAlign = TextAlign.Center) else Type.ErrorTitle,
+        )
         BasicText(
             text,
             Modifier.padding(top = 14.bp),
-            style = Type.Body.copy(color = Colors.TextSecondary, textAlign = if (boxed) TextAlign.Unspecified else TextAlign.Center),
+            style =
+                Type.Body.copy(
+                    color = Colors.TextSecondary,
+                    textAlign = if (boxed) TextAlign.Unspecified else TextAlign.Center,
+                ),
             maxLines = if (boxed) 1 else Int.MAX_VALUE,
         )
         content()
@@ -266,7 +345,10 @@ fun Message(
 
 /** Surface of windows, menus and toasts: #121212, 24 px corners, thin border, soft shadow. */
 internal fun Modifier.windowSurface(color: Color = Colors.Window) =
-    dropShadow(Corners.Window, Shadow(radius = 48.bp, color = Colors.WindowShadow, offset = DpOffset(0.bp, 16.bp)))
+    dropShadow(
+            Corners.Window,
+            Shadow(radius = 48.bp, color = Colors.WindowShadow, offset = DpOffset(0.bp, 16.bp)),
+        )
         .background(color, Corners.Window)
         .border(1.bp, Colors.WindowBorder, Corners.Window)
 

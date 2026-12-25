@@ -4,8 +4,6 @@ import android.os.Looper
 import androidx.lifecycle.ViewModelStore
 import dev.naison.crossfin.core.AudioChoice
 import dev.naison.crossfin.core.LanguageSettings
-import dev.naison.crossfin.core.SubtitleChoice
-import dev.naison.crossfin.core.TrackOverride
 import dev.naison.crossfin.core.MediaSegment
 import dev.naison.crossfin.core.Neighbours
 import dev.naison.crossfin.core.Outcome
@@ -15,15 +13,24 @@ import dev.naison.crossfin.core.PlaybackSettings
 import dev.naison.crossfin.core.PlayerItem
 import dev.naison.crossfin.core.SegmentAction
 import dev.naison.crossfin.core.SegmentKind
+import dev.naison.crossfin.core.SubtitleChoice
 import dev.naison.crossfin.core.SubtitleColour
 import dev.naison.crossfin.core.SubtitleDelivery
 import dev.naison.crossfin.core.SubtitlePosition
 import dev.naison.crossfin.core.SubtitleSettings
 import dev.naison.crossfin.core.SubtitleSize
 import dev.naison.crossfin.core.TrackChoice
+import dev.naison.crossfin.core.TrackOverride
 import dev.naison.crossfin.ui.FakeImages
+import dev.naison.crossfin.ui.WatchChanges
 import dev.naison.crossfin.ui.newViewModel
 import dev.naison.crossfin.ui.settings.FakeSettings
+import dev.naison.crossfin.ui.testCoroutines
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.toJavaDuration
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -33,15 +40,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
-import kotlin.time.toJavaDuration
 
 /** Player view model: the settings of Settings › Playback, Subtitles and Audio. */
 @RunWith(RobolectricTestRunner::class)
 class PlayerSettingsTest {
+    private val watchChanges = WatchChanges()
+    private val playerStops = PlayerStops(testCoroutines(), watchChanges)
     private val playback = FakePlayback()
     private val engine = FakeEngine()
     private val accounts = playerAccounts()
@@ -63,7 +67,23 @@ class PlayerSettingsTest {
     ): PlayerViewModel {
         settings.playback.value = playbackSettings
         val answer = playback.plan()
-        val vm = newViewModel(store) { PlayerViewModel(playback, accounts, settings, FakeImages, engine, "e6", 10.minutes, opening, {}) { exits += it } }
+        val vm =
+            newViewModel(store) {
+                PlayerViewModel(
+                    playback,
+                    accounts,
+                    settings,
+                    FakeImages,
+                    playerStops,
+                    engine,
+                    "e6",
+                    10.minutes,
+                    opening,
+                    {},
+                ) {
+                    exits += it
+                }
+            }
         run()
         answer.complete(Outcome.Success(plan))
         playback.item("e6").complete(Outcome.Success(item))
@@ -73,7 +93,8 @@ class PlayerSettingsTest {
         return vm
     }
 
-    private fun segments(vararg segments: MediaSegment) = playerItem("e6").copy(segments = segments.toList())
+    private fun segments(vararg segments: MediaSegment) =
+        playerItem("e6").copy(segments = segments.toList())
 
     private val credits = MediaSegment(SegmentKind.Credits, 50.minutes, 55.minutes)
 
@@ -81,14 +102,18 @@ class PlayerSettingsTest {
         playback.neighboursAnswer = Outcome.Success(Neighbours(null, neighbour("e7")))
     }
 
-    private fun creditsDo(action: SegmentAction) = PlaybackSettings().let { it.copy(segments = it.segments + (SegmentKind.Credits to action)) }
+    private fun creditsDo(action: SegmentAction) =
+        PlaybackSettings().let { it.copy(segments = it.segments + (SegmentKind.Credits to action)) }
 
     // Settings › Playback
 
     @Test
     fun resumeALittleEarlierMovesTheStartBack() {
         playing(playbackSettings = PlaybackSettings(resumeEarlier = 30.seconds))
-        assertEquals("prepare e6 ${9.minutes + 30.seconds} a=null s=null", playback.calls.first { it.startsWith("prepare") })
+        assertEquals(
+            "prepare e6 ${9.minutes + 30.seconds} a=null s=null",
+            playback.calls.first { it.startsWith("prepare") },
+        )
         assertEquals("p1 ${9.minutes + 30.seconds} s=null", engine.opened.last())
     }
 
@@ -130,14 +155,18 @@ class PlayerSettingsTest {
 
     @Test
     fun skipButtonUntilTheSegmentEndsFollowsThePosition() {
-        val vm = playing(segments(MediaSegment(SegmentKind.Intro, 11.minutes, 13.minutes)), playbackSettings = PlaybackSettings(skipButtonTime = null))
+        val vm =
+            playing(
+                segments(MediaSegment(SegmentKind.Intro, 11.minutes, 13.minutes)),
+                playbackSettings = PlaybackSettings(skipButtonTime = null),
+            )
         engine.position = 11.minutes
         run(500.milliseconds)
         run(30.seconds)
         assertNotNull("no time limit", vm.state.value.skip)
         engine.position = 12.minutes
         run(500.milliseconds)
-        assertEquals(0.5f, vm.state.value.skip?.fill ?: 0f, 0.01f)
+        assertEquals(0.5f, vm.skipFill.value, 0.01f)
         engine.position = 13.minutes
         run(500.milliseconds)
         assertNull(vm.state.value.skip)
@@ -148,7 +177,11 @@ class PlayerSettingsTest {
         withNext()
         val time = 30.seconds
         val intro = MediaSegment(SegmentKind.Intro, 11.minutes, 13.minutes)
-        val vm = playing(segments(intro, credits), playbackSettings = PlaybackSettings(skipButtonTime = time))
+        val vm =
+            playing(
+                segments(intro, credits),
+                playbackSettings = PlaybackSettings(skipButtonTime = time),
+            )
         engine.position = 11.minutes
         run(500.milliseconds)
         run(time - 1.seconds)
@@ -167,18 +200,22 @@ class PlayerSettingsTest {
     @Test
     fun upNextUntilTheEpisodeEndsStaysAndPlaysTheNextAtTheEnd() {
         withNext()
-        val vm = playing(segments(credits), playbackSettings = PlaybackSettings(skipButtonTime = null))
+        val vm =
+            playing(segments(credits), playbackSettings = PlaybackSettings(skipButtonTime = null))
         engine.position = 50.minutes
         run(500.milliseconds)
         run(30.seconds)
-        assertEquals(0f, vm.state.value.upNext?.fill)
+        assertEquals(0f, vm.upNextFill.value, 0f)
         engine.position = 52.minutes + 30.seconds
         run(500.milliseconds)
-        assertEquals(0.5f, vm.state.value.upNext?.fill ?: 0f, 0.01f)
+        assertEquals(0.5f, vm.upNextFill.value, 0.01f)
         assertTrue("the next episode waits for the end", playback.calls.none { it == "item e7" })
         engine.ended()
         run()
-        assertEquals("prepare e7 0s a=null s=null", playback.calls.last { it.startsWith("prepare") })
+        assertEquals(
+            "prepare e7 0s a=null s=null",
+            playback.calls.last { it.startsWith("prepare") },
+        )
     }
 
     @Test
@@ -188,14 +225,15 @@ class PlayerSettingsTest {
         engine.ended()
         run()
         assertEquals(true, vm.state.value.upNext?.full)
-        run(PlaybackSettings().skipButtonTime!!)
+        run(PlaybackSettings.SKIP_BUTTON_TIME)
         assertEquals("item e7", playback.calls.last { it.startsWith("item") })
     }
 
     @Test
     fun creditsSkippedByThemselvesBeforeANextEpisodeThenTheFullCard() {
         withNext()
-        val vm = playing(segments(credits), playbackSettings = creditsDo(SegmentAction.SkipByItself))
+        val vm =
+            playing(segments(credits), playbackSettings = creditsDo(SegmentAction.SkipByItself))
         engine.position = 50.minutes
         run(500.milliseconds)
         assertEquals(55.minutes, engine.position)
@@ -254,8 +292,12 @@ class PlayerSettingsTest {
 
     @Test
     fun thePreferredLanguagesChooseTheStartingTracks() {
-        accounts.languagesAnswer = Outcome.Success(LanguageSettings(audio = "fre", subtitles = "eng"))
-        val vm = playing(plan = plan("p1").copy(audioTracks = listOf(audio(1), audio(2, language = "fra"))))
+        accounts.languagesAnswer =
+            Outcome.Success(LanguageSettings(audio = "fre", subtitles = "eng"))
+        val vm =
+            playing(
+                plan = plan("p1").copy(audioTracks = listOf(audio(1), audio(2, language = "fra"))),
+            )
         assertEquals("p1 10m s=4", engine.opened.last())
         assertEquals(2, vm.state.value.audioIndex)
     }
@@ -270,10 +312,23 @@ class PlayerSettingsTest {
         vm.chooseSubtitle(4)
         vm.chooseAudio(2)
         run()
-        assertEquals(mapOf("show" to TrackOverride(AudioChoice("eng", 2), SubtitleChoice("eng", external = true, index = 4))), accounts.trackOverrides)
+        assertEquals(
+            mapOf(
+                "show" to
+                    TrackOverride(
+                        AudioChoice("eng", 2),
+                        SubtitleChoice("eng", external = true, index = 4),
+                    ),
+            ),
+            accounts.trackOverrides,
+        )
         vm.chooseSubtitle(null)
         run()
-        assertEquals("the audio choice stays", mapOf("show" to TrackOverride(AudioChoice("eng", 2))), accounts.trackOverrides)
+        assertEquals(
+            "the audio choice stays",
+            mapOf("show" to TrackOverride(AudioChoice("eng", 2))),
+            accounts.trackOverrides,
+        )
         vm.chooseAudio(1)
         run()
         assertTrue(accounts.trackOverrides.isEmpty())
@@ -285,7 +340,10 @@ class PlayerSettingsTest {
         val vm = playing(opening = ofShow)
         vm.chooseSubtitle(null)
         run()
-        assertEquals(mapOf("show" to TrackOverride(subtitles = SubtitleChoice())), accounts.trackOverrides)
+        assertEquals(
+            mapOf("show" to TrackOverride(subtitles = SubtitleChoice())),
+            accounts.trackOverrides,
+        )
     }
 
     @Test
@@ -298,21 +356,37 @@ class PlayerSettingsTest {
         vm.next()
         run()
         // The next file lists the same tracks under other numbers.
-        val nextPlan = plan("p2", itemId = "e7").copy(
-            audioTracks = listOf(audio(11, language = "fre"), audio(12, language = "eng")),
-            audioIndex = 11,
-            subtitleTracks = listOf(subtitle(13, SubtitleDelivery.Embedded), subtitle(14, SubtitleDelivery.External, external = true, language = "eng")),
-        )
+        val nextPlan =
+            plan("p2", itemId = "e7")
+                .copy(
+                    audioTracks = listOf(audio(11, language = "fre"), audio(12, language = "eng")),
+                    audioIndex = 11,
+                    subtitleTracks =
+                        listOf(
+                            subtitle(13, SubtitleDelivery.Embedded),
+                            subtitle(
+                                14,
+                                SubtitleDelivery.External,
+                                external = true,
+                                language = "eng",
+                            ),
+                        ),
+                )
         next.complete(Outcome.Success(nextPlan))
         run()
         assertEquals("p2 0s s=14", engine.opened.last())
         assertEquals(12, vm.state.value.audioIndex)
-        assertEquals("starting with the saved tracks saves nothing", TrackOverride(AudioChoice("eng", 2), SubtitleChoice("eng", external = true, index = 4)), accounts.trackOverrides["show"])
+        assertEquals(
+            "starting with the saved tracks saves nothing",
+            TrackOverride(AudioChoice("eng", 2), SubtitleChoice("eng", external = true, index = 4)),
+            accounts.trackOverrides["show"],
+        )
     }
 
     @Test
     fun aFilmStartsWithItsOwnSavedTracksAndAnotherShowDoesNot() {
-        accounts.trackOverrides["e6"] = TrackOverride(AudioChoice("eng", 2), SubtitleChoice("fre", index = 3))
+        accounts.trackOverrides["e6"] =
+            TrackOverride(AudioChoice("eng", 2), SubtitleChoice("fre", index = 3))
         val vm = playing(opening = OPENING.copy(film = true))
         assertEquals("p1 10m s=3", engine.opened.last())
         assertEquals(2, vm.state.value.audioIndex)
@@ -325,10 +399,26 @@ class PlayerSettingsTest {
     fun aSavedTrackTheItemLacksLeavesTheOneOfTheSettings() {
         assertEquals(1, chosenAudio(tracks, AudioChoice("jpn", 2), preferred = 1))
         assertEquals(6, chosenSubtitle(tracks, SubtitleChoice("jpn", index = 3), preferred = 6))
-        assertEquals("a full track is not a forced one", 6, chosenSubtitle(tracks, SubtitleChoice("fre", index = 5), preferred = 6))
+        assertEquals(
+            "a full track is not a forced one",
+            6,
+            chosenSubtitle(tracks, SubtitleChoice("fre", index = 5), preferred = 6),
+        )
         assertNull("off stays off", chosenSubtitle(tracks, SubtitleChoice(), preferred = 6))
-        assertEquals("the separate file again", 4, chosenSubtitle(tracks, SubtitleChoice("eng", external = true, index = 9), preferred = 6))
-        assertEquals("either code of French", 5, chosenSubtitle(tracks, SubtitleChoice("fra", forced = true, index = 9), preferred = 6))
+        assertEquals(
+            "the separate file again",
+            4,
+            chosenSubtitle(
+                tracks,
+                SubtitleChoice("eng", external = true, index = 9),
+                preferred = 6,
+            ),
+        )
+        assertEquals(
+            "either code of French",
+            5,
+            chosenSubtitle(tracks, SubtitleChoice("fra", forced = true, index = 9), preferred = 6),
+        )
     }
 
     @Test
@@ -337,7 +427,22 @@ class PlayerSettingsTest {
         accounts.languagesCall = languages
         settings.playback.value = PlaybackSettings()
         val answer = playback.plan()
-        newViewModel(store) { PlayerViewModel(playback, accounts, settings, FakeImages, engine, "e6", 10.minutes, OPENING, {}) { exits += it } }
+        newViewModel(store) {
+            PlayerViewModel(
+                playback,
+                accounts,
+                settings,
+                FakeImages,
+                playerStops,
+                engine,
+                "e6",
+                10.minutes,
+                OPENING,
+                {},
+            ) {
+                exits += it
+            }
+        }
         run()
         answer.complete(Outcome.Success(plan("p1")))
         run()
@@ -352,51 +457,121 @@ class PlayerSettingsTest {
         accounts.languagesCall = kotlinx.coroutines.CompletableDeferred()
         settings.playback.value = PlaybackSettings()
         val answer = playback.plan()
-        newViewModel(store) { PlayerViewModel(playback, accounts, settings, FakeImages, engine, "e6", 10.minutes, OPENING, {}) { exits += it } }
+        newViewModel(store) {
+            PlayerViewModel(
+                playback,
+                accounts,
+                settings,
+                FakeImages,
+                playerStops,
+                engine,
+                "e6",
+                10.minutes,
+                OPENING,
+                {},
+            ) {
+                exits += it
+            }
+        }
         run()
         answer.complete(Outcome.Success(plan("p1", subtitleIndex = 3)))
         run(PlayerViewModel.LANGUAGES_WAIT)
         assertEquals("p1 10m s=3", engine.opened.last())
     }
 
-    private val tracks = plan("p").copy(
-        subtitleTracks = listOf(
-            subtitle(3, SubtitleDelivery.Embedded, language = "eng"),
-            subtitle(4, SubtitleDelivery.External, external = true, language = "eng"),
-            subtitle(5, SubtitleDelivery.Embedded, language = "fre").copy(isForced = true),
-            subtitle(6, SubtitleDelivery.Embedded, language = "ger"),
-        ),
-        serverChoice = TrackChoice(1, 6),
-    )
+    private val tracks =
+        plan("p")
+            .copy(
+                subtitleTracks =
+                    listOf(
+                        subtitle(3, SubtitleDelivery.Embedded, language = "eng"),
+                        subtitle(4, SubtitleDelivery.External, external = true, language = "eng"),
+                        subtitle(5, SubtitleDelivery.Embedded, language = "fre")
+                            .copy(isForced = true),
+                        subtitle(6, SubtitleDelivery.Embedded, language = "ger"),
+                    ),
+                serverChoice = TrackChoice(1, 6),
+            )
 
     @Test
     fun preferExternalSubtitlesPicksTheSeparateFileOrTheOneInTheVideo() {
-        assertEquals(4, startSubtitle(tracks, LanguageSettings(subtitles = "eng"), preferExternal = true))
-        assertEquals(3, startSubtitle(tracks, LanguageSettings(subtitles = "eng"), preferExternal = false))
+        assertEquals(
+            4,
+            startSubtitle(tracks, LanguageSettings(subtitles = "eng"), preferExternal = true),
+        )
+        assertEquals(
+            3,
+            startSubtitle(tracks, LanguageSettings(subtitles = "eng"), preferExternal = false),
+        )
     }
 
     @Test
     fun noneOrAMissingLanguageIsTheVideosDefaultOrForcedSubtitlesNotTheServersChoice() {
         val none = LanguageSettings(subtitles = null)
-        assertNull("the server's choice is not used", startSubtitle(tracks, none, preferExternal = true))
-        assertNull(startSubtitle(tracks, LanguageSettings(subtitles = "jpn"), preferExternal = true))
-        val flagged = tracks.copy(subtitleTracks = tracks.subtitleTracks.map { if (it.index == 3) it.copy(isDefault = true) else it })
-        assertEquals("the video's default subtitles, the separate file when preferred", 4, startSubtitle(flagged, none, preferExternal = true))
+        assertNull(
+            "the server's choice is not used",
+            startSubtitle(tracks, none, preferExternal = true),
+        )
+        assertNull(
+            startSubtitle(tracks, LanguageSettings(subtitles = "jpn"), preferExternal = true),
+        )
+        val flagged =
+            tracks.copy(
+                subtitleTracks =
+                    tracks.subtitleTracks.map {
+                        if (it.index == 3) it.copy(isDefault = true) else it
+                    },
+            )
+        assertEquals(
+            "the video's default subtitles, the separate file when preferred",
+            4,
+            startSubtitle(flagged, none, preferExternal = true),
+        )
         assertEquals(3, startSubtitle(flagged, none, preferExternal = false))
         val french = tracks.copy(audioTracks = listOf(audio(1), audio(2, language = "fre")))
-        assertEquals("forced subtitles in the language of the audio", 5, startSubtitle(french, LanguageSettings(audio = "fre"), preferExternal = true))
+        assertEquals(
+            "forced subtitles in the language of the audio",
+            5,
+            startSubtitle(french, LanguageSettings(audio = "fre"), preferExternal = true),
+        )
         assertNull(startSubtitle(french, none, preferExternal = true))
-        assertEquals("the server's choice when the settings are not known", 6, startSubtitle(tracks, null, preferExternal = true))
-        assertEquals("a forced track only when there is no other", 5, startSubtitle(tracks, LanguageSettings(subtitles = "fra"), preferExternal = true))
+        assertEquals(
+            "the server's choice when the settings are not known",
+            6,
+            startSubtitle(tracks, null, preferExternal = true),
+        )
+        assertEquals(
+            "a forced track only when there is no other",
+            5,
+            startSubtitle(tracks, LanguageSettings(subtitles = "fra"), preferExternal = true),
+        )
     }
 
     @Test
     fun originalLanguageOrAMissingLanguageIsTheVideosDefaultTrack() {
-        val plan = plan("p").copy(audioTracks = listOf(audio(1), audio(2, language = "fre"), audio(3, language = "fre")), serverChoice = TrackChoice(3, null))
+        val plan =
+            plan("p")
+                .copy(
+                    audioTracks =
+                        listOf(audio(1), audio(2, language = "fre"), audio(3, language = "fre")),
+                    serverChoice = TrackChoice(3, null),
+                )
         assertEquals(1, startAudio(plan, LanguageSettings(audio = null)))
-        assertEquals("no track in that language", 1, startAudio(plan, LanguageSettings(audio = "jpn")))
-        assertEquals("the server's choice is not used", 2, startAudio(plan, LanguageSettings(audio = "fre")))
-        assertEquals("the server's choice when the settings are not known", 3, startAudio(plan, null))
+        assertEquals(
+            "no track in that language",
+            1,
+            startAudio(plan, LanguageSettings(audio = "jpn")),
+        )
+        assertEquals(
+            "the server's choice is not used",
+            2,
+            startAudio(plan, LanguageSettings(audio = "fre")),
+        )
+        assertEquals(
+            "the server's choice when the settings are not known",
+            3,
+            startAudio(plan, null),
+        )
     }
 
     @Test

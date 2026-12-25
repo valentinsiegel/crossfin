@@ -2,8 +2,8 @@ package dev.naison.crossfin.ui.design
 
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.geometry.Offset
@@ -21,13 +21,18 @@ import androidx.compose.ui.unit.sp
 import dev.naison.crossfin.ui.resources.Res
 import dev.naison.crossfin.ui.resources.noto_sans
 import dev.naison.crossfin.ui.resources.quicksand
+import kotlin.math.abs
 import org.jetbrains.compose.resources.Font
 
-/** Board pixel: the boards are drawn at 1920×1080 for a 960×540 dp screen, so 1 board px = 0.5 dp. */
-val Int.bp: Dp get() = (this / 2f).dp
+/**
+ * Board pixel: the boards are drawn at 1920×1080 for a 960×540 dp screen, so 1 board px = 0.5 dp.
+ */
+val Int.bp: Dp
+    get() = (this / 2f).dp
 
 /** Board pixel for text: 0.5 sp. */
-val Int.bsp: TextUnit get() = (this / 2f).sp
+val Int.bsp: TextUnit
+    get() = (this / 2f).sp
 
 object Colors {
     val Background = Color(0xFF000000)
@@ -41,10 +46,32 @@ object Colors {
     val NoImageIcon = Color(0xFF7A7A7A)
     val Placeholder = Color(0xFF1C1C1C)
 
+    /** Backdrop box without a picture, and the dark left side over its picture. */
+    val Backdrop = Color(0xFF141414)
+    val BackdropShade = Color(0xD9000000)
+
+    /** Progress bar on a card's picture: its track on "Continue watching" and on an episode. */
+    val ContinueTrack = Color(0x4DFFFFFF)
+    val EpisodeTrack = Color(0x59FFFFFF)
+
+    /** Dark end of the shade under the progress bar of a "Continue watching" card. */
+    val ProgressShade = Color(0xBF000000)
+    val BadgeShadow = Color(0x99000000)
+
+    /** Outline of a technical label of the film detail ("4K"). */
+    val QualityBadge = Color(0x99FFFFFF)
+
+    /** Letter of the library's letter rail; one that no title starts with. */
+    val Letter = Color(0xFFE6E6E6)
+    val LetterEmpty = Color(0xFF555555)
+
     /** Circle of icon buttons on black (sign in). */
     val IconButton = Color(0x24FFFFFF)
 
-    /** Circle of Back, Search and Settings in the top bar, readable on a light picture (board HoLight). */
+    /**
+     * Circle of Back, Search and Settings in the top bar, readable on a light picture (board
+     * HoLight).
+     */
     val TopBarButton = Color(0x993A3A3A)
 
     /** Dark pill behind the clock and the library tabs of the top bar (board HoLight). */
@@ -60,6 +87,12 @@ object Colors {
     /** Selected, not focused: 2 px outline. */
     val Selected = Color(0xBFFFFFFF)
 
+    /** Carousel dots of the slides not shown, and the track of the current one. */
+    val CarouselDot = Color(0x66FFFFFF)
+
+    /** Line under the text typed in Search. */
+    val SearchLine = Color(0x4DFFFFFF)
+
     val Window = Color(0xFF121212)
     val WindowBorder = Color(0x1FFFFFFF)
     val WindowShadow = Color(0xB3000000)
@@ -67,13 +100,111 @@ object Colors {
     val Menu = Color(0xF00C0C0C)
     val MenuDivider = Color(0x29FFFFFF)
 
+    /** Text of a menu line (HandSystem) or of a pill button that cannot be used. */
+    val MenuDimmed = Color(0xFF6E6E6E)
+
+    /** Second text of a focused line, on its white fill: a setting's description, a menu detail. */
+    val FocusedSecondary = Color(0xFF444444)
+
+    /** Outline of a colour sample in a menu line. */
+    val SwatchBorder = Color(0x99808080)
+
+    /** Settings lines: the line between two of them, and one that cannot be used. */
+    val SettingDivider = Color(0x1AFFFFFF)
+    val SettingDimmedName = Color(0x73FFFFFF)
+    val SettingDimmed = Color(0xFF8A8A8A)
+
+    /** On/off switch of a setting: off, off on a focused line, on a line that cannot be used. */
+    val ToggleOff = Color(0x66FFFFFF)
+    val ToggleOffFocused = Color(0x73000000)
+    val ToggleDimmed = Color(0x33FFFFFF)
+
     val Field = Color(0x14FFFFFF)
     /** Also the avatars, the tiles and the Quick Connect step numbers. */
     val FieldFocused = Color(0xFF1F1F1F)
     val FieldPlaceholder = Color(0xFF8A8A8A)
 
+    /**
+     * Sign in: the box of the addresses tried, the outline of an action tile, a code no longer
+     * valid.
+     */
+    val TriedAddresses = Color(0x0FFFFFFF)
+    val TileOutline = Color(0x66FFFFFF)
+    val CodeStale = Color(0xFF6E6E6E)
+
+    /**
+     * "Rows and their order": the band of the line with the focus, an arrow that cannot be used.
+     */
+    val RowCurrent = Color(0x14FFFFFF)
+    val ArrowUnusable = Color(0x4DFFFFFF)
+
+    /**
+     * The previews of the subtitle settings: frame, label, bar of another position, checker grid.
+     */
+    val PreviewFrame = Color(0x99FFFFFF)
+    val PreviewLabel = Color(0x99000000)
+    val PreviewPositionBar = Color(0x4DFFFFFF)
+    val PreviewCheckerLight = Color(0xFF6E6E6E)
+    val PreviewCheckerDark = Color(0xFF525252)
+
+    /**
+     * Screensaver: the shade behind the clock, and the one behind the logo with its middle stop.
+     */
+    val SaverClockShade = Color(0x8C000000)
+    val SaverLogoShade = Color(0xE0000000)
+    val SaverLogoShadeMiddle = Color(0x59000000)
+
+    /** Track of the scroll bar of a licence. */
+    val ScrollTrack = Color(0x24FFFFFF)
+
     /** Player: line under the title, total time. Also the text of a licence. */
     val PlayerLine = Color(0xFFD0D0D0)
+
+    /** Player: the veil over the item's picture while it loads (PlLoad2), and while it buffers. */
+    val PlayerLoadingVeil = Color(0xAD000000)
+    val PlayerBufferingVeil = Color(0x59000000)
+
+    /** Player: the shade under the top of the controls (PlControls). */
+    val PlayerTopShade = Color(0xCC000000)
+
+    /** Progress bar: its track, and the part up to the scrub point (ScrubB). */
+    val BarTrack = Color(0x47FFFFFF)
+    val BarScrub = Color(0x99FFFFFF)
+
+    /** Progress bar: the segments (PlSegAll, HandScrub). */
+    val SegmentRecap = Color(0xFFFDE047)
+    val SegmentIntro = Color(0xFF4ADE80)
+    val SegmentAd = Color(0xFFF87171)
+    val SegmentPreview = Color(0xFFF472B6)
+    val SegmentCredits = Color(0xFFFF9F1C)
+
+    /** Player: the box behind a preview picture (ScrubB). */
+    val PreviewBox = Color(0xFF1A1A1A)
+
+    /** Player: a button with a fill, under the fill (PlEndDismiss). */
+    val FillButtonRest = Color(0xFF2B2B2B)
+
+    /** Player: the subtitle delay panel and the outline of its Reset button (PlayerDelay). */
+    val DelayPanel = Color(0xDB0C0C0C)
+    val DelayResetOutline = Color(0x66FFFFFF)
+
+    /**
+     * Player: the shades of the full-screen cards, from the left and from the bottom (EndFullA).
+     */
+    val EndCardLeft = Color(0xE0000000)
+    val EndCardLeftMiddle = Color(0x8C000000)
+    val EndCardBottom = Color(0xD9000000)
+
+    /** Subtitles: the text colours other than white (SubColours). */
+    val SubtitleLightGrey = Color(0xFFC8C8C8)
+    val SubtitleYellow = Color(0xFFFFE14D)
+    val SubtitleGreen = Color(0xFF5CE08A)
+    val SubtitleCyan = Color(0xFF5CD6F0)
+    val SubtitlePink = Color(0xFFFF8FC7)
+
+    /** Subtitles: the "Light" box behind the text (SubBackgrounds), and the outline's shadow. */
+    val SubtitleBoxLight = Color(0x99000000)
+    val SubtitleOutlineShadow = Color(0xE6000000)
 
     val RingStart = Color(0xFFAA5CC3)
     val RingEnd = Color(0xFF00A4DC)
@@ -105,13 +236,19 @@ private const val NOTO_HEIGHT = 1.362f
 /** Text styles as drawn. Quicksand for titles, Noto Sans for the rest. */
 @Immutable
 class TextStyles(private val quicksand: FontFamily, private val noto: FontFamily) {
-    private fun q(size: Int, weight: FontWeight, lineHeight: Float? = null) = style(quicksand, QUICKSAND_HEIGHT, size, weight, lineHeight)
-    private fun n(size: Int, weight: FontWeight, lineHeight: Float? = null) = style(noto, NOTO_HEIGHT, size, weight, lineHeight)
+    private fun q(size: Int, weight: FontWeight, lineHeight: Float? = null) =
+        style(quicksand, QUICKSAND_HEIGHT, size, weight, lineHeight)
+
+    private fun n(size: Int, weight: FontWeight, lineHeight: Float? = null) =
+        style(noto, NOTO_HEIGHT, size, weight, lineHeight)
 
     // Line heights in board px; "1.1" on a board is 1.1 × the font size.
     val HeroTitle = q(88, FontWeight.Bold, 88 * 1.1f)
 
-    /** Home carousel title without a logo, too long for 88 px on one line, then for 64 px on two (HandNew5). */
+    /**
+     * Home carousel title without a logo, too long for 88 px on one line, then for 64 px on two
+     * (HandNew5).
+     */
     val HeroTitleMedium = q(64, FontWeight.Bold, 64 * 1.1f)
     val HeroTitleSmall = q(52, FontWeight.Bold, 52 * 1.1f)
     val DetailTitle = q(72, FontWeight.Bold, 72 * 1.1f)
@@ -123,8 +260,8 @@ class TextStyles(private val quicksand: FontFamily, private val noto: FontFamily
     val HeroSummary = n(28, FontWeight.Normal, 28 * 1.45f).copy(color = Colors.TextSummary)
 
     /**
-     * Detail screens summary, 3 lines at most (boards Detail, Film). The boards' 1.42 gives 34.08 px;
-     * Android rounds a line height up, so 34 is the nearest.
+     * Detail screens summary, 3 lines at most (boards Detail, Film). The boards' 1.42 gives 34.08
+     * px; Android rounds a line height up, so 34 is the nearest.
      */
     val DetailSummary = n(24, FontWeight.Normal, 34f).copy(color = Colors.TextSummary)
 
@@ -177,11 +314,16 @@ class TextStyles(private val quicksand: FontFamily, private val noto: FontFamily
     val SettingDescription = n(20, FontWeight.Normal, 28f)
     val SettingValue = n(22, FontWeight.Medium)
 
-    /** Open-source licences: the line under the title, a licence's text (boards SetLic, SetLicText). */
+    /**
+     * Open-source licences: the line under the title, a licence's text (boards SetLic, SetLicText).
+     */
     val LicenceLine = n(24, FontWeight.Normal, 34f).copy(color = Colors.TextSecondary)
     val LicenceText = n(24, FontWeight.Normal, 38f).copy(color = Colors.PlayerLine)
 
-    /** Player: title and line under it (boards PlControls, PlFilm), times, −10 and +10, loading line (PlLoad2). */
+    /**
+     * Player: title and line under it (boards PlControls, PlFilm), times, −10 and +10, loading line
+     * (PlLoad2).
+     */
     val PlayerTitle = q(30, FontWeight.Bold, 34f)
     val PlayerLine = n(20, FontWeight.Normal, 26f).copy(color = Colors.PlayerLine)
     val PlayerTime = n(22, FontWeight.SemiBold, 30f)
@@ -189,7 +331,8 @@ class TextStyles(private val quicksand: FontFamily, private val noto: FontFamily
     val PlayerLoadingLine = n(28, FontWeight.Normal).copy(color = Colors.PlayerLine)
 
     /** Player: chapter name and time above the bar while scrubbing (boards ScrubB, ScrubBNone). */
-    val ScrubChapter = n(22, FontWeight.Medium, 30f).copy(shadow = Shadow(Color(0xE6000000), Offset(0f, 1f), 4f))
+    val ScrubChapter =
+        n(22, FontWeight.Medium, 30f).copy(shadow = Shadow(Color(0xE6000000), Offset(0f, 1f), 4f))
     val ScrubTime = q(30, FontWeight.Bold, 36f)
 
     /** Player: chapters (board PlayerChapters). */
@@ -212,16 +355,24 @@ class TextStyles(private val quicksand: FontFamily, private val noto: FontFamily
     val DelayScale = n(20, FontWeight.Normal).copy(color = Colors.TextSecondary)
 
     /** Start screen: "Crossfin" beside the icon (board StartScreen). */
-    val StartName = q(64, FontWeight.Bold, 64f).copy(
-        letterSpacing = (-0.25).sp,
-        lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
-    )
+    val StartName =
+        q(64, FontWeight.Bold, 64f)
+            .copy(
+                letterSpacing = (-0.25).sp,
+                lineHeightStyle =
+                    LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
+            )
 
-    /** Screensaver: the clock, and the title as text when it has no logo (boards Saver1, SaverNoLogo). */
+    /**
+     * Screensaver: the clock, and the title as text when it has no logo (boards Saver1,
+     * SaverNoLogo).
+     */
     val SaverClock = q(48, FontWeight.SemiBold, 56f).copy(shadow = SAVER_SHADOW)
     val SaverTitle = q(68, FontWeight.Bold, 76f).copy(shadow = SAVER_SHADOW)
 
-    /** Sign in: letter of an avatar (SignPass…), of a tile, and a tile's name ("Who's watching?"). */
+    /**
+     * Sign in: letter of an avatar (SignPass…), of a tile, and a tile's name ("Who's watching?").
+     */
     val AvatarLetter = q(52, FontWeight.Bold)
     val TileLetter = q(88, FontWeight.Bold)
     val TileName = n(26, FontWeight.Medium).copy(textAlign = TextAlign.Center)
@@ -245,22 +396,35 @@ class TextStyles(private val quicksand: FontFamily, private val noto: FontFamily
     val FormLine = n(22, FontWeight.SemiBold, 30f)
     val FormNote = n(20, FontWeight.Normal, 28f)
 
-    private fun style(family: FontFamily, fontHeight: Float, size: Int, weight: FontWeight, lineHeight: Float?) = TextStyle(
-        color = Colors.Text,
-        fontFamily = family,
-        fontWeight = weight,
-        fontSize = size.bsp,
-        lineHeight = lineHeight?.let { (it / 2).sp } ?: TextUnit.Unspecified,
-        lineHeightStyle = lineHeight?.let {
-            // Below the font's own height (titles at 1.1), Android keeps the font's height unless
-            // the mode is Tight; Tight with Trim.Both then matches the CSS of the boards.
-            if (it < size * fontHeight) {
-                LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both, LineHeightStyle.Mode.Tight)
-            } else {
-                LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
-            }
-        },
-    )
+    private fun style(
+        family: FontFamily,
+        fontHeight: Float,
+        size: Int,
+        weight: FontWeight,
+        lineHeight: Float?,
+    ) =
+        TextStyle(
+            color = Colors.Text,
+            fontFamily = family,
+            fontWeight = weight,
+            fontSize = size.bsp,
+            lineHeight = lineHeight?.let { (it / 2).sp } ?: TextUnit.Unspecified,
+            lineHeightStyle =
+                lineHeight?.let {
+                    // Below the font's own height (titles at 1.1), Android keeps the font's height
+                    // unless the mode is Tight; Tight with Trim.Both then matches the CSS of the
+                    // boards.
+                    if (it < size * fontHeight) {
+                        LineHeightStyle(
+                            LineHeightStyle.Alignment.Center,
+                            LineHeightStyle.Trim.Both,
+                            LineHeightStyle.Mode.Tight,
+                        )
+                    } else {
+                        LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
+                    }
+                },
+        )
 }
 
 /**
@@ -270,7 +434,9 @@ class TextStyles(private val quicksand: FontFamily, private val noto: FontFamily
 val Type: TextStyles
     @Composable get() = LocalTextStyles.current ?: rememberTextStyles()
 
-/** Builds the text styles once (fonts come from Compose resources) and provides them to [content]. */
+/**
+ * Builds the text styles once (fonts come from Compose resources) and provides them to [content].
+ */
 @Composable
 fun ProvideTextStyles(content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalTextStyles provides rememberTextStyles(), content = content)
@@ -278,17 +444,19 @@ fun ProvideTextStyles(content: @Composable () -> Unit) {
 
 @Composable
 private fun rememberTextStyles(): TextStyles {
-    val quicksand = FontFamily(
-        Font(Res.font.quicksand, FontWeight.Medium),
-        Font(Res.font.quicksand, FontWeight.SemiBold),
-        Font(Res.font.quicksand, FontWeight.Bold),
-    )
-    val noto = FontFamily(
-        Font(Res.font.noto_sans, FontWeight.Normal),
-        Font(Res.font.noto_sans, FontWeight.Medium),
-        Font(Res.font.noto_sans, FontWeight.SemiBold),
-        Font(Res.font.noto_sans, FontWeight.Bold),
-    )
+    val quicksand =
+        FontFamily(
+            Font(Res.font.quicksand, FontWeight.Medium),
+            Font(Res.font.quicksand, FontWeight.SemiBold),
+            Font(Res.font.quicksand, FontWeight.Bold),
+        )
+    val noto =
+        FontFamily(
+            Font(Res.font.noto_sans, FontWeight.Normal),
+            Font(Res.font.noto_sans, FontWeight.Medium),
+            Font(Res.font.noto_sans, FontWeight.SemiBold),
+            Font(Res.font.noto_sans, FontWeight.Bold),
+        )
     return remember(quicksand, noto) { TextStyles(quicksand, noto) }
 }
 
@@ -296,3 +464,17 @@ private val LocalTextStyles = staticCompositionLocalOf<TextStyles?> { null }
 
 /** Gradient of the focus ring and the spinner: 135°, #AA5CC3 to #00A4DC. */
 val RingColors = listOf(Colors.RingStart, Colors.RingEnd)
+
+/**
+ * The loading band's gradient over a placeholder: #1C1C1C under the band, colour-dodged by the
+ * band's own gradient (#000000 at the edges, #595959 in the middle): base / (1 - band), sampled
+ * along the gradient.
+ */
+internal val LoadingBandStops: Array<Pair<Float, Color>> =
+    Array(9) { i ->
+        val stop = i / 8f
+        val band = 0x59 / 255f * (1f - abs(stop - 0.5f) * 2f)
+        val base = 0x1C / 255f
+        val v = (base / (1f - band)).coerceAtMost(1f)
+        stop to Color(v, v, v)
+    }

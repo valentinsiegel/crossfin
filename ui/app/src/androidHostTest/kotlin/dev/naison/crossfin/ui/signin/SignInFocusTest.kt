@@ -47,49 +47,55 @@ class SignInFocusTest {
     }
 
     @Composable
-    private fun Users(state: UsersUiState) = UsersScreen(
-        "Home",
-        state,
-        onUser = { clicks += it.user.name },
-        onAnotherAccount = { clicks += "sign in" },
-        onRetry = {},
-        onBack = { clicks += "back" },
-    )
+    private fun Users(state: UsersUiState) =
+        UsersScreen(
+            "Home",
+            state,
+            onUser = { clicks += it.user.name },
+            onAnotherAccount = { clicks += "sign in" },
+            onRetry = {},
+            onBack = { clicks += "back" },
+        )
 
     /** Board SignUsersNone: the focus is on "Sign in", the only tile, not on Back. */
     @Test(timeout = TEST_TIMEOUT)
-    fun noUsersFocusesSignIn() = Tv(Motion.Normal) { Users(UsersUiState.Loaded(emptyList())) }.use { tv ->
-        tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
-        tv.wait(1000)
-        assertEquals(listOf("sign in"), clicks)
-    }
+    fun noUsersFocusesSignIn() =
+        Tv(Motion.Normal) { Users(UsersUiState.Loaded(emptyList())) }
+            .use { tv ->
+                tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
+                tv.wait(1000)
+                assertEquals(listOf("sign in"), clicks)
+            }
 
     /** The list arrives after the screen opened: the focus goes to the first tile. */
     @Test(timeout = TEST_TIMEOUT)
     fun usersArrivingLaterTakeTheFocus() {
         var state by mutableStateOf<UsersUiState>(UsersUiState.Loading)
-        Tv(Motion.Normal) { Users(state) }.use { tv ->
-            state = UsersUiState.Loaded(listOf(UserTile(ACCOUNT.user)))
-            tv.wait(500)
-            tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
-            tv.wait(1000)
-            assertEquals(listOf("Alex"), clicks)
-        }
+        Tv(Motion.Normal) { Users(state) }
+            .use { tv ->
+                state = UsersUiState.Loaded(listOf(UserTile(ACCOUNT.user)))
+                tv.wait(500)
+                tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
+                tv.wait(1000)
+                assertEquals(listOf("Alex"), clicks)
+            }
     }
 
     /**
-     * After "Sign out" (board SetSignOutAsk), "Who's watching?" opens while the "Sign out?" window of
-     * Settings is still drawn, in the screen change. The focus goes to the main tile, not to Back.
+     * After "Sign out" (board SetSignOutAsk), "Who's watching?" opens while the "Sign out?" window
+     * of Settings is still drawn, in the screen change. The focus goes to the main tile, not to
+     * Back.
      */
     @Test(timeout = TEST_TIMEOUT)
     fun afterSignOutTheFocusIsOnSignIn() = afterSignOut(UsersUiState.Loaded(emptyList()), "sign in")
 
     @Test(timeout = TEST_TIMEOUT)
-    fun afterSignOutTheFocusIsOnTheFirstUser() = afterSignOut(UsersUiState.Loaded(listOf(UserTile(ACCOUNT.user))), "Alex")
+    fun afterSignOutTheFocusIsOnTheFirstUser() =
+        afterSignOut(UsersUiState.Loaded(listOf(UserTile(ACCOUNT.user))), "Alex")
 
     /**
-     * "Switch user" (no window): the list still loads when Settings has gone. The focus is not given to
-     * Back meanwhile; the first tile takes it once the list is there.
+     * "Switch user" (no window): the list still loads when Settings has gone. The focus is not
+     * given to Back meanwhile; the first tile takes it once the list is there.
      */
     @Test(timeout = TEST_TIMEOUT)
     fun usersArrivingAfterSettingsLeftTakeTheFocus() {
@@ -103,71 +109,90 @@ class SignInFocusTest {
         }
     }
 
-    /** While the list loads, an arrow key still moves the focus into the screen: to Back, the only element. */
+    /**
+     * While the list loads, an arrow key still moves the focus into the screen: to Back, the only
+     * element.
+     */
     @Test(timeout = TEST_TIMEOUT)
-    fun anArrowWhileTheListLoadsReachesBack() = switchUser({ Users(UsersUiState.Loading) }) { tv ->
-        tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
-        tv.wait(500)
-        assertEquals("nothing focused", emptyList<String>(), clicks)
-        tv.press(KeyEvent.KEYCODE_DPAD_UP)
-        tv.wait(500)
-        tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
-        tv.wait(500)
-        assertEquals(listOf("back"), clicks)
-    }
+    fun anArrowWhileTheListLoadsReachesBack() =
+        switchUser({ Users(UsersUiState.Loading) }) { tv ->
+            tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
+            tv.wait(500)
+            assertEquals("nothing focused", emptyList<String>(), clicks)
+            tv.press(KeyEvent.KEYCODE_DPAD_UP)
+            tv.wait(500)
+            tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
+            tv.wait(500)
+            assertEquals(listOf("back"), clicks)
+        }
 
-    /** Settings with the focus on "Switch user", then OK: "Who's watching?" opens and Settings leaves. */
+    /**
+     * Settings with the focus on "Switch user", then OK: "Who's watching?" opens and Settings
+     * leaves.
+     */
     private fun switchUser(users: @Composable () -> Unit, test: (Tv) -> Unit) {
         var switched by mutableStateOf(false)
-        val settings = object : SettingsActions {
-            override fun switchUser() {
-                switched = true
+        val settings =
+            object : SettingsActions {
+                override fun switchUser() {
+                    switched = true
+                }
             }
-        }
         val state = SettingsUiState("Alex", "Home", page = SettingsPage.Account)
         Tv(Motion.Normal) {
-            AnimatedContent(switched, transitionSpec = { screenChange(Motion.Normal, back = false) }) { out ->
-                ScreenShown(out == switched) {
-                    FocusRingArea {
-                        if (out) users() else SettingsScreen(state, settings, rememberFocusMemory("switch-user"))
+                AnimatedContent(
+                    switched,
+                    transitionSpec = { screenChange(Motion.Normal, back = false) },
+                ) { out ->
+                    ScreenShown(out == switched) {
+                        FocusRingArea {
+                            if (out) users()
+                            else SettingsScreen(state, settings, rememberFocusMemory("switch-user"))
+                        }
                     }
                 }
             }
-        }.use { tv ->
-            tv.wait(500)
-            tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
-            tv.wait(1000)
-            assertTrue(switched)
-            test(tv)
-        }
+            .use { tv ->
+                tv.wait(500)
+                tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
+                tv.wait(1000)
+                assertTrue(switched)
+                test(tv)
+            }
     }
 
     private fun afterSignOut(users: UsersUiState, expected: String) {
         var signedOut by mutableStateOf(false)
-        val settings = object : SettingsActions {
-            // The window stays open: the view model replaces the back stack.
-            override fun confirmSignOut() {
-                signedOut = true
+        val settings =
+            object : SettingsActions {
+                // The window stays open: the view model replaces the back stack.
+                override fun confirmSignOut() {
+                    signedOut = true
+                }
             }
-        }
         val state = SettingsUiState("Alex", "Home", page = SettingsPage.Account, askSignOut = true)
         Tv(Motion.Normal) {
-            AnimatedContent(signedOut, transitionSpec = { screenChange(Motion.Normal, back = false) }) { out ->
-                ScreenShown(out == signedOut) {
-                    FocusRingArea {
-                        if (out) Users(users) else SettingsScreen(state, settings, rememberFocusMemory("sign-out"))
+                AnimatedContent(
+                    signedOut,
+                    transitionSpec = { screenChange(Motion.Normal, back = false) },
+                ) { out ->
+                    ScreenShown(out == signedOut) {
+                        FocusRingArea {
+                            if (out) Users(users)
+                            else SettingsScreen(state, settings, rememberFocusMemory("sign-out"))
+                        }
                     }
                 }
             }
-        }.use { tv ->
-            tv.wait(500)
-            tv.press(KeyEvent.KEYCODE_DPAD_CENTER) // "Sign out" in the window
-            tv.wait(1000)
-            assertTrue(signedOut)
-            tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
-            tv.wait(1000)
-            assertEquals(listOf(expected), clicks)
-        }
+            .use { tv ->
+                tv.wait(500)
+                tv.press(KeyEvent.KEYCODE_DPAD_CENTER) // "Sign out" in the window
+                tv.wait(1000)
+                assertTrue(signedOut)
+                tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
+                tv.wait(1000)
+                assertEquals(listOf(expected), clicks)
+            }
     }
 
     /**
@@ -175,48 +200,55 @@ class SignInFocusTest {
      * does in this test) closes unseen: Down then still leaves the field, for Connect.
      */
     @Test(timeout = TEST_TIMEOUT)
-    fun downLeavesTheAddressFieldAfterTyping() = Tv(Motion.Normal) {
-        AddressScreen(
-            AddressUiState("192.168.1.20"),
-            onAddressChange = {},
-            onKeyboardClosed = { clicks += "closed" },
-            onConnect = { clicks += "connect" },
-            onCancel = {},
-            onBack = { clicks += "back" },
-        )
-    }.use { tv ->
-        tv.wait(500)
-        tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
-        tv.wait(500)
-        tv.press(KeyEvent.KEYCODE_DPAD_DOWN)
-        tv.wait(500)
-        tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
-        tv.wait(500)
-        assertEquals(listOf("closed", "connect"), clicks)
-    }
+    fun downLeavesTheAddressFieldAfterTyping() =
+        Tv(Motion.Normal) {
+                AddressScreen(
+                    AddressUiState("192.168.1.20"),
+                    onAddressChange = {},
+                    onKeyboardClosed = { clicks += "closed" },
+                    onConnect = { clicks += "connect" },
+                    onCancel = {},
+                    onBack = { clicks += "back" },
+                )
+            }
+            .use { tv ->
+                tv.wait(500)
+                tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
+                tv.wait(500)
+                tv.press(KeyEvent.KEYCODE_DPAD_DOWN)
+                tv.wait(500)
+                tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
+                tv.wait(500)
+                assertEquals(listOf("closed", "connect"), clicks)
+            }
 
-    /** Board SignAddr: the keyboard's Done closes it, the address is checked and the focus is back on the field. */
+    /**
+     * Board SignAddr: the keyboard's Done closes it, the address is checked and the focus is back
+     * on the field.
+     */
     @Test(timeout = TEST_TIMEOUT)
-    fun doneOnTheKeyboardEndsTyping() = Tv(Motion.Normal) {
-        AddressScreen(
-            AddressUiState("192.168.1.20"),
-            onAddressChange = {},
-            onKeyboardClosed = { clicks += "closed" },
-            onConnect = { clicks += "connect" },
-            onCancel = {},
-            onBack = { clicks += "back" },
-        )
-    }.use { tv ->
-        tv.wait(500)
-        tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
-        tv.wait(500)
-        tv.imeAction(EditorInfo.IME_ACTION_DONE)
-        tv.wait(500)
-        assertEquals(listOf("closed"), clicks)
-        tv.press(KeyEvent.KEYCODE_DPAD_DOWN)
-        tv.wait(500)
-        tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
-        tv.wait(500)
-        assertEquals(listOf("closed", "connect"), clicks)
-    }
+    fun doneOnTheKeyboardEndsTyping() =
+        Tv(Motion.Normal) {
+                AddressScreen(
+                    AddressUiState("192.168.1.20"),
+                    onAddressChange = {},
+                    onKeyboardClosed = { clicks += "closed" },
+                    onConnect = { clicks += "connect" },
+                    onCancel = {},
+                    onBack = { clicks += "back" },
+                )
+            }
+            .use { tv ->
+                tv.wait(500)
+                tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
+                tv.wait(500)
+                tv.imeAction(EditorInfo.IME_ACTION_DONE)
+                tv.wait(500)
+                assertEquals(listOf("closed"), clicks)
+                tv.press(KeyEvent.KEYCODE_DPAD_DOWN)
+                tv.wait(500)
+                tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
+                tv.wait(500)
+                assertEquals(listOf("closed", "connect"), clicks)
+            }
 }
