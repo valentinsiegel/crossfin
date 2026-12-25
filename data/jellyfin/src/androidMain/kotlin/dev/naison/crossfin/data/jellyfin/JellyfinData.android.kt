@@ -16,6 +16,7 @@ import io.github.oshai.kotlinlogging.Level
 import org.jellyfin.sdk.android.androidDevice
 import org.jellyfin.sdk.createJellyfin
 import org.jellyfin.sdk.model.ClientInfo
+import org.jellyfin.sdk.model.DeviceInfo
 
 /**
  * The repositories of the Jellyfin server. Call once per process: DataStore allows a single
@@ -28,11 +29,14 @@ fun jellyfinRepositories(
 ): Repositories {
     useAndroidLog()
     val app = context.applicationContext
-    // deviceInfo is left to the SDK default; it only serves the SDK's own address probing in
-    // connect(). Every other call sends the device id saved in DataStore.
+    val deviceName = androidDevice(app).name
     val jellyfin = createJellyfin {
         this.context = app
         clientInfo = ClientInfo(name = "Crossfin", version = appVersion)
+        // What the SDK's own address probing sends in connect(), before any sign in: the same id
+        // on every TV, in place of the SDK's default, the TV's ANDROID_ID. Every other call sends
+        // the device id saved in DataStore.
+        deviceInfo = DeviceInfo(id = "crossfin", name = deviceName)
     }
     val store =
         PreferenceDataStoreFactory.create(
@@ -41,7 +45,7 @@ fun jellyfinRepositories(
         ) {
             app.preferencesDataStoreFile("jellyfin")
         }
-    return JellyfinData(jellyfin, store, androidDevice(app).name, coroutines)
+    return JellyfinData(jellyfin, store, deviceName, coroutines)
 }
 
 /**
