@@ -26,6 +26,7 @@ import dev.naison.crossfin.core.SubtitleBackground
 import dev.naison.crossfin.core.SubtitleColour
 import dev.naison.crossfin.core.SubtitlePosition
 import dev.naison.crossfin.core.SubtitleSize
+import dev.naison.crossfin.ui.design.Colors
 import dev.naison.crossfin.ui.design.Type
 import dev.naison.crossfin.ui.design.bp
 
@@ -46,20 +47,20 @@ internal fun subtitleTextSize(size: SubtitleSize): Int =
 /** The colours of SubColours. */
 internal fun subtitleColour(colour: SubtitleColour): Color =
     when (colour) {
-        SubtitleColour.White -> Color(0xFFFFFFFF)
-        SubtitleColour.LightGrey -> Color(0xFFC8C8C8)
-        SubtitleColour.Yellow -> Color(0xFFFFE14D)
-        SubtitleColour.Green -> Color(0xFF5CE08A)
-        SubtitleColour.Cyan -> Color(0xFF5CD6F0)
-        SubtitleColour.Pink -> Color(0xFFFF8FC7)
+        SubtitleColour.White -> Color.White
+        SubtitleColour.LightGrey -> Colors.SubtitleLightGrey
+        SubtitleColour.Yellow -> Colors.SubtitleYellow
+        SubtitleColour.Green -> Colors.SubtitleGreen
+        SubtitleColour.Cyan -> Colors.SubtitleCyan
+        SubtitleColour.Pink -> Colors.SubtitlePink
     }
 
 /** The box behind the text (SubBackgrounds): None is no box. */
 internal fun subtitleBackground(background: SubtitleBackground): Color =
     when (background) {
         SubtitleBackground.None -> Color.Transparent
-        SubtitleBackground.Light -> Color(0x99000000)
-        SubtitleBackground.Dark -> Color(0xFF000000)
+        SubtitleBackground.Light -> Colors.SubtitleBoxLight
+        SubtitleBackground.Dark -> Color.Black
     }
 
 /**
@@ -115,7 +116,7 @@ private fun DrawScope.outline(text: TextLayoutResult, size: Float) {
     drawText(
         text,
         Color.Black,
-        shadow = Shadow(Color(0xE6000000), Offset(0f, 2.bp.toPx()), blurRadius(6)),
+        shadow = Shadow(Colors.SubtitleOutlineShadow, Offset(0f, 2.bp.toPx()), blurRadius(6)),
         drawStyle = stroke,
     )
     drawText(

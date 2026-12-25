@@ -33,6 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -87,6 +88,7 @@ import dev.naison.crossfin.ui.design.MenuRow
 import dev.naison.crossfin.ui.design.MenuWidth
 import dev.naison.crossfin.ui.design.Motion
 import dev.naison.crossfin.ui.design.NoScrollToFocus
+import dev.naison.crossfin.ui.design.ScreenMargin
 import dev.naison.crossfin.ui.design.Spinner
 import dev.naison.crossfin.ui.design.ToastData
 import dev.naison.crossfin.ui.design.ToastPosition
@@ -140,14 +142,17 @@ import org.jetbrains.compose.resources.stringResource
  * only opens the controls with the focus on the progress bar, Up, Down or OK on Play/Pause; with a
  * Skip button or a card, OK is theirs and the other arrows open the controls. The remote's media
  * keys play, pause and jump, unless a menu is open. [position]: the playing position, read only
- * where it is drawn. [video]: the engine's picture, under everything else; [subtitles]: its
- * subtitles, their line ending the given board px above the bottom.
+ * where it is drawn, as [skipFill] and [upNextFill]: the part gone of the time of the Skip button
+ * and of the countdown of the "Up next" card. [video]: the engine's picture, under everything else;
+ * [subtitles]: its subtitles, their line ending the given board px above the bottom.
  */
 @Composable
 fun PlayerScreen(
     state: PlayerUiState,
     actions: PlayerActions,
     position: () -> Duration = { Duration.ZERO },
+    skipFill: () -> Float = { 0f },
+    upNextFill: () -> Float = { 0f },
     video: @Composable () -> Unit = {},
     subtitles: @Composable (bottom: Int) -> Unit = {},
 ) {
@@ -167,9 +172,9 @@ fun PlayerScreen(
     var openedOnBar by remember { mutableStateOf(false) }
     // The menu shown before this composition, when it changed: Back from it focuses its line or
     // button.
-    var shownMenu by remember { mutableStateOf(state.menu) }
-    val menuBefore = shownMenu.takeIf { it != state.menu }
-    SideEffect { shownMenu = state.menu }
+    val shownMenu = remember { arrayOf(state.menu) }
+    val menuBefore = shownMenu[0].takeIf { it != state.menu }
+    SideEffect { shownMenu[0] = state.menu }
     val toastTexts =
         mapOf(
             PlayerMenu.Audio to
@@ -270,13 +275,13 @@ fun PlayerScreen(
                     )
                     .goingAway(loading.leaving, root),
             ) {
-                Loading(it, actions)
+                Loading(it.backdrop, it.title, actions)
             }
         }
         when {
             state.loading -> Unit
             state.stillWatching != null -> StillWatchingCard(state.stillWatching, actions, overlay)
-            card != null && card.full -> FullUpNext(card, actions, overlay)
+            card != null && card.full -> FullUpNext(card, upNextFill, actions, overlay)
             else -> {
                 val controls = rememberControlsPresence(state.takeIf { it.controls })
                 // The controls but the subtitle delay panel and its shade: they go when it opens as
@@ -359,11 +364,34 @@ fun PlayerScreen(
                 }
                 MenuHost(state.menu.takeIf { state.controls }, root) { menu, layer ->
                     when (menu) {
-                        PlayerMenu.Audio -> AudioMenu(state, actions, layer)
-                        PlayerMenu.Subtitles -> SubtitlesMenu(state, actions, layer)
-                        PlayerMenu.Options -> OptionsMenu(state, actions, menuBefore, layer)
-                        PlayerMenu.Speed -> SpeedMenu(state, actions, layer)
-                        PlayerMenu.Quality -> QualityMenu(state, actions, layer)
+                        PlayerMenu.Audio -> AudioMenu(state.audio, state.audioIndex, actions, layer)
+                        PlayerMenu.Subtitles ->
+                            SubtitlesMenu(
+                                state.subtitles,
+                                state.subtitleIndex,
+                                state.delayLine,
+                                state.subtitleDelay,
+                                actions,
+                                layer,
+                            )
+                        PlayerMenu.Options ->
+                            OptionsMenu(
+                                state.speed,
+                                state.quality,
+                                state.stats != null,
+                                actions,
+                                menuBefore,
+                                layer,
+                            )
+                        PlayerMenu.Speed -> SpeedMenu(state.speed, actions, layer)
+                        PlayerMenu.Quality ->
+                            QualityMenu(
+                                state.quality,
+                                state.sourceBitrate,
+                                state.directPlay,
+                                actions,
+                                layer,
+                            )
                         PlayerMenu.SubtitleDelay ->
                             DelayPanel(
                                 state.subtitleDelay,
@@ -382,36 +410,48 @@ fun PlayerScreen(
                 val skip = rememberOverlayPresence(state.skip)
                 skip.value?.let {
                     OverlayBox(skip, root, focusable = !state.controls) {
-                        SkipButtonView(it, actions::skip, if (skip.leaving) spare else overlay)
+                        SkipButtonView(
+                            it,
+                            skipFill,
+                            actions::skip,
+                            if (skip.leaving) spare else overlay,
+                        )
                     }
                 }
                 val smallCard = rememberOverlayPresence(card.takeIf { state.skip == null })
                 smallCard.value?.let {
                     OverlayBox(smallCard, root, focusable = !state.controls) {
-                        UpNextCard(it, actions, if (smallCard.leaving) spare else overlay)
+                        UpNextCard(
+                            it,
+                            upNextFill,
+                            actions,
+                            if (smallCard.leaving) spare else overlay,
+                        )
                     }
                 }
             }
         }
         EventToast(state.failedTrack, toastTexts::get, actions::toastShown, ToastPosition.Top)
     }
-    val hasOverlay = state.skip != null || card != null || state.stillWatching != null
+    // The effects below wait for a frame, then give the focus by the state of that frame.
+    val latest by rememberUpdatedState(state)
+    fun hasOverlay() = latest.skip != null || latest.upNext != null || latest.stillWatching != null
     LaunchedEffect(state.controls) {
         withFrameNanos {}
         when {
-            state.controls ->
+            latest.controls ->
                 when {
-                    state.scrub != null || openedOnBar -> bar.requestFocus()
-                    state.menu == null -> playPause.requestFocus()
+                    latest.scrub != null || openedOnBar -> bar.requestFocus()
+                    latest.menu == null -> playPause.requestFocus()
                 }
-            hasOverlay -> overlay.requestFocus()
+            hasOverlay() -> overlay.requestFocus()
             else -> root.requestFocus()
         }
     }
     // A Skip button or a card that shows takes the focus, unless the controls have it.
     LaunchedEffect(state.skip?.kind, card?.episode?.id, card?.full, state.stillWatching != null) {
         withFrameNanos {}
-        if (!state.controls) if (hasOverlay) overlay.requestFocus() else root.requestFocus()
+        if (!latest.controls) if (hasOverlay()) overlay.requestFocus() else root.requestFocus()
     }
 }
 
@@ -440,17 +480,16 @@ private val OPEN_KEYS =
  * Board PlLoad2: the item's picture under a dark veil, its titles and the spinner in the centre.
  */
 @Composable
-private fun BoxScope.Loading(state: PlayerUiState, actions: PlayerActions) {
-    if (state.backdrop != null) {
-        AsyncImage(state.backdrop, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+private fun BoxScope.Loading(backdrop: String?, title: PlayerTitle?, actions: PlayerActions) {
+    if (backdrop != null) {
+        AsyncImage(backdrop, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
     }
-    Box(Modifier.fillMaxSize().background(LOADING_VEIL))
+    Box(Modifier.fillMaxSize().background(Colors.PlayerLoadingVeil))
     BackButton(actions)
     Column(
-        Modifier.align(Alignment.Center).padding(horizontal = 96.bp),
+        Modifier.align(Alignment.Center).padding(horizontal = ScreenMargin),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        val title = state.title
         if (title != null) {
             BasicText(title.title, style = Type.DetailTitle.copy(textAlign = TextAlign.Center))
             val line = titleLine(title)
@@ -476,27 +515,15 @@ private fun BoxScope.Shades(controls: Presence<*>) {
         Modifier.fillMaxWidth()
             .height(260.bp)
             .controlsLayer(controls, top = true, cheap = true)
-            .background(Brush.verticalGradient(listOf(TOP_SHADE, Color.Transparent))),
+            .background(Brush.verticalGradient(listOf(Colors.PlayerTopShade, Color.Transparent))),
     )
-    Box(
-        Modifier.align(Alignment.BottomStart)
-            .fillMaxWidth()
-            .height(640.bp)
-            .controlsLayer(controls, top = false, cheap = true)
-            .background(
-                Brush.verticalGradient(
-                    0f to Color.Transparent,
-                    0.55f to BOTTOM_SHADE_MIDDLE,
-                    1f to BOTTOM_SHADE,
-                ),
-            ),
-    )
+    BottomShade(CONTROLS_SHADE, Modifier.controlsLayer(controls, top = false, cheap = true))
 }
 
 /** Board PlBuffer. */
 @Composable
 private fun BoxScope.Buffering() {
-    Box(Modifier.fillMaxSize().background(BUFFERING_VEIL))
+    Box(Modifier.fillMaxSize().background(Colors.PlayerBufferingVeil))
     Spinner(Modifier.align(Alignment.Center), stringResource(Res.string.player_buffering))
 }
 
@@ -547,7 +574,10 @@ private fun BoxScope.Controls(
             PlayerMenu.Audio -> audio.requestFocus()
             PlayerMenu.Subtitles -> subtitles.requestFocus()
             PlayerMenu.Options -> options.requestFocus()
-            else -> Unit
+            PlayerMenu.Speed,
+            PlayerMenu.Quality,
+            PlayerMenu.SubtitleDelay,
+            null -> Unit
         }
     }
     // The top part: everything above 260 px, the height of its shade.
@@ -570,7 +600,9 @@ private fun BoxScope.Controls(
         // Settings › Display › "Clock": During playback or Always (PlClock).
         if (LocalDisplay.current.clock.duringPlayback) {
             Box(
-                Modifier.align(Alignment.TopEnd).padding(top = 54.bp, end = 96.bp).height(56.bp),
+                Modifier.align(Alignment.TopEnd)
+                    .padding(top = 54.bp, end = ScreenMargin)
+                    .height(56.bp),
                 contentAlignment = Alignment.Center,
             ) {
                 Clock()
@@ -661,7 +693,8 @@ private fun BoxScope.ControlsBottom(
     // The bar and the times at the place they leave, under the bar that has the focus.
     if (scrub != null && buttons.leaving) {
         BarAndTimes(
-            state,
+            state.duration,
+            state.segments,
             position,
             restTop,
             chapterStarts,
@@ -672,7 +705,8 @@ private fun BoxScope.ControlsBottom(
     }
     if (scrub == null && row.leaving && rowShown != null) {
         BarAndTimes(
-            state,
+            state.duration,
+            state.segments,
             position,
             SCRUB_BAR_TOP,
             chapterStarts,
@@ -682,7 +716,8 @@ private fun BoxScope.ControlsBottom(
         )
     }
     BarAndTimes(
-        state,
+        state.duration,
+        state.segments,
         position,
         barTop,
         chapterStarts,
@@ -696,19 +731,7 @@ private fun BoxScope.ControlsBottom(
         Modifier.focusRequester(bar)
             .withoutRing()
             .onFocusChanged { barFocused = it.isFocused }
-            .onKeyEvent {
-                val forward =
-                    when (it.key) {
-                        Key.DirectionRight -> true
-                        Key.DirectionLeft -> false
-                        else -> return@onKeyEvent false
-                    }
-                when (it.type) {
-                    KeyEventType.KeyDown -> actions.scrub(forward, it.isRepeat())
-                    KeyEventType.KeyUp -> actions.scrubReleased()
-                }
-                true
-            }
+            .onLeftRight(actions::scrub, actions::scrubReleased)
             .focusable(),
     )
     if (buttons.value != null)
@@ -720,7 +743,7 @@ private fun BoxScope.ControlsBottom(
                     else Modifier.graphicsLayer { alpha = buttons.progress },
                 )
                 .goingAway(buttons.leaving, bar)
-                .padding(horizontal = 96.bp)
+                .padding(horizontal = ScreenMargin)
                 .focusProperties {
                     // Left and Right stop at the ends of the row.
                     onExit = {
@@ -818,28 +841,29 @@ private fun BoxScope.ControlsBottom(
 
 /**
  * The progress bar, its top [top] board px from the top of the screen, and the times above its
- * ends. [layer]: on the whole, which reaches [KNOB_GLOW] px above and below so that the glow of the
- * focus knob is not cut while it fades. [bar]: on the bar.
+ * ends. [modifier]: on the whole, which reaches [KNOB_GLOW] px above and below so that the glow of
+ * the focus knob is not cut while it fades. [bar]: on the bar.
  */
 @Composable
 private fun BarAndTimes(
-    state: PlayerUiState,
+    duration: Duration?,
+    segments: List<MediaSegment>,
     position: () -> Duration,
     top: Int,
     chapters: List<Duration>,
     scrubTime: Duration?,
     focused: Boolean,
-    layer: Modifier,
+    modifier: Modifier,
     bar: Modifier = Modifier,
 ) {
     Box(
         Modifier.offset(y = (top - 42 - KNOB_GLOW).bp)
             .fillMaxWidth()
-            .then(layer)
+            .then(modifier)
             .padding(vertical = KNOB_GLOW.bp),
     ) {
-        PositionText(position, Modifier.offset(x = 96.bp))
-        state.duration?.let {
+        PositionText(position, Modifier.offset(x = ScreenMargin))
+        duration?.let {
             BasicText(
                 positionText(it),
                 Modifier.align(Alignment.TopEnd).offset(x = (-96).bp),
@@ -847,7 +871,7 @@ private fun BarAndTimes(
             )
         }
         Box(Modifier.offset(96.bp, 42.bp).width(1728.bp).then(bar)) {
-            PlayingBar(position, state.duration, state.segments, chapters, scrubTime, focused)
+            PlayingBar(position, duration, segments, chapters, scrubTime, focused)
         }
     }
 }
@@ -878,8 +902,8 @@ private fun PlayingBar(
 }
 
 /**
- * Bottom shade under a Skip button, a card (PlayerSkip, PlEnd2a) or the subtitle delay panel
- * (PlayerDelay).
+ * Bottom shade under the controls (PlControls), a Skip button, a card (PlayerSkip, PlEnd2a) or the
+ * subtitle delay panel (PlayerDelay): black, [bottom] at the bottom.
  */
 @Composable
 private fun BoxScope.BottomShade(bottom: Float, modifier: Modifier = Modifier) {
@@ -898,6 +922,7 @@ private fun BoxScope.BottomShade(bottom: Float, modifier: Modifier = Modifier) {
     )
 }
 
+private const val CONTROLS_SHADE = 0xEB / 255f
 private const val CARD_SHADE = 0.5f
 private const val DELAY_SHADE = 0.55f
 
@@ -953,19 +978,18 @@ private fun PillButton(
  * its button.
  */
 @Composable
-private fun BoxScope.AudioMenu(state: PlayerUiState, actions: PlayerActions, modifier: Modifier) {
+private fun BoxScope.AudioMenu(
+    audio: List<TrackOption>,
+    audioIndex: Int?,
+    actions: PlayerActions,
+    modifier: Modifier,
+) {
     val external = stringResource(Res.string.player_external)
-    val rows =
-        state.audio.map { option ->
-            MenuLine(
-                option.name,
-                option.detail(external),
-                option.index == state.audioIndex,
-                enabled = true,
-            ) {
-                actions.chooseAudio(option.index)
-            }
+    val rows = audio.map { option ->
+        MenuLine(option.name, option.detail(external), option.index == audioIndex) {
+            actions.chooseAudio(option.index)
         }
+    }
     TrackMenu(
         stringResource(Res.string.player_audio),
         rows,
@@ -982,29 +1006,22 @@ private fun BoxScope.AudioMenu(state: PlayerUiState, actions: PlayerActions, mod
  */
 @Composable
 private fun BoxScope.SubtitlesMenu(
-    state: PlayerUiState,
+    subtitles: List<TrackOption>,
+    subtitleIndex: Int?,
+    delayLine: DelayLine,
+    subtitleDelay: Duration,
     actions: PlayerActions,
     modifier: Modifier,
 ) {
     val external = stringResource(Res.string.player_external)
     val rows =
         listOf(
-            MenuLine(
-                stringResource(Res.string.player_subtitles_off),
-                null,
-                state.subtitleIndex == null,
-                true,
-            ) {
+            MenuLine(stringResource(Res.string.player_subtitles_off), null, subtitleIndex == null) {
                 actions.chooseSubtitle(null)
             },
         ) +
-            state.subtitles.map { option ->
-                MenuLine(
-                    option.name,
-                    option.detail(external),
-                    option.index == state.subtitleIndex,
-                    true,
-                ) {
+            subtitles.map { option ->
+                MenuLine(option.name, option.detail(external), option.index == subtitleIndex) {
                     actions.chooseSubtitle(option.index)
                 }
             }
@@ -1016,15 +1033,15 @@ private fun BoxScope.SubtitlesMenu(
         modifier,
     ) {
         MenuDivider()
-        if (state.delayLine == DelayLine.Picture) {
+        if (delayLine == DelayLine.Picture) {
             PictureDelayLine()
         } else {
             MenuRow(
                 stringResource(Res.string.player_subtitle_delay),
                 { actions.openMenu(PlayerMenu.SubtitleDelay) },
-                detail = stringResource(Res.string.player_delay, delayText(state.subtitleDelay)),
+                detail = stringResource(Res.string.player_delay, delayText(subtitleDelay)),
                 arrow = true,
-                enabled = state.delayLine == DelayLine.Usable,
+                enabled = delayLine == DelayLine.Usable,
             )
         }
     }
@@ -1068,30 +1085,28 @@ private fun PictureDelayLine() {
  */
 @Composable
 private fun BoxScope.OptionsMenu(
-    state: PlayerUiState,
+    speed: Float,
+    quality: Int?,
+    stats: Boolean,
     actions: PlayerActions,
     menuBefore: PlayerMenu?,
     modifier: Modifier,
 ) {
     val units = units()
-    val quality =
-        state.quality?.let(units::bitrate) ?: stringResource(Res.string.player_quality_auto)
     val rows =
         listOf(
             MenuLine(
                 stringResource(Res.string.player_speed),
-                units.speed(state.speed),
+                units.speed(speed),
                 false,
-                true,
                 arrow = true,
             ) {
                 actions.openMenu(PlayerMenu.Speed)
             },
             MenuLine(
                 stringResource(Res.string.player_quality),
-                quality,
+                quality?.let(units::bitrate) ?: stringResource(Res.string.player_quality_auto),
                 false,
-                true,
                 arrow = true,
             ) {
                 actions.openMenu(PlayerMenu.Quality)
@@ -1099,11 +1114,9 @@ private fun BoxScope.OptionsMenu(
             MenuLine(
                 stringResource(Res.string.player_stats),
                 stringResource(
-                    if (state.stats != null) Res.string.player_stats_on
-                    else Res.string.player_stats_off,
+                    if (stats) Res.string.player_stats_on else Res.string.player_stats_off,
                 ),
                 false,
-                true,
             ) {
                 actions.switchStats()
             },
@@ -1112,13 +1125,17 @@ private fun BoxScope.OptionsMenu(
         when (menuBefore) {
             PlayerMenu.Speed -> 0
             PlayerMenu.Quality -> 1
-            else -> null
+            PlayerMenu.Audio,
+            PlayerMenu.Subtitles,
+            PlayerMenu.Options,
+            PlayerMenu.SubtitleDelay,
+            null -> null
         }
     TrackMenu(
         stringResource(Res.string.player_options),
         rows,
         MenuWidth.Normal,
-        Modifier.padding(end = 96.bp),
+        Modifier.padding(end = ScreenMargin),
         modifier,
         focusLine = line,
     )
@@ -1126,47 +1143,47 @@ private fun BoxScope.OptionsMenu(
 
 /** Board PlSpeed. */
 @Composable
-private fun BoxScope.SpeedMenu(state: PlayerUiState, actions: PlayerActions, modifier: Modifier) {
+private fun BoxScope.SpeedMenu(speed: Float, actions: PlayerActions, modifier: Modifier) {
     val normal = stringResource(Res.string.player_speed_normal)
     val units = units()
-    val rows = SPEEDS.map { speed ->
-        MenuLine(units.speed(speed), normal.takeIf { speed == 1f }, speed == state.speed, true) {
-            actions.chooseSpeed(speed)
+    val rows = SPEEDS.map { option ->
+        MenuLine(units.speed(option), normal.takeIf { option == 1f }, option == speed) {
+            actions.chooseSpeed(option)
         }
     }
     TrackMenu(
         stringResource(Res.string.player_speed),
         rows,
         MenuWidth.Normal,
-        Modifier.padding(end = 96.bp),
+        Modifier.padding(end = ScreenMargin),
         modifier,
     )
 }
 
 /** Board PlQuality: Auto, then the bitrates below the source's. */
 @Composable
-private fun BoxScope.QualityMenu(state: PlayerUiState, actions: PlayerActions, modifier: Modifier) {
-    val source = state.sourceBitrate
+private fun BoxScope.QualityMenu(
+    quality: Int?,
+    source: Int?,
+    directPlay: Boolean,
+    actions: PlayerActions,
+    modifier: Modifier,
+) {
     // The board draws Auto on direct play only: no line under it for a transcode.
     val units = units()
     val auto =
-        if (state.directPlay && source != null)
+        if (directPlay && source != null)
             stringResource(Res.string.player_direct_play, units.bitrate(source))
         else null
     val rows =
         listOf(
-            MenuLine(
-                stringResource(Res.string.player_quality_auto),
-                auto,
-                state.quality == null,
-                true,
-            ) {
+            MenuLine(stringResource(Res.string.player_quality_auto), auto, quality == null) {
                 actions.chooseQuality(null)
             },
         ) +
             QUALITIES.filter { source == null || it < source }
                 .map { bitrate ->
-                    MenuLine(units.bitrate(bitrate), null, bitrate == state.quality, true) {
+                    MenuLine(units.bitrate(bitrate), null, bitrate == quality) {
                         actions.chooseQuality(bitrate)
                     }
                 }
@@ -1174,7 +1191,7 @@ private fun BoxScope.QualityMenu(state: PlayerUiState, actions: PlayerActions, m
         stringResource(Res.string.player_quality),
         rows,
         MenuWidth.Normal,
-        Modifier.padding(end = 96.bp),
+        Modifier.padding(end = ScreenMargin),
         modifier,
     )
 }
@@ -1188,7 +1205,6 @@ private class MenuLine(
     val text: String,
     val detail: String?,
     val selected: Boolean,
-    val enabled: Boolean,
     val arrow: Boolean = false,
     val onClick: () -> Unit,
 )
@@ -1243,7 +1259,6 @@ private fun BoxScope.TrackMenu(
                 detail = line.detail,
                 arrow = line.arrow,
                 selected = line.selected,
-                enabled = line.enabled,
             )
         }
         if (scrolls) {
@@ -1294,9 +1309,3 @@ private fun ScrollBar(scroll: ScrollState, lines: Int, modifier: Modifier) {
  */
 private const val VISIBLE_LINES = 7
 private const val LIST_HEIGHT = 7 * 64 + 6 * 4
-
-private val LOADING_VEIL = Color(0xAD000000)
-private val BUFFERING_VEIL = Color(0x59000000)
-private val TOP_SHADE = Color(0xCC000000)
-private val BOTTOM_SHADE = Color(0xEB000000)
-private val BOTTOM_SHADE_MIDDLE = Color(0xB0000000)

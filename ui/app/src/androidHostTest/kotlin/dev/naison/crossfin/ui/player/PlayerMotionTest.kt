@@ -627,7 +627,7 @@ class PlayerMotionTest {
 
     @Test(timeout = TEST_TIMEOUT)
     fun theSkipButtonSlidesInAndOutAtNormal() {
-        val skip = SkipButton(SegmentKind.Intro, 0.4f)
+        val skip = SkipButton(SegmentKind.Intro)
         plays(Motion.Normal, AnSkip.NORMAL_IN, PLAYING.copy(controls = false)) {
             actions.state = actions.state.copy(skip = skip)
         }
@@ -639,7 +639,7 @@ class PlayerMotionTest {
     @Test(timeout = TEST_TIMEOUT)
     fun theSkipButtonAndTheCardFadeAtMinimal() {
         plays(Motion.Minimal, AnSkip.MINIMAL, PLAYING.copy(controls = false)) {
-            actions.state = actions.state.copy(skip = SkipButton(SegmentKind.Intro, 0.4f))
+            actions.state = actions.state.copy(skip = SkipButton(SegmentKind.Intro))
         }
         plays(Motion.Minimal, AnSkip.MINIMAL, PLAYING.copy(controls = false)) {
             actions.state = actions.state.copy(upNext = UP_NEXT)
@@ -657,12 +657,12 @@ class PlayerMotionTest {
         actions.state = PLAYING.copy(controls = false)
         Tv(Motion.Normal) { Player() }
             .use { tv ->
-                actions.state = actions.state.copy(skip = SkipButton(SegmentKind.Intro, 0.4f))
+                actions.state = actions.state.copy(skip = SkipButton(SegmentKind.Intro))
                 tv.wait(AnSkip.NORMAL_IN / 3)
                 tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
                 tv.wait(OK_DONE)
                 assertEquals(listOf("skip"), clicks)
-                actions.state = actions.state.copy(skip = SkipButton(SegmentKind.Credits, 0f))
+                actions.state = actions.state.copy(skip = SkipButton(SegmentKind.Credits))
                 tv.wait(AnSkip.NORMAL_IN / 3)
                 tv.press(KeyEvent.KEYCODE_DPAD_UP)
                 assertEquals(listOf("skip", "controls"), clicks)
@@ -687,7 +687,7 @@ class PlayerMotionTest {
         for (motion in listOf(Motion.Normal, Motion.Minimal)) {
             for ((state, text) in
                 listOf(
-                    PLAYING.copy(controls = false, skip = SkipButton(SegmentKind.Intro, 0.4f)) to
+                    PLAYING.copy(controls = false, skip = SkipButton(SegmentKind.Intro)) to
                         "Skip intro",
                     PLAYING.copy(controls = false, upNext = UP_NEXT) to "Up next",
                 )) {
@@ -973,7 +973,7 @@ class PlayerMotionTest {
 
     @Test(timeout = TEST_TIMEOUT)
     fun nothingRunsOnceThePlayerHasGone() {
-        actions.state = LONG.copy(controls = false, skip = SkipButton(SegmentKind.Intro, 0.4f))
+        actions.state = LONG.copy(controls = false, skip = SkipButton(SegmentKind.Intro))
         Tv(Motion.Normal) { Player() }
             .use { tv ->
                 tv.press(KeyEvent.KEYCODE_DPAD_UP)
@@ -1020,7 +1020,7 @@ class PlayerMotionTest {
                     tv.press(KeyEvent.KEYCODE_BACK)
                     tv.wait(1000)
                     assertTrue("controls hidden at $motion", nothingRuns())
-                    actions.state = actions.state.copy(skip = SkipButton(SegmentKind.Intro, 0.4f))
+                    actions.state = actions.state.copy(skip = SkipButton(SegmentKind.Intro))
                     tv.wait(1000)
                     actions.state = actions.state.copy(skip = null)
                     tv.wait(1000)

@@ -353,9 +353,6 @@ class DeclarationRulesTest : Rules() {
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/design/Loading.kt Leave.lastDelay",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/design/Cards.kt Mark.lastProgress",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/design/Cards.kt Mark.marks",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerMotion.kt Presence.instantIn",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerMotion.kt Presence.value",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerMotion.kt Presence.leaving",
                 ),
         )
 }

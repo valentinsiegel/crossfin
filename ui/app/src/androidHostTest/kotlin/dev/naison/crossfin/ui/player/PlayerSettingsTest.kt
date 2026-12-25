@@ -161,7 +161,7 @@ class PlayerSettingsTest {
         assertNotNull("no time limit", vm.state.value.skip)
         engine.position = 12.minutes
         run(500.milliseconds)
-        assertEquals(0.5f, vm.state.value.skip?.fill ?: 0f, 0.01f)
+        assertEquals(0.5f, vm.skipFill.value, 0.01f)
         engine.position = 13.minutes
         run(500.milliseconds)
         assertNull(vm.state.value.skip)
@@ -200,10 +200,10 @@ class PlayerSettingsTest {
         engine.position = 50.minutes
         run(500.milliseconds)
         run(30.seconds)
-        assertEquals(0f, vm.state.value.upNext?.fill)
+        assertEquals(0f, vm.upNextFill.value, 0f)
         engine.position = 52.minutes + 30.seconds
         run(500.milliseconds)
-        assertEquals(0.5f, vm.state.value.upNext?.fill ?: 0f, 0.01f)
+        assertEquals(0.5f, vm.upNextFill.value, 0.01f)
         assertTrue("the next episode waits for the end", playback.calls.none { it == "item e7" })
         engine.ended()
         run()

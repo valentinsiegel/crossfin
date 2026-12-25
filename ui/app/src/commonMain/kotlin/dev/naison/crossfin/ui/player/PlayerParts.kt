@@ -8,7 +8,6 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -32,7 +31,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -65,12 +66,14 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.shadow.Shadow
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -81,7 +84,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import coil3.compose.AsyncImage
@@ -107,6 +110,7 @@ import dev.naison.crossfin.ui.design.ItemImage
 import dev.naison.crossfin.ui.design.LocalMotion
 import dev.naison.crossfin.ui.design.Motion
 import dev.naison.crossfin.ui.design.RingColors
+import dev.naison.crossfin.ui.design.ScreenMargin
 import dev.naison.crossfin.ui.design.Type
 import dev.naison.crossfin.ui.design.animationDelay
 import dev.naison.crossfin.ui.design.bp
@@ -199,10 +203,9 @@ import dev.naison.crossfin.ui.resources.unit_kilobits
 import dev.naison.crossfin.ui.resources.unit_kilobits_stats
 import dev.naison.crossfin.ui.resources.unit_megabits
 import dev.naison.crossfin.ui.resources.unit_percent
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -225,16 +228,18 @@ fun ProgressBar(
     fun fraction(time: Duration) =
         if (duration == null || duration <= Duration.ZERO) 0f
         else (time / duration).toFloat().coerceIn(0f, 1f)
-    BoxWithConstraints(modifier.height(8.bp).fillMaxWidth()) {
-        val width = constraints.maxWidth
+    Box(modifier.height(8.bp).fillMaxWidth()) {
         Canvas(Modifier.matchParentSize()) {
             val corner = CornerRadius(size.height / 2)
             clipPath(
                 Path().apply { addRoundRect(RoundRect(0f, 0f, size.width, size.height, corner)) },
             ) {
-                drawRect(BAR_TRACK)
+                drawRect(Colors.BarTrack)
                 if (scrub != null)
-                    drawRect(BAR_SCRUB, size = Size(size.width * fraction(scrub), size.height))
+                    drawRect(
+                        Colors.BarScrub,
+                        size = Size(size.width * fraction(scrub), size.height),
+                    )
                 val played = size.width * fraction(position)
                 if (played > 0f)
                     drawRoundRect(
@@ -262,40 +267,76 @@ fun ProgressBar(
                     }
             }
         }
-        val knob = fraction(scrub ?: position) * width
+        val knob = fraction(scrub ?: position)
         if (focused) {
-            Box(
-                // Taller than the bar: the layout centres it on the bar.
-                Modifier.offset { IntOffset((knob - 18.bp.toPx()).roundToInt(), 0) }
-                    .requiredSize(36.bp)
-                    .dropShadow(CircleShape, Shadow(radius = 36.bp, color = Colors.Glow))
-                    .background(Brush.linearGradient(RingColors), CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(
-                    Modifier.size(22.bp)
-                        .background(Color.White, CircleShape)
-                        .border(3.bp, Color.Black, CircleShape),
-                )
-            }
+            // Taller than the bar: the layout centres it on the bar.
+            FocusKnob(Modifier.centredAt(knob).requiredSize(36.bp), glow = true)
         } else {
             Box(
-                Modifier.offset { IntOffset((knob - 9.bp.toPx()).roundToInt(), 0) }
-                    .requiredSize(18.bp)
-                    .background(Color.White, CircleShape),
+                Modifier.centredAt(knob).requiredSize(18.bp).background(Color.White, CircleShape),
             )
         }
     }
 }
 
+/** Places the element with its centre at [fraction] of the width its parent gives it. */
+private fun Modifier.centredAt(fraction: Float) = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    layout(placeable.width, placeable.height) {
+        placeable.place((fraction * constraints.maxWidth - placeable.width / 2f).roundToInt(), 0)
+    }
+}
+
+/** The knob of a slider that has the focus: the focus gradient around a white disc. */
+@Composable
+private fun FocusKnob(modifier: Modifier, glow: Boolean) {
+    Box(
+        modifier
+            .then(
+                if (glow)
+                    Modifier.dropShadow(CircleShape, Shadow(radius = 36.bp, color = Colors.Glow))
+                else Modifier,
+            )
+            .background(Brush.linearGradient(RingColors), CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier.size(22.bp)
+                .background(Color.White, CircleShape)
+                .border(3.bp, Color.Black, CircleShape),
+        )
+    }
+}
+
+/**
+ * Left and Right on a slider: [onPress] with true for Right, and whether the key is held down;
+ * [onRelease] when the key goes up.
+ */
+internal fun Modifier.onLeftRight(
+    onPress: (right: Boolean, repeat: Boolean) -> Unit,
+    onRelease: () -> Unit,
+) = onKeyEvent {
+    val right =
+        when (it.key) {
+            Key.DirectionRight -> true
+            Key.DirectionLeft -> false
+            else -> return@onKeyEvent false
+        }
+    when (it.type) {
+        KeyEventType.KeyDown -> onPress(right, it.isRepeat())
+        KeyEventType.KeyUp -> onRelease()
+    }
+    true
+}
+
 /** Board PlSegAll and HandScrub. */
 private fun segmentColor(kind: SegmentKind) =
     when (kind) {
-        SegmentKind.Recap -> Color(0xFFFDE047)
-        SegmentKind.Intro -> Color(0xFF4ADE80)
-        SegmentKind.Ad -> Color(0xFFF87171)
-        SegmentKind.Preview -> Color(0xFFF472B6)
-        SegmentKind.Credits -> Color(0xFFFF9F1C)
+        SegmentKind.Recap -> Colors.SegmentRecap
+        SegmentKind.Intro -> Colors.SegmentIntro
+        SegmentKind.Ad -> Colors.SegmentAd
+        SegmentKind.Preview -> Colors.SegmentPreview
+        SegmentKind.Credits -> Colors.SegmentCredits
     }
 
 /** The name of the chapter playing at [time], if it has one. */
@@ -354,19 +395,24 @@ internal fun BoxScope.ScrubRow(trickplay: Trickplay, scrub: Scrub, chapter: Stri
             val index = scrub.index + place * scrub.step
             if (index !in 0 until trickplay.count) continue
             val centre = place == 0
-            Box(
-                Modifier.offset(PLACE_X[place + 2].bp, if (centre) 570.bp else 599.bp)
-                    .size(if (centre) 520.bp else 416.bp, if (centre) 292.bp else 234.bp)
-                    .then(
-                        if (centre) Modifier.centreShadow() else Modifier.alpha(AnStep.NORMAL_DIM),
-                    )
-                    .clip(Corners.Card)
-                    .background(PICTURE_BOX)
-                    .then(
-                        if (centre) Modifier.border(3.bp, Color.White, Corners.Card) else Modifier,
-                    ),
-            ) {
-                PreviewPicture(trickplay, index, Modifier.fillMaxSize())
+            // A place left out at the start or the end of the video does not move the others.
+            key(place) {
+                Box(
+                    Modifier.offset(PLACE_X[place + 2].bp, if (centre) 570.bp else 599.bp)
+                        .size(if (centre) 520.bp else 416.bp, if (centre) 292.bp else 234.bp)
+                        .then(
+                            if (centre) Modifier.centreShadow()
+                            else Modifier.alpha(AnStep.NORMAL_DIM),
+                        )
+                        .clip(Corners.Card)
+                        .background(Colors.PreviewBox)
+                        .then(
+                            if (centre) Modifier.border(3.bp, Color.White, Corners.Card)
+                            else Modifier,
+                        ),
+                ) {
+                    PreviewPicture(trickplay, index, Modifier.fillMaxSize())
+                }
             }
         }
     }
@@ -411,7 +457,7 @@ private fun BoxScope.SlidingPictures(trickplay: Trickplay, scrub: Scrub, slide: 
                 .size(416.bp, 234.bp)
                 .graphicsLayer {
                     val at = place + slide.offset.value
-                    val nearMiddle = (1 - kotlin.math.abs(at)).coerceAtLeast(0f)
+                    val nearMiddle = (1 - abs(at)).coerceAtLeast(0f)
                     translationX = ((placeCentre(at) - placeCentre(place.toFloat())) / 2).dp.toPx()
                     val scale = 1 + (CENTRE_SCALE - 1) * nearMiddle
                     scaleX = scale
@@ -419,7 +465,7 @@ private fun BoxScope.SlidingPictures(trickplay: Trickplay, scrub: Scrub, slide: 
                     alpha = AnStep.NORMAL_DIM + (1 - AnStep.NORMAL_DIM) * nearMiddle
                 }
                 .clip(Corners.Card)
-                .background(PICTURE_BOX),
+                .background(Colors.PreviewBox),
         ) {
             PreviewPicture(trickplay, index, Modifier.fillMaxSize())
         }
@@ -437,7 +483,7 @@ private fun Modifier.centreShadow() =
         Shadow(
             radius = 40.bp,
             color = Colors.WindowShadow,
-            offset = androidx.compose.ui.unit.DpOffset(0.bp, 12.bp),
+            offset = DpOffset(0.bp, 12.bp),
         ),
     )
 
@@ -537,14 +583,17 @@ internal fun ChaptersRow(
     onFocus: (Boolean) -> Unit,
     modifier: Modifier,
 ) {
-    // -1: the position is before the first chapter; the focus then comes in on the first one.
-    val playing = remember { chapters.indexOfLast { it.start <= position() } }
-    val start = playing.coerceAtLeast(0)
+    // -1: the position is before the first chapter.
+    val playing by
+        remember(chapters) { derivedStateOf { chapters.indexOfLast { it.start <= position() } } }
+    // The chapter playing when the row shows, else the first one: the row starts with it and the
+    // focus comes in on it.
+    val start = remember { playing.coerceAtLeast(0) }
     var focusedIndex by remember { mutableIntStateOf(start) }
     val first = remember { FocusRequester() }
     val list = rememberLazyListState(initialFirstVisibleItemIndex = start)
     Column(modifier.onFocusChanged { onFocus(it.hasFocus) }) {
-        Row(Modifier.padding(start = 96.bp)) {
+        Row(Modifier.padding(start = ScreenMargin)) {
             BasicText(
                 stringResource(Res.string.player_chapters),
                 Modifier.alignByBaseline(),
@@ -561,7 +610,7 @@ internal fun ChaptersRow(
             // focus ring has room.
             Modifier.padding(start = 80.bp, top = 20.bp).focusRestorer(first),
             state = list,
-            contentPadding = PaddingValues(start = 16.bp, end = 96.bp),
+            contentPadding = PaddingValues(start = 16.bp, end = ScreenMargin),
             horizontalArrangement = Arrangement.spacedBy(20.bp),
         ) {
             itemsIndexed(chapters, key = { i, _ -> i }) { i, chapter ->
@@ -646,11 +695,16 @@ internal fun skipText(kind: SegmentKind) =
  * smallest width (HandNew6, PlSkipLong). It fills in white as its time goes.
  */
 @Composable
-internal fun SkipButtonView(skip: SkipButton, onClick: () -> Unit, focus: FocusRequester) {
+internal fun SkipButtonView(
+    skip: SkipButton,
+    fill: () -> Float,
+    onClick: () -> Unit,
+    focus: FocusRequester,
+) {
     FillButton(
         skipText(skip.kind),
         Icons.NextEpisode,
-        skip.fill,
+        fill,
         onClick,
         Modifier.focusRequester(focus),
         height = 64,
@@ -664,15 +718,15 @@ internal fun SkipButtonView(skip: SkipButton, onClick: () -> Unit, focus: FocusR
 }
 
 /**
- * Button whose white fill grows with [fill] (Skip, "Play now" with a countdown); null [fill] is a
- * plain button, white when focused. Not focused, with a fill: dark grey under the fill
- * (PlEndDismiss).
+ * Button whose white fill grows with [fill], read where it is drawn (Skip, "Play now" with a
+ * countdown); null [fill] is a plain button, white when focused. Not focused, with a fill: dark
+ * grey under the fill (PlEndDismiss).
  */
 @Composable
 private fun FillButton(
     text: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    fill: Float?,
+    icon: ImageVector,
+    fill: (() -> Float)?,
     onClick: () -> Unit,
     modifier: Modifier,
     height: Int,
@@ -713,7 +767,7 @@ private fun FillButton(
             .clip(Corners.Full)
             .background(
                 when {
-                    fill != null -> FILL_DARK
+                    fill != null -> Colors.FillButtonRest
                     focused -> Colors.Text
                     else -> Color.Transparent
                 },
@@ -731,7 +785,7 @@ private fun FillButton(
             Box(
                 Modifier.matchParentSize()
                     .drawWithContent {
-                        clipRect(right = size.width * fill) { this@drawWithContent.drawContent() }
+                        clipRect(right = size.width * fill()) { this@drawWithContent.drawContent() }
                     }
                     .background(Color.White),
                 contentAlignment = Alignment.Center,
@@ -751,7 +805,12 @@ private fun episodeLine(card: UpNext) =
  * during the end segment.
  */
 @Composable
-internal fun UpNextCard(card: UpNext, actions: PlayerActions, focus: FocusRequester) {
+internal fun UpNextCard(
+    card: UpNext,
+    fill: () -> Float,
+    actions: PlayerActions,
+    focus: FocusRequester,
+) {
     Column(
         Modifier.width(500.bp)
             .background(Colors.Menu, CARD_SHAPE)
@@ -788,7 +847,7 @@ internal fun UpNextCard(card: UpNext, actions: PlayerActions, focus: FocusReques
             FillButton(
                 stringResource(Res.string.player_play_now),
                 Icons.Play,
-                card.fill,
+                fill.takeIf { card.auto },
                 actions::playNow,
                 Modifier.focusRequester(focus),
                 height = 54,
@@ -864,7 +923,12 @@ internal fun PlayerButton(
 
 /** Boards EndFullA, EndFullADismiss: after the end of an item with no end segment. */
 @Composable
-internal fun FullUpNext(card: UpNext, actions: PlayerActions, focus: FocusRequester) {
+internal fun FullUpNext(
+    card: UpNext,
+    fill: () -> Float,
+    actions: PlayerActions,
+    focus: FocusRequester,
+) {
     FullScreenCard(
         card.image,
         stringResource(Res.string.player_up_next_show, card.show),
@@ -874,7 +938,7 @@ internal fun FullUpNext(card: UpNext, actions: PlayerActions, focus: FocusReques
         FillButton(
             stringResource(Res.string.player_play_now),
             Icons.Play,
-            card.fill,
+            fill.takeIf { card.auto },
             actions::playNow,
             Modifier.focusRequester(focus),
             height = 64,
@@ -936,8 +1000,8 @@ private fun FullScreenCard(
             Modifier.fillMaxSize()
                 .background(
                     Brush.horizontalGradient(
-                        0f to Color(0xE0000000),
-                        0.4f to Color(0x8C000000),
+                        0f to Colors.EndCardLeft,
+                        0.4f to Colors.EndCardLeftMiddle,
                         0.75f to Color.Transparent,
                     ),
                 ),
@@ -945,11 +1009,11 @@ private fun FullScreenCard(
         Box(
             Modifier.fillMaxSize()
                 .background(
-                    Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color(0xD9000000)),
+                    Brush.verticalGradient(0.45f to Color.Transparent, 1f to Colors.EndCardBottom),
                 ),
         )
         Column(
-            Modifier.align(Alignment.BottomStart).padding(start = 96.bp, bottom = 96.bp),
+            Modifier.align(Alignment.BottomStart).padding(start = ScreenMargin, bottom = 96.bp),
             verticalArrangement = Arrangement.spacedBy(6.bp),
         ) {
             BasicText(above, style = Type.EndLine, maxLines = 1)
@@ -974,7 +1038,7 @@ internal fun BoxScope.StatsPanel(playback: PlaybackStats) {
     val stats = statsLines(playback, units())
     Column(
         Modifier.align(Alignment.TopEnd)
-            .padding(top = 96.bp, end = 96.bp)
+            .padding(top = 96.bp, end = ScreenMargin)
             .background(Colors.Menu, Corners.Window)
             .border(1.bp, Colors.WindowBorder, Corners.Window)
             .padding(start = 28.bp, top = 22.bp, end = 28.bp, bottom = 24.bp),
@@ -1019,7 +1083,8 @@ internal fun BoxScope.StatsPanel(playback: PlaybackStats) {
                 when (stats.method) {
                     ShownMethod.Remux -> Res.string.stats_remuxing_info
                     ShownMethod.DirectStream -> Res.string.stats_direct_streaming_info
-                    else -> Res.string.stats_transcoding_info
+                    ShownMethod.DirectPlay,
+                    ShownMethod.Transcode -> Res.string.stats_transcoding_info
                 }
             Heading(stringResource(heading))
             Line(stringResource(Res.string.stats_target_codecs), stats.targetCodecs)
@@ -1124,10 +1189,10 @@ internal fun BoxScope.DelayPanel(
     var sliderFocused by remember { mutableStateOf(false) }
     Column(
         Modifier.align(Alignment.BottomCenter)
-            .padding(start = 96.bp, end = 96.bp, bottom = 54.bp)
+            .padding(start = ScreenMargin, end = ScreenMargin, bottom = 54.bp)
             .fillMaxWidth()
             .then(modifier)
-            .background(DELAY_PANEL, Corners.Window)
+            .background(Colors.DelayPanel, Corners.Window)
             .border(1.bp, Colors.WindowBorder, Corners.Window)
             .padding(start = 32.bp, top = 24.bp, end = 32.bp, bottom = 20.bp),
         verticalArrangement = Arrangement.spacedBy(22.bp),
@@ -1163,44 +1228,31 @@ internal fun BoxScope.DelayPanel(
                 height = 56,
                 padding = 24,
                 rest = Color.Transparent,
-                outline = RESET_OUTLINE,
+                outline = Colors.DelayResetOutline,
                 enabled = enabled,
                 dimmedOutline = Colors.MenuDivider,
             ) {
                 BasicText(
                     stringResource(Res.string.player_delay_reset),
-                    style = Type.Pill.copy(color = if (enabled) it else RESET_TEXT_OFF),
+                    style = Type.Pill.copy(color = if (enabled) it else Colors.DelayResetDimmed),
                 )
             }
         }
-        BoxWithConstraints(
+        Box(
             Modifier.fillMaxWidth()
                 .height(36.bp)
                 .focusRequester(slider)
                 .withoutRing()
                 .onFocusChanged { sliderFocused = it.isFocused }
-                .onKeyEvent {
-                    val later =
-                        when (it.key) {
-                            Key.DirectionRight -> true
-                            Key.DirectionLeft -> false
-                            else -> return@onKeyEvent false
-                        }
-                    when (it.type) {
-                        KeyEventType.KeyDown -> actions.moveSubtitleDelay(later, it.isRepeat())
-                        KeyEventType.KeyUp -> actions.subtitleDelayReleased()
-                    }
-                    true
-                }
+                .onLeftRight(actions::moveSubtitleDelay, actions::subtitleDelayReleased)
                 .focusable(),
         ) {
             val fraction = (delay / DELAY_MAX).toFloat()
-            val width = constraints.maxWidth
             Canvas(Modifier.fillMaxSize()) {
                 val bar = 8.bp.toPx()
                 val top = 14.bp.toPx()
                 drawRoundRect(
-                    BAR_TRACK,
+                    Colors.BarTrack,
                     Offset(0f, top),
                     Size(size.width, bar),
                     CornerRadius(bar / 2),
@@ -1212,7 +1264,7 @@ internal fun BoxScope.DelayPanel(
                     drawRect(
                         Brush.horizontalGradient(RingColors, left, maxOf(centre, end)),
                         Offset(left, top),
-                        Size(kotlin.math.abs(end - centre), bar),
+                        Size(abs(end - centre), bar),
                     )
                 }
                 drawRect(
@@ -1221,27 +1273,7 @@ internal fun BoxScope.DelayPanel(
                     Size(2.bp.toPx(), 24.bp.toPx()),
                 )
             }
-            val knob = width / 2f * (1 + fraction)
-            Box(
-                Modifier.offset { IntOffset((knob - 18.bp.toPx()).roundToInt(), 0) }
-                    .size(36.bp)
-                    .then(
-                        if (sliderFocused)
-                            Modifier.dropShadow(
-                                CircleShape,
-                                Shadow(radius = 36.bp, color = Colors.Glow),
-                            )
-                        else Modifier,
-                    )
-                    .background(Brush.linearGradient(RingColors), CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(
-                    Modifier.size(22.bp)
-                        .background(Color.White, CircleShape)
-                        .border(3.bp, Color.Black, CircleShape),
-                )
-            }
+            FocusKnob(Modifier.centredAt((1 + fraction) / 2).size(36.bp), glow = sliderFocused)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             BasicText(
@@ -1286,18 +1318,6 @@ private fun LoadingArc() {
     }
 }
 
-/**
- * Subtitle delay: the owner's values, in place of the boards' ±3 s scale; a held key steps further
- * (moveSubtitleDelay).
- */
-internal val DELAY_STEP = 50.milliseconds
-internal val DELAY_MAX = 10.seconds
-
-internal val BAR_TRACK = Color(0x47FFFFFF)
-private val BAR_SCRUB = Color(0x99FFFFFF)
-private val PICTURE_BOX = Color(0xFF1A1A1A)
-private val FILL_DARK = Color(0xFF2B2B2B)
-private val DELAY_PANEL = Color(0xDB0C0C0C)
+/** The track of a progress bar, for the download bar of Settings. */
+internal val BAR_TRACK = Colors.BarTrack
 private val CARD_SHAPE = RoundedCornerShape(22.bp)
-private val RESET_OUTLINE = Color(0x66FFFFFF)
-private val RESET_TEXT_OFF = Color(0xFF6E6E6E)

@@ -15,7 +15,6 @@ class TextRulesTest : Rules() {
                     "data/jellyfin/src/commonMain/kotlin/dev/naison/crossfin/data/jellyfin/ContinueWatching.kt continueWatching",
                     "data/jellyfin/src/commonMain/kotlin/dev/naison/crossfin/data/jellyfin/JellyfinBrowse.kt JellyfinHome",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/design/Scrolling.kt RowScroller",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerViewModel.kt PlayerViewModel",
                 ),
         )
 
@@ -30,7 +29,6 @@ class TextRulesTest : Rules() {
                 setOf(
                     "data/jellyfin/src/commonMain/kotlin/dev/naison/crossfin/data/jellyfin/JellyfinAccounts.kt JellyfinAccounts x2",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/home/HomeViewModel.kt HomeViewModel x2",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerViewModel.kt PlayerViewModel x4",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/screensaver/Screensaver.kt ScreensaverModel",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/search/SearchViewModel.kt SearchViewModel",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/settings/SettingsViewModel.kt SettingsViewModel x4",
@@ -71,23 +69,6 @@ class TextRulesTest : Rules() {
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/design/Windows.kt SWATCH_BORDER",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/home/HomeScreen.kt DOT",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/licences/LicencesScreen.kt SCROLL_TRACK",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerParts.kt segmentColor x5",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerParts.kt FullScreenCard x3",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerParts.kt BAR_TRACK",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerParts.kt BAR_SCRUB",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerParts.kt PICTURE_BOX",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerParts.kt FILL_DARK",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerParts.kt DELAY_PANEL",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerParts.kt RESET_OUTLINE",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerParts.kt RESET_TEXT_OFF",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerScreen.kt LOADING_VEIL",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerScreen.kt BUFFERING_VEIL",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerScreen.kt TOP_SHADE",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerScreen.kt BOTTOM_SHADE",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerScreen.kt BOTTOM_SHADE_MIDDLE",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/SubtitleLook.kt subtitleColour x6",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/SubtitleLook.kt subtitleBackground x2",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/SubtitleLook.kt outline",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/screensaver/Screensaver.kt CORNER_DARK",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/screensaver/Screensaver.kt BOTTOM_DARK",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/screensaver/Screensaver.kt BOTTOM_MIDDLE",
@@ -131,15 +112,9 @@ class TextRulesTest : Rules() {
             known =
                 setOf(
                     "app/android/src/main/kotlin/dev/naison/crossfin/AndroidUpdater.kt AndroidUpdater",
-                    "ui/app/src/androidMain/kotlin/dev/naison/crossfin/ui/player/ExoPlayerEngine.kt EngineTrack",
-                    "ui/app/src/androidMain/kotlin/dev/naison/crossfin/ui/player/ExoPlayerEngine.kt CueTimeline",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/design/Clock.kt TimeFormat",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/design/Images.kt ImageKind",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/design/Loading.kt BAND_STOPS",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerParts.kt SlidingPictures",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerParts.kt centreShadow",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerParts.kt FillButton",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerParts.kt DelayPanel",
                 ),
         )
 

@@ -38,6 +38,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -304,6 +305,30 @@ class PlayerPart2Test {
         playerItem("e6").copy(segments = segments.toList())
 
     @Test
+    fun theFillOfTheSkipButtonAndOfTheCardLeavesTheScreenStateAsItIs() {
+        withNext()
+        val vm = playing(segments(MediaSegment(SegmentKind.Intro, 11.minutes, 12.minutes), credits))
+        engine.position = 11.minutes
+        run(500.milliseconds)
+        val withButton = vm.state.value
+        assertNotNull(withButton.skip)
+        run(SKIP_TIME / 2)
+        assertSame(withButton, vm.state.value)
+        assertEquals(0.5f, vm.skipFill.value, 0.05f)
+        engine.position = 50.minutes
+        run(500.milliseconds)
+        val withCard = vm.state.value
+        assertNotNull(withCard.upNext)
+        run(SKIP_TIME / 2)
+        assertSame(withCard, vm.state.value)
+        assertEquals(0.5f, vm.upNextFill.value, 0.05f)
+    }
+
+    @Test
+    fun theFullCardShownAfterTheEndStaysForTheDefaultOfTheSkipButtonTime() =
+        assertEquals(SKIP_TIME, PlayerViewModel.UNTIL_END_FULL_CARD)
+
+    @Test
     fun eachKindShowsItsSkipButtonForItsTimeAndOkSkips() {
         for (kind in
             listOf(
@@ -321,7 +346,7 @@ class PlayerPart2Test {
             run(500.milliseconds)
             assertEquals(kind, vm.state.value.skip?.kind)
             run(SKIP_TIME / 2)
-            assertEquals(0.5f, vm.state.value.skip?.fill ?: 0f, 0.05f)
+            assertEquals(0.5f, vm.skipFill.value, 0.05f)
             vm.skip()
             run()
             assertEquals(12.minutes, engine.position)
@@ -462,7 +487,7 @@ class PlayerPart2Test {
         assertFalse(card!!.full)
         assertNull("no Skip credits beside the card", vm.state.value.skip)
         run(5.seconds)
-        assertEquals(0.5f, vm.state.value.upNext?.fill ?: 0f, 0.05f)
+        assertEquals(0.5f, vm.upNextFill.value, 0.05f)
         run(5.seconds)
         assertEquals(
             "prepare e7 0s a=null s=null",
@@ -578,7 +603,7 @@ class PlayerPart2Test {
             )
         engine.position = 50.minutes
         run(500.milliseconds)
-        assertNull(vm.state.value.upNext?.fill)
+        assertEquals(false, vm.state.value.upNext?.auto)
         assertNotNull(vm.state.value.upNext)
         run(10.seconds)
         assertNull("the card goes after its time", vm.state.value.upNext)

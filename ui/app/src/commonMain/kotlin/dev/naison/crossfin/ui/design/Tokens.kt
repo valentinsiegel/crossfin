@@ -82,6 +82,53 @@ object Colors {
     /** Player: line under the title, total time. Also the text of a licence. */
     val PlayerLine = Color(0xFFD0D0D0)
 
+    /** Player: the veil over the item's picture while it loads (PlLoad2), and while it buffers. */
+    val PlayerLoadingVeil = Color(0xAD000000)
+    val PlayerBufferingVeil = Color(0x59000000)
+
+    /** Player: the shade under the top of the controls (PlControls). */
+    val PlayerTopShade = Color(0xCC000000)
+
+    /** Progress bar: its track, and the part up to the scrub point (ScrubB). */
+    val BarTrack = Color(0x47FFFFFF)
+    val BarScrub = Color(0x99FFFFFF)
+
+    /** Progress bar: the segments (PlSegAll, HandScrub). */
+    val SegmentRecap = Color(0xFFFDE047)
+    val SegmentIntro = Color(0xFF4ADE80)
+    val SegmentAd = Color(0xFFF87171)
+    val SegmentPreview = Color(0xFFF472B6)
+    val SegmentCredits = Color(0xFFFF9F1C)
+
+    /** Player: the box behind a preview picture (ScrubB). */
+    val PreviewBox = Color(0xFF1A1A1A)
+
+    /** Player: a button with a fill, under the fill (PlEndDismiss). */
+    val FillButtonRest = Color(0xFF2B2B2B)
+
+    /** Player: the subtitle delay panel and its Reset button, at rest and dimmed (PlayerDelay). */
+    val DelayPanel = Color(0xDB0C0C0C)
+    val DelayResetOutline = Color(0x66FFFFFF)
+    val DelayResetDimmed = Color(0xFF6E6E6E)
+
+    /**
+     * Player: the shades of the full-screen cards, from the left and from the bottom (EndFullA).
+     */
+    val EndCardLeft = Color(0xE0000000)
+    val EndCardLeftMiddle = Color(0x8C000000)
+    val EndCardBottom = Color(0xD9000000)
+
+    /** Subtitles: the text colours other than white (SubColours). */
+    val SubtitleLightGrey = Color(0xFFC8C8C8)
+    val SubtitleYellow = Color(0xFFFFE14D)
+    val SubtitleGreen = Color(0xFF5CE08A)
+    val SubtitleCyan = Color(0xFF5CD6F0)
+    val SubtitlePink = Color(0xFFFF8FC7)
+
+    /** Subtitles: the "Light" box behind the text (SubBackgrounds), and the outline's shadow. */
+    val SubtitleBoxLight = Color(0x99000000)
+    val SubtitleOutlineShadow = Color(0xE6000000)
+
     val RingStart = Color(0xFFAA5CC3)
     val RingEnd = Color(0xFF00A4DC)
     val Glow = Color(0x9900A4DC)

@@ -1,10 +1,6 @@
 package dev.naison.crossfin.ui.player
 
-/**
- * The playback settings the player does not read yet, at the value drawn on their Settings board:
- * "the value drawn on the Settings boards is the default" (HandSettings). The settings ones are the
- * defaults of the settings model of core.
- */
+/** Values of the player that are not settings of core, as the boards draw them. */
 internal object PlaybackDefaults {
     /**
      * "Video quality" (SetQuality): Auto. The boards do not say what Auto allows: the highest value

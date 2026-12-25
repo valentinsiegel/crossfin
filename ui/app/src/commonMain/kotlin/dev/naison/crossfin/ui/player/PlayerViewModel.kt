@@ -231,6 +231,14 @@ object PlayerStops {
     private val STOP_WAIT = 2.seconds
 }
 
+/** The audio track [PlaybackPlan.audioIndex] names. */
+internal val PlaybackPlan.audioTrack: AudioTrack?
+    get() = audioTracks.firstOrNull { it.index == audioIndex }
+
+/** The subtitle track [PlaybackPlan.subtitleIndex] names, null for "Off". */
+internal val PlaybackPlan.subtitleTrack: SubtitleTrack?
+    get() = subtitleTracks.firstOrNull { it.index == subtitleIndex }
+
 /** A subtitle index that was chosen, null being "Off". */
 private class Previous(val index: Int?)
 
@@ -279,20 +287,20 @@ data class ChapterOption(val name: String?, val start: Duration, val image: Stri
  */
 data class Scrub(val index: Int, val step: Int)
 
-/** The Skip button of a segment (PlayerSkip, PlSkip…): [fill] is the part of its time gone. */
-data class SkipButton(val kind: SegmentKind, val fill: Float)
+/** The Skip button of a segment (PlayerSkip, PlSkip…). */
+data class SkipButton(val kind: SegmentKind)
 
 /**
  * The "Up next" card of [episode] of [show]: [full] screen after the end (EndFullA), else small
- * during the end segment (PlEnd2a). [fill]: part of the countdown gone; null when the next episode
- * does not start by itself (PlEndNoAuto).
+ * during the end segment (PlEnd2a). [auto]: the next episode starts by itself when the countdown
+ * ends; false is PlEndNoAuto.
  */
 data class UpNext(
     val episode: Episode,
     val show: String,
     val image: String?,
     val full: Boolean,
-    val fill: Float?,
+    val auto: Boolean,
 )
 
 /**
@@ -614,6 +622,16 @@ class PlayerViewModel(
     private val _position = MutableStateFlow(Duration.ZERO)
     val position: StateFlow<Duration> = _position.asStateFlow()
 
+    /**
+     * The part gone of the time of the Skip button, and of the countdown of the "Up next" card.
+     * Apart from [state] as [position] is: they change up to ten times a second, and only the fill
+     * of the button redraws.
+     */
+    private val _skipFill = MutableStateFlow(0f)
+    val skipFill: StateFlow<Float> = _skipFill.asStateFlow()
+    private val _upNextFill = MutableStateFlow(0f)
+    val upNextFill: StateFlow<Float> = _upNextFill.asStateFlow()
+
     /** Settings › Playback, read when each item starts: a change applies to the next one. */
     private var playbackSettings = PlaybackSettings()
 
@@ -625,7 +643,10 @@ class PlayerViewModel(
      * plan; null when the server failed.
      */
     private val languages = viewModelScope.async {
-        (accounts.languages() as? Outcome.Success)?.value
+        when (val read = accounts.languages()) {
+            is Outcome.Success -> read.value
+            is Outcome.Failure -> null
+        }
     }
 
     private var itemId = itemId
@@ -864,9 +885,16 @@ class PlayerViewModel(
                 )
             }
             // Unknown neighbours (a failure) leave the buttons as with none: playback goes on.
-            val neighbours =
-                (playback.neighbours(loaded.item) as? Outcome.Success)?.value ?: return@launch
-            _state.update { it.copy(previous = neighbours.previous, next = neighbours.next) }
+            when (val neighbours = playback.neighbours(loaded.item)) {
+                is Outcome.Success ->
+                    _state.update {
+                        it.copy(
+                            previous = neighbours.value.previous,
+                            next = neighbours.value.next,
+                        )
+                    }
+                is Outcome.Failure -> Unit
+            }
         }
     }
 
@@ -944,9 +972,12 @@ class PlayerViewModel(
             }
         if (!plan.isTranscoded && !burnedIn)
             return plan.copy(audioIndex = audio, subtitleIndex = subtitle)
-        return (playback.prepare(plan.itemId, start, audio, subtitle, capabilities())
-                as? Outcome.Success)
-            ?.value ?: plan
+        return when (
+            val again = playback.prepare(plan.itemId, start, audio, subtitle, capabilities())
+        ) {
+            is Outcome.Success -> again.value
+            is Outcome.Failure -> plan
+        }
     }
 
     private fun setPlan(plan: PlaybackPlan) {
@@ -1052,8 +1083,7 @@ class PlayerViewModel(
         if (convert == null || this.convert != null || plan == null)
             return leave(if (started) PlayerToast.Stopped else cantPlay(), failed = true)
         this.convert = convert
-        failedSound =
-            plan.audioTracks.firstOrNull { it.index == plan.audioIndex }?.codec?.lowercase()
+        failedSound = plan.audioTrack?.codec?.lowercase()
         trackChange?.cancel()
         _state.update { it.copy(buffering = true) }
         replan(plan.audioIndex, plan.subtitleIndex, menu = null)
@@ -1065,9 +1095,9 @@ class PlayerViewModel(
      * The subtitle track of [plan] in the video file that the server also gives as a separate file.
      */
     private fun fileTrack(plan: PlaybackPlan) =
-        plan.subtitleTracks
-            .firstOrNull { it.index == plan.subtitleIndex }
-            ?.takeIf { it.delivery == SubtitleDelivery.Embedded && it.fileUrl != null }
+        plan.subtitleTrack?.takeIf {
+            it.delivery == SubtitleDelivery.Embedded && it.fileUrl != null
+        }
 
     /**
      * [onFile] for [plan], about to go to the engine: the player moves only a separate file, so a
@@ -1125,25 +1155,18 @@ class PlayerViewModel(
         if (shownSkip != null && shownSkip != segment) hideSkip()
         skipFrom?.let { from ->
             if (shownSkip == segment && shownSkip != null)
-                _state.update {
-                    it.copy(skip = it.skip?.copy(fill = part(position, from, shownSkip.end)))
-                }
+                _skipFill.value = part(position, from, shownSkip.end)
         }
         // The small card is for the end segment only (HandPlayer): it goes when playback leaves it,
         // and comes back with it.
         val card = _state.value.upNext
         if (card != null && !card.full && segment?.kind != SegmentKind.Credits) {
-            upNextTimer?.cancel()
-            cardFrom = null
-            _state.update { it.copy(upNext = null) }
+            hideUpNext()
             seenSegments.removeAll { it.kind == SegmentKind.Credits }
         }
         val end = _state.value.duration
         cardFrom?.let { from ->
-            if (card?.fill != null && end != null)
-                _state.update {
-                    it.copy(upNext = it.upNext?.copy(fill = part(position, from, end)))
-                }
+            if (card?.auto == true && end != null) _upNextFill.value = part(position, from, end)
         }
         if (segment == null || !seenSegments.add(segment)) return
         val action = playbackSettings.segments[segment.kind] ?: SegmentAction.ShowSkipButton
@@ -1165,15 +1188,10 @@ class PlayerViewModel(
     private fun showSkip(segment: MediaSegment) {
         skipTimer?.cancel()
         skipping = segment
-        _state.update { it.copy(skip = SkipButton(segment.kind, 0f)) }
+        _skipFill.value = 0f
+        _state.update { it.copy(skip = SkipButton(segment.kind)) }
         val time = playbackSettings.skipButtonTime ?: return run { skipFrom = engine.position }
-        skipTimer =
-            countdown(
-                time,
-                { fill -> _state.update { it.copy(skip = it.skip?.copy(fill = fill)) } },
-            ) {
-                hideSkip()
-            }
+        skipTimer = countdown(time, _skipFill) { hideSkip() }
     }
 
     private fun hideSkip() {
@@ -1206,7 +1224,8 @@ class PlayerViewModel(
         if (auto && first && ++episodesInARow >= (limit ?: Int.MAX_VALUE))
             return askStillWatching(next, show, image)
         if (full) hideControls()
-        _state.update { it.copy(upNext = UpNext(next, show, image, full, if (auto) 0f else null)) }
+        _upNextFill.value = 0f
+        _state.update { it.copy(upNext = UpNext(next, show, image, full, auto)) }
         upNextTimer?.cancel()
         val time = playbackSettings.skipButtonTime
         if (time == null && !full) {
@@ -1214,12 +1233,7 @@ class PlayerViewModel(
             return
         }
         upNextTimer =
-            countdown(
-                time ?: UNTIL_END_FULL_CARD,
-                { fill ->
-                    if (auto) _state.update { it.copy(upNext = it.upNext?.copy(fill = fill)) }
-                },
-            ) {
+            countdown(time ?: UNTIL_END_FULL_CARD, _upNextFill) {
                 if (auto) playNow() else _state.update { it.copy(upNext = null) }
             }
     }
@@ -1246,12 +1260,12 @@ class PlayerViewModel(
         }
     }
 
-    /** Calls [tick] with the part of [time] gone, every [FILL_TICK], then [end]. */
-    private fun countdown(time: Duration, tick: (Float) -> Unit, end: () -> Unit) =
+    /** Sets [fill] to the part of [time] gone, every [FILL_TICK], then calls [end]. */
+    private fun countdown(time: Duration, fill: MutableStateFlow<Float>, end: () -> Unit) =
         viewModelScope.launch {
             var gone = Duration.ZERO
             while (gone < time) {
-                tick((gone / time).toFloat())
+                fill.value = (gone / time).toFloat()
                 delay(FILL_TICK)
                 gone += FILL_TICK
             }
@@ -1265,10 +1279,14 @@ class PlayerViewModel(
 
     override fun dismissUpNext() {
         val card = _state.value.upNext ?: return
+        hideUpNext()
+        if (card.full) leaveTo(card.episode)
+    }
+
+    private fun hideUpNext() {
         upNextTimer?.cancel()
         cardFrom = null
         _state.update { it.copy(upNext = null) }
-        if (card.full) leaveTo(card.episode)
     }
 
     override fun keepWatching() {
@@ -1289,7 +1307,7 @@ class PlayerViewModel(
         val next = _state.value.next
         when {
             !_state.value.episode || next == null -> leave(null)
-            _state.value.upNext?.fill != null -> playNow()
+            _state.value.upNext?.auto == true -> playNow()
             cardShown || !playbackSettings.playNextByItself -> leaveTo(next)
             else -> endOfEpisode(next, full = true)
         }
@@ -1383,9 +1401,7 @@ class PlayerViewModel(
         hideControls()
         // The card or button on screen comes back with its segment.
         if (card != null) {
-            upNextTimer?.cancel()
-            cardFrom = null
-            _state.update { it.copy(upNext = null) }
+            hideUpNext()
             seenSegments.removeAll { it.kind == SegmentKind.Credits }
         }
         skipping?.let(seenSegments::remove)
@@ -1547,7 +1563,7 @@ class PlayerViewModel(
         val plan = plan ?: return
         if (index == plan.subtitleIndex || trackChange?.isActive == true) return
         val new = plan.subtitleTracks.firstOrNull { it.index == index }
-        val old = plan.subtitleTracks.firstOrNull { it.index == plan.subtitleIndex }
+        val old = plan.subtitleTrack
         // Only the server draws or removes a subtitle in the picture.
         if (
             new?.delivery == SubtitleDelivery.BurnedIn || old?.delivery == SubtitleDelivery.BurnedIn
@@ -1641,10 +1657,13 @@ class PlayerViewModel(
         if (plan == null) return
         reportReader = viewModelScope.launch {
             while (true) {
-                val read = (playback.transcodeReport(plan) as? Outcome.Success)?.value
-                if (read != null) {
-                    report = read
-                    _state.update { it.copy(stats = it.stats?.copy(report = read)) }
+                when (val read = playback.transcodeReport(plan)) {
+                    is Outcome.Success ->
+                        read.value?.let { new ->
+                            report = new
+                            _state.update { it.copy(stats = it.stats?.copy(report = new)) }
+                        }
+                    is Outcome.Failure -> Unit
                 }
                 delay(REPORT_READ)
             }
@@ -1742,7 +1761,7 @@ class PlayerViewModel(
     private fun saveSubtitle(plan: PlaybackPlan) {
         val id = choiceId ?: return
         val preferred = preferred ?: return
-        val track = plan.subtitleTracks.firstOrNull { it.index == plan.subtitleIndex }
+        val track = plan.subtitleTrack
         val choice =
             if (plan.subtitleIndex == preferred.subtitleIndex) null
             else
@@ -1900,9 +1919,9 @@ class PlayerViewModel(
 
         /**
          * The full "Up next" card's time when the setting is "Until the end", which it shows after:
-         * the default.
+         * the default of the setting.
          */
-        val UNTIL_END_FULL_CARD = PlaybackSettings().skipButtonTime!!
+        val UNTIL_END_FULL_CARD = 10.seconds
 
         /**
          * The language settings are awaited this long after the plan, before the item starts
@@ -1994,6 +2013,13 @@ internal val QUALITIES =
         420_000,
     )
 
+/**
+ * Subtitle delay: the owner's values, in place of the boards' ±3 s scale; a held key steps further
+ * ([PlayerViewModel.moveSubtitleDelay]).
+ */
+internal val DELAY_STEP = 50.milliseconds
+internal val DELAY_MAX = 10.seconds
+
 /** Speeds of the Speed menu (PlSpeed). */
 internal val SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
 
@@ -2003,7 +2029,7 @@ internal fun statsLines(stats: PlaybackStats, units: Units): StatsLines {
     val report = stats.report
     val source = plan.source
     val video = source.video
-    val audio = plan.audioTracks.firstOrNull { it.index == plan.audioIndex }
+    val audio = plan.audioTrack
     fun line(vararg parts: String?) = parts.filterNotNull().joinToString(", ").ifEmpty { null }
     fun bitrate(value: Int) = units.bitrate(value, units.statsKilobits)
     // playerstats.js leaves out an empty codec (`if (videoCodec)`).
@@ -2111,9 +2137,7 @@ internal fun statsLines(stats: PlaybackStats, units: Units): StatsLines {
 
 /** [DelayLine] of the subtitles [plan] shows. */
 private fun delayLine(plan: PlaybackPlan): DelayLine {
-    val track =
-        plan.subtitleTracks.firstOrNull { it.index == plan.subtitleIndex }
-            ?: return DelayLine.Dimmed
+    val track = plan.subtitleTrack ?: return DelayLine.Dimmed
     return when {
         track.picture -> DelayLine.Picture
         track.delivery == SubtitleDelivery.External ||

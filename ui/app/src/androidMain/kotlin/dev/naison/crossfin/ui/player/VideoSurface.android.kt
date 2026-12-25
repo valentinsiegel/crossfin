@@ -1,3 +1,5 @@
+@file:OptIn(UnstableApi::class)
+
 package dev.naison.crossfin.ui.player
 
 import android.view.Gravity
@@ -52,7 +54,6 @@ internal actual fun rememberEngineFactory(): () -> PlayerEngine {
  * black bars, Auto crop fills the screen and cuts the edges, Stretch fills it and changes the
  * picture's shape.
  */
-@OptIn(UnstableApi::class)
 @Composable
 internal actual fun VideoSurface(
     engine: PlayerEngine,
@@ -114,7 +115,6 @@ internal actual fun VideoSurface(
     )
 }
 
-@OptIn(UnstableApi::class)
 private class VideoViews(
     val frame: AspectRatioFrameLayout,
     val surface: SurfaceView,
@@ -125,7 +125,6 @@ private class VideoViews(
  * The subtitles: the player's cues for a subtitle in the stream; for a separate file, the cues the
  * engine parsed, chosen at each frame at the playing position minus the delay.
  */
-@OptIn(UnstableApi::class)
 @Composable
 internal actual fun Subtitles(
     engine: PlayerEngine,
@@ -175,7 +174,6 @@ internal actual fun Subtitles(
  * A text cue in the look of Settings, at the place the file gives it as Media3 reads it; [bottom]
  * when it gives none.
  */
-@OptIn(UnstableApi::class)
 @Composable
 private fun TextCue(cue: Cue, bottom: Int, look: SubtitleSettings) {
     val text = cue.text?.toString()?.trim().orEmpty()
@@ -232,7 +230,6 @@ private fun anchorShare(anchor: Int, unset: Float) =
  * as a dialogue and a sign, they are joined into one cue with no line, one under the other, in
  * their order.
  */
-@OptIn(UnstableApi::class)
 internal fun stackCues(cues: List<Cue>): List<Cue> {
     val (bottom, placed) =
         cues.partition {
