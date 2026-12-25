@@ -31,8 +31,8 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 
 /**
- * Updates from the GitHub Releases of the repository, at [BuildConfig.UPDATE_URL] (a local server
- * for tests), installed with a PackageInstaller session.
+ * Updates from the GitHub Releases of the repository, at [BuildConfig.UPDATE_URL], installed with a
+ * PackageInstaller session.
  */
 class AndroidUpdater(private val context: Context) : Updater {
     private val preferences = context.getSharedPreferences("updates", Context.MODE_PRIVATE)
@@ -210,6 +210,7 @@ class AndroidUpdater(private val context: Context) : Updater {
 
     /**
      * Opens [address] off the main thread; no answer or an error status is [DataError.Unreachable].
+     * So is an address that is not https: an update is never asked for or downloaded in clear.
      */
     private suspend fun <T> request(
         address: String,
@@ -217,6 +218,9 @@ class AndroidUpdater(private val context: Context) : Updater {
         read: suspend kotlinx.coroutines.CoroutineScope.(HttpURLConnection) -> Outcome<T>,
     ): Outcome<T> =
         withContext(Dispatchers.IO) {
+            if (!address.startsWith("https://")) {
+                return@withContext Outcome.Failure(DataError.Unreachable)
+            }
             val connection = URL(address).openConnection() as HttpURLConnection
             try {
                 connection.connectTimeout = TIMEOUT
