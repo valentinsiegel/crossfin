@@ -94,7 +94,6 @@ class SuppressionsTest : Rules() {
             "ui/app/lint-baseline.xml ModifierParameter FilmScreen.kt",
             "ui/app/lint-baseline.xml ModifierParameter PersonScreen.kt",
             "ui/app/lint-baseline.xml ModifierParameter PlayerScreen.kt",
-            "app/android/lint-baseline.xml CrossfinCatchWithoutCancellation AndroidUpdater.kt",
             "app/android/lint-baseline.xml CrossfinForbiddenCall AndroidUpdater.kt x3",
         )
 

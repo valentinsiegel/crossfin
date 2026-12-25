@@ -1,7 +1,6 @@
 package dev.naison.crossfin
 
 import android.content.Context
-import android.content.pm.ApplicationInfo
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -21,13 +20,12 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         preloadCapabilities(applicationContext)
-        // Test switch, debug builds only: "am start ... --ez silent true" plays without sound until
-        // the process ends.
-        val debuggable = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
-        if (debuggable && intent.getBooleanExtra("silent", false)) silentPlayback = true
+        // Test switch: "am start ... --ez silent true" plays without sound until the process ends.
+        // BuildConfig.DEBUG is a constant: the release build does not hold this code.
+        if (BuildConfig.DEBUG && intent.getBooleanExtra("silent", false)) silentPlayback = true
         val repositories = repositories()
         // Only the release build updates itself.
-        val updater = if (debuggable) null else AndroidUpdater(applicationContext)
+        val updater = if (BuildConfig.DEBUG) null else AndroidUpdater(applicationContext)
         setContent {
             App(repositories, updater, appVersion(), ::licences, onExit = ::finish)
         }
