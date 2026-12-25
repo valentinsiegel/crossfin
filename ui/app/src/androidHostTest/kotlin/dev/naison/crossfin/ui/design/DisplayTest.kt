@@ -2,6 +2,7 @@ package dev.naison.crossfin.ui.design
 
 import android.graphics.drawable.ColorDrawable
 import android.os.Looper
+import android.provider.Settings
 import android.view.View
 import android.view.ViewGroup
 import androidx.activity.ComponentActivity
@@ -32,6 +33,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -62,6 +64,22 @@ class DisplayTest {
             display.value = display.value.copy(clock = ClockSetting.Never)
             assertFalse(texts().any { "9:47" in it })
         }
+
+    @Test
+    fun topBarClockFollowsTheTimeFormatOfTheTv() {
+        val resolver = RuntimeEnvironment.getApplication().contentResolver
+        fun set(value: String) {
+            Settings.System.putString(resolver, Settings.System.TIME_12_24, value)
+            resolver.notifyChange(Settings.System.getUriFor(Settings.System.TIME_12_24), null)
+        }
+        set("24")
+        display.value = display.value.copy(timeFormat = TimeFormat.System)
+        screen({ TopBar(onSearch = {}, onSettings = {}) }) { texts ->
+            assertTrue("21:47" in texts())
+            set("12")
+            assertTrue("9:47 PM" in texts())
+        }
+    }
 
     @Test
     fun badgesFollowTheirSettings() =

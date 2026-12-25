@@ -112,7 +112,6 @@ class TextRulesTest : Rules() {
                     "app/android/src/main/kotlin/dev/naison/crossfin/AndroidUpdater.kt AndroidUpdater",
                     "ui/app/src/androidMain/kotlin/dev/naison/crossfin/ui/player/ExoPlayerEngine.kt EngineTrack",
                     "ui/app/src/androidMain/kotlin/dev/naison/crossfin/ui/player/ExoPlayerEngine.kt CueTimeline",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/design/Clock.kt TimeFormat",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerParts.kt SlidingPictures",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerParts.kt centreShadow",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerParts.kt FillButton",
