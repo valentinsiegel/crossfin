@@ -37,14 +37,17 @@ class TextRulesTest : Rules() {
 
     // Guard: no place breaks this rule today.
     @Test
-    fun `the access token is put in a URL in JellyfinPlayback only`() =
+    fun `no URL gets the access token`() =
         check(
-            why = "A URL with the token gives access to the account: one place builds them.",
-            instead = "a function of `JellyfinPlayback.kt` that returns the URL.",
+            why = "A URL with the token gives access to the account, and URLs end up in logs.",
+            instead =
+                "the `authorization` of `Connection.Signed`, sent as the Authorization header; " +
+                    "`withoutToken` of `JellyfinPlayback.kt` for a URL the server built.",
             found =
-                main
-                    .slice { !it.path.endsWith("/JellyfinPlayback.kt") }
-                    .matches(Regex("""QUERY_ACCESS_TOKEN|(?i)api_?key"""), keepStrings = true),
+                main.matches(Regex("QUERY_ACCESS_TOKEN")) +
+                    main
+                        .slice { !it.path.endsWith("/JellyfinPlayback.kt") }
+                        .matches(Regex("""(?i)api_?key"""), keepStrings = true),
         )
 
     @Test

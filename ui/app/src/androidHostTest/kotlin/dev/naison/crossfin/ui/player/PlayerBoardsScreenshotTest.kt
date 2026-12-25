@@ -10,6 +10,7 @@ import dev.naison.crossfin.core.ClockSetting
 import dev.naison.crossfin.core.DisplaySettings
 import dev.naison.crossfin.core.MediaSegment
 import dev.naison.crossfin.core.PlayMethod
+import dev.naison.crossfin.core.Secret
 import dev.naison.crossfin.core.SegmentKind
 import dev.naison.crossfin.core.SourceFacts
 import dev.naison.crossfin.core.TranscodeReason
@@ -560,6 +561,7 @@ open class PlayerBoardsScreenshotTest {
                         335,
                         10.seconds,
                         listOf(PICTURE, PICTURE, PICTURE, PICTURE),
+                        Secret("a"),
                     ),
             )
 

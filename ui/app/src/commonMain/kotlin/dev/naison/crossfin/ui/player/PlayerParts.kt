@@ -90,6 +90,8 @@ import androidx.compose.ui.zIndex
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.compose.rememberAsyncImagePainter
+import coil3.network.NetworkHeaders
+import coil3.network.httpHeaders
 import coil3.request.ImageRequest
 import dev.naison.crossfin.core.MediaSegment
 import dev.naison.crossfin.core.SegmentKind
@@ -544,6 +546,11 @@ private fun PreviewPicture(trickplay: Trickplay, index: Int, modifier: Modifier)
     val request =
         ImageRequest.Builder(LocalPlatformContext.current)
             .data(picture.url)
+            .httpHeaders(
+                NetworkHeaders.Builder()
+                    .set("Authorization", trickplay.authorization.reveal())
+                    .build(),
+            )
             .size(trickplay.columns * width, trickplay.rows * height)
             .build()
     val sheet = rememberAsyncImagePainter(request)

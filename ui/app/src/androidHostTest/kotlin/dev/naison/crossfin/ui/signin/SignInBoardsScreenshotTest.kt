@@ -12,6 +12,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.test.core.app.ActivityScenario
 import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.QuickConnectState
+import dev.naison.crossfin.core.Secret
 import dev.naison.crossfin.core.Server
 import dev.naison.crossfin.core.User
 import dev.naison.crossfin.ui.TEST_TIMEOUT
@@ -100,7 +101,7 @@ open class SignInBoardsScreenshotTest {
             PasswordUiState(
                 "sam",
                 askUserName = true,
-                password = "bluesky42",
+                password = Secret("bluesky42"),
                 passwordShown = true,
             ),
             focus = SIGN_IN,
@@ -109,7 +110,10 @@ open class SignInBoardsScreenshotTest {
 
     @Test(timeout = TEST_TIMEOUT)
     fun signQcOff() = capture {
-        Password(PasswordUiState("sam", askUserName = true, quickConnect = false), focus = PASSWORD)
+        Password(
+            PasswordUiState("sam", askUserName = true, quickConnect = false),
+            focus = PASS_FIELD,
+        )
     }
 
     @Test(timeout = TEST_TIMEOUT)
@@ -118,7 +122,7 @@ open class SignInBoardsScreenshotTest {
     @Test(timeout = TEST_TIMEOUT)
     fun signPassFilled() = capture {
         Password(
-            PasswordUiState("Alex", askUserName = false, password = "bluesky42"),
+            PasswordUiState("Alex", askUserName = false, password = Secret("bluesky42")),
             focus = SIGN_IN,
         )
     }
@@ -129,7 +133,7 @@ open class SignInBoardsScreenshotTest {
             PasswordUiState(
                 "Alex",
                 askUserName = false,
-                password = "correct horse battery staple 2024 ok",
+                password = Secret("correct horse battery staple 2024 ok"),
             ),
             focus = SIGN_IN,
         )
@@ -141,7 +145,7 @@ open class SignInBoardsScreenshotTest {
             PasswordUiState(
                 "Alex",
                 askUserName = false,
-                password = "bluesky42",
+                password = Secret("bluesky42"),
                 passwordShown = true,
             ),
         )
@@ -161,7 +165,12 @@ open class SignInBoardsScreenshotTest {
     @Test(timeout = TEST_TIMEOUT)
     fun signPassWait() = capture {
         Password(
-            PasswordUiState("Alex", askUserName = false, password = "bluesky42", signingIn = true),
+            PasswordUiState(
+                "Alex",
+                askUserName = false,
+                password = Secret("bluesky42"),
+                signingIn = true,
+            ),
         )
     }
 
@@ -210,7 +219,8 @@ open class SignInBoardsScreenshotTest {
     @Composable
     private fun Password(state: PasswordUiState, focus: String? = null) {
         val memory =
-            if (focus == null) rememberFocusMemory(if (state.askUserName) "username" else PASSWORD)
+            if (focus == null)
+                rememberFocusMemory(if (state.askUserName) "username" else PASS_FIELD)
             else rememberFocusMemory(focus)
         PasswordScreen(state, {}, {}, {}, {}, {}, {}, {}, memory)
     }

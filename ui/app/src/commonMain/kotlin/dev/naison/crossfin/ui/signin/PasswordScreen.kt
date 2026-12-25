@@ -8,6 +8,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import dev.naison.crossfin.core.Secret
 import dev.naison.crossfin.ui.FocusMemory
 import dev.naison.crossfin.ui.design.Button
 import dev.naison.crossfin.ui.design.ButtonSize
@@ -43,7 +44,7 @@ import org.jetbrains.compose.resources.stringResource
 fun PasswordScreen(
     state: PasswordUiState,
     onUserNameChange: (String) -> Unit,
-    onPasswordChange: (String) -> Unit,
+    onPasswordChange: (Secret) -> Unit,
     onPasswordShownChange: (Boolean) -> Unit,
     onSignIn: () -> Unit,
     onCancel: () -> Unit,
@@ -78,12 +79,12 @@ fun PasswordScreen(
             }
             Column(verticalArrangement = Arrangement.spacedBy(8.bp)) {
                 PasswordField(
-                    state.password,
-                    onPasswordChange,
+                    state.password.reveal(),
+                    { onPasswordChange(Secret(it)) },
                     stringResource(Res.string.sign_password),
                     state.passwordShown,
                     onPasswordShownChange,
-                    Modifier.focusMemory(focus, PASSWORD),
+                    Modifier.focusMemory(focus, PASS_FIELD),
                     enabled = !state.signingIn,
                 )
                 when (state.error) {
@@ -109,7 +110,7 @@ fun PasswordScreen(
                     {
                         // After a refusal or Cancel the focus goes to the password (boards
                         // SignPassWrong, SignBlocked).
-                        focus.select(PASSWORD)
+                        focus.select(PASS_FIELD)
                         onSignIn()
                     },
                     Modifier.focusMemory(focus, SIGN_IN),
@@ -135,11 +136,11 @@ fun PasswordScreen(
         },
     )
     WaitFocus(state.signingIn, cancel) {
-        if (!focus.focus()) focus.focus(if (state.askUserName) USERNAME else PASSWORD)
+        if (!focus.focus()) focus.focus(if (state.askUserName) USERNAME else PASS_FIELD)
     }
 }
 
 private const val USERNAME = "username"
-internal const val PASSWORD = "password"
+internal const val PASS_FIELD = "password"
 internal const val SIGN_IN = "sign-in"
 private const val QUICK_CONNECT = "quick-connect"

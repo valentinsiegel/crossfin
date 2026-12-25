@@ -16,6 +16,7 @@ import dev.naison.crossfin.core.PlaybackPlan
 import dev.naison.crossfin.core.PlaybackRepository
 import dev.naison.crossfin.core.PlayerCapabilities
 import dev.naison.crossfin.core.PlayerItem
+import dev.naison.crossfin.core.Secret
 import dev.naison.crossfin.core.SourceFacts
 import dev.naison.crossfin.core.SubtitleDelivery
 import dev.naison.crossfin.core.SubtitleSettings
@@ -326,6 +327,7 @@ fun plan(
         mediaSourceId = itemId,
         playSessionId = session,
         url = "url",
+        authorization = Secret("a"),
         isTranscoded = transcoded,
         container = "mkv",
         duration = 55.minutes,

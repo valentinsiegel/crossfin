@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
+import dev.naison.crossfin.core.Secret
 import dev.naison.crossfin.core.Trickplay
 import dev.naison.crossfin.core.picture
 import dev.naison.crossfin.ui.TEST_TIMEOUT
@@ -47,7 +48,7 @@ class TrickplayCropTest {
     }
 
     private fun draw(sheet: ImageBitmap, index: Int): Color {
-        val trickplay = Trickplay(480, 270, 2, 2, 4, 10.seconds, listOf("sheet"))
+        val trickplay = Trickplay(480, 270, 2, 2, 4, 10.seconds, listOf("sheet"), Secret("a"))
         val target = ImageBitmap(104, 58)
         CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(target), Size(104f, 58f)) {
             drawTrickplayPicture(BitmapPainter(sheet), trickplay, trickplay.picture(index))

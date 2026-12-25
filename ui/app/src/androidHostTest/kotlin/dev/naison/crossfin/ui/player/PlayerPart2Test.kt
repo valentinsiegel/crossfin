@@ -14,6 +14,7 @@ import dev.naison.crossfin.core.PlayMethod
 import dev.naison.crossfin.core.PlaybackPlan
 import dev.naison.crossfin.core.PlaybackSettings
 import dev.naison.crossfin.core.PlayerItem
+import dev.naison.crossfin.core.Secret
 import dev.naison.crossfin.core.SegmentAction
 import dev.naison.crossfin.core.SegmentKind
 import dev.naison.crossfin.core.SourceFacts
@@ -167,6 +168,7 @@ class PlayerPart2Test {
             count = count,
             interval = interval,
             sheetUrls = listOf("sheet0"),
+            authorization = Secret("a"),
         )
 
     // Scrubbing (HandScrub)

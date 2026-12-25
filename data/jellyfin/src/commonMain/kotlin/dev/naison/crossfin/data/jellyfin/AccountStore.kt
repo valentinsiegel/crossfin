@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import dev.naison.crossfin.core.Account
+import dev.naison.crossfin.core.Secret
 import dev.naison.crossfin.core.Server
 import dev.naison.crossfin.core.TrackOverride
 import dev.naison.crossfin.core.User
@@ -29,7 +30,7 @@ internal data class StoredAccount(
     val address: String,
     val userId: String,
     val userName: String,
-    val token: String,
+    val token: Secret,
 ) {
     fun toAccount(): Account =
         Account(Server(serverId, serverName, address), User(userId, userName))

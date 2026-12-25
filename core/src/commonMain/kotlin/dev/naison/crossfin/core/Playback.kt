@@ -124,15 +124,18 @@ data class SubtitleTrack(
 /**
  * What to play. Direct play ([isTranscoded] false): [url] is the file itself. Transcoded: [url] is
  * an HLS playlist of the whole item from 0 (server 12.4 adds StartTimeTicks only to non-HLS URLs,
- * StreamInfo.ToUrl). In both cases the player seeks to the start position itself. To change the
- * audio track, or to show a [SubtitleDelivery.BurnedIn] subtitle, on a transcoded plan: send
- * [PlaybackRepository.reportStop] for this plan, then call [PlaybackRepository.prepare] again.
+ * StreamInfo.ToUrl). In both cases the player seeks to the start position itself. [url] holds no
+ * access token: the player sends [authorization] as the Authorization header of every request for
+ * it, the parts of a playlist included. To change the audio track, or to show a
+ * [SubtitleDelivery.BurnedIn] subtitle, on a transcoded plan: send [PlaybackRepository.reportStop]
+ * for this plan, then call [PlaybackRepository.prepare] again.
  */
 data class PlaybackPlan(
     val itemId: String,
     val mediaSourceId: String,
     val playSessionId: String,
     val url: String,
+    val authorization: Secret,
     /** True when the server remuxes or transcodes; the URL is then an HLS playlist. */
     val isTranscoded: Boolean,
     val container: String?,
@@ -301,8 +304,10 @@ data class Trickplay(
     val rows: Int,
     val count: Int,
     val interval: Duration,
-    /** One URL per sheet, in order. They carry the access token: never log them. */
+    /** One URL per sheet, in order, without access token. */
     val sheetUrls: List<String>,
+    /** The Authorization header to send with the request of a sheet. */
+    val authorization: Secret,
 )
 
 /**

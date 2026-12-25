@@ -99,13 +99,12 @@ internal class JellyfinPlayback(
                     trickplay.values
                         .sortedBy { it.width }
                         .map { info ->
-                            info.toTrickplay { sheet ->
-                                // Tile sheets need authentication (TrickplayController,
-                                // [Authorize]); ApiKey is always read.
+                            // Tile sheets need authentication (TrickplayController,
+                            // [Authorize]).
+                            info.toTrickplay(authorization) { sheet ->
                                 api.createUrl(
                                     "/Videos/{itemId}/Trickplay/{width}/{index}.jpg",
                                     mapOf("itemId" to id, "width" to info.width, "index" to sheet),
-                                    mapOf(ApiClient.QUERY_ACCESS_TOKEN to account.token),
                                 )
                             }
                         },
@@ -228,10 +227,10 @@ internal class JellyfinPlayback(
                                 mediaSourceId = source.id,
                                 playSessionId = info.playSessionId,
                                 tag = source.eTag,
-                            ) + "&${ApiClient.QUERY_ACCESS_TOKEN}=${account.token}"
-                        // Remux or transcode; the server puts the token in this URL.
+                            )
+                        // Remux or transcode.
                         transcodingUrl != null ->
-                            api.createUrl(transcodingUrl, ignorePathParameters = true)
+                            withoutToken(api.createUrl(transcodingUrl, ignorePathParameters = true))
                         else -> unusable("no stream URL")
                     }
                 val streams = source.mediaStreams.orEmpty()
@@ -240,6 +239,7 @@ internal class JellyfinPlayback(
                     mediaSourceId = source.id ?: unusable("no media source id"),
                     playSessionId = info.playSessionId ?: unusable("no play session id"),
                     url = url,
+                    authorization = authorization,
                     isTranscoded = !source.supportsDirectPlay,
                     container =
                         if (source.supportsDirectPlay) source.container
@@ -367,10 +367,14 @@ internal class JellyfinPlayback(
         // The server's file of a track in the video takes long the first time; a file of its own
         // answers at once.
         val readTimeout = if (url == track.fileUrl) SUBTITLE_READ_TIMEOUT_MS else TIMEOUT_MS
-        return connection.call {
+        return connection.withUser {
             coroutineScope {
                 val file =
                     URL(url).openConnection() as? HttpURLConnection ?: throw IOException("not HTTP")
+                // A subtitle of the server can also be at an address of another host
+                // (MediaStream.IsExternalUrl), which must not get the token.
+                if (url.startsWith(api.createUrl("/")))
+                    file.setRequestProperty("Authorization", authorization.reveal())
                 file.connectTimeout = TIMEOUT_MS
                 file.readTimeout = readTimeout
                 val read = async { file.inputStream.use { it.readBytes() } }
@@ -388,8 +392,7 @@ internal class JellyfinPlayback(
     /**
      * A text track inside the file as a separate SRT file: the server extracts and converts it on
      * request, from the item's file, so it fits direct play and transcodes alike, whose stream
-     * starts at 0 (SubtitleController and SubtitleEncoder.GetSubtitles, 12.4). ApiKey as the server
-     * adds it to its own subtitle URLs (StreamInfo).
+     * starts at 0 (SubtitleController and SubtitleEncoder.GetSubtitles, 12.4).
      */
     private fun Connection.Signed.subtitleFile(
         itemId: String,
@@ -398,8 +401,7 @@ internal class JellyfinPlayback(
     ): String? {
         if (stream.isExternal || !stream.isTextSubtitleStream) return null
         val sourceId = source.id ?: return null
-        return api.subtitleApi.getSubtitleUrl(itemId.toUUID(), sourceId, stream.index, "srt") +
-            "&${ApiClient.QUERY_ACCESS_TOKEN}=${account.token}"
+        return api.subtitleApi.getSubtitleUrl(itemId.toUUID(), sourceId, stream.index, "srt")
     }
 
     /**
@@ -452,6 +454,15 @@ internal fun urlReasons(url: String): List<TranscodeReason> =
         reasonOf(it.trim())
     }
 
+private val ACCESS_PARAMETER = Regex("([?&])(?:ApiKey|api_key)=[^&]*&?", RegexOption.IGNORE_CASE)
+
+/**
+ * [url] without the access token that the server writes in the URLs it builds (StreamInfo.ToUrl,
+ * 12.4): the token is sent in the Authorization header, so that no URL of the app holds it.
+ */
+internal fun withoutToken(url: String): String =
+    url.replace(ACCESS_PARAMETER, "$1").trimEnd('?', '&')
+
 /** Jellyfin's -1 is "no subtitles". */
 internal fun MediaSourceInfo.toTrackChoice(): TrackChoice =
     TrackChoice(defaultAudioStreamIndex, defaultSubtitleStreamIndex?.takeIf { it != NO_SUBTITLES })
@@ -477,7 +488,8 @@ internal fun MediaStream.toSubtitleTrack(api: ApiClient, fileUrl: String? = null
         delivery = delivery,
         url =
             path?.let {
-                if (isExternalUrl == true) it else api.createUrl(it, ignorePathParameters = true)
+                if (isExternalUrl == true) it
+                else withoutToken(api.createUrl(it, ignorePathParameters = true))
             },
         // DeliveryUrl ends with "Stream.<format>".
         urlFormat = path?.substringBefore('?')?.substringAfterLast('.', "")?.ifEmpty { null },

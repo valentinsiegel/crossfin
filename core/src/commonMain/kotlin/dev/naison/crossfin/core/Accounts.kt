@@ -84,7 +84,7 @@ interface AccountRepository {
      * Saves the account and makes it current. [DataError.Unauthorized] = 401, [DataError.Forbidden]
      * = 403.
      */
-    suspend fun signIn(server: Server, userName: String, password: String): Outcome<Account>
+    suspend fun signIn(server: Server, userName: String, password: Secret): Outcome<Account>
 
     suspend fun isQuickConnectEnabled(server: Server): Outcome<Boolean>
 

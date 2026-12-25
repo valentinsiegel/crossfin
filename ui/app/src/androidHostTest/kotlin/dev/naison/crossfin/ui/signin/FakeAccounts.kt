@@ -6,6 +6,7 @@ import dev.naison.crossfin.core.ConnectResult
 import dev.naison.crossfin.core.LanguageSettings
 import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.core.QuickConnectState
+import dev.naison.crossfin.core.Secret
 import dev.naison.crossfin.core.Server
 import dev.naison.crossfin.core.TrackOverride
 import dev.naison.crossfin.core.User
@@ -33,7 +34,7 @@ class FakeAccounts : AccountRepository {
     var openAnswer: Outcome<Unit> = Outcome.Success(Unit)
     val opened = mutableListOf<Account>()
     var cancelled = 0
-    val signIns = mutableListOf<Triple<Server, String, String>>()
+    val signIns = mutableListOf<Triple<Server, String, Secret>>()
 
     override val currentAccount = MutableStateFlow<Account?>(null)
     var saved: List<Account> = emptyList()
@@ -55,7 +56,7 @@ class FakeAccounts : AccountRepository {
     override suspend fun signIn(
         server: Server,
         userName: String,
-        password: String,
+        password: Secret,
     ): Outcome<Account> {
         signIns += Triple(server, userName, password)
         return waitFor(signInAnswer)

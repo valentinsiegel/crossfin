@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import dev.naison.crossfin.core.AppCoroutines
+import dev.naison.crossfin.core.Secret
 import java.nio.file.Files
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -51,7 +52,7 @@ internal fun signedInData(address: String): JellyfinData =
                     address,
                     "00000000000000000000000000000001",
                     "One",
-                    "t",
+                    Secret("t"),
                 ),
             )
         }

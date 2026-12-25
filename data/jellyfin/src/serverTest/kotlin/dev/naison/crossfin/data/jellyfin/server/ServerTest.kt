@@ -8,9 +8,11 @@ import dev.naison.crossfin.core.LibraryKind
 import dev.naison.crossfin.core.Neighbours
 import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.core.PlayMethod
+import dev.naison.crossfin.core.PlaybackPlan
 import dev.naison.crossfin.core.PlayerCapabilities
 import dev.naison.crossfin.core.QuickConnectState
 import dev.naison.crossfin.core.SearchKind
+import dev.naison.crossfin.core.Secret
 import dev.naison.crossfin.core.picture
 import dev.naison.crossfin.data.jellyfin.JellyfinData
 import dev.naison.crossfin.data.jellyfin.testData
@@ -20,6 +22,7 @@ import java.net.HttpURLConnection
 import java.net.URI
 import kotlin.system.exitProcess
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.test.fail
 import kotlin.time.Duration
@@ -102,7 +105,7 @@ class ServerTest {
             "quick connect enabled: ${data.accounts.isQuickConnectEnabled(server).ok("quickConnectEnabled")}",
         )
 
-        val account = data.accounts.signIn(server, user, password).ok("signIn")
+        val account = data.accounts.signIn(server, user, Secret(password)).ok("signIn")
         try {
             assertSame(account, data.accounts.currentAccount.value, "current account")
             assertSame(account, data.accounts.lastAccount(), "last account")
@@ -323,7 +326,7 @@ class ServerTest {
         val data = testJellyfinData("player-test")
         val server =
             (data.accounts.connect(address) as? ConnectResult.Found)?.server ?: fail("connect")
-        data.accounts.signIn(server, user, password).ok("signIn")
+        data.accounts.signIn(server, user, Secret(password)).ok("signIn")
         try {
             checkFilms(data)
             checkNeighbours(data)
@@ -385,6 +388,7 @@ class ServerTest {
             val trickplay = item.trickplay.first()
             val last = trickplay.picture(trickplay.count - 1)
             val sheet = URI(last.url).toURL().openConnection() as HttpURLConnection
+            sheet.setRequestProperty("Authorization", trickplay.authorization.reveal())
             val picture = javax.imageio.ImageIO.read(sheet.inputStream)
             println(
                 "last sheet: HTTP ${sheet.responseCode}, ${sheet.contentType}, ${picture.width}x${picture.height}, last picture at ${last.x},${last.y}",
@@ -395,8 +399,7 @@ class ServerTest {
                     last.y + trickplay.height <= picture.height,
             )
             sheet.disconnect()
-            val withoutToken =
-                URI(last.url.substringBefore('?')).toURL().openConnection() as HttpURLConnection
+            val withoutToken = URI(last.url).toURL().openConnection() as HttpURLConnection
             println("sheet without token: HTTP ${withoutToken.responseCode}")
             assertEquals(401, withoutToken.responseCode)
             withoutToken.disconnect()
@@ -424,6 +427,7 @@ class ServerTest {
         println(
             "audio: ${full.audioTracks.map { "${it.codec} ${it.channels} ch ${it.bitrate} ${it.sampleRate} Hz" }}",
         )
+        checkStream(full)
         checkServerChoice(data, films.map { it.id.toString() })
         val sourceBitrate = checkNotNull(source.bitrate)
         val limit = 1_500_000
@@ -448,7 +452,19 @@ class ServerTest {
         )
         assertTrue(limited.isTranscoded)
         assertEquals(PlayMethod.Transcode, limited.method)
+        checkStream(limited)
         assertTrue(videoBitrate != null && videoBitrate <= limit)
+    }
+
+    /** The stream's URL holds no token and answers to the plan's Authorization header. */
+    private fun checkStream(plan: PlaybackPlan) {
+        assertFalse(Regex("(?i)api_?key").containsMatchIn(plan.url), "token in the stream URL")
+        val stream = URI(plan.url).toURL().openConnection() as HttpURLConnection
+        stream.setRequestProperty("Authorization", plan.authorization.reveal())
+        stream.setRequestProperty("Range", "bytes=0-0")
+        println("stream ${plan.method} with the header: HTTP ${stream.responseCode}")
+        assertTrue(stream.responseCode in 200..299)
+        stream.disconnect()
     }
 
     /**

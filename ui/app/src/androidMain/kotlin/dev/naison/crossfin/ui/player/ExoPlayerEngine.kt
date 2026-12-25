@@ -22,10 +22,13 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.text.Cue
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlaybackException
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.hls.playlist.HlsMultivariantPlaylist
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.extractor.text.CuesWithTiming
 import androidx.media3.extractor.text.DefaultSubtitleParserFactory
 import androidx.media3.extractor.text.SubtitleParser
@@ -55,7 +58,7 @@ import kotlinx.coroutines.withContext
  * A subtitle in a separate text file is not given to the player: the engine reads and parses it
  * itself into [externalCues], which [Subtitles] draws at the playing position minus
  * [subtitleDelay]. Media3 1.11.1 has no subtitle offset, and the player hands out cues only when
- * they are due, which cannot show them earlier. Logs never hold URLs: they carry the access token.
+ * they are due, which cannot show them earlier.
  *
  * [capabilities]: what this TV plays, being read since the app started. [subtitleFile]: reads a
  * separate subtitle file ([dev.naison.crossfin.core.PlaybackRepository.subtitleFile]). [silent]: no
@@ -77,8 +80,14 @@ internal class ExoPlayerEngine(
     @Composable
     override fun Subtitles(bottom: Int, look: SubtitleSettings) = Subtitles(this, bottom, look)
 
+    /** Makes the requests of the stream; [open] gives it the plan's Authorization header. */
+    private val http = DefaultHttpDataSource.Factory()
+
     val player: ExoPlayer =
         ExoPlayer.Builder(context)
+            .setMediaSourceFactory(
+                DefaultMediaSourceFactory(DefaultDataSource.Factory(context, http)),
+            )
             // As jellyfin-androidtv 0.20.2 with its default "Prefer FFmpeg" off: the FFmpeg sound
             // decoder comes after the TV's decoders and passthrough, for what they cannot play
             // (DTS, TrueHD).
@@ -201,6 +210,7 @@ internal class ExoPlayerEngine(
         showExternal(subtitle?.takeIf { it.delivery == SubtitleDelivery.External })
         openedAt = System.currentTimeMillis()
         waitingFirstFrame = true
+        http.setDefaultRequestProperties(mapOf("Authorization" to plan.authorization.reveal()))
         val item = MediaItem.Builder().setUri(plan.url)
         if (plan.isTranscoded) {
             // The first variant of the server's playlist is the stream it built for this TV's

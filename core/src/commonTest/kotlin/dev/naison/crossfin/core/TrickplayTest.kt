@@ -16,6 +16,7 @@ class TrickplayTest {
             count = 8,
             interval = 10.seconds,
             sheetUrls = listOf("sheet0", "sheet1"),
+            authorization = Secret("a"),
         )
 
     @Test

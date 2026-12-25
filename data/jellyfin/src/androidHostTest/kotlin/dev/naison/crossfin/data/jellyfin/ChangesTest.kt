@@ -1,5 +1,6 @@
 package dev.naison.crossfin.data.jellyfin
 
+import dev.naison.crossfin.core.Secret
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
@@ -101,7 +102,7 @@ class ChangesTest {
                 "http://127.0.0.1:${server.localPort}",
                 "00000000000000000000000000000001",
                 "One",
-                "t",
+                Secret("t"),
             ),
         )
 

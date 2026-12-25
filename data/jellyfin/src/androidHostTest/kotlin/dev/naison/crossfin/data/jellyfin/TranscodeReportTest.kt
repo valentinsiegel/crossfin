@@ -4,6 +4,7 @@ import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.core.PlaybackPlan
+import dev.naison.crossfin.core.Secret
 import dev.naison.crossfin.core.SourceFacts
 import dev.naison.crossfin.core.TranscodeReason
 import dev.naison.crossfin.core.TranscodeReport
@@ -62,6 +63,7 @@ class TranscodeReportTest {
             mediaSourceId = "source",
             playSessionId = "p1",
             url = "url",
+            authorization = Secret("a"),
             isTranscoded = true,
             container = "ts",
             duration = null,

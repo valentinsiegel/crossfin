@@ -14,6 +14,7 @@ import dev.naison.crossfin.core.ItemKind
 import dev.naison.crossfin.core.MediaFacts
 import dev.naison.crossfin.core.MediaSegment
 import dev.naison.crossfin.core.Season
+import dev.naison.crossfin.core.Secret
 import dev.naison.crossfin.core.SegmentKind
 import dev.naison.crossfin.core.SourceFacts
 import dev.naison.crossfin.core.Trickplay
@@ -269,7 +270,10 @@ internal fun MediaSegmentDto.toMediaSegment(): MediaSegment? {
 }
 
 /** [sheetUrl] gives the URL of a sheet from its index. */
-internal fun TrickplayInfoDto.toTrickplay(sheetUrl: (Int) -> String): Trickplay {
+internal fun TrickplayInfoDto.toTrickplay(
+    authorization: Secret,
+    sheetUrl: (Int) -> String,
+): Trickplay {
     val perSheet = tileWidth * tileHeight
     val sheets = (thumbnailCount + perSheet - 1) / perSheet
     return Trickplay(
@@ -280,6 +284,7 @@ internal fun TrickplayInfoDto.toTrickplay(sheetUrl: (Int) -> String): Trickplay 
         count = thumbnailCount,
         interval = interval.milliseconds,
         sheetUrls = List(sheets) { sheetUrl(it) },
+        authorization = authorization,
     )
 }
 

@@ -167,6 +167,7 @@ class DeclarationRulesTest : Rules() {
         secret.containsMatchIn(name) &&
             (type?.let { "->" !in it && string.containsMatchIn(it) } ?: ('"' in text))
 
+    // Guard: no place breaks this rule today.
     @Test
     fun `no String property or parameter is named like a secret`() =
         check(
@@ -201,16 +202,6 @@ class DeclarationRulesTest : Rules() {
                                     .map { it.place("$owner.${it.name}") }
                             })
                     .distinct(),
-            known =
-                setOf(
-                    "data/jellyfin/src/commonMain/kotlin/dev/naison/crossfin/data/jellyfin/AccountStore.kt StoredAccount.token",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/signin/PasswordViewModel.kt PasswordUiState.password",
-                    "core/src/commonMain/kotlin/dev/naison/crossfin/core/Accounts.kt signIn.password",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/signin/PasswordScreen.kt PASSWORD",
-                    "data/jellyfin/src/commonMain/kotlin/dev/naison/crossfin/data/jellyfin/Connection.kt api.token",
-                    "data/jellyfin/src/commonMain/kotlin/dev/naison/crossfin/data/jellyfin/JellyfinAccounts.kt signIn.password",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/signin/PasswordViewModel.kt onPasswordChange.password",
-                ),
         )
 
     // Guard: no place breaks this rule today.

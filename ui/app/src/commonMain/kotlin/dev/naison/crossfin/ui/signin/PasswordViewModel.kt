@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dev.naison.crossfin.core.AccountRepository
 import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.Outcome
+import dev.naison.crossfin.core.Secret
 import dev.naison.crossfin.core.Server
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
@@ -35,7 +36,7 @@ data class PasswordUiState(
     val userName: String,
     val askUserName: Boolean,
     val expired: Boolean = false,
-    val password: String = "",
+    val password: Secret = Secret(""),
     val passwordShown: Boolean = false,
     val signingIn: Boolean = false,
     val error: SignInError? = null,
@@ -85,7 +86,7 @@ class PasswordViewModel(
 
     fun onUserNameChange(userName: String) = _state.update { it.copy(userName = userName) }
 
-    fun onPasswordChange(password: String) = _state.update { it.copy(password = password) }
+    fun onPasswordChange(password: Secret) = _state.update { it.copy(password = password) }
 
     fun onPasswordShownChange(shown: Boolean) = _state.update { it.copy(passwordShown = shown) }
 
@@ -103,9 +104,9 @@ class PasswordViewModel(
                     _state.update {
                         when (result.error) {
                             DataError.Unauthorized ->
-                                it.copy(error = SignInError.WrongPassword, password = "")
+                                it.copy(error = SignInError.WrongPassword, password = Secret(""))
                             DataError.Forbidden ->
-                                it.copy(error = SignInError.Blocked, password = "")
+                                it.copy(error = SignInError.Blocked, password = Secret(""))
                             DataError.Unreachable,
                             DataError.NotFound,
                             DataError.Unexpected -> it.copy(unreachable = true)

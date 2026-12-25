@@ -8,6 +8,7 @@ import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.LanguageSettings
 import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.core.QuickConnectState
+import dev.naison.crossfin.core.Secret
 import dev.naison.crossfin.core.Server
 import dev.naison.crossfin.core.TrackOverride
 import dev.naison.crossfin.core.User
@@ -86,13 +87,13 @@ internal class JellyfinAccounts(
     override suspend fun signIn(
         server: Server,
         userName: String,
-        password: String,
+        password: Secret,
     ): Outcome<Account> = connection.call {
         val result =
             connection
                 .api(server.address)
                 .authenticationApi
-                .authenticateUserByName(userName, password)
+                .authenticateUserByName(userName, password.reveal())
                 .content
         save(server, result)
     }
@@ -234,7 +235,7 @@ internal class JellyfinAccounts(
                 address = server.address,
                 userId = user.id.toString(),
                 userName = user.name.orEmpty(),
-                token = result.accessToken ?: unusable("no token"),
+                token = Secret(result.accessToken ?: unusable("no token")),
             )
         store.save(stored)
         connection.signIn(stored)

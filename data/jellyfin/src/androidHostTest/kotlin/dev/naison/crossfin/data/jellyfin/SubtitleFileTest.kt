@@ -8,6 +8,7 @@ import dev.naison.crossfin.core.SubtitleTrack
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.ServerSocket
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -120,11 +121,17 @@ class SubtitleFileTest {
             playSessionId = "p1",
         )
 
-    private val server =
+    /** The Authorization header of each request, by path. */
+    private val authorizations = ConcurrentHashMap<String, String>()
+
+    private val server = fakeServer()
+
+    private fun fakeServer() =
         HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
             executor = Executors.newCachedThreadPool()
             createContext("/") { exchange ->
                 val path = exchange.requestURI.path
+                authorizations[path] = exchange.requestHeaders.getFirst("Authorization").orEmpty()
                 val bytes =
                     when {
                         path.endsWith("/PlaybackInfo") ->
@@ -180,7 +187,14 @@ class SubtitleFileTest {
             url.startsWith("$address/Videos/") && "/source/Subtitles/3/Stream.srt?" in url,
             url,
         )
-        assertTrue(url.endsWith("&ApiKey=t"), url)
+        assertFalse("ApiKey" in url, url)
+        assertEquals(
+            "$address/Videos/$itemId/source/Subtitles/5/0/Stream.srt",
+            external.url,
+            "the token the server wrote is taken out",
+        )
+        assertFalse("ApiKey" in plan.url, plan.url)
+        assertTrue("Token=\"t\"" in plan.authorization.reveal())
         assertFalse(inside.picture)
         assertNull(picture.fileUrl)
         assertTrue(picture.picture)
@@ -208,6 +222,20 @@ class SubtitleFileTest {
         val file = data.playback.subtitleFile(track("$address/Subtitles/3/Stream.srt"))
         assertEquals("1", (file as Outcome.Success).value.decodeToString())
         assertTrue(data.playback.subtitleFile(track("$address/missing")) is Outcome.Failure)
+    }
+
+    @Test
+    fun theTokenGoesInTheHeaderAndOnlyToTheServer() = runBlocking {
+        data.playback.subtitleFile(track("$address/Subtitles/3/Stream.srt"))
+        assertTrue("Token=\"t\"" in authorizations.getValue("/Subtitles/3/Stream.srt"))
+        val other = fakeServer()
+        try {
+            val elsewhere = "http://127.0.0.1:${other.address.port}/other/Stream.srt"
+            assertTrue(data.playback.subtitleFile(track(elsewhere)) is Outcome.Success)
+            assertEquals("", authorizations.getValue("/other/Stream.srt"))
+        } finally {
+            other.stop(0)
+        }
     }
 
     @Test

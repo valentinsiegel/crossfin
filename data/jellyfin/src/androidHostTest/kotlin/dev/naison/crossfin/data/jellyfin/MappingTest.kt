@@ -15,6 +15,7 @@ import dev.naison.crossfin.core.ItemKind
 import dev.naison.crossfin.core.MediaSegment
 import dev.naison.crossfin.core.PlayMethod
 import dev.naison.crossfin.core.PlayerCapabilities
+import dev.naison.crossfin.core.Secret
 import dev.naison.crossfin.core.SegmentKind
 import dev.naison.crossfin.core.SubtitleChoice
 import dev.naison.crossfin.core.SubtitleDelivery
@@ -27,6 +28,7 @@ import dev.naison.crossfin.core.picture
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
@@ -152,7 +154,7 @@ class MappingTest {
                 .toSubtitleTrack(api)
         assertEquals(SubtitleDelivery.External, external.delivery)
         assertEquals(
-            "http://server.invalid:8096/Videos/abc/def/Subtitles/3/0/Stream.srt?ApiKey=x",
+            "http://server.invalid:8096/Videos/abc/def/Subtitles/3/0/Stream.srt",
             external.url,
         )
         assertEquals("srt", external.urlFormat)
@@ -444,13 +446,13 @@ class MappingTest {
         val id = store.deviceId()
         assertEquals(id, store.deviceId())
 
-        val a = StoredAccount("s", "Server", "http://a", "u1", "One", "t1")
-        val b = a.copy(userId = "u2", userName = "Two", token = "t2")
+        val a = StoredAccount("s", "Server", "http://a", "u1", "One", Secret("t1"))
+        val b = a.copy(userId = "u2", userName = "Two", token = Secret("t2"))
         store.save(a)
         store.save(b)
-        store.save(a.copy(token = "t3"))
-        assertEquals(listOf(b, a.copy(token = "t3")), store.accounts.first())
-        assertEquals("t3", store.last()?.token)
+        store.save(a.copy(token = Secret("t3")))
+        assertEquals(listOf(b, a.copy(token = Secret("t3"))), store.accounts.first())
+        assertEquals(Secret("t3"), store.last()?.token)
         store.remove(a)
         assertEquals(listOf(b), store.accounts.first())
         assertNull(store.last())
@@ -461,8 +463,8 @@ class MappingTest {
         val file = Files.createTempDirectory("store").resolve("test.preferences_pb").toFile()
         val prefs = PreferenceDataStoreFactory.create { file }
         val store = AccountStore(prefs)
-        val a = StoredAccount("s", "Server", "http://a", "u1", "One", "t1")
-        val b = a.copy(userId = "u2", userName = "Two", token = "t2")
+        val a = StoredAccount("s", "Server", "http://a", "u1", "One", Secret("t1"))
+        val b = a.copy(userId = "u2", userName = "Two", token = Secret("t2"))
         store.save(a)
         store.save(b)
         val french = TrackOverride(AudioChoice("fre", 2), SubtitleChoice(index = null))
@@ -506,11 +508,25 @@ class MappingTest {
                 """[{"serverId":"s","serverName":"Server","address":"http://a","userId":"u1","userName":"One","token":"t1","later":1}]"""
         }
         val store = AccountStore(prefs)
-        val a = StoredAccount("s", "Server", "http://a", "u1", "One", "t1")
+        val a = StoredAccount("s", "Server", "http://a", "u1", "One", Secret("t1"))
         assertEquals(listOf(a), store.accounts.first())
-        val b = a.copy(userId = "u2", userName = "Two", token = "t2")
+        val b = a.copy(userId = "u2", userName = "Two", token = Secret("t2"))
         store.save(b)
         assertEquals(listOf(a, b), store.accounts.first())
+        // The token is saved as before, as plain text; printing the account does not show it.
+        val saved = prefs.data.first()[stringPreferencesKey("accounts")].orEmpty()
+        assertTrue(""""token":"t1"""" in saved && """"token":"t2"""" in saved, saved)
+        assertFalse("t1" in a.toString(), a.toString())
+    }
+
+    @Test
+    fun theTokenOfAServerUrlIsTakenOut() {
+        val master = "http://a/videos/1/master.m3u8"
+        assertEquals("$master?DeviceId=d&x=1", withoutToken("$master?DeviceId=d&ApiKey=t&x=1"))
+        assertEquals("$master?DeviceId=d", withoutToken("$master?DeviceId=d&api_key=t"))
+        assertEquals("$master?x=1", withoutToken("$master?ApiKey=t&x=1"))
+        assertEquals(master, withoutToken("$master?ApiKey=t"))
+        assertEquals("$master?DeviceId=d", withoutToken("$master?DeviceId=d"))
     }
 
     @Test
@@ -601,14 +617,14 @@ class MappingTest {
                 interval = 10_000,
                 bandwidth = 0,
             )
-        val trickplay = info.toTrickplay { "sheet$it" }
+        val trickplay = info.toTrickplay(Secret("a")) { "sheet$it" }
         assertEquals(10.seconds, trickplay.interval)
         assertEquals(listOf("sheet0", "sheet1", "sheet2"), trickplay.sheetUrls)
         assertEquals(TrickplayPicture("sheet2", 0, 0), trickplay.picture(200))
         assertEquals(TrickplayPicture("sheet0", 9 * 320, 9 * 180), trickplay.picture(99))
         assertEquals(
             listOf("sheet0"),
-            info.copy(thumbnailCount = 100).toTrickplay { "sheet$it" }.sheetUrls,
+            info.copy(thumbnailCount = 100).toTrickplay(Secret("a")) { "sheet$it" }.sheetUrls,
         )
     }
 

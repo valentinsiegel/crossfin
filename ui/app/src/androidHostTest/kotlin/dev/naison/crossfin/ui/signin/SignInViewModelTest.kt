@@ -8,6 +8,7 @@ import dev.naison.crossfin.core.ConnectResult
 import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.core.QuickConnectState
+import dev.naison.crossfin.core.Secret
 import dev.naison.crossfin.core.Server
 import dev.naison.crossfin.core.SignInSettings
 import dev.naison.crossfin.core.User
@@ -121,12 +122,12 @@ class SignInViewModelTest {
     @Test
     fun wrongPasswordAndBlockedAccount() {
         val vm = create { PasswordViewModel(accounts, SERVER, "Alex", expired = false) {} }
-        vm.onPasswordChange("nope")
+        vm.onPasswordChange(Secret("nope"))
         vm.signIn()
         accounts.signInAnswer.complete(Outcome.Failure(DataError.Unauthorized))
         runQueued()
         assertEquals(SignInError.WrongPassword, vm.state.value.error)
-        assertEquals("", vm.state.value.password)
+        assertEquals(Secret(""), vm.state.value.password)
 
         accounts.signInAnswer = CompletableDeferred(Outcome.Failure(DataError.Forbidden))
         vm.signIn()
@@ -148,7 +149,7 @@ class SignInViewModelTest {
         vm.signIn()
         accounts.signInAnswer.complete(Outcome.Success(ACCOUNT))
         runQueued()
-        assertEquals("", accounts.signIns.single().third)
+        assertEquals(Secret(""), accounts.signIns.single().third)
         assertTrue(signedIn)
     }
 
