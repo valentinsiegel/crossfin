@@ -47,7 +47,7 @@ import org.jetbrains.compose.resources.stringResource
  * picture fades in ([LateFade]).
  */
 @Composable
-fun BoxScope.Backdrop(model: Any?, bottomFade: Int = 300) =
+fun BoxScope.Backdrop(model: String?, bottomFade: Int = 300) =
     Backdrop(bottomFade) {
         if (model != null && LocalDisplay.current.backgroundImages) {
             val fade = rememberLateFade(model)
@@ -71,24 +71,17 @@ fun BoxScope.Backdrop(bottomFade: Int, picture: @Composable BoxScope.() -> Unit)
             .wrapContentHeight(Alignment.Top, unbounded = true)
             .size(1280.bp, 720.bp)
             .clipToBounds()
-            .background(BACKDROP),
+            .background(Colors.Backdrop),
     ) {
         picture()
         Box(
-            Modifier.fillMaxSize()
-                .background(
-                    Brush.horizontalGradient(
-                        0f to Color.Black,
-                        0.25f to Color(0xD9000000),
-                        0.65f to Color.Transparent,
-                    ),
-                ),
+            Modifier.fillMaxSize().background(BACKDROP_LEFT),
         )
         Box(
             Modifier.align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .height(bottomFade.bp)
-                .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black))),
+                .background(BACKDROP_BOTTOM),
         )
     }
 }
@@ -244,6 +237,13 @@ fun timeAfter(remaining: Duration): String =
 
 private const val MINUTES_PER_DAY = 24 * 60
 
-private val BACKDROP = Color(0xFF141414)
+/** The fades of a backdrop to black: at its left, and at its bottom. */
+private val BACKDROP_LEFT =
+    Brush.horizontalGradient(
+        0f to Color.Black,
+        0.25f to Colors.BackdropShade,
+        0.65f to Color.Transparent,
+    )
+private val BACKDROP_BOTTOM = Brush.verticalGradient(listOf(Color.Transparent, Color.Black))
 
 private const val ROWS_CLIP_ROOM = 24

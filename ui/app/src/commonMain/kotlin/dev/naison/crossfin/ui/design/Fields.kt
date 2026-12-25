@@ -166,7 +166,7 @@ private fun FieldLayout(
     field: @Composable () -> Unit,
 ) {
     Column(
-        modifier.width(640.bp).alpha(if (enabled) 1f else WAITING_ALPHA),
+        modifier.width(FORM_WIDTH).alpha(if (enabled) 1f else WAITING_ALPHA),
         verticalArrangement = Arrangement.spacedBy(8.bp),
     ) {
         BasicText(label, style = Type.FieldLabel)
@@ -216,7 +216,7 @@ private fun Field(
     KeyboardClosedEffect(::keyboardClosed)
     val password = transformation != VisualTransformation.None
     Row(
-        Modifier.size(640.bp, 72.bp)
+        Modifier.size(FORM_WIDTH, 72.bp)
             .focusRing(focused, Corners.Card, ring = 5.bp)
             .background(if (focused) Colors.FieldFocused else Colors.Field, Corners.Card)
             .padding(start = 22.bp, end = endPadding.bp),
@@ -313,9 +313,6 @@ private fun KeyboardClosedEffect(onClosed: () -> Unit) {
     }
 }
 
-/** Keys that open the keyboard on a field: OK of the remote, Enter. */
-private val OK_KEYS = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)
-
 @Composable
 private fun PasswordToggle(shown: Boolean, onShownChange: (Boolean) -> Unit, enabled: Boolean) {
     var focused by remember { mutableStateOf(false) }
@@ -346,3 +343,6 @@ private fun PasswordToggle(shown: Boolean, onShownChange: (Boolean) -> Unit, ena
 
 /** Fields of a form that waits for the server (boards SignAddrWait, SignPassWait). */
 private const val WAITING_ALPHA = 0.4f
+
+/** Width of the fields and of the buttons of a form. */
+internal val FORM_WIDTH = 640.bp

@@ -181,7 +181,8 @@ fun Modifier.focusClick(
 /** Whether this key down is an automatic repeat of a held key. */
 internal expect fun KeyEvent.isRepeat(): Boolean
 
-private val OK_KEYS = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)
+/** The keys that click: the remote's OK, and Enter. */
+internal val OK_KEYS = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)
 
 /** Hands the click of [focusClick] to its scale node, which plays the press first. */
 private class PressLink {

@@ -248,12 +248,7 @@ fun ChoiceWindow(
     val focus = remember { FocusRequester() }
     var focused by remember { mutableIntStateOf(current) }
     Window(width, modifier) {
-        BasicText(title, Modifier.padding(horizontal = 20.bp), style = Type.WindowTitle)
-        BasicText(
-            text,
-            Modifier.padding(start = 20.bp, top = 8.bp, end = 20.bp, bottom = 18.bp),
-            style = Type.WindowText.copy(color = Colors.TextSecondary),
-        )
+        WindowHeading(title, text)
         preview?.invoke(focused)
         choices.forEachIndexed { i, choice ->
             MenuRow(
@@ -325,12 +320,7 @@ fun TextWindow(
 ) {
     val focus = remember { FocusRequester() }
     Window(width, modifier) {
-        BasicText(title, Modifier.padding(horizontal = 20.bp), style = Type.WindowTitle)
-        BasicText(
-            text,
-            Modifier.padding(start = 20.bp, top = 8.bp, end = 20.bp, bottom = textBottom.bp),
-            style = Type.WindowText.copy(color = Colors.TextSecondary),
-        )
+        WindowHeading(title, text, textBottom)
         content()
         Row(
             Modifier.fillMaxWidth().padding(top = buttonsTop.bp, end = 8.bp, bottom = 4.bp),
@@ -348,6 +338,17 @@ fun TextWindow(
         }
     }
     LaunchedEffect(Unit) { focus.requestFocus() }
+}
+
+/** The title of a window and the grey text under it, with [bottom] px under the text. */
+@Composable
+private fun WindowHeading(title: String, text: String, bottom: Int = 18) {
+    BasicText(title, Modifier.padding(horizontal = 20.bp), style = Type.WindowTitle)
+    BasicText(
+        text,
+        Modifier.padding(start = 20.bp, top = 8.bp, end = 20.bp, bottom = bottom.bp),
+        style = Type.WindowText.copy(color = Colors.TextSecondary),
+    )
 }
 
 /** State of an episode, which decides the lines of its action window. */
@@ -528,7 +529,7 @@ fun MenuRow(
             Box(
                 Modifier.size(28.bp)
                     .background(swatch, CircleShape)
-                    .border(2.bp, SWATCH_BORDER, CircleShape),
+                    .border(2.bp, Colors.SwatchBorder, CircleShape),
             )
         BasicText(
             text,
@@ -543,7 +544,7 @@ fun MenuRow(
         if (detail != null) {
             val color =
                 when {
-                    focused -> MENU_DETAIL_FOCUSED
+                    focused -> Colors.FocusedSecondary
                     enabled -> Colors.TextSecondary
                     else -> MENU_DIMMED
                 }
@@ -568,6 +569,4 @@ private const val MENU_NORMAL = 500
 private const val MENU_WIDE = 820
 
 /** Text of a menu line that cannot be used (HandSystem). */
-internal val MENU_DIMMED = Color(0xFF6E6E6E)
-private val MENU_DETAIL_FOCUSED = Color(0xFF444444)
-private val SWATCH_BORDER = Color(0x99808080)
+internal val MENU_DIMMED = Colors.MenuDimmed

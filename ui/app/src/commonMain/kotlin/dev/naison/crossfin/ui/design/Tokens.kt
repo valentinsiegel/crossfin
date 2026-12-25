@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.sp
 import dev.naison.crossfin.ui.resources.Res
 import dev.naison.crossfin.ui.resources.noto_sans
 import dev.naison.crossfin.ui.resources.quicksand
+import kotlin.math.abs
 import org.jetbrains.compose.resources.Font
 
 /**
@@ -44,6 +45,25 @@ object Colors {
     val ImageBox = Color(0xFF1C1C1C)
     val NoImageIcon = Color(0xFF7A7A7A)
     val Placeholder = Color(0xFF1C1C1C)
+
+    /** Backdrop box without a picture, and the dark left side over its picture. */
+    val Backdrop = Color(0xFF141414)
+    val BackdropShade = Color(0xD9000000)
+
+    /** Progress bar on a card's picture: its track on "Continue watching" and on an episode. */
+    val ContinueTrack = Color(0x4DFFFFFF)
+    val EpisodeTrack = Color(0x59FFFFFF)
+
+    /** Dark end of the shade under the progress bar of a "Continue watching" card. */
+    val ProgressShade = Color(0xBF000000)
+    val BadgeShadow = Color(0x99000000)
+
+    /** Outline of a technical label of the film detail ("4K"). */
+    val QualityBadge = Color(0x99FFFFFF)
+
+    /** Letter of the library's letter rail; one that no title starts with. */
+    val Letter = Color(0xFFE6E6E6)
+    val LetterEmpty = Color(0xFF555555)
 
     /** Circle of icon buttons on black (sign in). */
     val IconButton = Color(0x24FFFFFF)
@@ -73,6 +93,25 @@ object Colors {
     val Scrim = Color(0xB8000000)
     val Menu = Color(0xF00C0C0C)
     val MenuDivider = Color(0x29FFFFFF)
+
+    /** Text of a menu line that cannot be used (HandSystem). */
+    val MenuDimmed = Color(0xFF6E6E6E)
+
+    /** Second text of a focused line, on its white fill: a setting's description, a menu detail. */
+    val FocusedSecondary = Color(0xFF444444)
+
+    /** Outline of a colour sample in a menu line. */
+    val SwatchBorder = Color(0x99808080)
+
+    /** Settings lines: the line between two of them, and one that cannot be used. */
+    val SettingDivider = Color(0x1AFFFFFF)
+    val SettingDimmedName = Color(0x73FFFFFF)
+    val SettingDimmed = Color(0xFF8A8A8A)
+
+    /** On/off switch of a setting: off, off on a focused line, on a line that cannot be used. */
+    val ToggleOff = Color(0x66FFFFFF)
+    val ToggleOffFocused = Color(0x73000000)
+    val ToggleDimmed = Color(0x33FFFFFF)
 
     val Field = Color(0x14FFFFFF)
     /** Also the avatars, the tiles and the Quick Connect step numbers. */
@@ -340,3 +379,17 @@ private val LocalTextStyles = staticCompositionLocalOf<TextStyles?> { null }
 
 /** Gradient of the focus ring and the spinner: 135°, #AA5CC3 to #00A4DC. */
 val RingColors = listOf(Colors.RingStart, Colors.RingEnd)
+
+/**
+ * The loading band's gradient over a placeholder: #1C1C1C under the band, colour-dodged by the
+ * band's own gradient (#000000 at the edges, #595959 in the middle): base / (1 - band), sampled
+ * along the gradient.
+ */
+internal val LoadingBandStops: Array<Pair<Float, Color>> =
+    Array(9) { i ->
+        val stop = i / 8f
+        val band = 0x59 / 255f * (1f - abs(stop - 0.5f) * 2f)
+        val base = 0x1C / 255f
+        val v = (base / (1f - band)).coerceAtMost(1f)
+        stop to Color(v, v, v)
+    }

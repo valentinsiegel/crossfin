@@ -85,7 +85,7 @@ fun Button(
             .unavailable(!enabled)
             .focusClick(onClick, { focused = it }, enabled, enlarge = size.scale)
             .semantics { role = Role.Button }
-            .then(if (size == ButtonSize.Form) Modifier.width(640.bp) else Modifier)
+            .then(if (size == ButtonSize.Form) Modifier.width(FORM_WIDTH) else Modifier)
             .height(size.height.bp)
             .focusRing(focused, Corners.Full, ring = size.ring.bp)
             .background(
@@ -245,8 +245,8 @@ fun Letter(
             when {
                 focused -> Color.Black
                 selected -> Colors.Text
-                enabled -> LETTER
-                else -> LETTER_EMPTY
+                enabled -> Colors.Letter
+                else -> Colors.LetterEmpty
             }
         BasicText(text, style = Type.Letter.copy(color = color), maxLines = 1)
     }
@@ -277,6 +277,3 @@ fun Key(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, wide: 
         )
     }
 }
-
-private val LETTER = Color(0xFFE6E6E6)
-private val LETTER_EMPTY = Color(0xFF555555)
