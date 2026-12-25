@@ -483,10 +483,14 @@ class HomeViewModel(
 
     /**
      * The number of seasons of a show slide: asked after the carousel shows; without it, the line
-     * has no count.
+     * has no count. A sign in the server ended is seen by the parts asked at the same time.
      */
     private suspend fun countSeasons(showId: String) {
-        val seasons = (details.seasons(showId) as? Outcome.Success)?.value ?: return
+        val seasons =
+            when (val answer = details.seasons(showId)) {
+                is Outcome.Success -> answer.value
+                is Outcome.Failure -> return
+            }
         _state.update { state ->
             val content = state.content ?: return@update state
             val slides =
@@ -614,7 +618,13 @@ class HomeViewModel(
         }
         if (playing?.isActive == true) return
         playing = viewModelScope.launch {
-            val episode = (details.show(slide.id) as? Outcome.Success)?.value?.startEpisode
+            val episode =
+                when (val answer = details.show(slide.id)) {
+                    is Outcome.Success -> answer.value.startEpisode
+                    is Outcome.Failure ->
+                        if (signInAgainIfEnded(answer.error, accounts, replace)) return@launch
+                        else null
+                }
             if (episode == null) _state.update { it.copy(toast = HomeToast.CantPlayEpisode) }
             else
                 navigate(

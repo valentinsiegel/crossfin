@@ -50,6 +50,7 @@ import dev.naison.crossfin.ui.design.PersonCardPlaceholder
 import dev.naison.crossfin.ui.design.Placeholder
 import dev.naison.crossfin.ui.design.QualityBadge
 import dev.naison.crossfin.ui.design.RatingBadge
+import dev.naison.crossfin.ui.design.ScreenMargin
 import dev.naison.crossfin.ui.design.ServerError
 import dev.naison.crossfin.ui.design.TopBar
 import dev.naison.crossfin.ui.design.Type
@@ -64,6 +65,7 @@ import dev.naison.crossfin.ui.design.slidingPage
 import dev.naison.crossfin.ui.design.timeAfter
 import dev.naison.crossfin.ui.detail.WatchToastHost
 import dev.naison.crossfin.ui.detail.peopleRow
+import dev.naison.crossfin.ui.detail.rowKey
 import dev.naison.crossfin.ui.focusMemory
 import dev.naison.crossfin.ui.rememberFocusMemory
 import dev.naison.crossfin.ui.resources.Res
@@ -123,7 +125,7 @@ private fun Loaded(film: FilmDetail, arrival: Arrival, actions: FilmActions, foc
     val castTop = if (lower) 134 else CAST_TOP
     val buttons = remember { FocusRequester() }
     val rows = castRows(film, arrival, actions, focus)
-    val down = rows.firstOrNull()?.let { focus.requester("row:${it.key}") }
+    val down = rows.firstOrNull()?.let { focus.requester(rowKey(it.key)) }
     // With the focus on Cast the header is not drawn; it slides up and down with the page (AnDown).
     val page = rememberSlide()
     Box(Modifier.fillMaxSize()) {
@@ -132,7 +134,7 @@ private fun Loaded(film: FilmDetail, arrival: Arrival, actions: FilmActions, foc
                 .slidingPage(page) { if (!lower) drawContent() }
                 .slideTo(page) { (castTop - CAST_TOP).bp.toPx() },
         ) {
-            Header(film, arrival, actions, focus, Modifier.focusRequester(buttons), down)
+            Header(film, arrival, actions, focus, buttons, down)
         }
         Loadable(arrival, film.complete, placeholder = { CastPlaceholder() }) {
             if (rows.isNotEmpty()) FocusRows(rows, castTop, 0, buttons) { castFocused = it }
@@ -168,21 +170,21 @@ private fun BoxScope.Header(
     arrival: Arrival,
     actions: FilmActions,
     focus: FocusMemory,
-    buttons: Modifier,
+    buttons: FocusRequester,
     down: FocusRequester?,
 ) {
     Backdrop(film.backdrop)
-    Box(Modifier.offset(x = 96.bp, y = FILM_TITLE_TOP.bp).arrive(arrival)) {
+    Box(Modifier.offset(x = ScreenMargin, y = FILM_TITLE_TOP.bp).arrive(arrival)) {
         FilmTitle(film.name, film.logo)
     }
-    Facts(film, arrival, Modifier.offset(x = 96.bp, y = 436.bp).arrive(arrival))
+    Facts(film, arrival, Modifier.offset(x = ScreenMargin, y = 436.bp).arrive(arrival))
     // Each part the opener did not know keeps its placeholders until it has faded in.
     Loadable(
         arrival,
         film.overview != null || film.complete,
         placeholder = {
             Column(
-                Modifier.offset(x = 96.bp, y = 505.bp),
+                Modifier.offset(x = ScreenMargin, y = 505.bp),
                 verticalArrangement = Arrangement.spacedBy(18.bp),
             ) {
                 listOf(720, 700, 480).forEach { Placeholder(it.bp, 16.bp) }
@@ -192,7 +194,7 @@ private fun BoxScope.Header(
         if (film.overview != null) {
             BasicText(
                 film.overview,
-                Modifier.offset(x = 96.bp, y = 496.bp).width(760.bp).arrive(arrival),
+                Modifier.offset(x = ScreenMargin, y = 496.bp).width(760.bp).arrive(arrival),
                 style = Type.DetailSummary,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
@@ -202,7 +204,7 @@ private fun BoxScope.Header(
     Loadable(
         arrival,
         film.complete,
-        placeholder = { Placeholder(300.bp, 16.bp, Modifier.offset(x = 96.bp, y = 627.bp)) },
+        placeholder = { Placeholder(300.bp, 16.bp, Modifier.offset(x = ScreenMargin, y = 627.bp)) },
     ) {
         if (film.directors.isNotEmpty()) {
             val label = stringResource(Res.string.detail_directed_by)
@@ -213,7 +215,7 @@ private fun BoxScope.Header(
                         append(film.directors.joinToString(", "))
                     }
                 },
-                Modifier.offset(x = 96.bp, y = 620.bp).width(760.bp).arrive(arrival),
+                Modifier.offset(x = ScreenMargin, y = 620.bp).width(760.bp).arrive(arrival),
                 style = Type.DetailMeta,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -223,9 +225,13 @@ private fun BoxScope.Header(
     Loadable(
         arrival,
         film.watchKnown,
-        placeholder = { ButtonsPlaceholder(Modifier.offset(x = 96.bp, y = 682.bp).then(buttons)) },
+        placeholder = {
+            ButtonsPlaceholder(
+                Modifier.offset(x = ScreenMargin, y = BUTTONS_TOP).focusRequester(buttons),
+            )
+        },
     ) {
-        Buttons(film, arrival, actions, focus, buttons, down)
+        Buttons(film, arrival, actions, focus, Modifier.focusRequester(buttons), down)
     }
 }
 
@@ -247,7 +253,7 @@ private fun Buttons(
     // after it. focusRestorer needs the focusGroup: without it, Up from Cast goes to the first
     // button.
     Row(
-        Modifier.offset(x = 96.bp, y = 682.bp)
+        Modifier.offset(x = ScreenMargin, y = BUTTONS_TOP)
             .arrive(arrival)
             .then(modifier)
             .focusRestorer()
@@ -345,7 +351,9 @@ private fun BoxScope.Loading() {
     Backdrop(null)
     val label = stringResource(Res.string.loading)
     Column(
-        Modifier.offset(x = 96.bp, y = FILM_TITLE_TOP.bp).semantics { contentDescription = label },
+        Modifier.offset(x = ScreenMargin, y = FILM_TITLE_TOP.bp).semantics {
+            contentDescription = label
+        },
     ) {
         Placeholder(420.bp, 56.bp, Modifier.padding(top = 135.bp))
         Placeholder(560.bp, 16.bp, Modifier.padding(top = 142.bp))
@@ -369,7 +377,7 @@ private fun ButtonsPlaceholder(modifier: Modifier) {
 @Composable
 private fun CastPlaceholder() {
     Column(
-        Modifier.offset(x = 96.bp, y = CAST_TOP.bp),
+        Modifier.offset(x = ScreenMargin, y = CAST_TOP.bp),
         verticalArrangement = Arrangement.spacedBy(16.bp),
     ) {
         LeaveAfter(AnLoad.cardDelay(0)) {
@@ -388,6 +396,9 @@ private const val BACK = "back"
 private const val START_OVER = "startOver"
 private const val MARK = "mark"
 private const val CAST = "cast"
+
+/** Top of the buttons and of their placeholders (boards Film, FiLoad). */
+private val BUTTONS_TOP = 682.bp
 
 /** Where the cast row starts under the header (board Film), in board px. */
 private const val CAST_TOP = 896

@@ -71,6 +71,7 @@ import dev.naison.crossfin.ui.design.PersonCardPlaceholder
 import dev.naison.crossfin.ui.design.Pill
 import dev.naison.crossfin.ui.design.Placeholder
 import dev.naison.crossfin.ui.design.SHOW_HEADER_TOP
+import dev.naison.crossfin.ui.design.ScreenMargin
 import dev.naison.crossfin.ui.design.ServerError
 import dev.naison.crossfin.ui.design.ShowTitle
 import dev.naison.crossfin.ui.design.TitledRowPlaceholder
@@ -94,6 +95,7 @@ import dev.naison.crossfin.ui.design.tabCrossing
 import dev.naison.crossfin.ui.detail.PersonEntry
 import dev.naison.crossfin.ui.detail.WatchToastHost
 import dev.naison.crossfin.ui.detail.peopleRow
+import dev.naison.crossfin.ui.detail.rowKey
 import dev.naison.crossfin.ui.focusMemory
 import dev.naison.crossfin.ui.rememberFocusMemory
 import dev.naison.crossfin.ui.resources.Res
@@ -180,10 +182,13 @@ private fun Loaded(
     var lowerRow by remember { mutableStateOf<Int?>(null) }
     val lower = lowerRow != null
     val pills = state.seasons.size > 1
+    // Top of the cards under the header, then with the focus on a lower row.
+    val cardsUnderHeader = if (pills) CARDS_TOP else 572
     val cardsTop =
         when {
-            pills -> if (lower) 216 else 644
-            else -> if (lower) 134 else 572
+            !lower -> cardsUnderHeader
+            pills -> 216
+            else -> 134
         }
     // The open season: its place among the seasons can change on the server.
     val season = state.seasons.getOrNull(state.season)?.id.orEmpty()
@@ -194,20 +199,16 @@ private fun Loaded(
             ?.let { focus.requester(seasonKey(it.id)) }
     val episodesRow = remember { FocusRequester() }
     val list = rememberLazyListState()
-    val rows = lowerRows(state, !lower, arrival, actions, focus)
+    val rows =
+        lowerRows(state.cast, state.current?.guests.orEmpty(), !lower, arrival, actions, focus)
     // The season whose "Try again" was pressed: the button goes, so the focus goes to its cards
     // once they are there. Forgotten when it fails again or another season opens.
     val retried = remember { arrayOf<String?>(null) }
-    val firstLower = rows.firstOrNull()?.let { focus.requester("row:${it.key}") }
+    val firstLower = rows.firstOrNull()?.let { focus.requester(rowKey(it.key)) }
     // With the focus on a lower row the header is not drawn; it slides up and down with the page
     // (AnDown).
     val page = rememberSlide()
-    val headerShift =
-        cardsTop -
-            when {
-                pills -> 644
-                else -> 572
-            }
+    val headerShift = cardsTop - cardsUnderHeader
     Box(Modifier.fillMaxSize()) {
         Box(
             Modifier.fillMaxSize()
@@ -226,7 +227,7 @@ private fun Loaded(
                         if (rowFocus != null) down = focus.requester(episodeKey(rowFocus))
                     }
                 }
-            val pillsTop = if (lower) 134 else 568
+            val pillsTop = if (lower) 134 else PILLS_TOP
             PillStrip(
                 Modifier.slideY { pillsTop.bp.toPx() }.offset(y = pillsTop.bp).arrive(arrival),
             ) {
@@ -249,7 +250,14 @@ private fun Loaded(
             }
         // Another season: its cards and the old ones cross (AnTab).
         Crossfade(
-            SeasonCards(season, state.episodes, state.seasonFailed, list),
+            SeasonCards(
+                season,
+                state.episodes,
+                state.seasonFailed,
+                list,
+                state.holding?.id,
+                state.rowStart,
+            ),
             { it.season },
             LocalMotion.current.tabCrossing(),
             Modifier.slideY { cardsTop.bp.toPx() }.offset(y = cardsTop.bp),
@@ -280,16 +288,16 @@ private fun Loaded(
                     cards.episodes != null,
                     placeholder = {
                         EpisodePlaceholders(
-                            Modifier.focusRequester(episodesRow).padding(start = 96.bp),
+                            Modifier.focusRequester(episodesRow).padding(start = ScreenMargin),
                         )
                     },
                 ) {
                     if (cards.episodes != null)
                         Episodes(
                             cards.episodes,
-                            state.holding?.id,
+                            cards.holding,
                             row,
-                            state.rowStart,
+                            cards.rowStart,
                             arrival,
                             actions,
                             focus,
@@ -370,7 +378,8 @@ private fun Loaded(
  */
 @Composable
 private fun lowerRows(
-    state: ShowUiState,
+    cast: List<PersonEntry>,
+    guests: List<PersonEntry>,
     small: Boolean,
     arrival: Arrival,
     actions: ShowActions,
@@ -378,34 +387,25 @@ private fun lowerRows(
 ): List<FocusRow> {
     val castTitle = stringResource(Res.string.detail_cast)
     val guestsTitle = stringResource(Res.string.detail_guests)
-    val guests = state.current?.guests.orEmpty()
-    // Kept while the people do not change, so that a focus move in the episodes does not redraw
-    // them.
-    return remember(state.cast, guests, small, castTitle, guestsTitle) {
-        peopleRows(state.cast, guests, small, castTitle, guestsTitle, arrival, actions, focus)
-    }
-}
-
-private fun peopleRows(
-    cast: List<PersonEntry>,
-    guests: List<PersonEntry>,
-    small: Boolean,
-    castTitle: String,
-    guestsTitle: String,
-    arrival: Arrival,
-    actions: ShowActions,
-    focus: FocusMemory,
-): List<FocusRow> {
-    return listOfNotNull(
-        cast
-            .takeIf { it.isNotEmpty() }
-            ?.let { peopleRow("cast", castTitle, it, small, arrival, focus, actions::openPerson) },
-        guests
-            .takeIf { it.isNotEmpty() }
-            ?.let {
-                peopleRow("guest", guestsTitle, it, small, arrival, focus, actions::openPerson)
-            },
-    )
+    // Each row is kept while its people do not change, so that a focus move in the episodes does
+    // not redraw it.
+    val castRow =
+        remember(cast, small, castTitle) {
+            cast
+                .takeIf { it.isNotEmpty() }
+                ?.let {
+                    peopleRow("cast", castTitle, it, small, arrival, focus, actions::openPerson)
+                }
+        }
+    val guestRow =
+        remember(guests, small, guestsTitle) {
+            guests
+                .takeIf { it.isNotEmpty() }
+                ?.let {
+                    peopleRow("guest", guestsTitle, it, small, arrival, focus, actions::openPerson)
+                }
+        }
+    return remember(castRow, guestRow) { listOfNotNull(castRow, guestRow) }
 }
 
 @Composable
@@ -425,7 +425,7 @@ private fun Episodes(
         LazyRow(
             modifier.focusRestorer(),
             state = list,
-            contentPadding = PaddingValues(horizontal = 96.bp),
+            contentPadding = PaddingValues(horizontal = ScreenMargin),
             horizontalArrangement = Arrangement.spacedBy(20.bp),
         ) {
             itemsIndexed(episodes, { _, it -> it.id }) { i, episode ->
@@ -470,7 +470,7 @@ private fun Episodes(
 @Composable
 private fun SeasonError(onRetry: () -> Unit, modifier: Modifier, buttonModifier: Modifier) {
     Column(
-        modifier.padding(start = 96.bp).height(180.bp),
+        modifier.padding(start = ScreenMargin).height(180.bp),
         verticalArrangement = Arrangement.Center,
     ) {
         BasicText(
@@ -506,7 +506,7 @@ private fun Header(
     arrival: Arrival,
     known: BooleanArray,
 ) {
-    Column(Modifier.offset(x = 96.bp, y = SHOW_HEADER_TOP.bp).width(760.bp)) {
+    Column(Modifier.offset(x = ScreenMargin, y = SHOW_HEADER_TOP.bp).width(760.bp)) {
         Box(if (known[0]) Modifier else Modifier.arrive(arrival)) {
             ShowTitle(show.name, show.logo)
         }
@@ -520,7 +520,7 @@ private fun Header(
         // The focused episode's text crossfades when an arrow key moves the focus (AnHeadNorm), and
         // when it is marked as watched (AnMarkNorm). Any other change (progress, a reload,
         // unmarked) shows at once.
-        val shown = HeaderText(episode, seasonFailed)
+        val shown = HeaderText(episode, seasonFailed, show.overview)
         val before = remember { arrayOf(shown) }
         val motion = LocalMotion.current
         val was = before[0]
@@ -534,25 +534,27 @@ private fun Header(
                 else -> null
             }
         before[0] = shown
-        Crossfade(shown, { it }, crossing, Modifier.arrive(arrival)) { text ->
-            EpisodeText(show, text)
-        }
+        Crossfade(shown, { it }, crossing, Modifier.arrive(arrival)) { text -> EpisodeText(text) }
     }
 }
 
 /**
- * What the lower part of the header shows: the show's summary when the season failed, else the
- * focused episode.
+ * What the lower part of the header shows: the show's summary ([overview]) when the season failed,
+ * else the focused episode.
  */
-private data class HeaderText(val episode: EpisodeEntry?, val failed: Boolean)
+private data class HeaderText(
+    val episode: EpisodeEntry?,
+    val failed: Boolean,
+    val overview: String?,
+)
 
 @Composable
-private fun EpisodeText(show: ShowFacts, text: HeaderText) {
+private fun EpisodeText(text: HeaderText) {
     Column {
         if (text.failed) {
-            if (show.overview != null) {
+            if (text.overview != null) {
                 BasicText(
-                    show.overview,
+                    text.overview,
                     Modifier.padding(top = 26.bp),
                     style = Type.DetailSummary,
                     maxLines = 3,
@@ -584,12 +586,17 @@ private fun EpisodeText(show: ShowFacts, text: HeaderText) {
     }
 }
 
-/** The cards of one season and the row's state. */
+/**
+ * The cards of one season and the row's state. [holding]: the id of the episode whose action window
+ * is open. [rowStart]: the card the row starts at.
+ */
 private data class SeasonCards(
     val season: String,
     val episodes: List<EpisodeEntry>?,
     val failed: Boolean,
     val list: LazyListState,
+    val holding: String?,
+    val rowStart: Int,
 )
 
 @Composable
@@ -664,7 +671,9 @@ private fun BoxScope.Loading(known: ShowFacts?, titleKnown: Boolean) {
     if (!under) Backdrop(known?.backdrop)
     val label = stringResource(Res.string.loading)
     Column(
-        Modifier.offset(x = 96.bp, y = SHOW_HEADER_TOP.bp).semantics { contentDescription = label },
+        Modifier.offset(x = ScreenMargin, y = SHOW_HEADER_TOP.bp).semantics {
+            contentDescription = label
+        },
     ) {
         val facts = known?.let { showFacts(it) }.orEmpty()
         val title = known?.takeIf { titleKnown }
@@ -692,14 +701,14 @@ private fun BoxScope.Loading(known: ShowFacts?, titleKnown: Boolean) {
         Placeholder(620.bp, 16.bp, Modifier.padding(top = 18.bp))
     }
     Row(
-        Modifier.offset(x = 112.bp, y = 568.bp).height(52.bp),
+        Modifier.offset(x = 112.bp, y = PILLS_TOP.bp).height(52.bp),
         horizontalArrangement = Arrangement.spacedBy(36.bp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         repeat(5) { Placeholder(104.bp, 18.bp) }
     }
-    EpisodePlaceholders(Modifier.offset(x = 96.bp, y = 644.bp))
-    TitledRowPlaceholder(90, 10, Modifier.offset(x = 96.bp, y = 906.bp), small = true) {
+    EpisodePlaceholders(Modifier.offset(x = ScreenMargin, y = CARDS_TOP.bp))
+    TitledRowPlaceholder(90, 10, Modifier.offset(x = ScreenMargin, y = 906.bp), small = true) {
         PersonCardPlaceholder()
     }
 }
@@ -721,3 +730,7 @@ private fun episodeKey(id: String) = "episode:$id"
 
 private const val BACK = "back"
 private const val RETRY = "retrySeason"
+
+/** Tops of the season pills and of the episode cards under them (boards Detail, SdLoad). */
+private const val PILLS_TOP = 568
+private const val CARDS_TOP = 644

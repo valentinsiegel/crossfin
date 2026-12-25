@@ -325,8 +325,6 @@ class DeclarationRulesTest : Rules() {
                     },
             known =
                 setOf(
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/home/Carousel.kt HeroLayer.zoomJob",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/home/Carousel.kt HeroMotion.changes",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerMotion.kt Presence.instantIn",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerMotion.kt Presence.value",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerMotion.kt Presence.leaving",

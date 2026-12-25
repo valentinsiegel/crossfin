@@ -68,6 +68,7 @@ import dev.naison.crossfin.ui.design.NoScrollToFocus
 import dev.naison.crossfin.ui.design.PosterCard
 import dev.naison.crossfin.ui.design.PosterCardPlaceholder
 import dev.naison.crossfin.ui.design.PosterSize
+import dev.naison.crossfin.ui.design.ScreenMargin
 import dev.naison.crossfin.ui.design.ServerError
 import dev.naison.crossfin.ui.design.ToastData
 import dev.naison.crossfin.ui.design.TopBar
@@ -123,12 +124,13 @@ fun LibraryScreen(
         } else {
             // Another library: the old grid and the new one cross (AnTab). A new library starts at
             // its top.
+            // The grid going away keeps its own focused poster.
             Crossfade(
-                state,
-                { it.libraryId },
+                state to poster,
+                { it.first.libraryId },
                 LocalMotion.current.tabCrossing(),
                 Modifier.fillMaxSize(),
-            ) { shown ->
+            ) { (shown, focused) ->
                 val cards = shown.posters
                 val shownName =
                     shown.libraries.firstOrNull { it.id == shown.libraryId }?.name.orEmpty()
@@ -141,7 +143,17 @@ fun LibraryScreen(
                         Modifier.fillMaxSize(),
                         placeholder = { LoadingPosters(shownName) },
                     ) {
-                        if (cards != null) Grid(shown, cards, actions, focus, tab, poster, arrival)
+                        if (cards != null)
+                            Grid(
+                                cards,
+                                shown.letters,
+                                shown.lettersFailed,
+                                actions,
+                                focus,
+                                tab,
+                                focused,
+                                arrival,
+                            )
                     }
                     if (cards == null)
                         Rail(
@@ -189,8 +201,9 @@ fun LibraryScreen(
  */
 @Composable
 private fun Grid(
-    state: LibraryUiState,
     posters: List<ItemCard?>,
+    letters: Letters?,
+    lettersFailed: Boolean,
     actions: LibraryActions,
     focus: FocusMemory,
     tab: FocusRequester,
@@ -201,7 +214,6 @@ private fun Grid(
     var poster by focused
     // The row shown first under the top bar (boards LibraryFilms, LiScrolled).
     var topRow by rememberSaveable { mutableIntStateOf(0) }
-    val letters = state.letters
     // Read in a derived state, so that a focus move recomposes only the marked letters.
     val marked by remember(letters) { derivedStateOf { letters?.letterAt(focused.intValue) } }
     val scope = rememberCoroutineScope()
@@ -280,7 +292,7 @@ private fun Grid(
     }
     Rail(
         letters,
-        usable = letters != null || state.lettersFailed,
+        usable = letters != null || lettersFailed,
         marked = { marked },
         rail = rail,
         onLetter = { letter ->
@@ -361,17 +373,19 @@ private fun Grid(
                     PaddingValues(
                         start = 180.bp - GRID_LEFT,
                         top = FocusRoom,
-                        end = 96.bp,
+                        end = ScreenMargin,
                         bottom = FocusRoom,
                     ),
                 horizontalArrangement = Arrangement.spacedBy(20.bp),
                 verticalArrangement = Arrangement.spacedBy(ROW_GAP),
             ) {
-                items(posters.size, key = { it }) { i ->
+                items(posters.size, key = { it }, contentType = { posters[it] != null }) { i ->
                     val p = posters[i]
                     // A row above the grid, hidden under the top bar, cannot take the focus from
                     // it.
-                    val hidden = i / COLUMNS < blocked
+                    // Read in a derived state, so that a new top row recomposes only the rows
+                    // that change.
+                    val hidden by remember(i) { derivedStateOf { i / COLUMNS < blocked } }
                     if (p == null || hidden) {
                         // Hidden, it is drawn but not seen: without the loading band, which would
                         // run for it.
@@ -424,7 +438,7 @@ private fun Rail(
 ) {
     val focused = remember { arrayOfNulls<Char>(1) }
     Column(
-        Modifier.padding(start = 96.bp, top = 134.bp)
+        Modifier.padding(start = ScreenMargin, top = 134.bp)
             .width(48.bp)
             .focusProperties {
                 onEnter = {

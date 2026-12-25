@@ -32,7 +32,13 @@ internal class HeroLayer(slide: Slide) {
     var rise by mutableFloatStateOf(0f)
     var metaRise by mutableFloatStateOf(0f)
     var zoom by mutableFloatStateOf(1f)
-    var zoomJob: Job? = null
+    private var zoomJob: Job? = null
+
+    /** [job] makes [zoom] grow from now on: the job that did stops. */
+    fun zoomWith(job: Job?) {
+        zoomJob?.cancel()
+        zoomJob = job
+    }
 }
 
 /**
@@ -50,41 +56,40 @@ internal class HeroMotion(first: Slide, private val scope: CoroutineScope) {
     val pictures = mutableStateListOf(HeroLayer(first))
     val texts = mutableStateListOf(HeroLayer(first))
 
-    /** Slide changes so far: each restarts [play]. */
-    var changes = 0
-        private set
+    private var changes = 0
 
     private var motion = Motion.None
 
     /**
      * [slide] is the slide shown now. Written in composition, as rememberUpdatedState does: the new
-     * layers are composed, unseen, in the frame of the change; [play] animates them.
+     * layers are composed, unseen, in the frame of the change; [play] animates them. Returns the
+     * number of slide changes so far: each one is to restart [play].
      */
-    fun show(slide: Slide, motion: Motion) {
+    fun show(slide: Slide, motion: Motion): Int {
         val current = texts.last()
         if (slide.id == current.slide.id) {
             // The same slide with new facts (the number of seasons, a reload): no change to
             // animate.
             current.slide = slide
             pictures.last().slide = slide
-            return
+            return changes
         }
         changes++
         this.motion = motion
         if (motion == Motion.None) {
-            pictures.forEach { it.zoomJob?.cancel() }
+            pictures.forEach { it.zoomWith(null) }
             pictures.clear()
             pictures += HeroLayer(slide)
             texts.clear()
             texts += HeroLayer(slide)
-            return
+            return changes
         }
         if (pictures.size > 1) {
             // Past half-way the picture coming in stays, at full opacity; before, it goes.
             val incoming = pictures.last()
             val dropped = if (incoming.alpha >= 0.5f) pictures.first() else incoming
             pictures.remove(dropped)
-            dropped.zoomJob?.cancel()
+            dropped.zoomWith(null)
             pictures.last().alpha = 1f
         }
         pictures += HeroLayer(slide).apply { alpha = 0f }
@@ -100,6 +105,7 @@ internal class HeroMotion(first: Slide, private val scope: CoroutineScope) {
                 this.rise = rise
                 metaRise = rise
             }
+        return changes
     }
 
     /**
@@ -119,7 +125,7 @@ internal class HeroMotion(first: Slide, private val scope: CoroutineScope) {
                 ) { value, _ ->
                     picture.alpha = value
                 }
-                while (pictures.size > 1) pictures.removeAt(0).zoomJob?.cancel()
+                while (pictures.size > 1) pictures.removeAt(0).zoomWith(null)
             }
             if (texts.size < 2) return@coroutineScope
             val out = texts.first()
@@ -167,12 +173,12 @@ internal class HeroMotion(first: Slide, private val scope: CoroutineScope) {
      */
     fun zoom(motion: Motion, moving: Boolean, shown: Duration) {
         val layer = pictures.last()
-        layer.zoomJob?.cancel()
+        layer.zoomWith(null)
         if (motion != Motion.Normal || !moving) return
         val span = SLIDE_TIME + AnHero.NORMAL_PICTURE.milliseconds
         val from = 1f + (AnHero.NORMAL_ZOOM - 1f) * (shown / span).toFloat().coerceIn(0f, 1f)
         val millis = (span - shown).inWholeMilliseconds.toInt().coerceAtLeast(0)
-        layer.zoomJob =
+        layer.zoomWith(
             scope.launch(RealTime) {
                 animate(
                     from,
@@ -181,6 +187,7 @@ internal class HeroMotion(first: Slide, private val scope: CoroutineScope) {
                 ) { value, _ ->
                     layer.zoom = value
                 }
-            }
+            },
+        )
     }
 }

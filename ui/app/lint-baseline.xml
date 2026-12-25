@@ -4,17 +4,6 @@
     <issue
         id="ModifierParameter"
         message="Modifier parameter should be named modifier"
-        errorLine1="    buttons: Modifier,"
-        errorLine2="    ~~~~~~~">
-        <location
-            file="src/commonMain/kotlin/dev/naison/crossfin/ui/film/FilmScreen.kt"
-            line="171"
-            column="5"/>
-    </issue>
-
-    <issue
-        id="ModifierParameter"
-        message="Modifier parameter should be named modifier"
         errorLine1="    moves: Modifier,"
         errorLine2="    ~~~~~">
         <location
@@ -310,61 +299,6 @@
     </issue>
 
     <issue
-        id="CrossfinOldContentOuterRead"
-        message="The content of `Crossfade` reads `poster` of the enclosing function. `Crossfade` also composes the content that is going away, which then gets the new `poster`. Put what the content shows in the value given to `Crossfade` and read it from the lambda&apos;s parameter. Do not suppress or baseline this without the owner&apos;s agreement."
-        errorLine1="                        if (cards != null) Grid(shown, cards, actions, focus, tab, poster, arrival)"
-        errorLine2="                                                                                   ~~~~~~">
-        <location
-            file="src/commonMain/kotlin/dev/naison/crossfin/ui/library/LibraryScreen.kt"
-            line="144"
-            column="84"/>
-    </issue>
-
-    <issue
-        id="CrossfinOldContentOuterRead"
-        message="The content of `Crossfade` reads `rows` of the enclosing function. `Crossfade` also composes the content that is going away, which then gets the new `rows`. Put what the content shows in the value given to `Crossfade` and read it from the lambda&apos;s parameter. Do not suppress or baseline this without the owner&apos;s agreement."
-        errorLine1="                        rows != null,"
-        errorLine2="                        ~~~~">
-        <location
-            file="src/commonMain/kotlin/dev/naison/crossfin/ui/search/SearchScreen.kt"
-            line="144"
-            column="25"/>
-    </issue>
-
-    <issue
-        id="CrossfinOldContentOuterRead"
-        message="The content of `Crossfade` reads `state` of the enclosing function. `Crossfade` also composes the content that is going away, which then gets the new `state`. Put what the content shows in the value given to `Crossfade` and read it from the lambda&apos;s parameter. Do not suppress or baseline this without the owner&apos;s agreement."
-        errorLine1="                            state.failed -> Failed(Modifier.arrive(arrival))"
-        errorLine2="                            ~~~~~">
-        <location
-            file="src/commonMain/kotlin/dev/naison/crossfin/ui/search/SearchScreen.kt"
-            line="150"
-            column="29"/>
-    </issue>
-
-    <issue
-        id="CrossfinOldContentOuterRead"
-        message="The content of `Crossfade` reads `state` of the enclosing function. `Crossfade` also composes the content that is going away, which then gets the new `state`. Put what the content shows in the value given to `Crossfade` and read it from the lambda&apos;s parameter. Do not suppress or baseline this without the owner&apos;s agreement."
-        errorLine1="                            state.holding?.id,"
-        errorLine2="                            ~~~~~">
-        <location
-            file="src/commonMain/kotlin/dev/naison/crossfin/ui/show/ShowScreen.kt"
-            line="290"
-            column="29"/>
-    </issue>
-
-    <issue
-        id="CrossfinOldContentOuterRead"
-        message="The content of `Crossfade` reads `show` of the enclosing function. `Crossfade` also composes the content that is going away, which then gets the new `show`. Put what the content shows in the value given to `Crossfade` and read it from the lambda&apos;s parameter. Do not suppress or baseline this without the owner&apos;s agreement."
-        errorLine1="            EpisodeText(show, text)"
-        errorLine2="                        ~~~~">
-        <location
-            file="src/commonMain/kotlin/dev/naison/crossfin/ui/show/ShowScreen.kt"
-            line="538"
-            column="25"/>
-    </issue>
-
-    <issue
         id="CrossfinWhenElseOnOwnType"
         message="This `when` over `SettingWindow` has an `else` branch: write one branch for each case it stands for. Do not suppress or baseline this without the owner&apos;s agreement."
         errorLine1="        else ->"
@@ -384,17 +318,6 @@
             file="src/commonMain/kotlin/dev/naison/crossfin/ui/settings/Display.kt"
             line="174"
             column="9"/>
-    </issue>
-
-    <issue
-        id="CrossfinWhenElseOnOwnType"
-        message="This `when` over `HomeToast` has an `else` branch: write one branch for each case it stands for. Do not suppress or baseline this without the owner&apos;s agreement."
-        errorLine1="            else ->"
-        errorLine2="            ^">
-        <location
-            file="src/commonMain/kotlin/dev/naison/crossfin/ui/home/HomeScreen.kt"
-            line="175"
-            column="13"/>
     </issue>
 
     <issue

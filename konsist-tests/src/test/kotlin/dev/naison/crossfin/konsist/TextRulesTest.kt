@@ -25,10 +25,8 @@ class TextRulesTest : Rules() {
             found = main.matches(Regex("""\bas\??\s+(\w+\.)?Success\b""")),
             known =
                 setOf(
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/home/HomeViewModel.kt HomeViewModel x2",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerViewModel.kt PlayerViewModel x4",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/screensaver/Screensaver.kt ScreensaverModel",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/search/SearchViewModel.kt SearchViewModel",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/settings/SettingsViewModel.kt SettingsViewModel x4",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/update/Updates.kt Updates x2",
                 ),
@@ -45,7 +43,6 @@ class TextRulesTest : Rules() {
                     .matches(Regex("""\bColor\s*\(""")),
             known =
                 setOf(
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/home/HomeScreen.kt DOT",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/licences/LicencesScreen.kt SCROLL_TRACK",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerParts.kt segmentColor x5",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerParts.kt FullScreenCard x3",
@@ -67,7 +64,6 @@ class TextRulesTest : Rules() {
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/screensaver/Screensaver.kt CORNER_DARK",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/screensaver/Screensaver.kt BOTTOM_DARK",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/screensaver/Screensaver.kt BOTTOM_MIDDLE",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/search/SearchScreen.kt LINE",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/settings/Home.kt ROW_CURRENT",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/settings/Home.kt ARROW_UNUSABLE",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/settings/Subtitles.kt PREVIEW_FRAME",

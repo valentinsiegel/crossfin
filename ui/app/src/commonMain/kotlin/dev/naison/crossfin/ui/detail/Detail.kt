@@ -46,9 +46,12 @@ data class PersonEntry(
 fun Credit.toEntry(images: ImageUrls) =
     PersonEntry(personId, name, character, images.url(image, Picture.Person))
 
+/** The focus key of the row [key] of [peopleRow]. */
+fun rowKey(key: Any) = "row:$key"
+
 /**
- * A cast or guest row of the show and film details. It answers to the focus requester "row:[key]"
- * of [focus]; card i has the focus key "[key]:i:<person id>". [small]: as on [TitledRow].
+ * A cast or guest row of the show and film details. It answers to the focus requester [rowKey]
+ * ([key]) of [focus]; card i has the focus key "[key]:i:<person id>". [small]: as on [TitledRow].
  */
 fun peopleRow(
     key: String,
@@ -65,7 +68,7 @@ fun peopleRow(
             title,
             people.withIndex().toList(),
             { it.index },
-            Modifier.focusRequester(focus.requester("row:$key")),
+            Modifier.focusRequester(focus.requester(rowKey(key))),
             small = small,
             arrival = arrival,
         ) { (i, person) ->
@@ -96,8 +99,10 @@ fun BoxScope.WatchToastHost(toast: WatchToast?, onShown: () -> Unit) {
 fun watchToastData(toast: WatchToast) =
     ToastData(
         stringResource(
-            if (toast == WatchToast.CantMarkWatched) Res.string.toast_cant_mark_watched
-            else Res.string.toast_cant_mark_unwatched,
+            when (toast) {
+                WatchToast.CantMarkWatched -> Res.string.toast_cant_mark_watched
+                WatchToast.CantMarkUnwatched -> Res.string.toast_cant_mark_unwatched
+            },
         ),
         stringResource(Res.string.toast_server_no_answer),
     )

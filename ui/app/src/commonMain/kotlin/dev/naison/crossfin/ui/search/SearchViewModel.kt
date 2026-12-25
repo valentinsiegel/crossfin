@@ -124,11 +124,24 @@ class SearchViewModel(
                 SearchKind.entries
                     .map { kind -> async { kind to search.search(text, kind, RESULTS_PER_KIND) } }
                     .awaitAll()
-            val failures = answers.mapNotNull { (it.second as? Outcome.Failure)?.error }
+            val failures = mutableListOf<DataError>()
             val rows = answers.mapNotNull { (kind, answer) ->
-                val page = (answer as? Outcome.Success)?.value ?: return@mapNotNull null
-                if (page.items.isEmpty()) null
-                else ResultRow(kind, page.totalCount, page.items.map { it.toCard(images) })
+                when (answer) {
+                    is Outcome.Failure -> {
+                        failures += answer.error
+                        null
+                    }
+                    is Outcome.Success ->
+                        answer.value
+                            .takeIf { it.items.isNotEmpty() }
+                            ?.let { page ->
+                                ResultRow(
+                                    kind,
+                                    page.totalCount,
+                                    page.items.map { it.toCard(images) },
+                                )
+                            }
+                }
             }
             when {
                 DataError.Unauthorized in failures &&
