@@ -176,18 +176,22 @@ fun SettingsScreen(
             }
         }
         EventToast(state.signOutFailed.takeIf { it }, { toast }, actions::toastShown)
-        val updateToast = updateFailureToast(state)
+        val updateToast = updateFailureToast(state.update)
         EventToast(state.update?.failure, { updateToast }, actions::updateToastShown)
         AboutWindows(state, actions)
         WindowHost(state.pickAnimations) {
             ChoiceWindow(
                 stringResource(Res.string.settings_animations),
                 stringResource(Res.string.settings_animations_window_text),
-                listOf(
-                    stringResource(Res.string.settings_animations_normal),
-                    stringResource(Res.string.settings_animations_minimal_choice),
-                ),
-                state.animations.ordinal,
+                Animations.entries.map {
+                    stringResource(
+                        when (it) {
+                            Animations.Normal -> Res.string.settings_animations_normal
+                            Animations.Minimal -> Res.string.settings_animations_minimal_choice
+                        },
+                    )
+                },
+                Animations.entries.indexOf(state.animations),
                 { actions.chooseAnimations(Animations.entries[it]) },
             )
         }
@@ -199,8 +203,8 @@ fun SettingsScreen(
                 stringResource(Res.string.settings_sign_out_title),
                 stringResource(Res.string.settings_sign_out_ask, state.userName),
                 stringResource(Res.string.settings_sign_out),
-                actions::confirmSignOut,
-                actions::cancelSignOut,
+                onConfirm = actions::confirmSignOut,
+                onCancel = actions::cancelSignOut,
                 width = 680,
             )
         }
@@ -219,30 +223,12 @@ private fun SettingWindows(
     actions: SettingsActions,
 ) {
     when (window) {
-        SettingWindow.StillWatching,
-        is SettingWindow.Segment,
-        SettingWindow.SkipButtonTime,
-        SettingWindow.VideoQuality,
-        SettingWindow.PictureFit,
-        SettingWindow.JumpLength,
-        SettingWindow.ResumeEarlier -> PlaybackWindow(window, state, actions)
-        SettingWindow.SubtitleLanguage,
-        SettingWindow.TextSize,
-        SettingWindow.TextColour,
-        SettingWindow.Background,
-        SettingWindow.Position,
-        SettingWindow.AudioLanguage,
-        SettingWindow.SoundOutput -> LanguageWindow(window, state, actions)
-        SettingWindow.Rows,
-        SettingWindow.KeepInContinueWatching -> HomeWindow(window, state, actions)
-        SettingWindow.Clock,
-        SettingWindow.TimeFormat -> DisplayWindow(window, state, actions)
+        is SettingWindow.Playback -> PlaybackWindow(window, state, actions)
+        is SettingWindow.SubtitlesAudio -> LanguageWindow(window, state, actions)
+        is SettingWindow.Home -> HomeWindow(window, state, actions)
+        is SettingWindow.Display -> DisplayWindow(window, state, actions)
         SettingWindow.AutoSignIn -> AutoSignInWindow(state, actions)
-        SettingWindow.H264Level,
-        SettingWindow.HevcLevel,
-        is SettingWindow.PassthroughChoice,
-        SettingWindow.ImageCacheSize,
-        SettingWindow.ClearImageCache -> AdvancedWindow(window, state, actions)
+        is SettingWindow.Advanced -> AdvancedWindow(window, state, actions)
     }
 }
 
@@ -291,14 +277,14 @@ internal fun Switch(
         stringResource(description),
         onClick,
         Modifier.focusMemory(focus, key),
-        value = stringResource(if (on) Res.string.settings_on else Res.string.settings_off),
+        value = onOff(on),
         divider = divider,
         toggle = on,
     )
 
 /**
- * A setting with choices: OK opens its [window] (HandSettings); outlined while it is open. [value]
- * null until known.
+ * A setting with choices: OK opens its [window] (HandSettings); outlined while it is the window
+ * [open]. [value] null until known.
  */
 @Composable
 internal fun ChoiceRow(
@@ -307,7 +293,7 @@ internal fun ChoiceRow(
     value: String?,
     window: SettingWindow,
     key: String,
-    state: SettingsUiState,
+    open: SettingWindow?,
     actions: SettingsActions,
     focus: FocusMemory,
     divider: Boolean = true,
@@ -319,7 +305,7 @@ internal fun ChoiceRow(
         Modifier.focusMemory(focus, key),
         value = value,
         arrow = true,
-        selected = state.window == window,
+        selected = open == window,
         divider = divider,
     )
 

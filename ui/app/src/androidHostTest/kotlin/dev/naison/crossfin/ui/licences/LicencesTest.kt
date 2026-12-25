@@ -79,6 +79,19 @@ class LicencesTest {
         )
     }
 
+    /** The screen then shows no licence; the app goes on. */
+    @Test
+    fun aFileThatIsNotAsTheBuildWritesItGivesNoLicence() {
+        val noText = """{"projects":[{"name":"Coil","licence":"Apache","text":1}],"texts":[]}"""
+        listOf("", "{", noText).forEach { json ->
+            assertEquals(
+                json,
+                emptyList<LicensedProject>(),
+                LicencesReader { parseLicences(json) }.readOrEmpty(),
+            )
+        }
+    }
+
     @Test(timeout = TEST_TIMEOUT)
     fun theLicencesRowOfAboutOpensThem() {
         val actions =

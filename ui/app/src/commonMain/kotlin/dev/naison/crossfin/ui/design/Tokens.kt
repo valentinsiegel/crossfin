@@ -79,6 +79,39 @@ object Colors {
     val FieldFocused = Color(0xFF1F1F1F)
     val FieldPlaceholder = Color(0xFF8A8A8A)
 
+    /**
+     * Sign in: the box of the addresses tried, the outline of an action tile, a code no longer
+     * valid.
+     */
+    val TriedAddresses = Color(0x0FFFFFFF)
+    val TileOutline = Color(0x66FFFFFF)
+    val CodeStale = Color(0xFF6E6E6E)
+
+    /**
+     * "Rows and their order": the band of the line with the focus, an arrow that cannot be used.
+     */
+    val RowCurrent = Color(0x14FFFFFF)
+    val ArrowUnusable = Color(0x4DFFFFFF)
+
+    /**
+     * The previews of the subtitle settings: frame, label, bar of another position, checker grid.
+     */
+    val PreviewFrame = Color(0x99FFFFFF)
+    val PreviewLabel = Color(0x99000000)
+    val PreviewPositionBar = Color(0x4DFFFFFF)
+    val PreviewCheckerLight = Color(0xFF6E6E6E)
+    val PreviewCheckerDark = Color(0xFF525252)
+
+    /**
+     * Screensaver: the shade behind the clock, and the one behind the logo with its middle stop.
+     */
+    val SaverClockShade = Color(0x8C000000)
+    val SaverLogoShade = Color(0xE0000000)
+    val SaverLogoShadeMiddle = Color(0x59000000)
+
+    /** Track of the scroll bar of a licence. */
+    val ScrollTrack = Color(0x24FFFFFF)
+
     /** Player: line under the title, total time. Also the text of a licence. */
     val PlayerLine = Color(0xFFD0D0D0)
 

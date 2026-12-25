@@ -8,16 +8,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
 import dev.naison.crossfin.ui.FocusMemory
 import dev.naison.crossfin.ui.design.AnConnect
 import dev.naison.crossfin.ui.design.Button
 import dev.naison.crossfin.ui.design.ButtonSize
+import dev.naison.crossfin.ui.design.Colors
 import dev.naison.crossfin.ui.design.Corners
 import dev.naison.crossfin.ui.design.Crossfade
 import dev.naison.crossfin.ui.design.FormMessage
@@ -60,9 +61,18 @@ fun AddressScreen(
     val crossing =
         if (waited[0] && !state.connecting) LocalMotion.current.normalCrossing(AnConnect.NORMAL)
         else null
-    waited[0] = state.connecting
+    SideEffect { waited[0] = state.connecting }
     Crossfade(state, { it.connecting }, crossing, Modifier.fillMaxSize()) { shown ->
-        Form(shown, onAddressChange, onKeyboardClosed, onConnect, onCancel, onBack, cancel, focus)
+        Form(
+            shown,
+            onAddressChange,
+            onKeyboardClosed = onKeyboardClosed,
+            onConnect = onConnect,
+            onCancel = onCancel,
+            onBack = onBack,
+            cancel,
+            focus,
+        )
     }
     WaitFocus(state.connecting, cancel) {
         // Board SignAddrErr: back on the field. Coming back from "Who's watching?": the focus of
@@ -141,7 +151,7 @@ private fun Form(
 private fun AddressesTried(addresses: List<String>) {
     Column(
         Modifier.width(640.bp)
-            .background(TRIED_BACKGROUND, Corners.Card)
+            .background(Colors.TriedAddresses, Corners.Card)
             .padding(start = 22.bp, top = 16.bp, end = 22.bp, bottom = 14.bp),
     ) {
         FormNote(stringResource(Res.string.sign_addresses_tried), Modifier.padding(bottom = 4.bp))
@@ -151,4 +161,3 @@ private fun AddressesTried(addresses: List<String>) {
 
 private const val FIELD = "field"
 private const val CONNECT = "connect"
-private val TRIED_BACKGROUND = Color(0x0FFFFFFF)

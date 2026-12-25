@@ -20,7 +20,7 @@ fun useImageCacheSize(settings: SettingsRepository) = SingletonImageLoader.setSa
             val megabytes = runBlocking { settings.advanced.first().imageCacheMegabytes }
             DiskCache.Builder()
                 .directory(FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "coil3_disk_cache")
-                .maxSizeBytes(megabytes * 1024L * 1024L)
+                .maxSizeBytes(megabytes * MEGABYTE)
                 .build()
         }
         .build()

@@ -112,7 +112,8 @@ class Updates(private val updater: Updater) : ViewModel() {
                 _state.update { it.copy(window = UpdateWindow.Ask) }
             }
             UpdateCheck.Checking -> {}
-            else -> viewModelScope.launch { latest(toast = true) }
+            UpdateCheck.NotChecked,
+            UpdateCheck.UpToDate -> viewModelScope.launch { latest(toast = true) }
         }
     }
 
@@ -161,8 +162,10 @@ class Updates(private val updater: Updater) : ViewModel() {
     fun loadNotes() {
         if (_state.value.notes != null || loadingNotes?.isActive == true) return
         loadingNotes = viewModelScope.launch {
-            (updater.installedRelease() as? Outcome.Success)?.let { release ->
-                _state.update { it.copy(notes = release.value.notes) }
+            when (val release = updater.installedRelease()) {
+                is Outcome.Success -> _state.update { it.copy(notes = release.value.notes) }
+                // The window stays without text; opening it again asks again.
+                is Outcome.Failure -> Unit
             }
         }
     }
@@ -204,7 +207,11 @@ class Updates(private val updater: Updater) : ViewModel() {
     /** The release newer than the installed version, or null. */
     private suspend fun latest(toast: Boolean): AppRelease? {
         _state.update { it.copy(check = UpdateCheck.Checking) }
-        val release = (updater.latest() as? Outcome.Success)?.value
+        val release =
+            when (val latest = updater.latest()) {
+                is Outcome.Success -> latest.value
+                is Outcome.Failure -> null
+            }
         val newer = release?.takeIf { it.versionCode > updater.versionCode }
         _state.update {
             it.copy(

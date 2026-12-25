@@ -4,6 +4,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import dev.naison.crossfin.core.Animations
 import dev.naison.crossfin.core.ClockSetting
+import dev.naison.crossfin.core.Library
+import dev.naison.crossfin.core.ScreensaverSettings
 import dev.naison.crossfin.core.TimeFormat
 import dev.naison.crossfin.ui.FocusMemory
 import dev.naison.crossfin.ui.design.ChoiceWindow
@@ -88,11 +90,11 @@ internal fun Display(state: SettingsUiState, actions: SettingsActions, focus: Fo
                 stringResource(clockName(display.clock)),
                 SettingWindow.Clock,
                 "clock",
-                state,
+                state.window,
                 actions,
                 focus,
             )
-            TimeFormatRow(state, actions, focus)
+            TimeFormatRow(display.timeFormat, state.window, actions, focus)
             Switch(
                 Res.string.settings_watched_badges,
                 Res.string.settings_watched_badges_text,
@@ -136,26 +138,31 @@ internal fun Display(state: SettingsUiState, actions: SettingsActions, focus: Fo
                 selected = state.pickAnimations,
             )
         }
-        ScreensaverSection(state, actions, focus)
+        ScreensaverSection(state.saver, state.libraries, state.saverWindow, actions, focus)
     }
 
 @Composable
-private fun TimeFormatRow(state: SettingsUiState, actions: SettingsActions, focus: FocusMemory) =
+private fun TimeFormatRow(
+    format: TimeFormat,
+    open: SettingWindow?,
+    actions: SettingsActions,
+    focus: FocusMemory,
+) =
     SettingRow(
         stringResource(Res.string.settings_time_format),
         stringResource(Res.string.settings_time_format_text, sampleTime(true), sampleTime(false)),
         { actions.openWindow(SettingWindow.TimeFormat) },
         Modifier.focusMemory(focus, "time-format"),
-        value = timeFormatName(state.display.timeFormat, sample = false),
+        value = timeFormatName(format, sample = false),
         arrow = true,
-        selected = state.window == SettingWindow.TimeFormat,
+        selected = open == SettingWindow.TimeFormat,
         divider = true,
     )
 
 /** The windows of "Clock" (SetClock) and "Time format" (SetTimeFormatPick). */
 @Composable
 internal fun DisplayWindow(
-    window: SettingWindow,
+    window: SettingWindow.Display,
     state: SettingsUiState,
     actions: SettingsActions,
 ) {
@@ -171,7 +178,7 @@ internal fun DisplayWindow(
             ) { clock ->
                 actions.changeDisplay { it.copy(clock = clock) }
             }
-        else ->
+        SettingWindow.TimeFormat ->
             Choices(
                 Res.string.settings_time_format,
                 Res.string.settings_time_format_window_text,
@@ -227,11 +234,12 @@ private const val SAMPLE_MINUTE = 21 * 60 + 47
  */
 @Composable
 private fun ScreensaverSection(
-    state: SettingsUiState,
+    saver: ScreensaverSettings,
+    libraries: List<Library>?,
+    open: SaverWindow?,
     actions: SettingsActions,
     focus: FocusMemory,
 ) {
-    val saver = state.saver
     SettingsSection(stringResource(Res.string.settings_screensaver)) {
         Switch(
             Res.string.settings_screensaver,
@@ -249,11 +257,12 @@ private fun ScreensaverSection(
             Modifier.focusMemory(focus, "saver-start"),
             value =
                 stringResource(
-                    START_AFTER.firstOrNull { it.first == saver.startAfter }?.second
-                        ?: Res.string.settings_saver_5m,
+                    (START_AFTER.firstOrNull { it.first == saver.startAfter }
+                            ?: START_AFTER.first())
+                        .second,
                 ),
             arrow = true,
-            selected = state.saverWindow == SaverWindow.StartAfter,
+            selected = open == SaverWindow.StartAfter,
             divider = true,
         )
         Switch(
@@ -283,7 +292,7 @@ private fun ScreensaverSection(
         ) {
             actions.changeScreensaver { it.copy(moveClock = !it.moveClock) }
         }
-        val used = state.libraries?.count { it.id !in saver.excludedLibraries }
+        val used = libraries?.count { it.id !in saver.excludedLibraries }
         SettingRow(
             stringResource(Res.string.settings_saver_libraries),
             stringResource(Res.string.settings_saver_libraries_text),
@@ -294,13 +303,13 @@ private fun ScreensaverSection(
                     saver.excludedLibraries.isEmpty() ->
                         stringResource(Res.string.settings_saver_all_libraries)
                     used == null -> null
-                    used == state.libraries.size ->
+                    used == libraries.size ->
                         stringResource(Res.string.settings_saver_all_libraries)
                     else ->
                         pluralStringResource(Res.plurals.settings_saver_some_libraries, used, used)
                 },
             arrow = true,
-            selected = state.saverWindow == SaverWindow.Libraries,
+            selected = open == SaverWindow.Libraries,
             divider = true,
         )
         SettingRow(
@@ -310,7 +319,7 @@ private fun ScreensaverSection(
             Modifier.focusMemory(focus, "saver-age"),
             value = ageText(saver.maxAge),
             arrow = true,
-            selected = state.saverWindow == SaverWindow.Age,
+            selected = open == SaverWindow.Age,
         )
     }
 }
@@ -324,7 +333,8 @@ internal fun SaverChoices(window: SaverWindow, state: SettingsUiState, actions: 
                 stringResource(Res.string.settings_saver_start),
                 stringResource(Res.string.settings_saver_start_text),
                 START_AFTER.map { stringResource(it.second) },
-                START_AFTER.indexOfFirst { it.first == saver.startAfter },
+                // A time that is not a choice counts as the first one, as on the row.
+                START_AFTER.indexOfFirst { it.first == saver.startAfter }.coerceAtLeast(0),
                 { i ->
                     actions.changeScreensaver { it.copy(startAfter = START_AFTER[i].first) }
                     actions.closeSaverWindow()
