@@ -45,7 +45,7 @@ class CatchCancellationDetector : Detector(), SourceCodeScanner {
                         context.report(
                             ISSUE,
                             clause,
-                            context.getLocation(clause.parameters.firstOrNull() ?: clause),
+                            context.getLocation(clause),
                             "This catch of `$caught` also catches the cancellation of the " +
                                 "coroutine, which then goes on. $instead $ASK",
                         )
