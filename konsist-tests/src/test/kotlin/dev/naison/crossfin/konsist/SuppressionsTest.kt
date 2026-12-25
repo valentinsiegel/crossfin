@@ -64,17 +64,13 @@ class SuppressionsTest : Rules() {
             "data/jellyfin/lint-baseline.xml CrossfinForbiddenCall Calls.kt",
             "ui/app/lint-baseline.xml CrossfinForbiddenCall Detail.android.kt",
             "ui/app/lint-baseline.xml CrossfinForbiddenCall DeviceCapabilities.kt x3",
-            "ui/app/lint-baseline.xml CrossfinForbiddenCall ExoPlayerEngine.kt x12",
+            "ui/app/lint-baseline.xml CrossfinForbiddenCall ExoPlayerEngine.kt x11",
             "ui/app/lint-baseline.xml CrossfinForbiddenCall ImageCache.kt x2",
             "ui/app/lint-baseline.xml CrossfinForbiddenCall ImageCacheSize.kt",
-            "ui/app/lint-baseline.xml CrossfinForbiddenCall LanguageName.android.kt",
             "ui/app/lint-baseline.xml CrossfinForbiddenCall LibraryViewModel.kt",
             "ui/app/lint-baseline.xml CrossfinForbiddenCall Licences.kt",
             "ui/app/lint-baseline.xml CrossfinForbiddenCall Motion.kt",
             "ui/app/lint-baseline.xml CrossfinForbiddenCall PlayerViewModel.kt x2",
-            "ui/app/lint-baseline.xml CrossfinWhenElseOnOwnType PlayerParts.kt",
-            "ui/app/lint-baseline.xml CrossfinWhenElseOnOwnType PlayerScreen.kt x2",
-            "ui/app/lint-baseline.xml ModifierParameter PlayerScreen.kt",
             "app/android/lint-baseline.xml CrossfinForbiddenCall AndroidUpdater.kt x3",
         )
 

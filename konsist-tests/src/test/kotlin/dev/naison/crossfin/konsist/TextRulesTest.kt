@@ -10,10 +10,7 @@ class TextRulesTest : Rules() {
             why = "`!!` crashes the app when the value is null.",
             instead = "`?:` with the value or the return for the null case, or a non-null type.",
             found = main.matches(Regex("""!!""")),
-            known =
-                setOf(
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerViewModel.kt PlayerViewModel",
-                ),
+            known = setOf(),
         )
 
     @Test
@@ -23,10 +20,7 @@ class TextRulesTest : Rules() {
                 "`as? Outcome.Success` drops the failure without handling it, and `as` crashes on it.",
             instead = "a `when` over the Outcome with a branch for each failure.",
             found = main.matches(Regex("""\bas\??\s+(\w+\.)?Success\b""")),
-            known =
-                setOf(
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerViewModel.kt PlayerViewModel x4",
-                ),
+            known = setOf(),
         )
 
     @Test
@@ -38,26 +32,7 @@ class TextRulesTest : Rules() {
                 main
                     .slice { it.rel != "ui/app/src/commonMain/kotlin/dev/naison/crossfin/$TOKENS" }
                     .matches(Regex("""\bColor\s*\(""")),
-            known =
-                setOf(
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerParts.kt segmentColor x5",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerParts.kt FullScreenCard x3",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerParts.kt BAR_TRACK",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerParts.kt BAR_SCRUB",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerParts.kt PICTURE_BOX",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerParts.kt FILL_DARK",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerParts.kt DELAY_PANEL",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerParts.kt RESET_OUTLINE",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerParts.kt RESET_TEXT_OFF",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerScreen.kt LOADING_VEIL",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerScreen.kt BUFFERING_VEIL",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerScreen.kt TOP_SHADE",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerScreen.kt BOTTOM_SHADE",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerScreen.kt BOTTOM_SHADE_MIDDLE",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/SubtitleLook.kt subtitleColour x6",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/SubtitleLook.kt subtitleBackground x2",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/SubtitleLook.kt outline",
-                ),
+            known = setOf(),
         )
 
     // Guard: no place breaks this rule today.
@@ -83,15 +58,7 @@ class TextRulesTest : Rules() {
                         """^(?!import |package ).*?(?<![\w.])(java|javax|android|androidx|kotlin|kotlinx|org|com|dev|io|okhttp3|coil3)\.[a-z]\w*\.\w""",
                     ),
                 ),
-            known =
-                setOf(
-                    "ui/app/src/androidMain/kotlin/dev/naison/crossfin/ui/player/ExoPlayerEngine.kt EngineTrack",
-                    "ui/app/src/androidMain/kotlin/dev/naison/crossfin/ui/player/ExoPlayerEngine.kt CueTimeline",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerParts.kt SlidingPictures",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerParts.kt centreShadow",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerParts.kt FillButton",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerParts.kt DelayPanel",
-                ),
+            known = setOf(),
         )
 
     // `src/serverTest` is left out: its tests are run by `:data:jellyfin:serverTest` only.

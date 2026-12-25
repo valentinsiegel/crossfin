@@ -1,6 +1,7 @@
 package dev.naison.crossfin.ui.player
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -61,21 +62,17 @@ import dev.naison.crossfin.ui.design.ease
  */
 
 /**
- * A part shown while its value is not null ([rememberPresence]). [value]: the value to draw, the
- * last one while the part goes ([leaving]). [progress]: 0 gone, 1 shown; read it in a layer, not in
- * composition.
+ * A part shown while its value is not null ([rememberPresence]), as one composition sees it.
+ * [value]: the value to draw, the last one while the part goes ([leaving]). [progress]: 0 gone, 1
+ * shown; read it in a layer, not in composition.
  */
 @Stable
-internal class Presence<T : Any>(initial: T?) {
-    internal var kept by mutableStateOf(initial)
-    internal val animatable = Animatable(if (initial != null) 1f else 0f)
-    internal var instantIn = true
-    var value: T? = initial
-        internal set
-
-    var leaving = false
-        internal set
-
+internal data class Presence<T : Any>(
+    val value: T?,
+    val leaving: Boolean,
+    private val instantIn: Boolean,
+    private val animatable: Animatable<Float, AnimationVector1D>,
+) {
     val progress: Float
         get() = if (instantIn && !leaving) 1f else animatable.value
 }
@@ -90,19 +87,18 @@ internal fun <T : Any> rememberPresence(
     inSpec: FiniteAnimationSpec<Float>?,
     outSpec: FiniteAnimationSpec<Float>?,
 ): Presence<T> {
-    val presence = remember { Presence(value) }
-    SideEffect { if (value != null) presence.kept = value }
-    presence.instantIn = inSpec == null
-    presence.value = if (outSpec != null) value ?: presence.kept else value
-    presence.leaving = value == null && presence.value != null
+    val animatable = remember { Animatable(if (value != null) 1f else 0f) }
+    var kept by remember { mutableStateOf(value) }
+    SideEffect { if (value != null) kept = value }
+    val drawn = if (outSpec != null) value ?: kept else value
     val shown = value != null
     LaunchedEffect(shown) {
         val spec = if (shown) inSpec else outSpec
-        if (spec == null) presence.animatable.snapTo(if (shown) 1f else 0f)
-        else presence.animatable.animateTo(if (shown) 1f else 0f, spec)
-        if (!shown) presence.kept = null
+        if (spec == null) animatable.snapTo(if (shown) 1f else 0f)
+        else animatable.animateTo(if (shown) 1f else 0f, spec)
+        if (!shown) kept = null
     }
-    return presence
+    return Presence(drawn, value == null && drawn != null, inSpec == null, animatable)
 }
 
 /** The controls' presence (AnOsdMin, AnOsdNorm). */

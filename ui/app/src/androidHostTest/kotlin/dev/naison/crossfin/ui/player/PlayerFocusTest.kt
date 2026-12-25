@@ -2,6 +2,8 @@ package dev.naison.crossfin.ui.player
 
 import android.os.Looper
 import android.view.KeyEvent
+import android.view.View
+import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedContent
@@ -10,6 +12,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ViewRootForTest
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.lifecycle.ViewModelStore
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
@@ -30,6 +36,7 @@ import dev.naison.crossfin.ui.design.Motion
 import dev.naison.crossfin.ui.design.ScreenShown
 import dev.naison.crossfin.ui.design.Tv
 import dev.naison.crossfin.ui.design.focusedAtStart
+import dev.naison.crossfin.ui.design.positionText
 import dev.naison.crossfin.ui.design.registerActivity
 import dev.naison.crossfin.ui.idle
 import dev.naison.crossfin.ui.newViewModel
@@ -352,7 +359,7 @@ class PlayerFocusTest {
         player(
             PLAYING.copy(
                 controls = false,
-                skip = SkipButton(dev.naison.crossfin.core.SegmentKind.Intro, 0f),
+                skip = SkipButton(dev.naison.crossfin.core.SegmentKind.Intro),
             ),
         ) {
             draw()
@@ -538,7 +545,7 @@ class PlayerFocusTest {
         player(
             PLAYING.copy(
                 controls = false,
-                skip = SkipButton(dev.naison.crossfin.core.SegmentKind.Intro, 0f),
+                skip = SkipButton(dev.naison.crossfin.core.SegmentKind.Intro),
             ),
         ) {
             draw()
@@ -632,14 +639,14 @@ class PlayerFocusTest {
             PLAYING.copy(
                 controls = true,
                 menu = PlayerMenu.Audio,
-                skip = SkipButton(SegmentKind.Intro, 0.4f),
+                skip = SkipButton(SegmentKind.Intro),
             )
         player(state) {
             draw()
             assertNotNull("the button shows over the menu", shown("Skip intro"))
             show(KeyEvent.KEYCODE_DPAD_CENTER)
         }
-        player(PlayerBoardsScreenshotTest.DELAY.copy(skip = SkipButton(SegmentKind.Intro, 0.4f))) {
+        player(PlayerBoardsScreenshotTest.DELAY.copy(skip = SkipButton(SegmentKind.Intro))) {
             draw()
             assertNotNull("the button shows over the delay panel", shown("Skip intro"))
             press(KeyEvent.KEYCODE_DPAD_DOWN)
@@ -658,7 +665,7 @@ class PlayerFocusTest {
 
     @Test(timeout = TEST_TIMEOUT)
     fun theSkipButtonShowsOverTheControlsWhichKeepOkAndBack() {
-        player(PLAYING.copy(controls = true, skip = SkipButton(SegmentKind.Intro, 0.4f))) {
+        player(PLAYING.copy(controls = true, skip = SkipButton(SegmentKind.Intro))) {
             draw()
             assertNotNull("the button shows over the controls", shown("Skip intro"))
             press(KeyEvent.KEYCODE_DPAD_CENTER)
@@ -676,7 +683,7 @@ class PlayerFocusTest {
             PLAYING.copy(
                 controls = true,
                 menu = PlayerMenu.Audio,
-                skip = SkipButton(SegmentKind.Intro, 0.4f),
+                skip = SkipButton(SegmentKind.Intro),
             ),
         ) {
             draw()
@@ -762,7 +769,7 @@ class PlayerFocusTest {
                 assertFalse("Back hides the controls", vm.state.value.controls)
                 tv.wait(4000)
                 assertNotNull("the button stays", tv.withActivity { it.cardBounds("Skip intro") })
-                assertEquals(0.5f, vm.state.value.skip?.fill ?: 0f, 0.1f)
+                assertEquals(0.5f, vm.skipFill.value, 0.1f)
             }
     }
 
@@ -818,7 +825,7 @@ class PlayerFocusTest {
                     tv.withActivity { it.cardBounds("Skip intro") },
                 )
                 tv.wait(4000)
-                assertEquals(0.5f, vm.state.value.skip?.fill ?: 0f, 0.1f)
+                assertEquals(0.5f, vm.skipFill.value, 0.1f)
                 tv.press(KeyEvent.KEYCODE_BACK)
                 assertEquals("Back closes the menu", null, vm.state.value.menu)
                 assertTrue(vm.state.value.controls)
@@ -872,6 +879,48 @@ class PlayerFocusTest {
     private fun Remote.show(code: Int) {
         press(code)
         draw()
+    }
+
+    /** Every text on screen. */
+    private fun texts(): List<String> {
+        fun roots(view: View): List<ViewRootForTest> =
+            when (view) {
+                is ViewRootForTest -> listOf(view)
+                is ViewGroup -> (0 until view.childCount).flatMap { roots(view.getChildAt(it)) }
+                else -> emptyList()
+            }
+        fun texts(node: SemanticsNode): List<String> =
+            node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } +
+                node.children.flatMap(::texts)
+        return roots(activity!!.window.decorView).flatMap {
+            texts(it.semanticsOwner.rootSemanticsNode)
+        }
+    }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun thePlayingMarkOfTheChaptersFollowsThePlayback() {
+        val chapters = PlayerBoardsScreenshotTest.CHAPTERS
+        var position by mutableStateOf(chapters[2].start)
+        ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
+            scenario.onActivity {
+                activity = it
+                it.setContent {
+                    Board {
+                        PlayerScreen(
+                            PLAYING.copy(chapters = chapters),
+                            actions,
+                            position = { position },
+                        )
+                    }
+                }
+            }
+            idle()
+            fun playing() = texts().filter { "Playing" in it }
+            assertEquals(listOf("${positionText(chapters[2].start)} · Playing"), playing())
+            position = chapters[3].start
+            idle()
+            assertEquals(listOf("${positionText(chapters[3].start)} · Playing"), playing())
+        }
     }
 
     /**

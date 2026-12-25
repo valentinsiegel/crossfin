@@ -507,6 +507,8 @@ private fun Screens(
                                 }
                                 val state by vm.state.collectAsState()
                                 val position = vm.position.collectAsState()
+                                val skipFill = vm.skipFill.collectAsState()
+                                val upNextFill = vm.upNextFill.collectAsState()
                                 DisposableEffect(state.playing) {
                                     playing.value = state.playing
                                     onDispose { playing.value = false }
@@ -519,6 +521,8 @@ private fun Screens(
                                     state,
                                     vm,
                                     position = { position.value },
+                                    skipFill = { skipFill.value },
+                                    upNextFill = { upNextFill.value },
                                     video = {
                                         VideoSurface(
                                             vm.engine,

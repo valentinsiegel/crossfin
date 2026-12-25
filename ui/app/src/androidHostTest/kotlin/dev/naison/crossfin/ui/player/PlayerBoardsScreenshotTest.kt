@@ -142,19 +142,19 @@ open class PlayerBoardsScreenshotTest {
         )
 
     @Test(timeout = TEST_TIMEOUT)
-    fun playerSkip() = capture(SKIP.copy(skip = SkipButton(SegmentKind.Intro, 0.4f)))
+    fun playerSkip() = capture(SKIP.copy(skip = SkipButton(SegmentKind.Intro)))
 
     @Test(timeout = TEST_TIMEOUT)
-    fun plSkipRecap() = capture(SKIP.copy(skip = SkipButton(SegmentKind.Recap, 0.4f)))
+    fun plSkipRecap() = capture(SKIP.copy(skip = SkipButton(SegmentKind.Recap)))
 
     @Test(timeout = TEST_TIMEOUT)
-    fun plSkipPreview() = capture(SKIP.copy(skip = SkipButton(SegmentKind.Preview, 0.4f)))
+    fun plSkipPreview() = capture(SKIP.copy(skip = SkipButton(SegmentKind.Preview)))
 
     @Test(timeout = TEST_TIMEOUT)
-    fun plSkipCredits() = capture(SKIP.copy(skip = SkipButton(SegmentKind.Credits, 0.4f)))
+    fun plSkipCredits() = capture(SKIP.copy(skip = SkipButton(SegmentKind.Credits)))
 
     @Test(timeout = TEST_TIMEOUT)
-    fun plSkipAd() = capture(SKIP.copy(skip = SkipButton(SegmentKind.Ad, 0.4f)))
+    fun plSkipAd() = capture(SKIP.copy(skip = SkipButton(SegmentKind.Ad)))
 
     @Test(timeout = TEST_TIMEOUT) fun plMore2() = capture(PLAYING.copy(menu = PlayerMenu.Options))
 
@@ -328,11 +328,11 @@ open class PlayerBoardsScreenshotTest {
     fun plEndDismiss() = capture(SKIP.copy(upNext = UP_NEXT), keys = listOf(RIGHT))
 
     @Test(timeout = TEST_TIMEOUT)
-    fun plEndNoAuto() = capture(SKIP.copy(upNext = UP_NEXT.copy(fill = null)))
+    fun plEndNoAuto() = capture(SKIP.copy(upNext = UP_NEXT.copy(auto = false)))
 
     @Test(timeout = TEST_TIMEOUT)
     fun plEndNoAutoDismiss() =
-        capture(SKIP.copy(upNext = UP_NEXT.copy(fill = null)), keys = listOf(RIGHT))
+        capture(SKIP.copy(upNext = UP_NEXT.copy(auto = false)), keys = listOf(RIGHT))
 
     @Test(timeout = TEST_TIMEOUT)
     fun endFullA() = capture(SKIP.copy(upNext = UP_NEXT.copy(full = true)))
@@ -390,6 +390,8 @@ open class PlayerBoardsScreenshotTest {
                                 position = {
                                     if (state.episode) PLAYING_POSITION else FILM_POSITION
                                 },
+                                skipFill = { 0.4f },
+                                upNextFill = { 0.4f },
                             )
                         }
                     }
@@ -572,7 +574,7 @@ open class PlayerBoardsScreenshotTest {
                 "Black Sails",
                 PICTURE,
                 full = false,
-                fill = 0.4f,
+                auto = true,
             )
 
         val FILM =

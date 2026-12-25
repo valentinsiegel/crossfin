@@ -1,3 +1,5 @@
+@file:OptIn(UnstableApi::class)
+
 package dev.naison.crossfin.ui.player
 
 import android.content.Context
@@ -16,7 +18,9 @@ import androidx.media3.common.Player
 import androidx.media3.common.StreamKey
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
+import androidx.media3.common.text.Cue
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.common.util.Util
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlaybackException
 import androidx.media3.exoplayer.ExoPlayer
@@ -28,10 +32,12 @@ import dev.naison.crossfin.core.Conversion
 import dev.naison.crossfin.core.PlaybackPlan
 import dev.naison.crossfin.core.SubtitleDelivery
 import dev.naison.crossfin.core.SubtitleTrack
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
@@ -54,7 +60,6 @@ import kotlinx.coroutines.withContext
  *
  * [silent]: no audio track is ever played, the choices are kept (debug builds, [silentPlayback]).
  */
-@OptIn(UnstableApi::class)
 internal class ExoPlayerEngine(private val context: Context, private val silent: Boolean = false) :
     PlayerEngine {
     override suspend fun capabilities() = capabilitiesOf(context).await()
@@ -139,8 +144,7 @@ internal class ExoPlayerEngine(private val context: Context, private val silent:
                     if (tracks.isEmpty) return
                     pending = null
                     if (!plan.isTranscoded) plan.audioIndex?.let { selectAudio(plan, it) }
-                    val subtitle =
-                        plan.subtitleTracks.firstOrNull { it.index == plan.subtitleIndex }
+                    val subtitle = plan.subtitleTrack
                     if (
                         subtitle?.delivery == SubtitleDelivery.Embedded &&
                             !selectSubtitle(plan, plan.subtitleIndex)
@@ -169,7 +173,7 @@ internal class ExoPlayerEngine(private val context: Context, private val silent:
         get() = player.currentPosition.milliseconds
 
     override fun open(plan: PlaybackPlan, start: Duration, play: Boolean) {
-        val subtitle = plan.subtitleTracks.firstOrNull { it.index == plan.subtitleIndex }
+        val subtitle = plan.subtitleTrack
         pending = plan
         // Only a subtitle in the stream is the player's; a separate file is read here, one drawn by
         // the server is in the picture.
@@ -297,12 +301,20 @@ internal class ExoPlayerEngine(private val context: Context, private val silent:
         // answers at once.
         val readTimeout = if (url == track.fileUrl) SUBTITLE_READ_TIMEOUT_MS else TIMEOUT_MS
         subtitleLoad = scope.launch {
-            val cues = runCatching {
-                download(url, readTimeout).let {
-                    withContext(Dispatchers.IO) { parseSubtitles(it, track.urlFormat) }
+            val cues =
+                try {
+                    val bytes = download(url, readTimeout)
+                    withContext(Dispatchers.IO) { parseSubtitles(bytes, track.urlFormat) }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: IOException) {
+                    null
+                } catch (_: RuntimeException) {
+                    // Media3's parsers throw several unchecked exceptions on a file they cannot
+                    // read.
+                    null
                 }
-            }
-                .getOrNull()
+            // A cancel closes the connection, and the read then fails as a file not loaded.
             ensureActive()
             if (cues == null) {
                 externalUrl = null
@@ -354,7 +366,8 @@ internal class ExoPlayerEngine(private val context: Context, private val silent:
 
     /** A cancel closes the connection: a blocked read does not see a cancel by itself. */
     private suspend fun download(url: String, readTimeout: Int): ByteArray = coroutineScope {
-        val connection = URL(url).openConnection() as HttpURLConnection
+        val connection =
+            URL(url).openConnection() as? HttpURLConnection ?: throw IOException("not HTTP")
         connection.connectTimeout = TIMEOUT_MS
         connection.readTimeout = readTimeout
         val read = async(Dispatchers.IO) { connection.inputStream.use { it.readBytes() } }
@@ -373,7 +386,6 @@ internal class ExoPlayerEngine(private val context: Context, private val silent:
  * error on an audio format, as Moonfin tells them apart (Media3 1.11.1 has no renderer type on its
  * errors). Anything else, the server's own errors (HTTP status) included: video and sound.
  */
-@OptIn(UnstableApi::class)
 internal fun conversion(error: PlaybackException): Conversion? =
     when {
         error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
@@ -400,11 +412,8 @@ internal data class EngineTrack(
      * Every fact both sides know is the same. [serverLanguage] is the server's ISO 639-2 code
      * ("eng", "fre").
      */
-    @OptIn(UnstableApi::class)
     fun matches(serverLanguage: String?, mime: String?, channels: Int?, title: String?): Boolean {
-        val wanted = serverLanguage?.let {
-            androidx.media3.common.util.Util.normalizeLanguageCode(it)
-        }
+        val wanted = serverLanguage?.let { Util.normalizeLanguageCode(it) }
         return (wanted == null || language == null || wanted.equals(language, ignoreCase = true)) &&
             (mime == null || this.mime == null || mime.equals(this.mime, ignoreCase = true)) &&
             (channels == null || this.channels == null || channels == this.channels) &&
@@ -430,7 +439,6 @@ internal fun matchTrack(
     return tracks.indices.filter { matches(tracks[it]) }.singleOrNull()
 }
 
-@OptIn(UnstableApi::class)
 private fun Tracks.Group.toEngineTrack(): EngineTrack {
     val format = getTrackFormat(0)
     // Text read during extraction shows as Media3 cues, with the file's own format in codecs.
@@ -472,7 +480,6 @@ private val SUBTITLE_MIMES =
     )
 
 /** The cues of a subtitle file in [format] ("srt", "vtt"…), with Media3's own parsers. */
-@OptIn(UnstableApi::class)
 internal fun parseSubtitles(bytes: ByteArray, format: String?): List<CuesWithTiming> {
     val mime =
         when (format?.lowercase()) {
@@ -495,7 +502,6 @@ internal fun parseSubtitles(bytes: ByteArray, format: String?): List<CuesWithTim
  * search of the times where they change, and says how long they stay the same, so that nothing is
  * done until then.
  */
-@OptIn(UnstableApi::class)
 internal class CueTimeline(private val cues: List<CuesWithTiming>) {
     /** A cue with no end lasts until the next one starts. */
     private val ends = cues.mapIndexed { i, cue ->
@@ -518,5 +524,5 @@ internal class CueTimeline(private val cues: List<CuesWithTiming>) {
         )
     }
 
-    class Shown(val cues: List<androidx.media3.common.text.Cue>, val from: Long, val until: Long)
+    class Shown(val cues: List<Cue>, val from: Long, val until: Long)
 }

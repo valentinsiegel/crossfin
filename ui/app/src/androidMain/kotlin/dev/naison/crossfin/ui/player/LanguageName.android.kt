@@ -1,6 +1,7 @@
 package dev.naison.crossfin.ui.player
 
 import java.util.Locale
+import java.util.MissingResourceException
 
 /** ISO 639-2/B codes the server stores that differ from the T codes of [Locale.getISO3Language]. */
 private val BIBLIOGRAPHIC =
@@ -30,7 +31,11 @@ private val BIBLIOGRAPHIC =
 /** Three-letter codes to the two-letter ones, which every Locale names. */
 private val TWO_LETTERS by lazy {
     Locale.getISOLanguages().associateBy {
-        runCatching { Locale.forLanguageTag(it).isO3Language }.getOrDefault("")
+        try {
+            Locale.forLanguageTag(it).isO3Language
+        } catch (_: MissingResourceException) {
+            ""
+        }
     }
 }
 

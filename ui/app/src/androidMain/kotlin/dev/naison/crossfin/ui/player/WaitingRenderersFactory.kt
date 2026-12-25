@@ -1,3 +1,5 @@
+@file:OptIn(UnstableApi::class)
+
 package dev.naison.crossfin.ui.player
 
 import android.content.Context
@@ -17,7 +19,6 @@ import java.nio.ByteBuffer
  * the new one meanwhile: on the Shield, AC3 opened while TrueHD still holds the HDMI output is sent
  * around the Dolby processing.
  */
-@OptIn(UnstableApi::class)
 internal class WaitingRenderersFactory(context: Context) : DefaultRenderersFactory(context) {
     override fun buildAudioSink(
         context: Context,
