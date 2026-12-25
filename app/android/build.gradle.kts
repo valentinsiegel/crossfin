@@ -80,6 +80,8 @@ dependencies {
     implementation(project(":data:jellyfin"))
     implementation(project(":ui:app"))
     implementation(libs.androidx.activityCompose)
+    testImplementation(kotlin("test-junit"))
+    testImplementation(libs.robolectric)
 }
 
 // Settings › About › Open-source licences: the plugin lists the release build's dependencies with
