@@ -123,6 +123,9 @@ fun idle() = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
 /** A focus or scroll regression fails the test instead of keeping a Gradle daemon busy. */
 const val TEST_TIMEOUT = 60_000L
 
+/** For a test that starts the screen many times, once for each case it checks. */
+const val LONG_TEST_TIMEOUT = 300_000L
+
 /** The item and start of each player opened, without what the opener showed while it loads. */
 fun List<Screen>.played() = map {
     (it as Screen.Player).let { player -> player.itemId to player.start }

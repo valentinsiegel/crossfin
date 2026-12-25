@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import dev.naison.crossfin.core.Trickplay
 import dev.naison.crossfin.core.picture
+import dev.naison.crossfin.ui.TEST_TIMEOUT
 import kotlin.time.Duration.Companion.seconds
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -56,7 +57,7 @@ class TrickplayCropTest {
         return pixels[52, 29].also { assertEquals(it, pixels[10, 10]) }
     }
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun eachPictureAtFullSizeAndScaledDown() {
         for (scale in listOf(1f, 0.4f)) {
             colours.forEachIndexed { index, colour ->

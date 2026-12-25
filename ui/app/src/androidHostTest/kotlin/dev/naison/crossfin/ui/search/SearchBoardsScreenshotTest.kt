@@ -7,7 +7,6 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
 import androidx.test.core.app.ActivityScenario
-import com.github.takahirom.roborazzi.captureRoboImage
 import dev.naison.crossfin.core.SearchKind
 import dev.naison.crossfin.ui.ItemCard
 import dev.naison.crossfin.ui.TEST_TIMEOUT
@@ -15,6 +14,7 @@ import dev.naison.crossfin.ui.TV_1080P
 import dev.naison.crossfin.ui.design.Board
 import dev.naison.crossfin.ui.design.ImageKind
 import dev.naison.crossfin.ui.design.PICTURE
+import dev.naison.crossfin.ui.design.capture
 import dev.naison.crossfin.ui.design.registerActivity
 import dev.naison.crossfin.ui.rememberFocusMemory
 import java.time.Duration
@@ -70,7 +70,7 @@ open class SearchBoardsScreenshotTest {
     @Test(timeout = TEST_TIMEOUT)
     fun seLoad() = capture { Search(SearchUiState("black", null), "key:K") }
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun seErr() = capture { Search(SearchUiState("blackx", emptyList(), failed = true), "key:X") }
 
     @get:Rule val test = TestName()
@@ -84,11 +84,7 @@ open class SearchBoardsScreenshotTest {
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
             scenario.onActivity { it.setContent { Board(content) } }
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
-            scenario.onActivity {
-                it.window.decorView.captureRoboImage(
-                    "build/outputs/roborazzi/${javaClass.simpleName}.${test.methodName}.png",
-                )
-            }
+            scenario.capture("${javaClass.simpleName}.${test.methodName}")
         }
     }
 

@@ -8,10 +8,11 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
 import androidx.test.core.app.ActivityScenario
-import com.github.takahirom.roborazzi.captureRoboImage
+import dev.naison.crossfin.ui.TEST_TIMEOUT
 import dev.naison.crossfin.ui.TV_1080P
 import dev.naison.crossfin.ui.design.Board
 import dev.naison.crossfin.ui.design.PICTURE
+import dev.naison.crossfin.ui.design.capture
 import dev.naison.crossfin.ui.design.registerActivity
 import dev.naison.crossfin.ui.detail.PersonEntry
 import dev.naison.crossfin.ui.played
@@ -55,22 +56,22 @@ open class FilmBoardsScreenshotTest {
         )
     }
 
-    @Test fun film() = capture { Film(FilmUiState(ODYSSEY), "first") }
+    @Test(timeout = TEST_TIMEOUT) fun film() = capture { Film(FilmUiState(ODYSSEY), "first") }
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun fiMain1() = capture {
         Film(FilmUiState(ODYSSEY.copy(played = true, position = kotlin.time.Duration.ZERO)), "mark")
     }
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun fiNew() = capture {
         Film(FilmUiState(ODYSSEY.copy(position = kotlin.time.Duration.ZERO)), "first")
     }
 
-    @Test fun fiLoad() = capture { Film(FilmUiState(), "first") }
+    @Test(timeout = TEST_TIMEOUT) fun fiLoad() = capture { Film(FilmUiState(), "first") }
 
     /** Opened from a card that knows all but the badges, the director and the cast. */
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun fiLoadKnown() = capture {
         Film(
             FilmUiState(
@@ -89,7 +90,7 @@ open class FilmBoardsScreenshotTest {
      * Board Film with its logo: cropped, centred top to bottom in its box of 326 px from 110 px, at
      * the left (HandNew7).
      */
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun filmWithLogo() =
         captureWithPictures({ Film(FilmUiState(ODYSSEY.copy(logo = LOGO)), "first") }) { scenario ->
             val top = 110 + (326 - LOGO_HEIGHT) / 2
@@ -110,11 +111,7 @@ open class FilmBoardsScreenshotTest {
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
             scenario.onActivity { it.setContent { Board(content) } }
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
-            scenario.onActivity {
-                it.window.decorView.captureRoboImage(
-                    "build/outputs/roborazzi/${javaClass.simpleName}.${test.methodName}.png",
-                )
-            }
+            scenario.capture("${javaClass.simpleName}.${test.methodName}")
         }
     }
 
@@ -131,11 +128,7 @@ open class FilmBoardsScreenshotTest {
             ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
                 scenario.onActivity { it.setContent { Board { WithRealPictures { content() } } } }
                 waitForPictures(scenario)
-                scenario.onActivity {
-                    it.window.decorView.captureRoboImage(
-                        "build/outputs/roborazzi/${javaClass.simpleName}.${test.methodName}.png",
-                    )
-                }
+                scenario.capture("${javaClass.simpleName}.${test.methodName}")
                 check(scenario)
             }
         } finally {

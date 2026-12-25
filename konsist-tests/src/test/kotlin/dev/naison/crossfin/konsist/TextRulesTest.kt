@@ -116,28 +116,50 @@ class TextRulesTest : Rules() {
                 ),
         )
 
+    // `src/serverTest` is left out: its tests are run by `:data:jellyfin:serverTest` only.
     @Test
     fun `tests read no environment variable and no local-properties, and skip nothing`() =
         check(
             why =
                 "A test that reaches a real server, or is skipped without one, proves nothing in `check`.",
             instead =
-                "a fake server (`TestJellyfin`); a test of a real server lives outside `check`.",
+                "a fake server (`TestJellyfin`); a test of a real server lives in `src/serverTest`.",
             found =
-                tests.matches(
-                    Regex(
-                        """System\.get(env|Property)|\bProperties\(|\bAssume\b|\bassume[A-Z]\w*\(|\bIgnore\b|local\.properties""",
+                tests
+                    .slice { it.sourceSetName != "serverTest" }
+                    .matches(
+                        Regex(
+                            """System\.get(env|Property)|\bProperties\(|\bAssume\b|\bassume[A-Z]\w*\(|\bIgnore\b|local\.properties""",
+                        ),
+                        keepStrings = true,
                     ),
-                    keepStrings = true,
-                ),
-            known =
-                setOf(
-                    "data/jellyfin/src/androidHostTest/kotlin/dev/naison/crossfin/data/jellyfin/ServerTest.kt org.junit.Assume.assumeTrue",
-                    "data/jellyfin/src/androidHostTest/kotlin/dev/naison/crossfin/data/jellyfin/ServerTest.kt ServerTest x15",
-                ),
         )
+
+    // Guard: no place breaks this rule today.
+    @Test
+    fun `the English and the French strings have the same names`() {
+        val names =
+            listOf("values", "values-fr").map { folder ->
+                val path = "$STRINGS/$folder/strings.xml"
+                root.resolve(path).readLines().withIndex().mapNotNull { (index, line) ->
+                    STRING_NAME.find(line)?.let { Place("$path ${it.value}", "$path:${index + 1}") }
+                }
+            }
+        val (english, french) = names.map { all -> all.some("string").map { it.name }.toSet() }
+        check(
+            why = "A string missing in one language is shown in the other one, or not built.",
+            instead = "the same `name` in both `strings.xml` files.",
+            found =
+                names[0].filter { it.name !in french } + names[1].filter { it.name !in english },
+        )
+    }
+
+    private val Place.name
+        get() = key.substringAfter(' ')
 
     private companion object {
         const val TOKENS = "ui/design/Tokens.kt"
+        const val STRINGS = "ui/app/src/commonMain/composeResources"
+        val STRING_NAME = Regex("""<(string|plurals) name="[^"]+"""")
     }
 }

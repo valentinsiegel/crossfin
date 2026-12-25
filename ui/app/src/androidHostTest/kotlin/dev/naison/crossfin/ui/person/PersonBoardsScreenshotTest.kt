@@ -7,14 +7,15 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
 import androidx.test.core.app.ActivityScenario
-import com.github.takahirom.roborazzi.captureRoboImage
 import dev.naison.crossfin.core.CreditType
 import dev.naison.crossfin.core.Date
 import dev.naison.crossfin.ui.ItemCard
+import dev.naison.crossfin.ui.TEST_TIMEOUT
 import dev.naison.crossfin.ui.TV_1080P
 import dev.naison.crossfin.ui.design.Board
 import dev.naison.crossfin.ui.design.ImageKind
 import dev.naison.crossfin.ui.design.PICTURE
+import dev.naison.crossfin.ui.design.capture
 import dev.naison.crossfin.ui.design.registerActivity
 import dev.naison.crossfin.ui.rememberFocusMemory
 import java.time.Duration
@@ -43,21 +44,25 @@ open class PersonBoardsScreenshotTest {
         )
     }
 
-    @Test fun person() = capture { Person(PersonUiState(LEGUIZAMO), "Films:f0") }
+    @Test(timeout = TEST_TIMEOUT)
+    fun person() = capture { Person(PersonUiState(LEGUIZAMO), "Films:f0") }
 
-    @Test fun personDown() = capture { Person(PersonUiState(LEGUIZAMO), "Shows:s0") }
+    @Test(timeout = TEST_TIMEOUT)
+    fun personDown() = capture { Person(PersonUiState(LEGUIZAMO), "Shows:s0") }
 
-    @Test fun caDirector() = capture { Person(PersonUiState(NOLAN), "Films:f0") }
+    @Test(timeout = TEST_TIMEOUT)
+    fun caDirector() = capture { Person(PersonUiState(NOLAN), "Films:f0") }
 
-    @Test fun caLoad() = capture { Person(PersonUiState(), "") }
+    @Test(timeout = TEST_TIMEOUT) fun caLoad() = capture { Person(PersonUiState(), "") }
 
     /** Opened from a card that knows the name and the photo. */
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun caLoadKnown() = capture {
         Person(PersonUiState(name = "John Leguizamo", image = PICTURE), "")
     }
 
-    @Test fun caNoImg() = capture { Person(PersonUiState(BLACK), "Episodes:e0") }
+    @Test(timeout = TEST_TIMEOUT)
+    fun caNoImg() = capture { Person(PersonUiState(BLACK), "Episodes:e0") }
 
     @get:Rule val test = TestName()
 
@@ -70,11 +75,7 @@ open class PersonBoardsScreenshotTest {
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
             scenario.onActivity { it.setContent { Board(content) } }
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
-            scenario.onActivity {
-                it.window.decorView.captureRoboImage(
-                    "build/outputs/roborazzi/${javaClass.simpleName}.${test.methodName}.png",
-                )
-            }
+            scenario.capture("${javaClass.simpleName}.${test.methodName}")
         }
     }
 

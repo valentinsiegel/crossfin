@@ -5,15 +5,19 @@ import dev.naison.crossfin.core.AppRelease
 import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.Outcome
 import java.net.InetSocketAddress
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
-import org.junit.Assert.assertEquals
-import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 
 @RunWith(RobolectricTestRunner::class)
 class AndroidUpdaterTest {
+    private val context = RuntimeEnvironment.getApplication()
+    private val updater = AndroidUpdater(context)
+
     @Test
     fun anApkAtAnHttpAddressIsNotDownloaded() {
         val apk = byteArrayOf(1, 2, 3)
@@ -34,13 +38,25 @@ class AndroidUpdaterTest {
                     apk = "http://127.0.0.1:${server.address.port}/crossfin-0.2.2.apk",
                     size = apk.size.toLong(),
                 )
-            val outcome = runBlocking {
-                AndroidUpdater(RuntimeEnvironment.getApplication()).download(release) {}
-            }
+            val outcome = runBlocking { updater.download(release) {} }
             assertEquals(Outcome.Failure(DataError.Unreachable), outcome)
             assertEquals(0, requests)
         } finally {
             server.stop(0)
         }
+    }
+
+    @Test
+    fun theChoicesAreKeptForTheNextStart() {
+        assertTrue(updater.automatic, "automatic until changed")
+        assertEquals(0, updater.announced)
+        assertEquals(null, updater.installing)
+        updater.changeAutomatic(false)
+        updater.markAnnounced(58)
+        updater.markInstalling(58)
+        val again = AndroidUpdater(context)
+        assertEquals(false, again.automatic)
+        assertEquals(58, again.announced)
+        assertEquals(58, again.installing)
     }
 }

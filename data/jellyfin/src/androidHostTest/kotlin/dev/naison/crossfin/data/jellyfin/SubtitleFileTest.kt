@@ -1,12 +1,10 @@
 package dev.naison.crossfin.data.jellyfin
 
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.sun.net.httpserver.HttpServer
 import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.core.PlayerCapabilities
 import dev.naison.crossfin.core.SubtitleDelivery
 import java.net.InetSocketAddress
-import java.nio.file.Files
 import java.util.concurrent.Executors
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -134,28 +132,7 @@ class SubtitleFileTest {
 
     private val address = "http://127.0.0.1:${server.address.port}"
 
-    private val data =
-        JellyfinData(
-                testJellyfin(),
-                PreferenceDataStoreFactory.create {
-                    Files.createTempDirectory("store").resolve("test.preferences_pb").toFile()
-                },
-                "Crossfin host test",
-            )
-            .also {
-                runBlocking {
-                    it.connection.signIn(
-                        StoredAccount(
-                            "s",
-                            "Server",
-                            address,
-                            "00000000000000000000000000000001",
-                            "One",
-                            "t",
-                        ),
-                    )
-                }
-            }
+    private val data = signedInData(address)
 
     @AfterTest
     fun stop() {

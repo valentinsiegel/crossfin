@@ -81,7 +81,7 @@ dependencies {
     implementation(project(":data:jellyfin"))
     implementation(project(":ui:app"))
     implementation(libs.androidx.activityCompose)
-    testImplementation(libs.junit)
+    testImplementation(kotlin("test-junit"))
     testImplementation(libs.robolectric)
 }
 

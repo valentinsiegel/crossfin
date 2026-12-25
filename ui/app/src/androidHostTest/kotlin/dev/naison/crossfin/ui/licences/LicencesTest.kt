@@ -47,16 +47,17 @@ class LicencesTest {
         InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
     }
 
-    @Test fun setLic() = captureBoard { LicencesScreen(PROJECTS, {}, {}) }
+    @Test(timeout = TEST_TIMEOUT) fun setLic() = captureBoard { LicencesScreen(PROJECTS, {}, {}) }
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun setLicEnd() = captureBoard {
         LicencesScreen(PROJECTS, {}, {}, rememberFocusMemory(PROJECTS.last().name))
     }
 
-    @Test fun setLicText() = captureBoard { LicenceScreen(PROJECTS.first(), {}) }
+    @Test(timeout = TEST_TIMEOUT)
+    fun setLicText() = captureBoard { LicenceScreen(PROJECTS.first(), {}) }
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun setAbout() = captureBoard {
         SettingsScreen(
             SettingsUiState("Alex", "Home", SettingsPage.About, version = "0.2.60"),
@@ -65,7 +66,7 @@ class LicencesTest {
         )
     }
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun aLineGivesItsLicenceAndProjectsShareTheTexts() {
         val json =
             """{"projects":[{"name":"Coil","licence":"Apache","text":1},{"name":"Font","licence":"OFL","text":0},{"name":"Okio","licence":"Apache","text":1}],"texts":[["font"],["a","b"]]}"""

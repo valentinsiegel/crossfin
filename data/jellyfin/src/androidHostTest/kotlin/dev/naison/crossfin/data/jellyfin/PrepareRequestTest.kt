@@ -1,6 +1,5 @@
 package dev.naison.crossfin.data.jellyfin
 
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import dev.naison.crossfin.core.AdvancedSettings
@@ -11,7 +10,6 @@ import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.core.PlayerCapabilities
 import dev.naison.crossfin.core.SoundOutput
 import java.net.InetSocketAddress
-import java.nio.file.Files
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -57,29 +55,7 @@ class PrepareRequestTest {
         responseBody.use { it.write(bytes) }
     }
 
-    private val data =
-        JellyfinData(
-                testJellyfin(),
-                PreferenceDataStoreFactory.create {
-                    Files.createTempDirectory("store").resolve("test.preferences_pb").toFile()
-                },
-                "Crossfin host test",
-            )
-            .also {
-                val address = "http://127.0.0.1:${server.address.port}"
-                runBlocking {
-                    it.connection.signIn(
-                        StoredAccount(
-                            "s",
-                            "Server",
-                            address,
-                            "00000000000000000000000000000001",
-                            "One",
-                            "t",
-                        ),
-                    )
-                }
-            }
+    private val data = signedInData("http://127.0.0.1:${server.address.port}")
 
     @AfterTest
     fun stop() {

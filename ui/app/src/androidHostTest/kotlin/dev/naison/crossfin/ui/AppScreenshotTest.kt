@@ -12,7 +12,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.github.takahirom.roborazzi.captureRoboImage
+import dev.naison.crossfin.ui.design.captureBoard
 import dev.naison.crossfin.ui.resources.Res
 import dev.naison.crossfin.ui.resources.noto_sans
 import dev.naison.crossfin.ui.resources.quicksand
@@ -27,8 +27,8 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = TV_1080P)
 class AppScreenshotTest {
-    @Test
-    fun fonts() = captureRoboImage {
+    @Test(timeout = TEST_TIMEOUT)
+    fun fonts() = captureBoard {
         Column(Modifier.fillMaxSize().background(Color.Black).padding(40.dp)) {
             listOf(FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold).forEach { weight ->
                 Sample(

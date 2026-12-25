@@ -13,6 +13,7 @@ import dev.naison.crossfin.core.SubtitleColour
 import dev.naison.crossfin.core.SubtitlePosition
 import dev.naison.crossfin.core.SubtitleSettings
 import dev.naison.crossfin.core.SubtitleSize
+import dev.naison.crossfin.ui.TEST_TIMEOUT
 import dev.naison.crossfin.ui.TV_1080P
 import dev.naison.crossfin.ui.design.bp
 import dev.naison.crossfin.ui.design.captureBoard
@@ -34,33 +35,36 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = TV_1080P)
 class SubtitleBoardsScreenshotTest {
-    @Test fun subSizes() = capture(SubtitleSize.entries.map { SubtitleSettings(size = it) })
+    @Test(timeout = TEST_TIMEOUT)
+    fun subSizes() = capture(SubtitleSize.entries.map { SubtitleSettings(size = it) })
 
-    @Test fun subColours() = capture(SubtitleColour.entries.map { SubtitleSettings(colour = it) })
+    @Test(timeout = TEST_TIMEOUT)
+    fun subColours() = capture(SubtitleColour.entries.map { SubtitleSettings(colour = it) })
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun subBackgrounds() =
         capture(SubtitleBackground.entries.map { SubtitleSettings(background = it) })
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun setSubsSize() =
         window(SettingWindow.TextSize, SubtitleSettings(size = SubtitleSize.ExtraLarge))
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun setSubsBg() =
         window(SettingWindow.Background, SubtitleSettings(background = SubtitleBackground.Light))
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun setSubsColour() =
         window(SettingWindow.TextColour, SubtitleSettings(colour = SubtitleColour.Yellow))
 
-    @Test fun setSubsPos() = window(SettingWindow.Position, SubtitleSettings())
+    @Test(timeout = TEST_TIMEOUT)
+    fun setSubsPos() = window(SettingWindow.Position, SubtitleSettings())
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun setSubsPosMid() =
         window(SettingWindow.Position, SubtitleSettings(position = SubtitlePosition.Middle))
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun setSubsPosHigh() =
         window(
             SettingWindow.Position,

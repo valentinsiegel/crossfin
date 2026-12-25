@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import dev.naison.crossfin.ui.TEST_TIMEOUT
 import dev.naison.crossfin.ui.TV_1080P
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -22,7 +23,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(qualifiers = TV_1080P)
 class FormScreenshotTest {
     /** Board SignPass: empty password, focus on the field. */
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun passwordEmpty() = captureBoard {
         Form {
             PasswordField(
@@ -38,7 +39,7 @@ class FormScreenshotTest {
     }
 
     /** Board SignPassFilled: password hidden, focus on Sign in. */
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun passwordFilled() = captureBoard {
         Form {
             PasswordField("bluesky42", {}, "Password", shown = false, onShownChange = {})
@@ -47,7 +48,7 @@ class FormScreenshotTest {
     }
 
     /** Board SignPassShown: focus on the eye button, password shown. */
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun passwordShown() = captureBoard {
         Form {
             PasswordField(
@@ -63,7 +64,7 @@ class FormScreenshotTest {
     }
 
     /** Board SignPassWrong: error line under the field. */
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun passwordWrong() = captureBoard {
         Form {
             Column(verticalArrangement = Arrangement.spacedBy(8.bp)) {
@@ -82,7 +83,7 @@ class FormScreenshotTest {
     }
 
     /** Boards SignAddr and SignExpired: placeholder, Connect unavailable, grey information line. */
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun address() = captureBoard {
         Form {
             FormMessage("The server signed you out. Enter your password.", error = false)
@@ -99,7 +100,7 @@ class FormScreenshotTest {
     }
 
     /** Board SignQcOff: username filled, Quick Connect unavailable with its reason. */
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun quickConnectOff() = captureBoard {
         Form {
             TextField("sam", {}, "Username", Icons.User)
@@ -121,7 +122,7 @@ class FormScreenshotTest {
     }
 
     /** Board SignPassWait: the form waits, Cancel focused. */
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun waiting() = captureBoard {
         Form {
             PasswordField(

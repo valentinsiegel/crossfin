@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
+import dev.naison.crossfin.ui.TEST_TIMEOUT
 import dev.naison.crossfin.ui.TV_1080P
 import org.junit.Before
 import org.junit.Test
@@ -40,7 +41,7 @@ class BrowseScreenshotTest {
     private val empty = setOf("#", "J", "Q", "U", "V", "Z")
 
     /** Board Library: Séries selected, letter A current, focus on the first poster. */
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun library() = captureBoard {
         TopBar(onBack = {}, tabs = libraries, selectedTab = 1, onSearch = {}, onSettings = {})
         Rail(focusA = false)
@@ -65,14 +66,14 @@ class BrowseScreenshotTest {
     }
 
     /** Board LiLetter: focus on the letter A. */
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun letterFocused() = captureBoard {
         TopBar(onBack = {}, tabs = libraries, selectedTab = 0, onSearch = {}, onSettings = {})
         Rail(focusA = true)
     }
 
     /** Board ShLoad1: loading grid. */
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun libraryLoading() = captureBoard {
         TopBar(onBack = {}, tabs = libraries, selectedTab = 0, onSearch = {}, onSettings = {})
         Column(
@@ -88,13 +89,14 @@ class BrowseScreenshotTest {
     }
 
     /** Board Detail: Season 4 selected, focus on episode 10 (in progress), cast row below. */
-    @Test fun showDetail() = captureBoard { Detail(focusEpisode = true) }
+    @Test(timeout = TEST_TIMEOUT) fun showDetail() = captureBoard { Detail(focusEpisode = true) }
 
     /** Board SdPillFocus: focus on Season 5, Season 4 keeps its outline. */
-    @Test fun seasonPillFocused() = captureBoard { Detail(focusEpisode = false) }
+    @Test(timeout = TEST_TIMEOUT)
+    fun seasonPillFocused() = captureBoard { Detail(focusEpisode = false) }
 
     /** Board SdLoad: placeholders of episodes and cast. */
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun showDetailLoading() = captureBoard {
         Column(
             Modifier.offset(x = 96.bp, y = 616.bp),
@@ -110,7 +112,7 @@ class BrowseScreenshotTest {
     }
 
     /** Boards ShImgKinds and SdNoImg: "no picture" placeholders, an episode focused. */
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun noPicture() = captureBoard {
         Row(
             Modifier.offset(x = 96.bp, y = 300.bp),
@@ -125,7 +127,7 @@ class BrowseScreenshotTest {
     }
 
     /** Board PersonDown: posters with a sub-line and episodes, focus on the first poster. */
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun castRows() = captureBoard {
         Column(Modifier.offset(y = 200.bp), verticalArrangement = Arrangement.spacedBy(36.bp)) {
             val shows = listOf("New Girl" to "Jess", "Ben and Kate" to "Kate", "Elf" to "Jovie")
@@ -148,7 +150,7 @@ class BrowseScreenshotTest {
     }
 
     /** Board SearchKeys: letter grid, focus on K; film detail badges of board Film. */
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun searchKeysAndBadges() = captureBoard {
         Column(
             Modifier.offset(x = 96.bp, y = 230.bp),

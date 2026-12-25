@@ -8,10 +8,11 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
 import androidx.test.core.app.ActivityScenario
-import com.github.takahirom.roborazzi.captureRoboImage
+import dev.naison.crossfin.ui.TEST_TIMEOUT
 import dev.naison.crossfin.ui.TV_1080P
 import dev.naison.crossfin.ui.design.Board
 import dev.naison.crossfin.ui.design.PICTURE
+import dev.naison.crossfin.ui.design.capture
 import dev.naison.crossfin.ui.design.registerActivity
 import dev.naison.crossfin.ui.detail.PersonEntry
 import dev.naison.crossfin.ui.played
@@ -46,15 +47,16 @@ open class ShowBoardsScreenshotTest {
         )
     }
 
-    @Test fun detail() = capture { Show(NEW_GIRL, "episode:s4e10") }
+    @Test(timeout = TEST_TIMEOUT) fun detail() = capture { Show(NEW_GIRL, "episode:s4e10") }
 
-    @Test fun sdEpisode() = capture { Show(NEW_GIRL.copy(current = episode(12)), "episode:s4e12") }
+    @Test(timeout = TEST_TIMEOUT)
+    fun sdEpisode() = capture { Show(NEW_GIRL.copy(current = episode(12)), "episode:s4e12") }
 
-    @Test fun sdSeason() = capture { Show(NEW_GIRL, "season:s4") }
+    @Test(timeout = TEST_TIMEOUT) fun sdSeason() = capture { Show(NEW_GIRL, "season:s4") }
 
-    @Test fun sdPillFocus() = capture { Show(NEW_GIRL, "season:s5") }
+    @Test(timeout = TEST_TIMEOUT) fun sdPillFocus() = capture { Show(NEW_GIRL, "season:s5") }
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun sdPillOpen() = capture {
         Show(
             NEW_GIRL.copy(season = 4, episodes = SEASON_5, rowFocus = "s5e1", rowStart = 0),
@@ -62,38 +64,41 @@ open class ShowBoardsScreenshotTest {
         )
     }
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun sdSeasonsMany() = capture {
         Show(NEW_GIRL.copy(seasons = (1..24).map { SeasonPill("s$it", "Season $it") }), "season:s4")
     }
 
-    @Test fun sdHoldProg() = capture { Show(NEW_GIRL.copy(holding = episode(10)), "episode:s4e10") }
+    @Test(timeout = TEST_TIMEOUT)
+    fun sdHoldProg() = capture { Show(NEW_GIRL.copy(holding = episode(10)), "episode:s4e10") }
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun sdHoldNew() = capture {
         Show(NEW_GIRL.copy(current = episode(12), holding = episode(12)), "episode:s4e12")
     }
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun sdHoldSeen() = capture {
         Show(NEW_GIRL.copy(current = episode(9), holding = episode(9)), "episode:s4e9")
     }
 
-    @Test fun detailCast() = capture { Show(NEW_GIRL, "cast:0:p0") }
+    @Test(timeout = TEST_TIMEOUT) fun detailCast() = capture { Show(NEW_GIRL, "cast:0:p0") }
 
-    @Test fun detailGuests() = capture { Show(NEW_GIRL, "guest:0:g0") }
+    @Test(timeout = TEST_TIMEOUT) fun detailGuests() = capture { Show(NEW_GIRL, "guest:0:g0") }
 
-    @Test fun sdOneSeason() = capture { Show(WHEN_THEY_SEE_US, "episode:w1") }
+    @Test(timeout = TEST_TIMEOUT)
+    fun sdOneSeason() = capture { Show(WHEN_THEY_SEE_US, "episode:w1") }
 
-    @Test fun sdNoImg() = capture { Show(PRIME_SUSPECT, "episode:p1") }
+    @Test(timeout = TEST_TIMEOUT) fun sdNoImg() = capture { Show(PRIME_SUSPECT, "episode:p1") }
 
-    @Test fun sdLoad() = capture { Show(ShowUiState(), "") }
+    @Test(timeout = TEST_TIMEOUT) fun sdLoad() = capture { Show(ShowUiState(), "") }
 
     /** Opened from a card that knows the title, the backdrop and the metadata. */
-    @Test fun sdLoadKnown() = capture { Show(ShowUiState(known = NEW_GIRL.show), "") }
+    @Test(timeout = TEST_TIMEOUT)
+    fun sdLoadKnown() = capture { Show(ShowUiState(known = NEW_GIRL.show), "") }
 
     /** The episodes of Season 4 did not load. */
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun sdEpisodesErr() = capture {
         val show =
             NEW_GIRL.show!!.copy(
@@ -107,7 +112,7 @@ open class ShowBoardsScreenshotTest {
     /**
      * Board Detail with its logo: cropped, bottom left of its 100 px box from 155 px (HandNew7).
      */
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun detailWithLogo() =
         captureWithPictures({
             Show(NEW_GIRL.copy(show = NEW_GIRL.show!!.copy(logo = LOGO)), "episode:s4e10")
@@ -129,11 +134,7 @@ open class ShowBoardsScreenshotTest {
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
             scenario.onActivity { it.setContent { Board(content) } }
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
-            scenario.onActivity {
-                it.window.decorView.captureRoboImage(
-                    "build/outputs/roborazzi/${javaClass.simpleName}.${test.methodName}.png",
-                )
-            }
+            scenario.capture("${javaClass.simpleName}.${test.methodName}")
         }
     }
 
@@ -150,11 +151,7 @@ open class ShowBoardsScreenshotTest {
             ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
                 scenario.onActivity { it.setContent { Board { WithRealPictures { content() } } } }
                 waitForPictures(scenario)
-                scenario.onActivity {
-                    it.window.decorView.captureRoboImage(
-                        "build/outputs/roborazzi/${javaClass.simpleName}.${test.methodName}.png",
-                    )
-                }
+                scenario.capture("${javaClass.simpleName}.${test.methodName}")
                 check(scenario)
             }
         } finally {

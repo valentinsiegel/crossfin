@@ -20,6 +20,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import dev.naison.crossfin.core.Animations
 import dev.naison.crossfin.ui.FocusMemory
 import dev.naison.crossfin.ui.ItemCard
+import dev.naison.crossfin.ui.LONG_TEST_TIMEOUT
 import dev.naison.crossfin.ui.Remote
 import dev.naison.crossfin.ui.TEST_TIMEOUT
 import dev.naison.crossfin.ui.TV_1080P
@@ -458,13 +459,14 @@ class HomeFocusTest {
     }
 
     /** The TV's timing: Back, a key 250 ms later, the reload 1 s after Back. No card is cut. */
-    @Test(timeout = 300_000)
+    @Test(timeout = LONG_TEST_TIMEOUT)
     fun rightBeforeTheReloadLeavesNoCardCut() = keyBeforeTheReload(KeyEvent.KEYCODE_DPAD_RIGHT)
 
-    @Test(timeout = 300_000)
+    @Test(timeout = LONG_TEST_TIMEOUT)
     fun leftBeforeTheReloadLeavesNoCardCut() = keyBeforeTheReload(KeyEvent.KEYCODE_DPAD_LEFT)
 
-    @Test(timeout = 300_000) fun noKeyBeforeTheReloadLeavesNoCardCut() = keyBeforeTheReload(null)
+    @Test(timeout = LONG_TEST_TIMEOUT)
+    fun noKeyBeforeTheReloadLeavesNoCardCut() = keyBeforeTheReload(null)
 
     /**
      * At Normal and Minimal, for the card played at 2 to 5: the focused card is where it is without
@@ -497,7 +499,7 @@ class HomeFocusTest {
      * At Normal, Right slides the row, and the reload comes at any moment of the slide: the row
      * ends where it does without the reload, not one card further.
      */
-    @Test(timeout = 300_000)
+    @Test(timeout = LONG_TEST_TIMEOUT)
     fun theCardPlayedComingFirstAsTheRowSlidesLeavesNoCardCut() {
         for (played in 3..4) {
             val still =
@@ -523,7 +525,7 @@ class HomeFocusTest {
      * At Normal, the reload comes during the slide of Right: the row is at rest when the slide
      * would have ended, 250 ms after Right (and 3 frames), not after a second slide.
      */
-    @Test(timeout = 300_000)
+    @Test(timeout = LONG_TEST_TIMEOUT)
     fun theCardPlayedComingFirstAsTheRowSlidesKeepsTheSlideTime() {
         for (played in 3..4) {
             for (after in 0..224 step FRAME) {
@@ -881,12 +883,32 @@ class HomeFocusTest {
     /**
      * A move along a row composes again the card it leaves and the card it reaches, nothing else.
      */
-    @OptIn(InternalComposeTracingApi::class)
     @Test(timeout = TEST_TIMEOUT)
     fun aMoveAlongARowComposesOnlyTheTwoCards() = home {
         press(KeyEvent.KEYCODE_DPAD_DOWN) // "Recently added in Films"
         press(KeyEvent.KEYCODE_DPAD_RIGHT)
         draw()
+        val composed = composedDuring {
+            press(KeyEvent.KEYCODE_DPAD_RIGHT)
+            draw()
+        }
+        val cards = composed.count { it.endsWith(".PosterCard") }
+        assertEquals("Composed: $composed", 2, cards)
+        val above = listOf(".HomeScreen", ".Loaded", ".TitledRow")
+        assertTrue("Composed: $composed", composed.none { name -> above.any(name::endsWith) })
+        // These names are still those of the composables: new content composes each of them.
+        val all = composedDuring {
+            actions.state = HomeUiState(null)
+            draw()
+            actions.state = HomeUiState(CONTENT)
+            draw()
+        }
+        above.forEach { name -> assertTrue("$name in $all", all.any { it.endsWith(name) }) }
+    }
+
+    /** The composables composed while [block] runs, by name, one entry for each composition. */
+    @OptIn(InternalComposeTracingApi::class)
+    private fun composedDuring(block: () -> Unit): List<String> {
         val composed = mutableListOf<String>()
         Composer.setTracer(
             object : CompositionTracer {
@@ -900,19 +922,11 @@ class HomeFocusTest {
             },
         )
         try {
-            press(KeyEvent.KEYCODE_DPAD_RIGHT)
-            draw()
+            block()
         } finally {
             Composer.setTracer(null)
         }
-        val cards = composed.count { it.endsWith(".PosterCard") }
-        assertEquals("Composed: $composed", 2, cards)
-        assertTrue(
-            "Composed: $composed",
-            composed.none {
-                it.endsWith(".HomeScreen") || it.endsWith(".Loaded") || it.endsWith(".TitledRow")
-            },
-        )
+        return composed
     }
 
     /** Focus keys of Home's rows, top to bottom: the row's prefix and its cards. */

@@ -2,7 +2,8 @@ package dev.naison.crossfin.data.jellyfin
 
 import android.content.ContextWrapper
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
-import java.io.File
+import java.nio.file.Files
+import kotlinx.coroutines.runBlocking
 import org.jellyfin.sdk.createJellyfin
 import org.jellyfin.sdk.model.ClientInfo
 import org.jellyfin.sdk.model.DeviceInfo
@@ -18,10 +19,28 @@ internal fun testJellyfin() = createJellyfin {
 }
 
 /**
- * Kept under build/ so the device id, and so the server's device entry, stays the same across runs.
+ * A [JellyfinData] signed in to the fake server at [address]. On a new file each time: DataStore
+ * allows one instance per file in a process.
  */
-internal fun testJellyfinData(name: String): JellyfinData {
-    val file = File("build/test-datastore/$name.preferences_pb")
-    val store = PreferenceDataStoreFactory.create { file }
-    return JellyfinData(testJellyfin(), store, "Crossfin host test")
-}
+internal fun signedInData(address: String): JellyfinData =
+    JellyfinData(
+            testJellyfin(),
+            PreferenceDataStoreFactory.create {
+                Files.createTempDirectory("store").resolve("test.preferences_pb").toFile()
+            },
+            "Crossfin host test",
+        )
+        .also {
+            runBlocking {
+                it.connection.signIn(
+                    StoredAccount(
+                        "s",
+                        "Server",
+                        address,
+                        "00000000000000000000000000000001",
+                        "One",
+                        "t",
+                    ),
+                )
+            }
+        }

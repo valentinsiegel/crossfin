@@ -533,17 +533,7 @@ class MappingTest {
 
     @Test
     fun chapterAndBackdropUrlsHaveTheirIndex() {
-        val data = testJellyfinData("mapping-test")
-        val account =
-            StoredAccount(
-                "s",
-                "Server",
-                "http://server.invalid:8096",
-                "00000000000000000000000000000001",
-                "One",
-                "t",
-            )
-        runBlocking { data.connection.signIn(account) }
+        val data = signedInData("http://server.invalid:8096")
         val url =
             checkNotNull(
                 data.images.url(

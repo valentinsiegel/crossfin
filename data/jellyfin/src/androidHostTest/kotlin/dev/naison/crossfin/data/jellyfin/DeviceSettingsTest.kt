@@ -31,6 +31,8 @@ import dev.naison.crossfin.core.TimeFormat
 import dev.naison.crossfin.core.homeRows
 import java.io.IOException
 import java.nio.file.Files
+import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
@@ -41,8 +43,6 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runBlocking
-import org.junit.Assert.assertEquals
-import org.junit.Test
 
 class DeviceSettingsTest {
     private val file = Files.createTempDirectory("store").resolve("test.preferences_pb").toFile()

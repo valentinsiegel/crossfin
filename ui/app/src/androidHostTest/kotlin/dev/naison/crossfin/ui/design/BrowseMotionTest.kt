@@ -105,6 +105,9 @@ class BrowseMotionTest {
     private var crossed by mutableStateOf(0)
     private var tick by mutableStateOf(0)
 
+    /** The values the content of [Crossing] was composed with while it was going away. */
+    private val leaving = mutableListOf<Int>()
+
     private val homeActions =
         object : HomeActions {
             override fun nextSlide() {
@@ -1087,6 +1090,7 @@ class BrowseMotionTest {
                     "The new one is fading in",
                     android.graphics.Color.red(now.getPixel(1200, 500)) < 250,
                 )
+                assertEquals("The content going away keeps its value", listOf(0), leaving)
                 tv.wait(CROSSING)
                 assertEquals(0, android.graphics.Color.red(tv.picture().getPixel(400, 500)))
             }
@@ -1229,6 +1233,7 @@ class BrowseMotionTest {
         before[0] = crossed
         tick
         Crossfade(crossed, { it }, crossing) { v ->
+            if (LocalLeaving.current && v !in leaving) leaving += v
             Box(
                 Modifier.offset(if (v == 0) 200.bp else 1000.bp, 300.bp)
                     .size(400.bp)
