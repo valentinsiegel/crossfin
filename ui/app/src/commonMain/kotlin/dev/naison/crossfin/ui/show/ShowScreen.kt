@@ -61,9 +61,9 @@ import dev.naison.crossfin.ui.design.EpisodeCardPlaceholder
 import dev.naison.crossfin.ui.design.EpisodeState
 import dev.naison.crossfin.ui.design.FocusRow
 import dev.naison.crossfin.ui.design.FocusRows
-import dev.naison.crossfin.ui.design.Keys
 import dev.naison.crossfin.ui.design.LeaveAfter
 import dev.naison.crossfin.ui.design.Loadable
+import dev.naison.crossfin.ui.design.LocalKeys
 import dev.naison.crossfin.ui.design.LocalLeaving
 import dev.naison.crossfin.ui.design.LocalMotion
 import dev.naison.crossfin.ui.design.NoScrollToFocus
@@ -523,6 +523,7 @@ private fun Header(
         val shown = HeaderText(episode, seasonFailed, show.overview)
         val before = remember { arrayOf(shown) }
         val motion = LocalMotion.current
+        val keys = LocalKeys.current
         val was = before[0]
         val crossing =
             when {
@@ -530,7 +531,7 @@ private fun Header(
                     if (was.episode?.played == false && episode?.played == true)
                         motion.normalCrossing(AnMark.NORMAL_REST)
                     else null
-                Keys.arrowMove() -> motion.normalCrossing(AnHead.NORMAL)
+                keys.arrowMove() -> motion.normalCrossing(AnHead.NORMAL)
                 else -> null
             }
         before[0] = shown

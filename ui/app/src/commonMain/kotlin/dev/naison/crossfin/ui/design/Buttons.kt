@@ -157,10 +157,10 @@ fun IconButton(
 fun Tab(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     var focused by remember { mutableStateOf(false) }
     val motion = LocalMotion.current
+    val keys = LocalKeys.current
     var labelFocused by remember { mutableStateOf(false) }
     LaunchedEffect(focused) {
-        if (motion == Motion.Normal && !HeldKey.held && Keys.arrowJustPressed())
-            animationDelay(AnTabFocus.NORMAL_LABEL)
+        if (motion == Motion.Normal && keys.arrowMove()) animationDelay(AnTabFocus.NORMAL_LABEL)
         labelFocused = focused
     }
     Box(

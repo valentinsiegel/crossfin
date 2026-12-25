@@ -42,7 +42,7 @@ import dev.naison.crossfin.ui.FocusMemory
 import dev.naison.crossfin.ui.design.AnFocus
 import dev.naison.crossfin.ui.design.Colors
 import dev.naison.crossfin.ui.design.Corners
-import dev.naison.crossfin.ui.design.Keys
+import dev.naison.crossfin.ui.design.LocalKeys
 import dev.naison.crossfin.ui.design.LocalMotion
 import dev.naison.crossfin.ui.design.Motion
 import dev.naison.crossfin.ui.design.ScrollingPage
@@ -267,8 +267,9 @@ private class TextScroller(
 private fun rememberTextScroller(list: LazyListState): TextScroller {
     val scope = rememberCoroutineScope()
     val motion = LocalMotion.current
+    val keys = LocalKeys.current
     return remember(list, scope, motion) {
-        TextScroller(list, scope) { motion == Motion.Normal && Keys.arrowMove() }
+        TextScroller(list, scope) { motion == Motion.Normal && keys.arrowMove() }
     }
 }
 

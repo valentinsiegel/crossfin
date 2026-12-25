@@ -73,8 +73,6 @@ class MotionTest {
 
     @After
     fun tearDown() {
-        HeldKey.held = false
-        Keys.reset()
         releasePictures()
         Settings.Global.putFloat(
             RuntimeEnvironment.getApplication().contentResolver,

@@ -56,10 +56,10 @@ import dev.naison.crossfin.ui.design.Crossfade
 import dev.naison.crossfin.ui.design.EventToast
 import dev.naison.crossfin.ui.design.FocusRoom
 import dev.naison.crossfin.ui.design.Icons
-import dev.naison.crossfin.ui.design.Keys
 import dev.naison.crossfin.ui.design.LeaveAfter
 import dev.naison.crossfin.ui.design.Letter
 import dev.naison.crossfin.ui.design.Loadable
+import dev.naison.crossfin.ui.design.LocalKeys
 import dev.naison.crossfin.ui.design.LocalLoadingBand
 import dev.naison.crossfin.ui.design.LocalMotion
 import dev.naison.crossfin.ui.design.Message
@@ -266,6 +266,7 @@ private fun Grid(
         if (gone && focusedHere) focus.focus(posterKey(poster))
     }
     val motion = LocalMotion.current
+    val keys = LocalKeys.current
     // A poster in a row above the grid brings that row to the top; in a row cut at the bottom, it
     // moves the grid up by as many rows as needed to show it whole.
     val scrollTo = { index: Int ->
@@ -285,7 +286,7 @@ private fun Grid(
                 }
             if (top != topRow) {
                 topRow = top
-                val animated = motion == Motion.Normal && Keys.arrowMove()
+                val animated = motion == Motion.Normal && keys.arrowMove()
                 scope.launch { showRow(top, animated) }
             }
         }

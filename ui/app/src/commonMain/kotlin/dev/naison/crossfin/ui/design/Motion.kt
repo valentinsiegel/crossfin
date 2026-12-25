@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -39,7 +40,7 @@ import kotlinx.coroutines.withContext
  * - two full-screen layers at most at the same time;
  * - 100 to 300 ms for the answer to a key;
  * - a key never waits: the running animation is cut and the new one starts from where things are;
- *   while a key is held, focus moves at once ([HeldKey]);
+ *   while a key is held, focus moves at once ([Keys.held]);
  * - nothing loops but loading and the carousel.
  *
  * How to add one: put its numbers in an object named after its board pair below, read the level with
@@ -68,7 +69,7 @@ val LocalMotion = staticCompositionLocalOf { Motion.None }
 
 /**
  * Provides the level in force to [content]: [setting], or [Motion.None] while the TV's animation
- * scale is 0. A change of either applies at once. Also follows the keys for [HeldKey] and [Keys].
+ * scale is 0. A change of either applies at once. Also follows the keys, for [LocalKeys].
  */
 @Composable
 fun ProvideMotion(setting: Animations, content: @Composable () -> Unit) {
@@ -78,17 +79,9 @@ fun ProvideMotion(setting: Animations, content: @Composable () -> Unit) {
             setting == Animations.Minimal -> Motion.Minimal
             else -> Motion.Normal
         }
-    CompositionLocalProvider(LocalMotion provides motion) {
-        ProvideLoadingBand(motion) {
-            Box(
-                Modifier.onPreviewKeyEvent {
-                    HeldKey.held = it.type == KeyEventType.KeyDown && it.isRepeat()
-                    Keys.seen(it)
-                },
-            ) {
-                content()
-            }
-        }
+    val keys = remember { Keys() }
+    CompositionLocalProvider(LocalMotion provides motion, LocalKeys provides keys) {
+        ProvideLoadingBand(motion) { Box(Modifier.onPreviewKeyEvent(keys::seen)) { content() } }
     }
 }
 
@@ -99,20 +92,23 @@ fun ProvideMotion(setting: Animations, content: @Composable () -> Unit) {
 @Composable internal expect fun systemAnimationsOff(): Boolean
 
 /**
- * Whether the key being pressed is held: the remote sends repeats. Focus then moves at once, with
- * no animation (HandNew10). Read when an animation starts.
+ * The keys pressed last, as [ProvideMotion] saw them. Where nothing provides one (screenshots and
+ * focus tests), one that saw no key.
  */
-object HeldKey {
-    var held = false
-        internal set
-}
+internal val LocalKeys = staticCompositionLocalOf { Keys() }
 
 /** What the keys pressed last mean for the animations. */
-internal object Keys {
-    private val ARROWS =
-        setOf(Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight)
+internal class Keys {
     private var arrowAt: TimeMark? = null
     private var swallowUp: Key? = null
+
+    /**
+     * Whether the key being pressed is held: the remote sends repeats. Focus then moves at once,
+     * with no animation (HandNew10). Read when an animation starts.
+     */
+    var held = false
+        private set
+
     /** Key downs so far: an animation that a key cuts watches it. */
     var presses by mutableIntStateOf(0)
         private set
@@ -126,7 +122,7 @@ internal object Keys {
     fun arrowJustPressed() = arrowAt?.let { it.elapsedNow() < ARROW_MOVE } == true
 
     /** An arrow key pressed just now and not held: what it moves may glide. */
-    fun arrowMove() = arrowJustPressed() && !HeldKey.held
+    fun arrowMove() = arrowJustPressed() && !held
 
     /**
      * The key pressed last slides a row: the ring and the sizes follow it in [AnRow.NORMAL]
@@ -152,6 +148,7 @@ internal object Keys {
 
     /** Notes [event]; true when it is a release to swallow. */
     fun seen(event: KeyEvent): Boolean {
+        held = event.type == KeyEventType.KeyDown && event.isRepeat()
         if (event.type == KeyEventType.KeyUp && event.key == swallowUp) {
             swallowUp = null
             return true
@@ -163,16 +160,15 @@ internal object Keys {
         return false
     }
 
-    /**
-     * Longer than the frame that applies the focus change, shorter than the time a screen takes to
-     * load.
-     */
-    private val ARROW_MOVE = 250.milliseconds
+    private companion object {
+        val ARROWS =
+            setOf(Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight)
 
-    internal fun reset() {
-        arrowAt = null
-        swallowUp = null
-        rowSlidePress = -1
+        /**
+         * Longer than the frame that applies the focus change, shorter than the time a screen takes
+         * to load.
+         */
+        val ARROW_MOVE = 250.milliseconds
     }
 }
 

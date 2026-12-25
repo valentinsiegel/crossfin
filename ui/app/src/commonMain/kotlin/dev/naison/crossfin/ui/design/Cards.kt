@@ -129,10 +129,11 @@ fun ContinueCard(
     // The push moves the card at once; a translation from its old place to the new one draws the
     // slide.
     val push = if (pushed) 1f else 0f
+    val keys = LocalKeys.current
     val slide by
         animateFloatAsState(
             push,
-            LocalMotion.current.spec(if (Keys.arrowMove()) ease(Keys.glideMillis()) else null),
+            LocalMotion.current.spec(if (keys.arrowMove()) ease(keys.glideMillis()) else null),
         )
     val density = LocalDensity.current
     val shift =

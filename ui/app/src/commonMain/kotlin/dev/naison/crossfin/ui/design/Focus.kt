@@ -270,8 +270,9 @@ private class FocusScaleNode(var factor: Float, var origin: TransformOrigin) :
         invalidatePlacement()
         if (keyMove(this)) {
             drawUnder(focused)
+            val glide = currentValueOf(LocalKeys).glideMillis()
             launch {
-                animate(scale, target(), animationSpec = ease(Keys.glideMillis())) { value, _ ->
+                animate(scale, target(), animationSpec = ease(glide)) { value, _ ->
                     scale = value
                 }
                 drawUnder(false)
@@ -315,7 +316,7 @@ private class FocusScaleNode(var factor: Float, var origin: TransformOrigin) :
     override fun onPreKeyEvent(event: KeyEvent): Boolean {
         if (event.type != KeyEventType.KeyDown || pending == null) return false
         finishPress()
-        Keys.swallowRelease(event.key)
+        currentValueOf(LocalKeys).swallowRelease(event.key)
         return true
     }
 
@@ -396,8 +397,7 @@ private fun <T> keyMove(node: T): Boolean
     node.isAttached &&
         node.currentValueOf(LocalRingTrail)?.last != null &&
         node.currentValueOf(LocalMotion) == Motion.Normal &&
-        !HeldKey.held &&
-        Keys.arrowJustPressed()
+        node.currentValueOf(LocalKeys).arrowMove()
 
 /**
  * The focus ring: a gradient band [ring] wide outside the element's bounds, its glow, and a black
@@ -514,7 +514,7 @@ internal class FocusRingNode(
             )
         fillGlides = fill.isSpecified && previous.fill.isSpecified
         progress = 0f
-        val millis = if (fillGlides) AnTabFocus.NORMAL else Keys.glideMillis()
+        val millis = if (fillGlides) AnTabFocus.NORMAL else currentValueOf(LocalKeys).glideMillis()
         job = coroutineScope.launch {
             animate(0f, 1f, animationSpec = ease(millis)) { value, _ -> progress = value }
         }
@@ -670,8 +670,7 @@ fun Modifier.enlarge(focused: Boolean, factor: Float): Modifier {
         animateFloatAsState(
             if (focused) factor else 1f,
             LocalMotion.current.spec(
-                if (move && !HeldKey.held && Keys.arrowJustPressed()) ease(AnFocus.NORMAL)
-                else null,
+                if (move && LocalKeys.current.arrowMove()) ease(AnFocus.NORMAL) else null,
             ),
         )
     return zIndex(if (focused) 1f else 0f).graphicsLayer {

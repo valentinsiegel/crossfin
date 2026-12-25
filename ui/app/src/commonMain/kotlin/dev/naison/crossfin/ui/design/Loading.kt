@@ -230,7 +230,7 @@ private const val ANGLE = 1.7453293f
  * the fades at once.
  */
 @Stable
-class Arrival internal constructor() {
+class Arrival internal constructor(internal val keys: Keys) {
     internal var open by mutableStateOf(false)
     internal var motion by mutableStateOf(Motion.None)
 }
@@ -242,7 +242,8 @@ class Arrival internal constructor() {
  */
 @Composable
 fun rememberArrival(vararg loaded: Boolean): Arrival {
-    val arrival = remember { Arrival() }
+    val keys = LocalKeys.current
+    val arrival = remember { Arrival(keys) }
     val before = remember { HashMap<Int, Boolean>() }
     arrival.motion = LocalMotion.current
     var arrived = false
@@ -343,10 +344,11 @@ fun Loadable(
     }
     before[0] = loaded
     val under = loaded && leave.leaving
+    val keys = LocalKeys.current
     if (under) {
         LaunchedEffect(leave) {
             val end = leave.end()
-            untilKey {
+            untilKey(keys) {
                 animate(0f, end.toFloat(), animationSpec = tween(end, easing = LinearEasing)) {
                     value,
                     _ ->
@@ -378,9 +380,9 @@ fun Loadable(
 }
 
 /** Runs [animation] until it ends or a key is pressed. */
-private suspend fun untilKey(animation: suspend () -> Unit) = coroutineScope {
-    val presses = Keys.presses
-    val cut = launch { snapshotFlow { Keys.presses }.first { it != presses } }
+private suspend fun untilKey(keys: Keys, animation: suspend () -> Unit) = coroutineScope {
+    val presses = keys.presses
+    val cut = launch { snapshotFlow { keys.presses }.first { it != presses } }
     val run = launch { animation() }
     select {
         cut.onJoin { run.cancel() }
@@ -429,7 +431,9 @@ private class ArriveNode(var arrival: Arrival, var appearance: Appearance) :
         coroutineScope.launch {
             try {
                 // A key ends the fade: what it shows is there at once.
-                untilKey { animate(0f, 1f, animationSpec = spec) { value, _ -> progress = value } }
+                untilKey(arrival.keys) {
+                    animate(0f, 1f, animationSpec = spec) { value, _ -> progress = value }
+                }
             } finally {
                 progress = 1f
             }

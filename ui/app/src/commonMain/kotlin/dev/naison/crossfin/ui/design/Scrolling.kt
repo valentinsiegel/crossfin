@@ -136,8 +136,9 @@ internal constructor(
 fun rememberSlide(millis: Int = AnDown.NORMAL): Slide {
     val scope = rememberCoroutineScope()
     val motion = LocalMotion.current
+    val keys = LocalKeys.current
     return remember(scope, motion, millis) {
-        Slide(scope, millis) { motion == Motion.Normal && Keys.arrowMove() }
+        Slide(scope, millis) { motion == Motion.Normal && keys.arrowMove() }
     }
 }
 
@@ -261,6 +262,7 @@ class RowScroller
 internal constructor(
     private val state: LazyListState,
     private val scope: CoroutineScope,
+    private val keys: Keys,
     private val animated: () -> Boolean,
 ) {
     private var job: Job? = null
@@ -301,7 +303,7 @@ internal constructor(
         if (first == at) return
         job?.cancel()
         if (resumedFrom != null || animated()) {
-            Keys.rowSlides()
+            keys.rowSlides()
             aim = first
             // Each frame places the card that ends at the row's start, not the row by a distance: a
             // card that grows or shrinks meanwhile (AnFocus) does not put the row off its place.
@@ -423,8 +425,9 @@ internal constructor(
 fun rememberRowScroller(state: LazyListState): RowScroller {
     val scope = rememberCoroutineScope()
     val motion = LocalMotion.current
+    val keys = LocalKeys.current
     return remember(state, scope, motion) {
-        RowScroller(state, scope) { motion == Motion.Normal && Keys.arrowMove() }
+        RowScroller(state, scope, keys) { motion == Motion.Normal && keys.arrowMove() }
     }
 }
 

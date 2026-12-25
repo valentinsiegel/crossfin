@@ -102,11 +102,11 @@ import dev.naison.crossfin.ui.design.Button
 import dev.naison.crossfin.ui.design.ButtonSize
 import dev.naison.crossfin.ui.design.Colors
 import dev.naison.crossfin.ui.design.Corners
-import dev.naison.crossfin.ui.design.HeldKey
 import dev.naison.crossfin.ui.design.Icon
 import dev.naison.crossfin.ui.design.Icons
 import dev.naison.crossfin.ui.design.ImageKind
 import dev.naison.crossfin.ui.design.ItemImage
+import dev.naison.crossfin.ui.design.LocalKeys
 import dev.naison.crossfin.ui.design.LocalMotion
 import dev.naison.crossfin.ui.design.Motion
 import dev.naison.crossfin.ui.design.RingColors
@@ -353,6 +353,7 @@ internal fun chapterAt(chapters: List<ChapterOption>, time: Duration): String? =
 internal fun BoxScope.ScrubRow(trickplay: Trickplay, scrub: Scrub, chapter: String?) {
     val motion = LocalMotion.current
     // The scrub and the step drawn last; the release of a held key changes the step alone.
+    val keys = LocalKeys.current
     val before = remember { arrayOfNulls<Scrub>(1) }
     val running = remember { arrayOfNulls<StepSlide>(1) }
     // A step of one place by a key pressed, not held: the pictures start one place away, or from
@@ -363,7 +364,7 @@ internal fun BoxScope.ScrubRow(trickplay: Trickplay, scrub: Scrub, chapter: Stri
             val moved = last?.let { scrub.index - it.index }
             if (
                 motion == Motion.Normal &&
-                    !HeldKey.held &&
+                    !keys.held &&
                     last != null &&
                     scrub.step == last.step &&
                     (moved == scrub.step || moved == -scrub.step)

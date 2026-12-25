@@ -137,8 +137,6 @@ class BrowseMotionTest {
 
     @After
     fun tearDown() {
-        HeldKey.held = false
-        Keys.reset()
         releasePictures()
     }
 

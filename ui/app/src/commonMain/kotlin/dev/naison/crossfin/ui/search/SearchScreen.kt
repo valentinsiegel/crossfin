@@ -65,8 +65,8 @@ import dev.naison.crossfin.ui.design.Icon
 import dev.naison.crossfin.ui.design.Icons
 import dev.naison.crossfin.ui.design.InBandBox
 import dev.naison.crossfin.ui.design.Key
-import dev.naison.crossfin.ui.design.Keys
 import dev.naison.crossfin.ui.design.Loadable
+import dev.naison.crossfin.ui.design.LocalKeys
 import dev.naison.crossfin.ui.design.LocalMotion
 import dev.naison.crossfin.ui.design.Message
 import dev.naison.crossfin.ui.design.Motion
@@ -355,11 +355,12 @@ private fun Results(
     val scope = rememberCoroutineScope()
     val nested = LocalBringIntoViewSpec.current
     val motion = LocalMotion.current
+    val keys = LocalKeys.current
     // The row with the focus comes to the top: it slides there at Normal after an arrow key
     // (AnDown).
     val showRow: (Int) -> Unit = { i ->
         val offset = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == i }?.offset
-        val animated = motion == Motion.Normal && Keys.arrowMove()
+        val animated = motion == Motion.Normal && keys.arrowMove()
         scope.launch {
             if (animated && offset != null)
                 list.animateScrollBy(offset.toFloat(), ease(AnDown.NORMAL))
