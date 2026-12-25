@@ -24,7 +24,7 @@ class ImageCacheSizeTest {
         SingletonImageLoader.reset()
         val settings =
             FakeSettings().apply { advanced.value = AdvancedSettings(imageCacheMegabytes = 100) }
-        // The setting is there at once and the scope runs in place: the loader is set on return.
+        // The setting is there at once and is read in place.
         useImageCacheSize(
             settings,
             AppCoroutines(
