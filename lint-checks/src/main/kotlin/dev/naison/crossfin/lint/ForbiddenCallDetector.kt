@@ -119,8 +119,8 @@ class ForbiddenCallDetector : Detector(), SourceCodeScanner {
         private val REQUEST =
             Rule(
                 "network requests are made by the data module and by the updater.",
-                "/data/",
-                "Updater",
+                "/data/jellyfin/",
+                "/AndroidUpdater.kt",
             )
         private val SCOPE =
             Rule(

@@ -153,6 +153,21 @@ class ForbiddenCallDetectorTest {
     }
 
     @Test
+    fun aRequestIsReportedInAFileWhosePathOnlyLooksLikeAnAllowedOne() {
+        val request =
+            """
+            package dev.naison.crossfin.ui
+            fun request() = java.net.URL("https://example.org").openStream()
+            """
+        check(
+                ForbiddenCallDetector.ISSUE,
+                kotlin("src/dev/naison/crossfin/ui/update/UpdaterBadge.kt", request).indented(),
+                kotlin("src/dev/naison/crossfin/ui/home/data/Covers.kt", request).indented(),
+            )
+            .expectErrorCount(2)
+    }
+
+    @Test
     fun theFileThatWaitsOnTheMainThreadNamesNoOtherDispatcherAndNoScope() {
         val other =
             """
