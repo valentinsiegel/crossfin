@@ -1,0 +1,5 @@
+# Values the secret scan of CI passes over, as the SHA-256 of each: the placeholder passwords of the
+# sign-in screenshot tests and the test tag of the password field.
+a78ae11ec141af45bc03455254a5e8fc85f03491b356b2cff31492aef7539056
+ba0530c88d69a26d2b221e732a2dbffd4a48de645bf907ffd235c26eed01e635
+5e884898da28047151d0e56f8dc6292773603d0d6aabbdd62a11ef721d1542d8

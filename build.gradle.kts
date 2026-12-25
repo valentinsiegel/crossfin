@@ -1,3 +1,9 @@
+// The plugins bring in libraries at versions with a known vulnerability: at least the versions of
+// the catalog's `patched` list are used, here for the build itself and below for every module.
+buildscript {
+    dependencies { constraints { libs.bundles.patched.get().forEach { add("classpath", it) } } }
+}
+
 plugins {
     base
     alias(libs.plugins.kotlin.jvm) apply false
@@ -117,6 +123,14 @@ subprojects {
     // A compiler warning fails the build, in main and test code.
     tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask<*>>().configureEach {
         compilerOptions.allWarningsAsErrors = true
+    }
+}
+
+allprojects {
+    configurations.configureEach {
+        if (isCanBeDeclared) {
+            libs.bundles.patched.get().forEach { project.dependencies.constraints.add(name, it) }
+        }
     }
 }
 

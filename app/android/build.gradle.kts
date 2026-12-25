@@ -34,7 +34,8 @@ android {
         targetSdk = libs.versions.androidTargetSdk.get().toInt()
         versionCode = commitCount
         versionName = "${providers.gradleProperty("crossfin.version").get()}.$commitCount"
-        // Where updates come from. For local tests only: -Pcrossfin.updateUrl=http://127.0.0.1:8099
+        // Where updates come from. -Pcrossfin.updateUrl=https://... gives another server to a test
+        // build; the updater asks nothing of an address that is not https.
         val updateUrl =
             providers.gradleProperty("crossfin.updateUrl").getOrElse("https://api.github.com")
         buildConfigField("String", "UPDATE_URL", "\"$updateUrl\"")
@@ -80,6 +81,8 @@ dependencies {
     implementation(project(":data:jellyfin"))
     implementation(project(":ui:app"))
     implementation(libs.androidx.activityCompose)
+    testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
 }
 
 // Settings › About › Open-source licences: the plugin lists the release build's dependencies with
