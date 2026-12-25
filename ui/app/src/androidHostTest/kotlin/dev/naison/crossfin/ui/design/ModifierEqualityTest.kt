@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.test.core.app.ActivityScenario
+import dev.naison.crossfin.ui.TEST_TIMEOUT
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Before
@@ -27,7 +28,7 @@ import org.robolectric.RobolectricTestRunner
 class ModifierEqualityTest {
     @Before fun setUp() = registerActivity()
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun aFocusableElementIsEqualFromOneCompositionToTheNext() = assertEqualWhenComposedAgain {
         var focused by remember { mutableStateOf(false) }
         Modifier.focusClick(
@@ -39,13 +40,13 @@ class ModifierEqualityTest {
         )
     }
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun aStackedElementIsEqualFromOneCompositionToTheNext() {
         val stacking = Stacking()
         assertEqualWhenComposedAgain { Modifier.stacked(stacking) }
     }
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun aWidenedElementIsEqualFromOneCompositionToTheNext() {
         assertEqualWhenComposedAgain { Modifier.widenWhenFocused(true, 1.08f) }
         assertNotEquals(
@@ -54,13 +55,13 @@ class ModifierEqualityTest {
         )
     }
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun aSlidingPageIsEqualFromOneCompositionToTheNext() = assertEqualWhenComposedAgain {
         val slide = rememberSlide()
         Modifier.slidingPage(slide).slideTo(slide, unbounded = true) { 4f }
     }
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun aFadedStripIsEqualFromOneCompositionToTheNext() = assertEqualWhenComposedAgain {
         Modifier.edgeFade(rememberScrollState(), 22.bp)
     }
