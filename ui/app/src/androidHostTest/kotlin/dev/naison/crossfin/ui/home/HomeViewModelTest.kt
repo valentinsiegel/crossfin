@@ -450,6 +450,16 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun playOnAShowSlideAfterTheSignInEndedOpensThePasswordForm() {
+        val vm = loaded()
+        details.showAnswer = CompletableDeferred(Outcome.Failure(DataError.Unauthorized))
+        vm.play(vm.state.value.content!!.slides!![1])
+        runQueued()
+        assertEquals(Screen.Password(SERVER, "Alex", expired = true), navigated?.last())
+        assertNull("no toast", vm.state.value.toast)
+    }
+
+    @Test
     fun updateNewsShowsOnceAsAToast() {
         val updates = newViewModel {
             Updates(FakeUpdater(versionCode = 51).apply { installing = 51 })
