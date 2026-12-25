@@ -56,6 +56,7 @@ class DeclarationRulesTest : Rules() {
             .filterNot { it.hasSealedModifier }
             .some("core interface")
 
+    // Guard: no place breaks this rule today.
     @Test
     fun `core interfaces declare no var`() =
         check(
@@ -68,12 +69,6 @@ class DeclarationRulesTest : Rules() {
                         .filter { it.isVar }
                         .map { it.place("${i.name}.${it.name}") }
                 },
-            known =
-                setOf(
-                    "core/src/commonMain/kotlin/dev/naison/crossfin/core/Updates.kt Updater.automatic",
-                    "core/src/commonMain/kotlin/dev/naison/crossfin/core/Updates.kt Updater.announced",
-                    "core/src/commonMain/kotlin/dev/naison/crossfin/core/Updates.kt Updater.installing",
-                ),
         )
 
     /** Suspend functions of `:core` interfaces that are right not to return an `Outcome`. */

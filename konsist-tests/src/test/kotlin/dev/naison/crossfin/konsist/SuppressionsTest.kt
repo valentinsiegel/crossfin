@@ -8,8 +8,6 @@ class SuppressionsTest : Rules() {
     /** Each suppression with its reason. `x2`: the file holds it twice. */
     private val suppressions =
         mapOf(
-            "core/src/commonMain/kotlin/dev/naison/crossfin/core/Updates.kt @Suppress(\"PropertyName\") @Serializable x2" to
-                "The properties have the names of the fields in GitHub's JSON.",
             "app/android/src/main/AndroidManifest.xml tools:ignore=\"DataExtractionRules\"" to
                 "Nothing is backed up: `allowBackup` is false and the extraction rules exclude all, so no `fullBackupContent` is needed.",
             "app/android/src/main/kotlin/dev/naison/crossfin/AndroidUpdater.kt @Suppress(\"DEPRECATION\") intent.getParcelableExtra(Intent.EXTRA_INTENT)" to
@@ -63,10 +61,7 @@ class SuppressionsTest : Rules() {
      */
     private val baselines =
         setOf(
-            "core/lint-baseline.xml CrossfinForbiddenCall Updates.kt",
             "data/jellyfin/lint-baseline.xml CrossfinForbiddenCall Calls.kt",
-            "data/jellyfin/lint-baseline.xml CrossfinForbiddenCall JellyfinBrowse.kt",
-            "data/jellyfin/lint-baseline.xml CrossfinWhenElseOnOwnType JellyfinBrowse.kt",
             "ui/app/lint-baseline.xml CrossfinForbiddenCall Detail.android.kt",
             "ui/app/lint-baseline.xml CrossfinForbiddenCall DeviceCapabilities.kt x3",
             "ui/app/lint-baseline.xml CrossfinForbiddenCall ExoPlayerEngine.kt x12",

@@ -43,18 +43,27 @@ class AndroidUpdater(private val context: Context) : Updater {
     override val versionName: String = BuildConfig.VERSION_NAME
     override val installsWithoutAsking = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
-    override var automatic: Boolean
+    override val automatic: Boolean
         get() = preferences.getBoolean("automatic", true)
-        set(value) = preferences.edit { putBoolean("automatic", value) }
 
-    override var announced: Int
+    override fun changeAutomatic(automatic: Boolean) = preferences.edit {
+        putBoolean("automatic", automatic)
+    }
+
+    override val announced: Int
         get() = preferences.getInt("announced", 0)
-        set(value) = preferences.edit { putInt("announced", value) }
+
+    override fun markAnnounced(versionCode: Int) = preferences.edit {
+        putInt("announced", versionCode)
+    }
+
+    // Kept as 0 for none.
+    override val installing: Int?
+        get() = preferences.getInt("installing", 0).takeIf { it != 0 }
 
     // Written at once: the process ends when the update is installed.
-    override var installing: Int
-        get() = preferences.getInt("installing", 0)
-        set(value) = preferences.edit(commit = true) { putInt("installing", value) }
+    override fun markInstalling(versionCode: Int?) =
+        preferences.edit(commit = true) { putInt("installing", versionCode ?: 0) }
 
     override fun canInstall() = context.packageManager.canRequestPackageInstalls()
 
