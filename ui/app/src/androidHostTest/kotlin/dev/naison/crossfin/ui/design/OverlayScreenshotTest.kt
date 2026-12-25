@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import dev.naison.crossfin.ui.TEST_TIMEOUT
 import dev.naison.crossfin.ui.TV_1080P
 import org.junit.Before
 import org.junit.Test
@@ -33,7 +34,7 @@ class OverlayScreenshotTest {
     }
 
     /** Board ExitAsk. */
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun exitWindow() = captureBoard {
         TopBar(
             tabs = listOf("Films", "Séries", "Animés", "True crime"),
@@ -44,7 +45,7 @@ class OverlayScreenshotTest {
     }
 
     /** Board SdHoldProg: the held card keeps a white outline behind the window. */
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun episodeInProgress() = captureBoard {
         EpisodeCard(
             "10 · Girl Fight",
@@ -59,19 +60,19 @@ class OverlayScreenshotTest {
     }
 
     /** Board SdHoldNew. */
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun episodeNotWatched() = captureBoard {
         EpisodeActionsWindow("S4 E11 · LAXmas", EpisodeState.NotWatched, {})
     }
 
     /** Board SdHoldSeen. */
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun episodeWatched() = captureBoard {
         EpisodeActionsWindow("S4 E9 · Thanksgiving IV", EpisodeState.Watched, {})
     }
 
     /** Boards MenuAudio, PlSubsOff and PlMore2, side by side. Only one line can have the focus. */
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun menus() = captureBoard {
         Row(
             Modifier.align(Alignment.BottomEnd).offset(x = (-96).bp, y = (-126).bp),
@@ -106,7 +107,7 @@ class OverlayScreenshotTest {
     /**
      * Board PlAudioMany: wide menu, long names cut, focus on a line that is not the current one.
      */
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun wideMenu() = captureBoard {
         MenuPanel(
             "Audio",
@@ -135,7 +136,7 @@ class OverlayScreenshotTest {
     }
 
     /** Boards ErrToast (bottom), PlToastTrack (top) and ToastOk. */
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun toasts() = captureBoard {
         ToastHost(
             remember {
@@ -161,7 +162,7 @@ class OverlayScreenshotTest {
     }
 
     /** Boards PlBuffer and SignAddrWait: spinner, and the wait line of a form. */
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun waiting() = captureBoard {
         Column(
             Modifier.align(Alignment.Center),
@@ -174,5 +175,5 @@ class OverlayScreenshotTest {
     }
 
     /** Board ShErr1. */
-    @Test fun serverError() = captureBoard { ServerError({}, {}) }
+    @Test(timeout = TEST_TIMEOUT) fun serverError() = captureBoard { ServerError({}, {}) }
 }

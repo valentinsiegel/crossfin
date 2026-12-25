@@ -13,7 +13,6 @@ import coil3.annotation.ExperimentalCoilApi
 import coil3.asImage
 import coil3.compose.AsyncImagePreviewHandler
 import coil3.compose.LocalAsyncImagePreviewHandler
-import com.github.takahirom.roborazzi.captureRoboImage
 import dev.naison.crossfin.core.HdrSetting
 import dev.naison.crossfin.core.ItemKind
 import dev.naison.crossfin.core.Library
@@ -26,6 +25,7 @@ import dev.naison.crossfin.ui.design.Board
 import dev.naison.crossfin.ui.design.ImageKind
 import dev.naison.crossfin.ui.design.LocalClockMinute
 import dev.naison.crossfin.ui.design.PICTURE
+import dev.naison.crossfin.ui.design.capture
 import dev.naison.crossfin.ui.design.registerActivity
 import dev.naison.crossfin.ui.rememberFocusMemory
 import dev.naison.crossfin.ui.settings.SettingsActions
@@ -335,11 +335,7 @@ open class HomeBoardsScreenshotTest {
                 }
             }
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
-            scenario.onActivity {
-                it.window.decorView.captureRoboImage(
-                    "build/outputs/roborazzi/${javaClass.simpleName}.${test.methodName}.png",
-                )
-            }
+            scenario.capture("${javaClass.simpleName}.${test.methodName}")
         }
     }
 

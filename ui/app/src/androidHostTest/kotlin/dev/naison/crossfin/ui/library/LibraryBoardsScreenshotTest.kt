@@ -9,11 +9,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
-import com.github.takahirom.roborazzi.captureRoboImage
 import dev.naison.crossfin.ui.Remote
 import dev.naison.crossfin.ui.TEST_TIMEOUT
 import dev.naison.crossfin.ui.TV_1080P
 import dev.naison.crossfin.ui.design.Board
+import dev.naison.crossfin.ui.design.capture
 import dev.naison.crossfin.ui.design.registerActivity
 import dev.naison.crossfin.ui.idle
 import dev.naison.crossfin.ui.library.LibraryBoards.FILMS_OPENING
@@ -119,11 +119,7 @@ open class LibraryBoardsScreenshotTest {
             remote.draw()
             remote.keys()
             idle()
-            scenario.onActivity {
-                it.window.decorView.captureRoboImage(
-                    "build/outputs/roborazzi/${javaClass.simpleName}.${test.methodName}.png",
-                )
-            }
+            scenario.capture("${javaClass.simpleName}.${test.methodName}")
         }
     }
 }

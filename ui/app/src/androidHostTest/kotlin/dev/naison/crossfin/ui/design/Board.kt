@@ -47,6 +47,14 @@ fun captureBoard(content: @Composable BoxScope.() -> Unit) {
     }
 }
 
+/**
+ * Records the screen as the screenshot [name], for a class whose French subclass needs files of its
+ * own: [name] starts with the name of the running class.
+ */
+fun ActivityScenario<ComponentActivity>.capture(name: String) = onActivity {
+    it.window.decorView.captureRoboImage("build/outputs/roborazzi/$name.png")
+}
+
 /** Declares the test activity, full screen with no title bar. */
 fun registerActivity() {
     val app = RuntimeEnvironment.getApplication()

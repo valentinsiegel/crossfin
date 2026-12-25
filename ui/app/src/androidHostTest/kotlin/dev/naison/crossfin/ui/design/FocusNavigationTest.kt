@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import dev.naison.crossfin.ui.TEST_TIMEOUT
 import dev.naison.crossfin.ui.TV_1080P
 import dev.naison.crossfin.ui.idle
 import org.junit.Assert.assertEquals
@@ -55,7 +56,7 @@ class FocusNavigationTest {
         InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
     }
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun rightAndLeftInARow() =
         screen(rowsScreen()) { press ->
             assertEquals("A0", focused)
@@ -66,7 +67,7 @@ class FocusNavigationTest {
             assertEquals("A1", focused)
         }
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun backUpLandsOnTheCardFocusedBefore() =
         screen(rowsScreen()) { press ->
             repeat(3) { press(KeyEvent.KEYCODE_DPAD_RIGHT) }
@@ -81,7 +82,7 @@ class FocusNavigationTest {
             assertEquals(inSecondRow, focused)
         }
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun okClicksAButton() =
         screen({
             Button("Try again", { clicks += "Try again" }, Modifier.focusedAtStart())
@@ -91,7 +92,7 @@ class FocusNavigationTest {
             assertEquals(listOf("Try again", "Try again"), clicks)
         }
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun tabsScrollWithTheFocus() =
         screen({
             TopBar(
@@ -110,7 +111,7 @@ class FocusNavigationTest {
             assertEquals(Color.WHITE, pixel(1520, 83))
         }
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun focusOnSelectedTab() =
         screen({
             TopBar(
@@ -126,7 +127,7 @@ class FocusNavigationTest {
             assertEquals(listOf(TABS.last()), clicks)
         }
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun focusSkipsUnavailableButtons() =
         screen({
             Row {
@@ -140,7 +141,7 @@ class FocusNavigationTest {
             assertEquals(listOf("Three"), clicks)
         }
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun windowKeepsTheFocus() =
         screen({
             Box(Modifier.fillMaxSize()) {
@@ -159,7 +160,7 @@ class FocusNavigationTest {
             assertEquals(listOf("Cancel"), clicks)
         }
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun holdingOkOpensTheWindowAndClicksNothingElse() =
         screen({
             var open by remember { mutableStateOf(false) }
@@ -189,7 +190,7 @@ class FocusNavigationTest {
             assertEquals(listOf("Resume"), clicks)
         }
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun toastHidesAfterThreeSeconds() {
         val toasts = ToastState()
         var shown = false

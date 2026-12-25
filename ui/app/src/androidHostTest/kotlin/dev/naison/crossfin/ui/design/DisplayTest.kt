@@ -24,6 +24,7 @@ import coil3.compose.AsyncImagePreviewHandler
 import coil3.compose.LocalAsyncImagePreviewHandler
 import dev.naison.crossfin.core.ClockSetting
 import dev.naison.crossfin.core.DisplaySettings
+import dev.naison.crossfin.ui.TEST_TIMEOUT
 import dev.naison.crossfin.ui.TV_1080P
 import java.time.Duration
 import org.junit.Assert.assertEquals
@@ -49,7 +50,7 @@ class DisplayTest {
     /** The pictures asked, by their model. */
     private val pictures = mutableListOf<String>()
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun topBarClockFollowsClockAndTimeFormat() =
         screen({ TopBar(onSearch = {}, onSettings = {}) }) { texts ->
             assertTrue("21:47" in texts())
@@ -63,7 +64,7 @@ class DisplayTest {
             assertFalse(texts().any { "9:47" in it })
         }
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun badgesFollowTheirSettings() =
         screen({
             Row {
@@ -82,7 +83,7 @@ class DisplayTest {
             assertFalse("3 episodes left" in texts())
         }
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun backgroundImagesOffLoadsNoBackdrop() {
         display.value = display.value.copy(backgroundImages = false)
         screen({ Box(Modifier.fillMaxSize()) { Backdrop("backdrop") } }) { frames ->

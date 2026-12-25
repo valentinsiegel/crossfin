@@ -5,7 +5,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.test.core.app.ActivityScenario
-import com.github.takahirom.roborazzi.captureRoboImage
 import dev.naison.crossfin.core.AudioTrack
 import dev.naison.crossfin.core.ClockSetting
 import dev.naison.crossfin.core.DisplaySettings
@@ -17,10 +16,12 @@ import dev.naison.crossfin.core.TranscodeReason
 import dev.naison.crossfin.core.TranscodeReport
 import dev.naison.crossfin.core.Trickplay
 import dev.naison.crossfin.core.VideoFacts
+import dev.naison.crossfin.ui.TEST_TIMEOUT
 import dev.naison.crossfin.ui.TV_1080P
 import dev.naison.crossfin.ui.design.Board
 import dev.naison.crossfin.ui.design.LocalDisplay
 import dev.naison.crossfin.ui.design.PICTURE
+import dev.naison.crossfin.ui.design.capture
 import dev.naison.crossfin.ui.design.registerActivity
 import java.time.Duration
 import kotlin.time.Duration.Companion.hours
@@ -41,21 +42,24 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = TV_1080P)
 open class PlayerBoardsScreenshotTest {
-    @Test fun plPlaying() = capture(PLAYING.copy(controls = false))
+    @Test(timeout = TEST_TIMEOUT) fun plPlaying() = capture(PLAYING.copy(controls = false))
 
-    @Test fun plControls() = capture(PLAYING)
+    @Test(timeout = TEST_TIMEOUT) fun plControls() = capture(PLAYING)
 
-    @Test fun playerPaused() = capture(PLAYING.copy(playing = false))
+    @Test(timeout = TEST_TIMEOUT) fun playerPaused() = capture(PLAYING.copy(playing = false))
 
-    @Test fun plFocusSubs() = capture(PLAYING.copy(playing = false), focusMoves = 4)
+    @Test(timeout = TEST_TIMEOUT)
+    fun plFocusSubs() = capture(PLAYING.copy(playing = false), focusMoves = 4)
 
-    @Test fun plFilm() = capture(FILM)
+    @Test(timeout = TEST_TIMEOUT) fun plFilm() = capture(FILM)
 
-    @Test fun plLoad2() = capture(PlayerUiState(title = PLAYING.title, backdrop = PICTURE))
+    @Test(timeout = TEST_TIMEOUT)
+    fun plLoad2() = capture(PlayerUiState(title = PLAYING.title, backdrop = PICTURE))
 
-    @Test fun plBuffer() = capture(PLAYING.copy(controls = false, buffering = true))
+    @Test(timeout = TEST_TIMEOUT)
+    fun plBuffer() = capture(PLAYING.copy(controls = false, buffering = true))
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun menuAudio() =
         capture(
             PLAYING.copy(
@@ -65,7 +69,7 @@ open class PlayerBoardsScreenshotTest {
             ),
         )
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun plAudioMany() =
         capture(
             FILM.copy(
@@ -85,11 +89,13 @@ open class PlayerBoardsScreenshotTest {
             ),
         )
 
-    @Test fun menu1() = capture(PLAYING.copy(menu = PlayerMenu.Subtitles, subtitleIndex = 3))
+    @Test(timeout = TEST_TIMEOUT)
+    fun menu1() = capture(PLAYING.copy(menu = PlayerMenu.Subtitles, subtitleIndex = 3))
 
-    @Test fun plSubsOff() = capture(PLAYING.copy(menu = PlayerMenu.Subtitles, subtitleIndex = null))
+    @Test(timeout = TEST_TIMEOUT)
+    fun plSubsOff() = capture(PLAYING.copy(menu = PlayerMenu.Subtitles, subtitleIndex = null))
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun plSubsLong() =
         capture(
             FILM.copy(
@@ -99,28 +105,31 @@ open class PlayerBoardsScreenshotTest {
             ),
         )
 
-    @Test fun plToastTrack() = capture(PLAYING.copy(failedTrack = PlayerMenu.Audio))
+    @Test(timeout = TEST_TIMEOUT)
+    fun plToastTrack() = capture(PLAYING.copy(failedTrack = PlayerMenu.Audio))
 
-    @Test fun plSegAll() = capture(PLAYING.copy(segments = ALL_SEGMENTS))
+    @Test(timeout = TEST_TIMEOUT) fun plSegAll() = capture(PLAYING.copy(segments = ALL_SEGMENTS))
 
-    @Test fun scrubB() = capture(SCRUB.copy(scrub = Scrub(130, 1)))
+    @Test(timeout = TEST_TIMEOUT) fun scrubB() = capture(SCRUB.copy(scrub = Scrub(130, 1)))
 
-    @Test fun scrubBStart() = capture(SCRUB.copy(scrub = Scrub(1, 1)))
+    @Test(timeout = TEST_TIMEOUT) fun scrubBStart() = capture(SCRUB.copy(scrub = Scrub(1, 1)))
 
-    @Test fun scrubBEnd() = capture(SCRUB.copy(scrub = Scrub(334, 1)))
+    @Test(timeout = TEST_TIMEOUT) fun scrubBEnd() = capture(SCRUB.copy(scrub = Scrub(334, 1)))
 
-    @Test fun scrubBNone() = capture(SCRUB.copy(trickplay = null, scrub = Scrub(130, 1)))
+    @Test(timeout = TEST_TIMEOUT)
+    fun scrubBNone() = capture(SCRUB.copy(trickplay = null, scrub = Scrub(130, 1)))
 
-    @Test fun playerChapters() = capture(PLAYING.copy(chapters = CHAPTERS), keys = listOf(DOWN))
+    @Test(timeout = TEST_TIMEOUT)
+    fun playerChapters() = capture(PLAYING.copy(chapters = CHAPTERS), keys = listOf(DOWN))
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun plChapNoImg() =
         capture(
             PLAYING.copy(chapters = CHAPTERS.map { it.copy(image = null) }),
             keys = listOf(DOWN),
         )
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun plChapSomeImg() =
         capture(
             PLAYING.copy(
@@ -132,27 +141,32 @@ open class PlayerBoardsScreenshotTest {
             keys = listOf(DOWN),
         )
 
-    @Test fun playerSkip() = capture(SKIP.copy(skip = SkipButton(SegmentKind.Intro, 0.4f)))
+    @Test(timeout = TEST_TIMEOUT)
+    fun playerSkip() = capture(SKIP.copy(skip = SkipButton(SegmentKind.Intro, 0.4f)))
 
-    @Test fun plSkipRecap() = capture(SKIP.copy(skip = SkipButton(SegmentKind.Recap, 0.4f)))
+    @Test(timeout = TEST_TIMEOUT)
+    fun plSkipRecap() = capture(SKIP.copy(skip = SkipButton(SegmentKind.Recap, 0.4f)))
 
-    @Test fun plSkipPreview() = capture(SKIP.copy(skip = SkipButton(SegmentKind.Preview, 0.4f)))
+    @Test(timeout = TEST_TIMEOUT)
+    fun plSkipPreview() = capture(SKIP.copy(skip = SkipButton(SegmentKind.Preview, 0.4f)))
 
-    @Test fun plSkipCredits() = capture(SKIP.copy(skip = SkipButton(SegmentKind.Credits, 0.4f)))
+    @Test(timeout = TEST_TIMEOUT)
+    fun plSkipCredits() = capture(SKIP.copy(skip = SkipButton(SegmentKind.Credits, 0.4f)))
 
-    @Test fun plSkipAd() = capture(SKIP.copy(skip = SkipButton(SegmentKind.Ad, 0.4f)))
+    @Test(timeout = TEST_TIMEOUT)
+    fun plSkipAd() = capture(SKIP.copy(skip = SkipButton(SegmentKind.Ad, 0.4f)))
 
-    @Test fun plMore2() = capture(PLAYING.copy(menu = PlayerMenu.Options))
+    @Test(timeout = TEST_TIMEOUT) fun plMore2() = capture(PLAYING.copy(menu = PlayerMenu.Options))
 
-    @Test fun plSpeed() = capture(PLAYING.copy(menu = PlayerMenu.Speed))
+    @Test(timeout = TEST_TIMEOUT) fun plSpeed() = capture(PLAYING.copy(menu = PlayerMenu.Speed))
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun plQuality() = capture(PLAYING.copy(menu = PlayerMenu.Quality, sourceBitrate = 7_700_000))
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun plStats() = capture(PLAYING.copy(controls = false, stats = PlaybackStats(STATS_PLAN, 1f)))
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun plStatsRemux() =
         capture(
             PLAYING.copy(
@@ -172,7 +186,7 @@ open class PlayerBoardsScreenshotTest {
             ),
         )
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun plStatsStream() =
         capture(
             PLAYING.copy(
@@ -192,7 +206,7 @@ open class PlayerBoardsScreenshotTest {
             ),
         )
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun plStatsTranscode() =
         capture(
             PLAYING.copy(
@@ -220,7 +234,7 @@ open class PlayerBoardsScreenshotTest {
         )
 
     /** Not drawn: PlStatsTranscode with the longest French reason. */
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun plStatsTranscodeLongReason() =
         capture(
             PLAYING.copy(
@@ -247,13 +261,15 @@ open class PlayerBoardsScreenshotTest {
             ),
         )
 
-    @Test fun playerDelay() = capture(DELAY.copy(subtitleDelay = 750.milliseconds))
+    @Test(timeout = TEST_TIMEOUT)
+    fun playerDelay() = capture(DELAY.copy(subtitleDelay = 750.milliseconds))
 
-    @Test fun plDelay0() = capture(DELAY)
+    @Test(timeout = TEST_TIMEOUT) fun plDelay0() = capture(DELAY)
 
-    @Test fun plDelayNeg() = capture(DELAY.copy(subtitleDelay = (-500).milliseconds))
+    @Test(timeout = TEST_TIMEOUT)
+    fun plDelayNeg() = capture(DELAY.copy(subtitleDelay = (-500).milliseconds))
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun plDelayLoad() =
         capture(DELAY.copy(subtitleDelay = 750.milliseconds, subtitleLoading = true))
 
@@ -261,7 +277,7 @@ open class PlayerBoardsScreenshotTest {
      * The line of PlSubsNoDelay, in the Subtitles menu of Menu1 (the board draws an older side
      * panel).
      */
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun plSubsNoDelay() =
         capture(
             PLAYING.copy(
@@ -276,7 +292,7 @@ open class PlayerBoardsScreenshotTest {
             ),
         )
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun plAudioLongFormat() =
         capture(
             PLAYING.copy(
@@ -289,7 +305,7 @@ open class PlayerBoardsScreenshotTest {
         )
 
     /** Not drawn: a line wider than 820 px, whose name is cut and whose format is not. */
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun plAudioLongName() =
         capture(
             PLAYING.copy(
@@ -306,23 +322,26 @@ open class PlayerBoardsScreenshotTest {
             ),
         )
 
-    @Test fun plEnd2a() = capture(SKIP.copy(upNext = UP_NEXT))
+    @Test(timeout = TEST_TIMEOUT) fun plEnd2a() = capture(SKIP.copy(upNext = UP_NEXT))
 
-    @Test fun plEndDismiss() = capture(SKIP.copy(upNext = UP_NEXT), keys = listOf(RIGHT))
+    @Test(timeout = TEST_TIMEOUT)
+    fun plEndDismiss() = capture(SKIP.copy(upNext = UP_NEXT), keys = listOf(RIGHT))
 
-    @Test fun plEndNoAuto() = capture(SKIP.copy(upNext = UP_NEXT.copy(fill = null)))
+    @Test(timeout = TEST_TIMEOUT)
+    fun plEndNoAuto() = capture(SKIP.copy(upNext = UP_NEXT.copy(fill = null)))
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun plEndNoAutoDismiss() =
         capture(SKIP.copy(upNext = UP_NEXT.copy(fill = null)), keys = listOf(RIGHT))
 
-    @Test fun endFullA() = capture(SKIP.copy(upNext = UP_NEXT.copy(full = true)))
+    @Test(timeout = TEST_TIMEOUT)
+    fun endFullA() = capture(SKIP.copy(upNext = UP_NEXT.copy(full = true)))
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun endFullADismiss() =
         capture(SKIP.copy(upNext = UP_NEXT.copy(full = true)), keys = listOf(RIGHT))
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun plStill() =
         capture(
             SKIP.copy(
@@ -330,7 +349,7 @@ open class PlayerBoardsScreenshotTest {
             ),
         )
 
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun plTitleLong() =
         capture(
             PLAYING.copy(
@@ -345,7 +364,7 @@ open class PlayerBoardsScreenshotTest {
             clock = true,
         )
 
-    @Test fun plClock() = capture(PLAYING, clock = true)
+    @Test(timeout = TEST_TIMEOUT) fun plClock() = capture(PLAYING, clock = true)
 
     @get:Rule val test = TestName()
 
@@ -391,11 +410,7 @@ open class PlayerBoardsScreenshotTest {
                 shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(300))
             }
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
-            scenario.onActivity {
-                it.window.decorView.captureRoboImage(
-                    "build/outputs/roborazzi/${javaClass.simpleName}.${test.methodName}.png",
-                )
-            }
+            scenario.capture("${javaClass.simpleName}.${test.methodName}")
         }
     }
 
