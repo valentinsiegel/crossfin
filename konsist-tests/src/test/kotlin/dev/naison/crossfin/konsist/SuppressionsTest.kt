@@ -17,11 +17,11 @@ class SuppressionsTest : Rules() {
             "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/design/Fields.kt @Suppress(\"DEPRECATION\") @Composable x3" to
                 "The fields use the `BasicTextField` that takes a value and `VisualTransformation`, both deprecated for the one that takes a state.",
             "build.gradle.kts lint disable GradleDependency" to
-                "The result depends on what was published that day.",
+                "The result depends on what was published that day: a library release must not fail a build.",
             "build.gradle.kts lint disable NewerVersionAvailable" to
-                "The result depends on what was published that day.",
+                "The result depends on what was published that day: a library release must not fail a build.",
             "build.gradle.kts lint disable AndroidGradlePluginVersion" to
-                "The result depends on what was published that day.",
+                "The result depends on what was published that day: a library release must not fail a build.",
             "build.gradle.kts lint disable InsecureBaseConfiguration" to
                 "A Jellyfin server on a home network is reached over http.",
             "build.gradle.kts lint disable VectorPath" to
@@ -33,7 +33,6 @@ class SuppressionsTest : Rules() {
     /** The lines of the build scripts that set an option of a check, each with what it does. */
     private val options =
         mapOf(
-            "build.gradle.kts abortOnError = true" to "A lint error fails the build.",
             "build.gradle.kts error += lintErrors" to "Makes the ids of the list errors.",
             "build.gradle.kts error += lintComposeErrors" to "Makes the ids of the list errors.",
             "build.gradle.kts lintErrors holds 14 ids" to "An id taken out is no longer an error.",

@@ -62,22 +62,17 @@ val lintErrors =
         "ImpliedTouchscreenHardware",
     )
 
-// Android Lint ids that are switched off, each with its reason.
+// Android Lint ids that are switched off. The reason of each is in SuppressionsTest.
 val lintDisabled =
     listOf(
-        // These three depend on what was published that day: a library release must not fail a
-        // build.
         "GradleDependency",
         "NewerVersionAvailable",
         "AndroidGradlePluginVersion",
-        // A Jellyfin server on a home network is reached over http.
         "InsecureBaseConfiguration",
-        // The banner is the app's logo: its long path is drawn once, by the TV launcher.
         "VectorPath",
     )
 
 fun com.android.build.api.dsl.Lint.configure(module: Project) {
-    abortOnError = true
     error += lintErrors
     module.pluginManager.withPlugin("org.jetbrains.kotlin.plugin.compose") {
         error += lintComposeErrors
