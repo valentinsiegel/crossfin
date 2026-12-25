@@ -7,7 +7,6 @@ import dev.naison.crossfin.core.ItemKind
 import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.core.Page
 import dev.naison.crossfin.core.SearchKind
-import dev.naison.crossfin.core.SearchRepository
 import dev.naison.crossfin.ui.FakeImages
 import dev.naison.crossfin.ui.ItemCard
 import dev.naison.crossfin.ui.Screen
@@ -19,7 +18,6 @@ import dev.naison.crossfin.ui.signin.ACCOUNT
 import dev.naison.crossfin.ui.signin.FakeAccounts
 import dev.naison.crossfin.ui.signin.SERVER
 import dev.naison.crossfin.ui.withoutKnown
-import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -27,27 +25,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-
-/** [SearchRepository] whose calls wait until the test answers them. */
-class FakeSearch : SearchRepository {
-    val calls = mutableListOf<Pair<String, SearchKind>>()
-    private val waiting =
-        mutableListOf<Pair<Pair<String, SearchKind>, CompletableDeferred<Outcome<Page<Item>>>>>()
-
-    override suspend fun search(text: String, kind: SearchKind, limit: Int): Outcome<Page<Item>> {
-        calls += text to kind
-        val answer = CompletableDeferred<Outcome<Page<Item>>>()
-        waiting += (text to kind) to answer
-        return answer.await()
-    }
-
-    /** Answers the calls waiting for [text], for every kind. */
-    fun reply(text: String, answer: (SearchKind) -> Outcome<Page<Item>>) {
-        waiting.removeAll { (call, deferred) ->
-            (call.first == text).also { if (it) deferred.complete(answer(call.second)) }
-        }
-    }
-}
 
 fun page(vararg items: Item, total: Int = items.size): Outcome<Page<Item>> =
     Outcome.Success(Page(items.toList(), 0, total))
