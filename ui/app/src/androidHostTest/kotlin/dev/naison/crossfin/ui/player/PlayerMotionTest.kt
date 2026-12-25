@@ -24,6 +24,7 @@ import dev.naison.crossfin.core.SubtitlePosition
 import dev.naison.crossfin.ui.FakeImages
 import dev.naison.crossfin.ui.TEST_TIMEOUT
 import dev.naison.crossfin.ui.TV_1080P
+import dev.naison.crossfin.ui.WatchChanges
 import dev.naison.crossfin.ui.cardBounds
 import dev.naison.crossfin.ui.design.AnOsd
 import dev.naison.crossfin.ui.design.AnPlay
@@ -35,8 +36,6 @@ import dev.naison.crossfin.ui.design.AnTitle
 import dev.naison.crossfin.ui.design.AnWin
 import dev.naison.crossfin.ui.design.FLOW_CYCLE
 import dev.naison.crossfin.ui.design.FRAME
-import dev.naison.crossfin.ui.design.HeldKey
-import dev.naison.crossfin.ui.design.Keys
 import dev.naison.crossfin.ui.design.Motion
 import dev.naison.crossfin.ui.design.Tv
 import dev.naison.crossfin.ui.design.assertBetween
@@ -51,6 +50,7 @@ import dev.naison.crossfin.ui.player.PlayerBoardsScreenshotTest.Companion.PLAYIN
 import dev.naison.crossfin.ui.player.PlayerBoardsScreenshotTest.Companion.SCRUB
 import dev.naison.crossfin.ui.player.PlayerBoardsScreenshotTest.Companion.UP_NEXT
 import dev.naison.crossfin.ui.settings.FakeSettings
+import dev.naison.crossfin.ui.testCoroutines
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -76,6 +76,8 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = TV_1080P)
 class PlayerMotionTest {
+    private val watchChanges = WatchChanges()
+    private val playerStops = PlayerStops(testCoroutines(), watchChanges)
     private val clicks = mutableListOf<String>()
     private var open by mutableStateOf(true)
 
@@ -147,8 +149,6 @@ class PlayerMotionTest {
 
     @After
     fun tearDown() {
-        HeldKey.held = false
-        Keys.reset()
         releasePictures()
     }
 
@@ -481,6 +481,7 @@ class PlayerMotionTest {
                     accounts,
                     FakeSettings(),
                     FakeImages,
+                    playerStops,
                     engine,
                     "e6",
                     PLAYING_POSITION,

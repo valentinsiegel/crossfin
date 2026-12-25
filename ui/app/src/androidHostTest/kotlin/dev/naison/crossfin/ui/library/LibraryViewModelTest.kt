@@ -13,6 +13,7 @@ import dev.naison.crossfin.ui.FakeImages
 import dev.naison.crossfin.ui.ItemCard
 import dev.naison.crossfin.ui.SHOWS
 import dev.naison.crossfin.ui.Screen
+import dev.naison.crossfin.ui.WatchChanges
 import dev.naison.crossfin.ui.item
 import dev.naison.crossfin.ui.newViewModel
 import dev.naison.crossfin.ui.played
@@ -32,6 +33,7 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class LibraryViewModelTest {
+    private val watchChanges = WatchChanges()
     private val accounts = FakeAccounts().apply { currentAccount.value = ACCOUNT }
     private val store = ViewModelStore()
     private val opened = mutableListOf<Screen>()
@@ -59,6 +61,7 @@ class LibraryViewModelTest {
                 library,
                 accounts,
                 FakeImages,
+                watchChanges,
                 id,
                 listOf(FILMS, SHOWS),
                 { opened += it },
@@ -170,6 +173,7 @@ class LibraryViewModelTest {
                 ended,
                 accounts,
                 FakeImages,
+                watchChanges,
                 FILMS.id,
                 listOf(FILMS, SHOWS),
                 {},

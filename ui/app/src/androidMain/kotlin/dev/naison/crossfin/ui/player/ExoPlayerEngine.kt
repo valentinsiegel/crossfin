@@ -5,6 +5,7 @@ package dev.naison.crossfin.ui.player
 import android.content.Context
 import android.util.Log
 import androidx.annotation.OptIn
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -28,23 +29,21 @@ import androidx.media3.exoplayer.hls.playlist.HlsMultivariantPlaylist
 import androidx.media3.extractor.text.CuesWithTiming
 import androidx.media3.extractor.text.DefaultSubtitleParserFactory
 import androidx.media3.extractor.text.SubtitleParser
+import dev.naison.crossfin.core.AppCoroutines
 import dev.naison.crossfin.core.Conversion
+import dev.naison.crossfin.core.Outcome
+import dev.naison.crossfin.core.PictureFit
 import dev.naison.crossfin.core.PlaybackPlan
+import dev.naison.crossfin.core.PlayerCapabilities
 import dev.naison.crossfin.core.SubtitleDelivery
+import dev.naison.crossfin.core.SubtitleSettings
 import dev.naison.crossfin.core.SubtitleTrack
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.MainScope
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.async
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -58,11 +57,25 @@ import kotlinx.coroutines.withContext
  * [subtitleDelay]. Media3 1.11.1 has no subtitle offset, and the player hands out cues only when
  * they are due, which cannot show them earlier. Logs never hold URLs: they carry the access token.
  *
- * [silent]: no audio track is ever played, the choices are kept (debug builds, [silentPlayback]).
+ * [capabilities]: what this TV plays, being read since the app started. [subtitleFile]: reads a
+ * separate subtitle file ([dev.naison.crossfin.core.PlaybackRepository.subtitleFile]). [silent]: no
+ * audio track is ever played, the choices are kept (test switch of debug builds).
  */
-internal class ExoPlayerEngine(private val context: Context, private val silent: Boolean = false) :
-    PlayerEngine {
-    override suspend fun capabilities() = capabilitiesOf(context).await()
+internal class ExoPlayerEngine(
+    context: Context,
+    private val capabilities: Deferred<PlayerCapabilities>,
+    private val subtitleFile: suspend (SubtitleTrack) -> Outcome<ByteArray>,
+    private val coroutines: AppCoroutines,
+    private val silent: Boolean,
+) : PlayerEngine {
+    override suspend fun capabilities() = capabilities.await()
+
+    @Composable
+    override fun Video(keepScreenOn: Boolean, fit: PictureFit) =
+        VideoSurface(this, keepScreenOn, fit)
+
+    @Composable
+    override fun Subtitles(bottom: Int, look: SubtitleSettings) = Subtitles(this, bottom, look)
 
     val player: ExoPlayer =
         ExoPlayer.Builder(context)
@@ -92,7 +105,6 @@ internal class ExoPlayerEngine(private val context: Context, private val silent:
 
     override var subtitleDelay: Duration by mutableStateOf(Duration.ZERO)
 
-    private val scope = MainScope()
     private var externalUrl: String? = null
     private var subtitleLoad: Job? = null
 
@@ -279,7 +291,7 @@ internal class ExoPlayerEngine(private val context: Context, private val silent:
     }
 
     /**
-     * Reads and parses the separate subtitle file [track]; a failure goes to
+     * Asks for the separate subtitle file [track] and parses it; a failure goes to
      * [PlayerEngine.Listener.onSubtitleFailed].
      */
     private fun showExternal(track: SubtitleTrack?) {
@@ -297,34 +309,38 @@ internal class ExoPlayerEngine(private val context: Context, private val silent:
         externalCues = null
         externalUrl = url
         if (url == null) return
-        // The server's file of a track in the video takes long the first time; a file of its own
-        // answers at once.
-        val readTimeout = if (url == track.fileUrl) SUBTITLE_READ_TIMEOUT_MS else TIMEOUT_MS
-        subtitleLoad = scope.launch {
-            val cues =
-                try {
-                    val bytes = download(url, readTimeout)
-                    withContext(Dispatchers.IO) { parseSubtitles(bytes, track.urlFormat) }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: IOException) {
-                    null
-                } catch (_: RuntimeException) {
-                    // Media3's parsers throw several unchecked exceptions on a file they cannot
-                    // read.
-                    null
+        subtitleLoad =
+            coroutines.scope.launch {
+                val cues =
+                    when (val file = subtitleFile(track)) {
+                        is Outcome.Success ->
+                            try {
+                                withContext(coroutines.io) {
+                                    parseSubtitles(file.value, track.urlFormat)
+                                }
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (_: IOException) {
+                                null
+                            } catch (_: RuntimeException) {
+                                // Media3's parsers throw several unchecked exceptions on a file
+                                // they
+                                // cannot read.
+                                null
+                            }
+                        is Outcome.Failure -> null
+                    }
+                // A cancelled file tells nothing.
+                ensureActive()
+                if (cues == null) {
+                    externalUrl = null
+                    Log.w(TAG, "subtitle file ${track.urlFormat} not loaded")
+                    listener?.onSubtitleFailed()
+                } else {
+                    externalCues = cues
+                    listener?.onSubtitleLoaded()
                 }
-            // A cancel closes the connection, and the read then fails as a file not loaded.
-            ensureActive()
-            if (cues == null) {
-                externalUrl = null
-                Log.w(TAG, "subtitle file ${track.urlFormat} not loaded")
-                listener?.onSubtitleFailed()
-            } else {
-                externalCues = cues
-                listener?.onSubtitleLoaded()
             }
-        }
     }
 
     private fun groups(type: Int) = player.currentTracks.groups.filter { it.type == type }
@@ -346,37 +362,12 @@ internal class ExoPlayerEngine(private val context: Context, private val silent:
     }
 
     override fun release() {
-        scope.cancel()
+        subtitleLoad?.cancel()
         player.release()
     }
 
     private companion object {
         const val TAG = "CrossfinPlayer"
-
-        /** DefaultHttpDataSource's own timeouts. */
-        const val TIMEOUT_MS = 8_000
-
-        /**
-         * The server answers a subtitle file of a track in the video once it has read that track
-         * out of the whole file (SubtitleEncoder, 12.4), then keeps it: more than 2 minutes the
-         * first time for a film on the test server, at once after.
-         */
-        const val SUBTITLE_READ_TIMEOUT_MS = 300_000
-    }
-
-    /** A cancel closes the connection: a blocked read does not see a cancel by itself. */
-    private suspend fun download(url: String, readTimeout: Int): ByteArray = coroutineScope {
-        val connection =
-            URL(url).openConnection() as? HttpURLConnection ?: throw IOException("not HTTP")
-        connection.connectTimeout = TIMEOUT_MS
-        connection.readTimeout = readTimeout
-        val read = async(Dispatchers.IO) { connection.inputStream.use { it.readBytes() } }
-        try {
-            read.await()
-        } finally {
-            // Off the main thread: closing a TLS connection writes to the network (close_notify).
-            withContext(NonCancellable + Dispatchers.IO) { connection.disconnect() }
-        }
     }
 }
 

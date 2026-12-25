@@ -51,7 +51,7 @@ class StartViewModel(
     private val accounts: AccountRepository,
     private val settings: SettingsRepository,
     @Assisted private val replace: (List<Screen>) -> Unit,
-    @Assisted private val settingsRead: suspend () -> Unit = {},
+    @Assisted private val settingsRead: suspend () -> Unit,
 ) : ViewModel() {
     @AssistedFactory
     fun interface Factory {

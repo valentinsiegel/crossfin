@@ -9,6 +9,7 @@ import dev.naison.crossfin.core.Person
 import dev.naison.crossfin.core.PersonCredit
 import dev.naison.crossfin.ui.FakeImages
 import dev.naison.crossfin.ui.Screen
+import dev.naison.crossfin.ui.WatchChanges
 import dev.naison.crossfin.ui.idle
 import dev.naison.crossfin.ui.item
 import dev.naison.crossfin.ui.newViewModel
@@ -56,6 +57,7 @@ fun testPerson(
 
 @RunWith(RobolectricTestRunner::class)
 class PersonViewModelTest {
+    private val watchChanges = WatchChanges()
     private val details = FakeDetailsRepository()
     private val accounts = FakeAccounts().apply { currentAccount.value = ACCOUNT }
     private val opened = mutableListOf<Screen>()
@@ -66,6 +68,7 @@ class PersonViewModelTest {
             details,
             accounts,
             FakeImages,
+            watchChanges,
             "p",
             null,
             null,
@@ -131,6 +134,7 @@ class PersonViewModelTest {
                 details,
                 accounts,
                 FakeImages,
+                watchChanges,
                 "p",
                 "John Leguizamo",
                 "url:p",

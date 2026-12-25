@@ -11,19 +11,18 @@ import dev.naison.crossfin.core.LibraryRepository
 import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.ui.ItemCard
 import dev.naison.crossfin.ui.Screen
+import dev.naison.crossfin.ui.WatchChanges
 import dev.naison.crossfin.ui.signInAgainIfEnded
 import dev.naison.crossfin.ui.toCard
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 
 /** The letter rail: `#` then A to Z. */
@@ -106,6 +105,7 @@ class LibraryViewModel(
     private val repository: LibraryRepository,
     private val accounts: AccountRepository,
     private val images: ImageUrls,
+    private val watchChanges: WatchChanges,
     @Assisted libraryId: String,
     @Assisted libraries: List<Library>,
     @Assisted private val navigate: (Screen) -> Unit,
@@ -126,11 +126,8 @@ class LibraryViewModel(
     private val _state = MutableStateFlow(LibraryUiState(libraryId, libraries))
     val state: StateFlow<LibraryUiState> = _state.asStateFlow()
 
-    /**
-     * Scope of the loads of the open library, a child of the view model's: cancelled when another
-     * library opens.
-     */
-    private var session = newSession()
+    /** The loads of the open library: cancelled when another library opens. */
+    private val session = mutableListOf<Job>()
     private val loadedPages = mutableSetOf<Int>()
     private val loadingPages = mutableSetOf<Int>()
     private val failedPages = mutableSetOf<Int>()
@@ -209,8 +206,8 @@ class LibraryViewModel(
 
     /** Drops the requests running and asks every page again when it is needed. */
     private fun forgetPages() {
-        session.cancel()
-        session = newSession()
+        session.forEach { it.cancel() }
+        session.clear()
         loadedPages.clear()
         loadingPages.clear()
         failedPages.clear()
@@ -230,13 +227,13 @@ class LibraryViewModel(
             )
         }
         askLetters()
-        session.launch {
+        session += viewModelScope.launch {
             when (val page = repository.items(id, 0, PAGE)) {
                 is Outcome.Success -> {
                     loadedPages += 0
                     val posters = arrayOfNulls<ItemCard>(page.value.totalCount)
                     page.value.items.forEachIndexed { i, item ->
-                        if (i < posters.size) posters[i] = item.toCard(images)
+                        if (i < posters.size) posters[i] = item.toCard(images, watchChanges.count)
                     }
                     _state.update { it.copy(posters = posters.asList()) }
                 }
@@ -247,7 +244,7 @@ class LibraryViewModel(
 
     private fun askLetters() {
         val id = _state.value.libraryId
-        session.launch {
+        session += viewModelScope.launch {
             when (val answer = repository.letterStarts(id)) {
                 is Outcome.Success ->
                     _state.update {
@@ -266,7 +263,7 @@ class LibraryViewModel(
         loadingPages += page
         failedPages -= page
         val id = _state.value.libraryId
-        session.launch {
+        session += viewModelScope.launch {
             val result = repository.items(id, page * PAGE, PAGE)
             loadingPages -= page
             when (result) {
@@ -278,7 +275,8 @@ class LibraryViewModel(
                         val posters = MutableList(result.value.totalCount) { before.getOrNull(it) }
                         result.value.items.forEachIndexed { i, item ->
                             val index = result.value.startIndex + i
-                            if (index < posters.size) posters[index] = item.toCard(images)
+                            if (index < posters.size)
+                                posters[index] = item.toCard(images, watchChanges.count)
                         }
                         state.copy(posters = posters)
                     }
@@ -295,9 +293,6 @@ class LibraryViewModel(
             }
         }
     }
-
-    private fun newSession() =
-        CoroutineScope(viewModelScope.coroutineContext + Job(viewModelScope.coroutineContext.job))
 
     /**
      * [showError]: the full-screen error; else the toast. A sign in the server ended opens the

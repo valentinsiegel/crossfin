@@ -12,6 +12,7 @@ import android.provider.Settings
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import androidx.core.net.toUri
+import dev.naison.crossfin.core.AppCoroutines
 import dev.naison.crossfin.core.AppRelease
 import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.Outcome
@@ -23,8 +24,6 @@ import java.net.URL
 import kotlin.coroutines.resume
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -34,10 +33,10 @@ import kotlinx.coroutines.withContext
  * Updates from the GitHub Releases of the repository, at [BuildConfig.UPDATE_URL], installed with a
  * PackageInstaller session.
  */
-class AndroidUpdater(private val context: Context) : Updater {
+class AndroidUpdater(private val context: Context, private val coroutines: AppCoroutines) :
+    Updater {
     private val preferences = context.getSharedPreferences("updates", Context.MODE_PRIVATE)
     private val apk = File(context.cacheDir, "update.apk")
-    private val installs = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override val versionCode = BuildConfig.VERSION_CODE
     override val versionName: String = BuildConfig.VERSION_NAME
@@ -114,9 +113,10 @@ class AndroidUpdater(private val context: Context) : Updater {
             else Outcome.Failure(DataError.Unreachable)
         }
 
-    // In its own scope: Back on Home starts the installation and closes the activity, which must
+    // In the app's scope: Back on Home starts the installation and closes the activity, which must
     // not stop it.
-    override suspend fun install(): Boolean = installs.async { installNow() }.await()
+    override suspend fun install(): Boolean =
+        coroutines.scope.async(coroutines.io) { installNow() }.await()
 
     private suspend fun installNow(): Boolean {
         val installer = context.packageManager.packageInstaller
@@ -228,7 +228,7 @@ class AndroidUpdater(private val context: Context) : Updater {
         accept: String? = null,
         read: suspend CoroutineScope.(HttpURLConnection) -> Outcome<T>,
     ): Outcome<T> =
-        withContext(Dispatchers.IO) {
+        withContext(coroutines.io) {
             if (!address.startsWith("https://")) {
                 return@withContext Outcome.Failure(DataError.Unreachable)
             }

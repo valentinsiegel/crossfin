@@ -3,6 +3,7 @@ package dev.naison.crossfin.ui.player
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.naison.crossfin.core.AccountRepository
+import dev.naison.crossfin.core.AppCoroutines
 import dev.naison.crossfin.core.AudioChoice
 import dev.naison.crossfin.core.AudioTrack
 import dev.naison.crossfin.core.Conversion
@@ -39,20 +40,20 @@ import dev.naison.crossfin.ui.design.Picture
 import dev.naison.crossfin.ui.design.url
 import dev.naison.crossfin.ui.settings.bibliographic
 import dev.naison.crossfin.ui.signInAgainIfEnded
+import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -183,12 +184,13 @@ internal fun chosenSubtitle(plan: PlaybackPlan, choice: SubtitleChoice, preferre
 }
 
 /**
- * Stop reports sent after the player closed, on a scope that outlives it: the player closes at
- * once, and the screen below asks the server again only once the last stop was sent ([sent]), to
- * read the new position.
+ * Stop reports sent after the player closed, on the app's scope, which outlives it: the player
+ * closes at once, and the screen below asks the server again only once the last stop was sent
+ * ([sent]), to read the new position. One for the app; called on the main thread.
  */
-object PlayerStops {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+@SingleIn(AppScope::class)
+@Inject
+class PlayerStops(private val coroutines: AppCoroutines, private val watchChanges: WatchChanges) {
     private var last: Job? = null
 
     /**
@@ -202,10 +204,10 @@ object PlayerStops {
      * takes: the HTTP client's own timeouts bound it.
      */
     internal fun send(itemId: String, position: Duration, report: suspend () -> Unit): Job {
-        WatchChanges.add()
+        watchChanges.add()
         positions[itemId] = position
         val previous = last
-        return scope
+        return coroutines.scope
             .launch {
                 previous?.join()
                 report()
@@ -227,8 +229,10 @@ object PlayerStops {
     val pending: Boolean
         get() = last?.isActive == true
 
-    /** jellyfin-androidtv waits as long for its stop report. */
-    private val STOP_WAIT = 2.seconds
+    private companion object {
+        /** jellyfin-androidtv waits as long for its stop report. */
+        val STOP_WAIT = 2.seconds
+    }
 }
 
 /** The audio track [PlaybackPlan.audioIndex] names. */
@@ -593,6 +597,7 @@ class PlayerViewModel(
     private val accounts: AccountRepository,
     private val settings: SettingsRepository,
     private val images: ImageUrls,
+    private val playerStops: PlayerStops,
     @Assisted val engine: PlayerEngine,
     @Assisted itemId: String,
     @Assisted start: Duration,
@@ -769,7 +774,7 @@ class PlayerViewModel(
 
     init {
         engine.listener = this
-        PlayerStops.positions.clear()
+        playerStops.positions.clear()
         load(itemId, start, opening, opened = true)
     }
 
@@ -1698,8 +1703,8 @@ class PlayerViewModel(
             // cancel the stop.
             val position = engine.position
             if (wasReported)
-                PlayerStops.wait(
-                    PlayerStops.send(old.itemId, position) {
+                playerStops.wait(
+                    playerStops.send(old.itemId, position) {
                         reports.withLock {
                             playback.reportStop(old, position, failed = menu == null)
                         }
@@ -1800,7 +1805,7 @@ class PlayerViewModel(
         val position = engine.position
         if (reportedSession == plan.playSessionId) {
             // Through PlayerStops: Back right after Next must not cancel it.
-            PlayerStops.send(plan.itemId, position) {
+            playerStops.send(plan.itemId, position) {
                 reports.withLock { playback.reportStop(plan, position) }
             }
         }
@@ -1858,7 +1863,7 @@ class PlayerViewModel(
                     item?.seriesId?.let { Screen.Show(it, episode.id, episode.seasonId) }
                 }
         if (plan != null)
-            PlayerStops.send(plan.itemId, position) {
+            playerStops.send(plan.itemId, position) {
                 reports.withLock { playback.reportStop(plan, position, failed) }
             }
         close(PlayerExit(toast, played, following))

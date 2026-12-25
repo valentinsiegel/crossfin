@@ -215,12 +215,14 @@ class HomeViewModel(
     private val accounts: AccountRepository,
     private val images: ImageUrls,
     private val settings: SettingsRepository,
+    private val watchChanges: WatchChanges,
+    private val playerStops: PlayerStops,
     @Assisted private val navigate: (Screen) -> Unit,
     @Assisted private val replace: (List<Screen>) -> Unit,
     @Assisted private val exit: () -> Unit,
     @OptionalBinding private val clock: TimeSource = TimeSource.Monotonic,
-    private val updates: Updates? = null,
-    @Assisted known: HomeSettings? = null,
+    @Assisted private val updates: Updates?,
+    @Assisted known: HomeSettings?,
 ) : ViewModel(), HomeActions {
     @AssistedFactory
     fun interface Factory {
@@ -228,6 +230,7 @@ class HomeViewModel(
             navigate: (Screen) -> Unit,
             replace: (List<Screen>) -> Unit,
             exit: () -> Unit,
+            updates: Updates?,
             known: HomeSettings?,
         ): HomeViewModel
     }
@@ -235,7 +238,8 @@ class HomeViewModel(
     private val _state = MutableStateFlow(HomeUiState(carousel = known?.carousel ?: true))
     val state: StateFlow<HomeUiState> = _state.asStateFlow()
 
-    private val calls = DetailCalls(viewModelScope, details, accounts, navigate, replace)
+    private val calls =
+        DetailCalls(viewModelScope, details, accounts, watchChanges, navigate, replace)
     private var loading: Job? = null
     private var playing: Job? = null
     private var timer: Job? = null
@@ -247,8 +251,8 @@ class HomeViewModel(
     private var heroFocused = false
     private var heroOnScreen = true
 
-    /** [WatchChanges.count] when the parts were last asked. */
-    private var watchChanges = 0
+    /** [watchChanges.count] when the parts were last asked. */
+    private var watchAsked = 0
 
     /**
      * Settings › Home screen; null until read. The app gives it [known] when it has read it
@@ -285,7 +289,7 @@ class HomeViewModel(
     private fun load() {
         loading?.cancel()
         _state.update { it.copy(content = null, unreachable = false) }
-        watchChanges = WatchChanges.count
+        watchAsked = watchChanges.count
         loading = viewModelScope.launch {
             val libraries =
                 when (val answer = home.libraries()) {
@@ -351,12 +355,12 @@ class HomeViewModel(
         updateTimer()
         val libraries = _state.value.content?.libraries ?: return
         val layout = layout ?: return
-        if (loading?.isActive == true || (watchChanges == WatchChanges.count && !layoutChanged))
+        if (loading?.isActive == true || (watchAsked == watchChanges.count && !layoutChanged))
             return
-        watchChanges = WatchChanges.count
+        watchAsked = watchChanges.count
         layoutChanged = false
         loading = viewModelScope.launch {
-            PlayerStops.sent()
+            playerStops.sent()
             loadParts(libraries, layout, reload = true)
         }
     }
@@ -370,10 +374,10 @@ class HomeViewModel(
         loading = viewModelScope.launch {
             before?.join()
             if (_state.value.content == null) return@launch
-            PlayerStops.sent()
+            playerStops.sent()
             val answer = home.libraries()
             val layout = layout ?: return@launch
-            watchChanges = WatchChanges.count
+            watchAsked = watchChanges.count
             layoutChanged = false
             if (answer is Outcome.Success)
                 _state.update { state ->
@@ -461,7 +465,10 @@ class HomeViewModel(
                             } == true
                         part(home.latest(library.id, layout.hideWatchedInRecentlyAdded), shown) {
                             items ->
-                            val cards = items.orEmpty().map { it.toCard(images, asShow = true) }
+                            val cards =
+                                items.orEmpty().map {
+                                    it.toCard(images, watchChanges.count, asShow = true)
+                                }
                             _state.update { state ->
                                 val content = state.content ?: return@update state
                                 state.copy(
@@ -740,7 +747,7 @@ class HomeViewModel(
             start = item.watch.position,
             open =
                 if (item.kind == ItemKind.Series) Screen.Show(item.id, known = item)
-                else Screen.Film(item.id, known = item, overview = overview),
+                else Screen.Film(item.id, item, overview, watchChanges.count),
         )
 
     private fun Item.toContinueEntry(): ContinueEntry {
@@ -767,7 +774,7 @@ class HomeViewModel(
                     (position / length).toFloat()
                 else null,
             start = position,
-            open = toCard(images).open,
+            open = toCard(images, watchChanges.count).open,
             episodeName = if (episode) name else null,
             played = watch.played,
             showId = if (episode) seriesId else null,

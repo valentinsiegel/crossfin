@@ -383,7 +383,7 @@ open class HomeBoardsScreenshotTest {
                 logo,
                 ItemKind.Movie,
                 kotlin.time.Duration.ZERO,
-                Screen.Film(title),
+                Screen.Film(title, knownAt = 0),
             )
 
         private const val HUNGER_GAMES =

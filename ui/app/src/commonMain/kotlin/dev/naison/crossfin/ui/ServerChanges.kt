@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.update
 
 /**
  * Counts the changes the server announces. A screen shown asks the server again when the count
@@ -32,10 +33,10 @@ internal class ServerChanges(private val repository: ChangesRepository) : ViewMo
      * count as one.
      */
     suspend fun follow() {
-        if (followed) _count.value++
+        if (followed) _count.update { it + 1 }
         followed = true
         repository.changes.conflate().collect {
-            _count.value++
+            _count.update { it + 1 }
             mainDelay(PAUSE.inWholeMilliseconds)
         }
     }

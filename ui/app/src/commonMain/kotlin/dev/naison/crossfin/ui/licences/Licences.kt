@@ -2,8 +2,8 @@ package dev.naison.crossfin.ui.licences
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dev.naison.crossfin.core.AppCoroutines
 import dev.zacsweers.metro.Inject
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -50,13 +50,13 @@ private class LicencesFile(val projects: List<Project>, val texts: List<List<Str
  * thread; it stays empty when the licences cannot be read.
  */
 @Inject
-class LicencesViewModel(reader: LicencesReader) : ViewModel() {
+class LicencesViewModel(reader: LicencesReader, coroutines: AppCoroutines) : ViewModel() {
     private val _projects = MutableStateFlow<List<LicensedProject>>(emptyList())
     val projects: StateFlow<List<LicensedProject>> = _projects.asStateFlow()
 
     init {
         viewModelScope.launch {
-            _projects.value = withContext(Dispatchers.Default) { reader.readOrEmpty() }
+            _projects.value = withContext(coroutines.default) { reader.readOrEmpty() }
         }
     }
 }

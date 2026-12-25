@@ -12,6 +12,7 @@ import dev.naison.crossfin.core.Person
 import dev.naison.crossfin.core.PersonCredit
 import dev.naison.crossfin.ui.ItemCard
 import dev.naison.crossfin.ui.Screen
+import dev.naison.crossfin.ui.WatchChanges
 import dev.naison.crossfin.ui.design.Picture
 import dev.naison.crossfin.ui.design.url
 import dev.naison.crossfin.ui.signInAgainIfEnded
@@ -78,6 +79,7 @@ class PersonViewModel(
     private val details: DetailsRepository,
     private val accounts: AccountRepository,
     private val images: ImageUrls,
+    private val watchChanges: WatchChanges,
     @Assisted private val personId: String,
     @Assisted private val name: String?,
     @Assisted private val image: String?,
@@ -155,5 +157,6 @@ class PersonViewModel(
                     .filter { it.second.isNotEmpty() },
         )
 
-    private fun PersonCredit.toCard() = CreditCard(item.toCard(images), character, types)
+    private fun PersonCredit.toCard() =
+        CreditCard(item.toCard(images, watchChanges.count), character, types)
 }

@@ -22,6 +22,7 @@ import dev.naison.crossfin.ui.Remote
 import dev.naison.crossfin.ui.SHOWS
 import dev.naison.crossfin.ui.TEST_TIMEOUT
 import dev.naison.crossfin.ui.TV_1080P
+import dev.naison.crossfin.ui.WatchChanges
 import dev.naison.crossfin.ui.design.Board
 import dev.naison.crossfin.ui.design.focusAtStart
 import dev.naison.crossfin.ui.design.registerActivity
@@ -48,6 +49,7 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = TV_1080P)
 class LibraryFocusTest {
+    private val watchChanges = WatchChanges()
     private val clicks = mutableListOf<String>()
 
     private var state by
@@ -327,6 +329,7 @@ class LibraryFocusTest {
                 library,
                 accounts,
                 FakeImages,
+                watchChanges,
                 FILMS.id,
                 listOf(FILMS, SHOWS),
                 {},

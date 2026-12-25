@@ -31,6 +31,7 @@ import dev.naison.crossfin.ui.update.Updates
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
+import dev.zacsweers.metro.Named
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -286,19 +287,19 @@ class SettingsViewModel(
     private val settings: SettingsRepository,
     private val home: HomeRepository,
     private val screensaver: ScreensaverRepository,
+    private val imageCache: ImageCache,
+    @Named("version") version: String,
     @Assisted private val replace: (List<Screen>) -> Unit,
     @Assisted private val leave: () -> Unit,
-    private val updates: Updates? = null,
-    version: String = "",
-    @Assisted private val imageCache: ImageCache? = null,
-    @Assisted private val push: (Screen) -> Unit = {},
+    @Assisted private val updates: Updates?,
+    @Assisted private val push: (Screen) -> Unit,
 ) : ViewModel(), SettingsActions {
     @AssistedFactory
     fun interface Factory {
         fun create(
             replace: (List<Screen>) -> Unit,
             leave: () -> Unit,
-            imageCache: ImageCache?,
+            updates: Updates?,
             push: (Screen) -> Unit,
         ): SettingsViewModel
     }
@@ -520,9 +521,8 @@ class SettingsViewModel(
 
     override fun clearImageCache() {
         _state.update { it.copy(window = null) }
-        val cache = imageCache ?: return
         viewModelScope.launch {
-            cache.clear()
+            imageCache.clear()
             readImageCache()
         }
     }
@@ -560,7 +560,7 @@ class SettingsViewModel(
         }
 
     private suspend fun readImageCache() {
-        val used = imageCache?.used() ?: return
+        val used = imageCache.used()
         _state.update { it.copy(imageCacheUsed = used) }
     }
 

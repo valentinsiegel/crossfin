@@ -8,9 +8,11 @@ import dev.naison.crossfin.core.Neighbours
 import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.ui.FakeImages
 import dev.naison.crossfin.ui.Screen
+import dev.naison.crossfin.ui.WatchChanges
 import dev.naison.crossfin.ui.newViewModel
 import dev.naison.crossfin.ui.settings.FakeSettings
 import dev.naison.crossfin.ui.signin.ACCOUNT
+import dev.naison.crossfin.ui.testCoroutines
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
@@ -27,6 +29,8 @@ import org.robolectric.Shadows.shadowOf
 
 @RunWith(RobolectricTestRunner::class)
 class PlayerViewModelTest {
+    private val watchChanges = WatchChanges()
+    private val playerStops = PlayerStops(testCoroutines(), watchChanges)
     private val playback = FakePlayback()
     private val engine = FakeEngine()
     private val accounts = playerAccounts()
@@ -41,6 +45,7 @@ class PlayerViewModelTest {
                 accounts,
                 FakeSettings(),
                 FakeImages,
+                playerStops,
                 engine,
                 "e6",
                 start,

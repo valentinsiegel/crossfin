@@ -58,6 +58,7 @@ class ServerChangesTest {
             home,
             details,
         )
+    private val graph = testGraph(repositories)
 
     @Before
     fun setUp() {
@@ -81,7 +82,7 @@ class ServerChangesTest {
         test: Remote.(ActivityScenario<ComponentActivity>, SnapshotStateList<Screen>) -> Unit,
     ) {
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
-            scenario.onActivity { it.setContent { App(repositories, onExit = {}) } }
+            scenario.onActivity { it.setContent { App(graph, onExit = {}) } }
             idle()
             val remote = Remote(scenario)
             remote.draw()

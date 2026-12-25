@@ -79,9 +79,9 @@ class ScreensaverTest {
             FakeScreensaver(
                 Outcome.Success(listOf(picture("a", 3840, 2160), picture("b", 3840, 2160))),
             )
-        val model = ScreensaverModel(home, saver, settings, FakeImages, UHD)
+        val model = ScreensaverModel(home, saver, settings, FakeImages)
         val scope = CoroutineScope(Dispatchers.Main)
-        scope.launch { model.run() }
+        scope.launch { model.run(UHD) }
         runQueued()
         assertEquals(
             "Only the libraries used, up to the age chosen",
@@ -111,9 +111,9 @@ class ScreensaverTest {
         val settings =
             FakeSettings().apply { screensaver.value = screensaver.value.copy(moveClock = false) }
         val home = FakeHome().apply { librariesAnswer.complete(Outcome.Success(listOf(FILMS))) }
-        val model = ScreensaverModel(home, FakeScreensaver(), settings, FakeImages, UHD)
+        val model = ScreensaverModel(home, FakeScreensaver(), settings, FakeImages)
         val scope = CoroutineScope(Dispatchers.Main)
-        scope.launch { model.run() }
+        scope.launch { model.run(UHD) }
         advance(Duration.ofMinutes(11))
         assertEquals(ClockCorner.TopRight, model.state.value.corner)
         scope.cancel()

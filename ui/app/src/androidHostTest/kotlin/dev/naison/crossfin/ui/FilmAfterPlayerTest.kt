@@ -18,7 +18,6 @@ import dev.naison.crossfin.core.WatchState
 import dev.naison.crossfin.ui.design.registerActivity
 import dev.naison.crossfin.ui.film.testFilm
 import dev.naison.crossfin.ui.home.FakeHome
-import dev.naison.crossfin.ui.player.PlayerStops
 import dev.naison.crossfin.ui.show.FakeDetailsRepository
 import dev.naison.crossfin.ui.signin.ACCOUNT
 import dev.naison.crossfin.ui.signin.FakeAccounts
@@ -72,9 +71,11 @@ class FilmAfterPlayerTest {
             }
         }
 
+    private lateinit var graph: UiGraph
+
     /** The stop the player sends as it closes: it reaches the server 200 ms later. */
     private fun stop() {
-        PlayerStops.send("dune", 123.minutes) {
+        graph.playerStops.send("dune", 123.minutes) {
             delay(200.milliseconds)
             serverPosition = 123.minutes
         }
@@ -112,18 +113,15 @@ class FilmAfterPlayerTest {
                 currentAccount.value = ACCOUNT
             }
         val home = FakeHome().apply { librariesAnswer.complete(Outcome.Success(listOf(FILMS))) }
+        graph = testGraph(FakeRepositories(accounts, home, details))
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
-            scenario.onActivity {
-                it.setContent {
-                    App(FakeRepositories(accounts, home, details), onExit = {})
-                }
-            }
+            scenario.onActivity { it.setContent { App(graph, onExit = {}) } }
             idle()
             val remote = Remote(scenario)
             remote.draw()
             lateinit var stack: SnapshotStateList<Screen>
             scenario.onActivity { stack = backStackOf(it) }
-            stack.add(Screen.Film("dune"))
+            stack.add(Screen.Film("dune", knownAt = 0))
             remote.draw()
             idle()
             remote.draw()

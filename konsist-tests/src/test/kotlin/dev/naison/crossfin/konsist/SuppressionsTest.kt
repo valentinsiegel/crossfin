@@ -61,17 +61,9 @@ class SuppressionsTest : Rules() {
      */
     private val baselines =
         setOf(
-            "data/jellyfin/lint-baseline.xml CrossfinForbiddenCall Calls.kt",
             "ui/app/lint-baseline.xml CrossfinForbiddenCall Detail.android.kt",
-            "ui/app/lint-baseline.xml CrossfinForbiddenCall DeviceCapabilities.kt x3",
-            "ui/app/lint-baseline.xml CrossfinForbiddenCall ExoPlayerEngine.kt x11",
-            "ui/app/lint-baseline.xml CrossfinForbiddenCall ImageCache.kt x2",
-            "ui/app/lint-baseline.xml CrossfinForbiddenCall ImageCacheSize.kt",
-            "ui/app/lint-baseline.xml CrossfinForbiddenCall LibraryViewModel.kt",
-            "ui/app/lint-baseline.xml CrossfinForbiddenCall Licences.kt",
-            "ui/app/lint-baseline.xml CrossfinForbiddenCall Motion.kt",
-            "ui/app/lint-baseline.xml CrossfinForbiddenCall PlayerViewModel.kt x2",
-            "app/android/lint-baseline.xml CrossfinForbiddenCall AndroidUpdater.kt x3",
+            "ui/app/lint-baseline.xml CrossfinForbiddenCall DeviceCapabilities.kt",
+            "ui/app/lint-baseline.xml CrossfinForbiddenCall ExoPlayerEngine.kt x6",
         )
 
     /** The annotation by its name: with a package, a use-site target, in brackets or imported. */

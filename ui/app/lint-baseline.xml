@@ -14,46 +14,13 @@
 
     <issue
         id="CrossfinForbiddenCall"
-        message="`kotlinx.coroutines.CoroutineScope` is not used here: use a scope that is given, such as `viewModelScope` or an injected one, so that its work stops with its owner. Do not suppress or baseline this without the owner&apos;s agreement."
-        errorLine1="            ?: CoroutineScope(Dispatchers.Default)"
-        errorLine2="               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/androidMain/kotlin/dev/naison/crossfin/ui/player/DeviceCapabilities.kt"
-            line="101"
-            column="16"/>
-    </issue>
-
-    <issue
-        id="CrossfinForbiddenCall"
-        message="`kotlinx.coroutines.Dispatchers.Default` is not used here: take the dispatcher as a parameter that the caller or the dependency graph gives, so that a test can replace it. Do not suppress or baseline this without the owner&apos;s agreement."
-        errorLine1="            ?: CoroutineScope(Dispatchers.Default)"
-        errorLine2="                                          ~~~~~~~">
-        <location
-            file="src/androidMain/kotlin/dev/naison/crossfin/ui/player/DeviceCapabilities.kt"
-            line="101"
-            column="43"/>
-    </issue>
-
-    <issue
-        id="CrossfinForbiddenCall"
         message="`android.util.Log` is not used here: the project&apos;s code writes nothing to the device log. Remove the call. Do not suppress or baseline this without the owner&apos;s agreement."
-        errorLine1="                        Log.w("
-        errorLine2="                        ^">
+        errorLine1="            Log.w("
+        errorLine2="            ^">
         <location
             file="src/androidMain/kotlin/dev/naison/crossfin/ui/player/DeviceCapabilities.kt"
-            line="106"
-            column="25"/>
-    </issue>
-
-    <issue
-        id="CrossfinForbiddenCall"
-        message="`kotlinx.coroutines.MainScope` is not used here: use a scope that is given, such as `viewModelScope` or an injected one, so that its work stops with its owner. Do not suppress or baseline this without the owner&apos;s agreement."
-        errorLine1="    private val scope = MainScope()"
-        errorLine2="                        ~~~~~~~~~~~">
-        <location
-            file="src/androidMain/kotlin/dev/naison/crossfin/ui/player/ExoPlayerEngine.kt"
-            line="95"
-            column="25"/>
+            line="99"
+            column="13"/>
     </issue>
 
     <issue
@@ -63,7 +30,7 @@
         errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/androidMain/kotlin/dev/naison/crossfin/ui/player/ExoPlayerEngine.kt"
-            line="138"
+            line="150"
             column="21"/>
     </issue>
 
@@ -74,7 +41,7 @@
         errorLine2="                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/androidMain/kotlin/dev/naison/crossfin/ui/player/ExoPlayerEngine.kt"
-            line="152"
+            line="164"
             column="25"/>
     </issue>
 
@@ -85,7 +52,7 @@
         errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/androidMain/kotlin/dev/naison/crossfin/ui/player/ExoPlayerEngine.kt"
-            line="158"
+            line="170"
             column="21"/>
     </issue>
 
@@ -96,7 +63,7 @@
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/androidMain/kotlin/dev/naison/crossfin/ui/player/ExoPlayerEngine.kt"
-            line="205"
+            line="217"
             column="9"/>
     </issue>
 
@@ -107,151 +74,19 @@
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/androidMain/kotlin/dev/naison/crossfin/ui/player/ExoPlayerEngine.kt"
-            line="238"
+            line="250"
             column="13"/>
-    </issue>
-
-    <issue
-        id="CrossfinForbiddenCall"
-        message="`kotlinx.coroutines.Dispatchers.IO` is not used here: take the dispatcher as a parameter that the caller or the dependency graph gives, so that a test can replace it. Do not suppress or baseline this without the owner&apos;s agreement."
-        errorLine1="                    withContext(Dispatchers.IO) { parseSubtitles(bytes, track.urlFormat) }"
-        errorLine2="                                            ~~">
-        <location
-            file="src/androidMain/kotlin/dev/naison/crossfin/ui/player/ExoPlayerEngine.kt"
-            line="307"
-            column="45"/>
     </issue>
 
     <issue
         id="CrossfinForbiddenCall"
         message="`android.util.Log` is not used here: the project&apos;s code writes nothing to the device log. Remove the call. Do not suppress or baseline this without the owner&apos;s agreement."
-        errorLine1="                Log.w(TAG, &quot;subtitle file ${track.urlFormat} not loaded&quot;)"
-        errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        errorLine1="                    Log.w(TAG, &quot;subtitle file ${track.urlFormat} not loaded&quot;)"
+        errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/androidMain/kotlin/dev/naison/crossfin/ui/player/ExoPlayerEngine.kt"
-            line="321"
-            column="17"/>
-    </issue>
-
-    <issue
-        id="CrossfinForbiddenCall"
-        message="`java.net.URL.openConnection` is not used here: network requests are made by the data module and by the updater. Do not suppress or baseline this without the owner&apos;s agreement."
-        errorLine1="            URL(url).openConnection() as? HttpURLConnection ?: throw IOException(&quot;not HTTP&quot;)"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/androidMain/kotlin/dev/naison/crossfin/ui/player/ExoPlayerEngine.kt"
-            line="370"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="CrossfinForbiddenCall"
-        message="`kotlinx.coroutines.Dispatchers.IO` is not used here: take the dispatcher as a parameter that the caller or the dependency graph gives, so that a test can replace it. Do not suppress or baseline this without the owner&apos;s agreement."
-        errorLine1="        val read = async(Dispatchers.IO) { connection.inputStream.use { it.readBytes() } }"
-        errorLine2="                                     ~~">
-        <location
-            file="src/androidMain/kotlin/dev/naison/crossfin/ui/player/ExoPlayerEngine.kt"
-            line="373"
-            column="38"/>
-    </issue>
-
-    <issue
-        id="CrossfinForbiddenCall"
-        message="`kotlinx.coroutines.Dispatchers.IO` is not used here: take the dispatcher as a parameter that the caller or the dependency graph gives, so that a test can replace it. Do not suppress or baseline this without the owner&apos;s agreement."
-        errorLine1="            withContext(NonCancellable + Dispatchers.IO) { connection.disconnect() }"
-        errorLine2="                                                     ~~">
-        <location
-            file="src/androidMain/kotlin/dev/naison/crossfin/ui/player/ExoPlayerEngine.kt"
-            line="378"
-            column="54"/>
-    </issue>
-
-    <issue
-        id="CrossfinForbiddenCall"
-        message="`kotlinx.coroutines.Dispatchers.IO` is not used here: take the dispatcher as a parameter that the caller or the dependency graph gives, so that a test can replace it. Do not suppress or baseline this without the owner&apos;s agreement."
-        errorLine1="    override suspend fun used(): Long = withContext(Dispatchers.IO) { disk?.size ?: 0L }"
-        errorLine2="                                                                ~~">
-        <location
-            file="src/commonMain/kotlin/dev/naison/crossfin/ui/settings/ImageCache.kt"
-            line="30"
-            column="65"/>
-    </issue>
-
-    <issue
-        id="CrossfinForbiddenCall"
-        message="`kotlinx.coroutines.Dispatchers.IO` is not used here: take the dispatcher as a parameter that the caller or the dependency graph gives, so that a test can replace it. Do not suppress or baseline this without the owner&apos;s agreement."
-        errorLine1="    override suspend fun clear() = withContext(Dispatchers.IO) { disk?.clear() ?: Unit }"
-        errorLine2="                                                           ~~">
-        <location
-            file="src/commonMain/kotlin/dev/naison/crossfin/ui/settings/ImageCache.kt"
-            line="32"
-            column="60"/>
-    </issue>
-
-    <issue
-        id="CrossfinForbiddenCall"
-        message="`kotlinx.coroutines.runBlocking` is not used here: it blocks the thread. Make the caller a suspend function. Do not suppress or baseline this without the owner&apos;s agreement."
-        errorLine1="            val megabytes = runBlocking { settings.advanced.first().imageCacheMegabytes }"
-        errorLine2="                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/androidMain/kotlin/dev/naison/crossfin/ui/settings/ImageCacheSize.kt"
-            line="20"
-            column="29"/>
-    </issue>
-
-    <issue
-        id="CrossfinForbiddenCall"
-        message="`kotlinx.coroutines.CoroutineScope` is not used here: use a scope that is given, such as `viewModelScope` or an injected one, so that its work stops with its owner. Do not suppress or baseline this without the owner&apos;s agreement."
-        errorLine1="        CoroutineScope(viewModelScope.coroutineContext + Job(viewModelScope.coroutineContext.job))"
-        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/commonMain/kotlin/dev/naison/crossfin/ui/library/LibraryViewModel.kt"
-            line="300"
-            column="9"/>
-    </issue>
-
-    <issue
-        id="CrossfinForbiddenCall"
-        message="`kotlinx.coroutines.Dispatchers.Default` is not used here: take the dispatcher as a parameter that the caller or the dependency graph gives, so that a test can replace it. Do not suppress or baseline this without the owner&apos;s agreement."
-        errorLine1="            _projects.value = withContext(Dispatchers.Default) { reader.readOrEmpty() }"
-        errorLine2="                                                      ~~~~~~~">
-        <location
-            file="src/commonMain/kotlin/dev/naison/crossfin/ui/licences/Licences.kt"
-            line="59"
-            column="55"/>
-    </issue>
-
-    <issue
-        id="CrossfinForbiddenCall"
-        message="`kotlinx.coroutines.Dispatchers.Main` is not used here: take the dispatcher as a parameter that the caller or the dependency graph gives, so that a test can replace it. Do not suppress or baseline this without the owner&apos;s agreement."
-        errorLine1="suspend fun mainDelay(millis: Long) = withContext(Dispatchers.Main) { delay(millis) }"
-        errorLine2="                                                              ~~~~">
-        <location
-            file="src/commonMain/kotlin/dev/naison/crossfin/ui/design/Motion.kt"
-            line="183"
-            column="63"/>
-    </issue>
-
-    <issue
-        id="CrossfinForbiddenCall"
-        message="`kotlinx.coroutines.CoroutineScope` is not used here: use a scope that is given, such as `viewModelScope` or an injected one, so that its work stops with its owner. Do not suppress or baseline this without the owner&apos;s agreement."
-        errorLine1="    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)"
-        errorLine2="                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerViewModel.kt"
-            line="191"
-            column="25"/>
-    </issue>
-
-    <issue
-        id="CrossfinForbiddenCall"
-        message="`kotlinx.coroutines.Dispatchers.Main` is not used here: take the dispatcher as a parameter that the caller or the dependency graph gives, so that a test can replace it. Do not suppress or baseline this without the owner&apos;s agreement."
-        errorLine1="    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)"
-        errorLine2="                                                                     ~~~~">
-        <location
-            file="src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerViewModel.kt"
-            line="191"
-            column="70"/>
+            line="337"
+            column="21"/>
     </issue>
 
 </issues>

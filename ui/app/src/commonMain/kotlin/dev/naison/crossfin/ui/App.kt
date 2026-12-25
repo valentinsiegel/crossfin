@@ -43,18 +43,15 @@ import androidx.navigation3.ui.NavDisplay
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
-import coil3.SingletonImageLoader
-import coil3.compose.LocalPlatformContext
+import dev.naison.crossfin.core.AccountRepository
 import dev.naison.crossfin.core.Animations
 import dev.naison.crossfin.core.DisplaySettings
-import dev.naison.crossfin.core.Repositories
 import dev.naison.crossfin.core.SettingsRepository
-import dev.naison.crossfin.core.Updater
 import dev.naison.crossfin.ui.design.AnNav
 import dev.naison.crossfin.ui.design.Colors
 import dev.naison.crossfin.ui.design.FocusRingArea
-import dev.naison.crossfin.ui.design.Keys
 import dev.naison.crossfin.ui.design.LocalDisplay
+import dev.naison.crossfin.ui.design.LocalKeys
 import dev.naison.crossfin.ui.design.LocalMotion
 import dev.naison.crossfin.ui.design.LocalScreenShown
 import dev.naison.crossfin.ui.design.Motion
@@ -71,15 +68,11 @@ import dev.naison.crossfin.ui.film.FilmScreen
 import dev.naison.crossfin.ui.home.HomeScreen
 import dev.naison.crossfin.ui.library.LibraryScreen
 import dev.naison.crossfin.ui.licences.LicenceScreen
-import dev.naison.crossfin.ui.licences.LicencesReader
 import dev.naison.crossfin.ui.licences.LicencesScreen
 import dev.naison.crossfin.ui.person.PersonScreen
 import dev.naison.crossfin.ui.player.PlayerExit
 import dev.naison.crossfin.ui.player.PlayerScreen
 import dev.naison.crossfin.ui.player.PlayerToast
-import dev.naison.crossfin.ui.player.Subtitles
-import dev.naison.crossfin.ui.player.VideoSurface
-import dev.naison.crossfin.ui.player.rememberEngineFactory
 import dev.naison.crossfin.ui.resources.Res
 import dev.naison.crossfin.ui.resources.toast_cant_play_episode
 import dev.naison.crossfin.ui.resources.toast_cant_play_film
@@ -89,7 +82,6 @@ import dev.naison.crossfin.ui.resources.toast_playback_stopped
 import dev.naison.crossfin.ui.screensaver.Screensaver
 import dev.naison.crossfin.ui.screensaver.ScreensaverHost
 import dev.naison.crossfin.ui.search.SearchScreen
-import dev.naison.crossfin.ui.settings.CoilImageCache
 import dev.naison.crossfin.ui.settings.SettingsScreen
 import dev.naison.crossfin.ui.show.ShowScreen
 import dev.naison.crossfin.ui.signin.AddressScreen
@@ -100,39 +92,32 @@ import dev.naison.crossfin.ui.signin.UsersScreen
 import dev.naison.crossfin.ui.start.StartScreen
 import dev.naison.crossfin.ui.update.Updates
 import dev.zacsweers.metro.Inject
-import dev.zacsweers.metro.createGraphFactory
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * Root of the common UI. Every target calls it from its entry point. [onExit] leaves the app (Back
- * on the first screen is left to the platform, except on the start screen). Screens change with the
- * screen change animation of the level in force (AnNavMin, AnNavNorm). The screensaver starts when
- * someone is signed in, nothing plays and no key was pressed for "Start after" (Settings ›
- * Screensaver) with the app in front; a key closes it and goes no further. [updater]: the app's
- * updates, null in builds that do not update themselves; [version]: the installed version;
- * [licences]: reads the open-source licences, called off the main thread.
+ * Root of the common UI. Every target calls it from its entry point, with the app's [graph].
+ * [onExit] leaves the app (Back on the first screen is left to the platform, except on the start
+ * screen). Screens change with the screen change animation of the level in force (AnNavMin,
+ * AnNavNorm). The screensaver starts when someone is signed in, nothing plays and no key was
+ * pressed for "Start after" (Settings › Screensaver) with the app in front; a key closes it and
+ * goes no further.
  */
 @Composable
-fun App(
-    repositories: Repositories,
-    updater: Updater? = null,
-    version: String = "",
-    licences: LicencesReader = LicencesReader { emptyList() },
-    onExit: () -> Unit,
-) {
+fun App(graph: UiGraph, onExit: () -> Unit) {
     // Held by a view model of the activity, so that it survives a recreation (TV language change)
     // together with the screens' view models, whose navigation acts on it.
     val stack = viewModel { BackStack() }
     val backStack = stack.screens
     SideEffect { stack.exit = onExit }
     val exit: () -> Unit = { stack.exit() }
-    val updates = updater?.let { viewModel { Updates(it) } }
+    val updates = graph.updater?.let { viewModel { Updates(it) } }
     if (updates != null) {
         // Resumed, not started: the TV's settings can open as a side panel, which only pauses the
         // app.
@@ -142,10 +127,6 @@ fun App(
             if (backStack.none { it is Screen.Player }) updates.onBackground()
         }
     }
-    val graph =
-        remember(repositories, updates, version) {
-            createGraphFactory<UiGraph.Factory>().create(repositories, updates, version, licences)
-        }
     val known = viewModel { graph.knownSettings }
     val animations by known.animations.collectAsState()
     val display by known.display.collectAsState()
@@ -160,7 +141,7 @@ fun App(
     ProvideTextStyles {
         ProvideMotion(animations ?: Animations.Normal) {
             CompositionLocalProvider(LocalDisplay provides (display ?: DisplaySettings())) {
-                Screens(repositories, graph, known, backStack, push, back, replace, exit)
+                Screens(graph, known, updates, backStack, push, back, replace, exit)
             }
         }
     }
@@ -168,16 +149,15 @@ fun App(
 
 @Composable
 private fun Screens(
-    repositories: Repositories,
     graph: UiGraph,
     known: KnownSettings,
+    updates: Updates?,
     backStack: List<Screen>,
     push: (Screen) -> Unit,
     back: () -> Unit,
     replace: (List<Screen>) -> Unit,
     onExit: () -> Unit,
 ) {
-    val accounts = repositories.accounts
     val signedIn = { replace(listOf(Screen.Home)) }
     val playerToasts = remember { ToastState() }
     val toastTexts = playerToastTexts()
@@ -206,8 +186,8 @@ private fun Screens(
     // (ExitAsk).
     val backOnStart = remember { booleanArrayOf(false) }
     val motion = LocalMotion.current
-    val saverSettings by repositories.settings.screensaver.collectAsState(null)
-    val signed by accounts.currentAccount.collectAsState()
+    val saverSettings by known.screensaver.collectAsState()
+    val signed by known.account.collectAsState()
     // Only the app in front counts the time without keys: behind another app or Android's
     // screensaver, the screensaver closes and the count starts again on return.
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
@@ -217,10 +197,11 @@ private fun Screens(
     LaunchedEffect(changes, owner) {
         owner.repeatOnLifecycle(Lifecycle.State.STARTED) { changes.follow() }
     }
+    val keys = LocalKeys.current
     val playing = remember { mutableStateOf(false) }
     var saverShown by remember { mutableStateOf(false) }
     // A flow, not a state: a key press does not compose the app again.
-    val keys = remember { MutableStateFlow(0) }
+    val pressed = remember { MutableStateFlow(0) }
     val saver = saverSettings
     LaunchedEffect(
         saverShown,
@@ -241,7 +222,7 @@ private fun Screens(
         )
             return@LaunchedEffect
         // Each key starts the wait again.
-        keys.collectLatest {
+        pressed.collectLatest {
             mainDelay(saver.startAfter.inWholeMilliseconds)
             saverShown = true
         }
@@ -249,12 +230,12 @@ private fun Screens(
     Box(
         Modifier.fillMaxSize().onPreviewKeyEvent { event ->
             if (!saverShown) {
-                keys.value++
+                pressed.update { it + 1 }
                 return@onPreviewKeyEvent false
             }
             // The release of the key that closes it goes nowhere either.
             if (event.type == KeyEventType.KeyDown) {
-                Keys.swallowRelease(event.key)
+                keys.swallowRelease(event.key)
                 saverShown = false
             }
             true
@@ -386,7 +367,13 @@ private fun Screens(
                             }
                             Screen.Home -> {
                                 val vm = viewModel {
-                                    graph.home.create(push, replace, onExit, known.home.value)
+                                    graph.home.create(
+                                        push,
+                                        replace,
+                                        onExit,
+                                        updates,
+                                        known.home.value,
+                                    )
                                 }
                                 val state by vm.state.collectAsState()
                                 // Under the screensaver Home is hidden: its carousel stops.
@@ -403,14 +390,8 @@ private fun Screens(
                                 HomeScreen(state, vm)
                             }
                             Screen.Settings -> {
-                                val context = LocalPlatformContext.current
                                 val vm = viewModel {
-                                    graph.settings.create(
-                                        replace,
-                                        back,
-                                        CoilImageCache(SingletonImageLoader.get(context)),
-                                        push,
-                                    )
+                                    graph.settings.create(replace, back, updates, push)
                                 }
                                 val state by vm.state.collectAsState()
                                 SettingsScreen(state, vm)
@@ -493,10 +474,9 @@ private fun Screens(
                                 PersonScreen(state, vm)
                             }
                             is Screen.Player -> {
-                                val newEngine = rememberEngineFactory()
                                 val vm = viewModel {
                                     graph.player.create(
-                                        newEngine(),
+                                        graph.engines.create(),
                                         key.itemId,
                                         key.start,
                                         key.opening,
@@ -523,15 +503,9 @@ private fun Screens(
                                     position = { position.value },
                                     skipFill = { skipFill.value },
                                     upNextFill = { upNextFill.value },
-                                    video = {
-                                        VideoSurface(
-                                            vm.engine,
-                                            keepScreenOn = state.playing,
-                                            fit = state.fit,
-                                        )
-                                    },
+                                    video = { vm.engine.Video(state.playing, state.fit) },
                                     subtitles = { bottom ->
-                                        Subtitles(vm.engine, bottom, state.subtitleLook)
+                                        vm.engine.Subtitles(bottom, state.subtitleLook)
                                     },
                                 )
                             }
@@ -541,9 +515,7 @@ private fun Screens(
             },
         )
         ToastHost(playerToasts)
-        ScreensaverHost(saverShown) {
-            with(repositories) { Screensaver(home, screensaver, settings, images) }
-        }
+        ScreensaverHost(saverShown) { Screensaver { graph.screensaver } }
     }
 }
 
@@ -626,15 +598,18 @@ private val OPAQUE =
     )
 
 /**
- * Settings › Display, Home screen and the animations as last read, null until then. The start
- * screen moves on once they are read ([read]): no screen shows the defaults before the stored
- * values.
+ * Settings › Display, Home screen, Screensaver and the animations as last read, null until then,
+ * and the [account] signed in. The start screen moves on once the first three are read ([read]): no
+ * screen shows the defaults before the stored values.
  */
 @Inject
-internal class KnownSettings(settings: SettingsRepository) : ViewModel() {
+internal class KnownSettings(settings: SettingsRepository, accounts: AccountRepository) :
+    ViewModel() {
     val display = settings.display.stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val home = settings.home.stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val animations = settings.animations.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val screensaver = settings.screensaver.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val account = accounts.currentAccount
 
     suspend fun read() {
         display.filterNotNull().first()

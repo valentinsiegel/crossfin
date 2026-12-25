@@ -28,6 +28,7 @@ import dev.naison.crossfin.ui.FakeImages
 import dev.naison.crossfin.ui.Remote
 import dev.naison.crossfin.ui.TEST_TIMEOUT
 import dev.naison.crossfin.ui.TV_1080P
+import dev.naison.crossfin.ui.WatchChanges
 import dev.naison.crossfin.ui.cardBounds
 import dev.naison.crossfin.ui.design.Board
 import dev.naison.crossfin.ui.design.Button
@@ -43,6 +44,7 @@ import dev.naison.crossfin.ui.newViewModel
 import dev.naison.crossfin.ui.player.PlayerBoardsScreenshotTest.Companion.PLAYING
 import dev.naison.crossfin.ui.screenChange
 import dev.naison.crossfin.ui.settings.FakeSettings
+import dev.naison.crossfin.ui.testCoroutines
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -63,6 +65,8 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = TV_1080P)
 class PlayerFocusTest {
+    private val watchChanges = WatchChanges()
+    private val playerStops = PlayerStops(testCoroutines(), watchChanges)
     private val clicks = mutableListOf<String>()
 
     private val actions =
@@ -852,6 +856,7 @@ class PlayerFocusTest {
                     accounts,
                     FakeSettings(),
                     FakeImages,
+                    playerStops,
                     engine,
                     "e6",
                     PlayerBoardsScreenshotTest.PLAYING_POSITION,

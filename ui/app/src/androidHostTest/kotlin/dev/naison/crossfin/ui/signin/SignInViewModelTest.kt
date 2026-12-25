@@ -517,7 +517,7 @@ class SignInViewModelTest {
         accounts.last = ACCOUNT
         accounts.openAnswer = Outcome.Failure(DataError.Unreachable)
         var screens: List<Screen>? = null
-        val vm = create { StartViewModel(accounts, settings, { screens = it }) }
+        val vm = create { StartViewModel(accounts, settings, { screens = it }, {}) }
         runQueued()
         assertTrue(vm.unreachable.value)
         assertNull(screens)
@@ -536,7 +536,7 @@ class SignInViewModelTest {
 
     private fun assertStart(expected: List<Screen>) {
         var screens: List<Screen>? = null
-        create { StartViewModel(accounts, settings, { screens = it }) }
+        create { StartViewModel(accounts, settings, { screens = it }, {}) }
         runQueued()
         assertEquals(expected, screens)
     }

@@ -19,7 +19,14 @@ object LibraryBoards {
         )
 
     private fun film(title: String, watched: Boolean = false) =
-        ItemCard(title, title, PICTURE, ImageKind.Film, watched, open = Screen.Film(title))
+        ItemCard(
+            title,
+            title,
+            PICTURE,
+            ImageKind.Film,
+            watched,
+            open = Screen.Film(title, knownAt = 0),
+        )
 
     private fun show(title: String, left: Int) =
         ItemCard(

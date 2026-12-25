@@ -2,6 +2,7 @@ package dev.naison.crossfin.ui.settings
 
 import dev.naison.crossfin.core.Animations
 import dev.naison.crossfin.core.DataError
+import dev.naison.crossfin.core.HomeRepository
 import dev.naison.crossfin.core.HomeRow
 import dev.naison.crossfin.core.LanguageSettings
 import dev.naison.crossfin.core.Library
@@ -44,7 +45,7 @@ class SettingsViewModelTest {
     @Test
     fun signOutOpensWhoIsWatchingOnTheSameServer() {
         val vm = create {
-            SettingsViewModel(accounts, settings, home, screensaver, { navigated = it }, {})
+            settingsViewModel(replace = { navigated = it })
         }
         assertEquals("Alex", vm.state.value.userName)
         vm.signOut()
@@ -59,7 +60,7 @@ class SettingsViewModelTest {
     fun signOutFailureShowsAToast() {
         accounts.signOutAnswer = Outcome.Failure(DataError.Unreachable)
         val vm = create {
-            SettingsViewModel(accounts, settings, home, screensaver, { navigated = it }, {})
+            settingsViewModel(replace = { navigated = it })
         }
         vm.signOut()
         vm.confirmSignOut()
@@ -72,7 +73,7 @@ class SettingsViewModelTest {
     @Test
     fun animationsShowTheSavedChoiceAndAChoiceIsSaved() {
         settings.animations.value = Animations.Minimal
-        val vm = create { SettingsViewModel(accounts, settings, home, screensaver, {}, {}) }
+        val vm = create { settingsViewModel() }
         runQueued()
         assertEquals(Animations.Minimal, vm.state.value.animations)
         vm.pickAnimations()
@@ -87,7 +88,7 @@ class SettingsViewModelTest {
     @Test
     fun switchUserKeepsTheAccount() {
         val vm = create {
-            SettingsViewModel(accounts, settings, home, screensaver, { navigated = it }, {})
+            settingsViewModel(replace = { navigated = it })
         }
         vm.switchUser()
         assertEquals(0, accounts.signOuts)
@@ -96,7 +97,7 @@ class SettingsViewModelTest {
 
     @Test
     fun aScreensaverChangeIsSavedAndTheServerListsArrive() {
-        val vm = create { SettingsViewModel(accounts, settings, home, screensaver, {}, {}) }
+        val vm = create { settingsViewModel() }
         runQueued()
         assertEquals(LIBRARIES, vm.state.value.libraries)
         assertEquals(listOf(0, 6, 12, 16, 18), vm.state.value.ages)
@@ -113,7 +114,7 @@ class SettingsViewModelTest {
 
     @Test
     fun aLibraryIsTurnedOffAndOnButTheLastOneUsedStaysOn() {
-        val vm = create { SettingsViewModel(accounts, settings, home, screensaver, {}, {}) }
+        val vm = create { settingsViewModel() }
         runQueued()
         vm.toggleLibrary("films")
         runQueued()
@@ -133,7 +134,7 @@ class SettingsViewModelTest {
     @Test
     fun theLibrariesWindowWaitsForTheLibraries() {
         val waiting = FakeHome()
-        val vm = create { SettingsViewModel(accounts, settings, waiting, screensaver, {}, {}) }
+        val vm = create { settingsViewModel(waiting) }
         runQueued()
         vm.openSaverWindow(SaverWindow.Libraries)
         runQueued()
@@ -143,16 +144,30 @@ class SettingsViewModelTest {
         assertEquals(SaverWindow.Libraries, vm.state.value.saverWindow)
     }
 
-    private fun about(updater: FakeUpdater?) = create {
+    private fun settingsViewModel(
+        home: HomeRepository = this.home,
+        replace: (List<Screen>) -> Unit = {},
+        updates: Updates? = null,
+        version: String = "",
+        cache: ImageCache = FakeImageCache(0),
+    ) =
         SettingsViewModel(
             accounts,
             settings,
             home,
             screensaver,
+            cache,
+            version,
+            replace,
             {},
+            updates,
             {},
-            updater?.let { newViewModel { Updates(it) } },
-            "0.2.50",
+        )
+
+    private fun about(updater: FakeUpdater?) = create {
+        settingsViewModel(
+            updates = updater?.let { newViewModel { Updates(it) } },
+            version = "0.2.50",
         )
     }
         .also { runQueued() }
@@ -198,7 +213,7 @@ class SettingsViewModelTest {
     // Every other category (issue #53)
 
     private fun settings() = create {
-        SettingsViewModel(accounts, settings, home, screensaver, {}, {})
+        settingsViewModel()
     }
         .also { runQueued() }
 
@@ -270,7 +285,7 @@ class SettingsViewModelTest {
     fun theRowsWindowWaitsForTheLibraries() {
         val waiting = FakeHome()
         val vm = create {
-            SettingsViewModel(accounts, settings, waiting, screensaver, {}, {})
+            settingsViewModel(waiting)
         }
             .also { runQueued() }
         assertNull(vm.state.value.homeRows)
@@ -313,7 +328,7 @@ class SettingsViewModelTest {
     fun clearImageCacheAsksFirstThenShowsTheSpaceLeft() {
         val cache = FakeImageCache(312_000_000)
         val vm = create {
-            SettingsViewModel(accounts, settings, home, screensaver, {}, {}, imageCache = cache)
+            settingsViewModel(cache = cache)
         }
             .also { runQueued() }
         assertEquals(312_000_000L, vm.state.value.imageCacheUsed)

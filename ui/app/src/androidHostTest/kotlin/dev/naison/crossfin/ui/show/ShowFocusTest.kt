@@ -19,6 +19,7 @@ import dev.naison.crossfin.ui.FakeImages
 import dev.naison.crossfin.ui.Screen
 import dev.naison.crossfin.ui.TEST_TIMEOUT
 import dev.naison.crossfin.ui.TV_1080P
+import dev.naison.crossfin.ui.WatchChanges
 import dev.naison.crossfin.ui.design.Board
 import dev.naison.crossfin.ui.design.EpisodeAction
 import dev.naison.crossfin.ui.design.registerActivity
@@ -26,10 +27,12 @@ import dev.naison.crossfin.ui.detail.PersonEntry
 import dev.naison.crossfin.ui.idle
 import dev.naison.crossfin.ui.newViewModel
 import dev.naison.crossfin.ui.played
+import dev.naison.crossfin.ui.player.PlayerStops
 import dev.naison.crossfin.ui.rememberFocusMemory
 import dev.naison.crossfin.ui.show.ShowBoardsScreenshotTest.Companion.NEW_GIRL
 import dev.naison.crossfin.ui.show.ShowBoardsScreenshotTest.Companion.WHEN_THEY_SEE_US
 import dev.naison.crossfin.ui.signin.FakeAccounts
+import dev.naison.crossfin.ui.testCoroutines
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
@@ -45,6 +48,8 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = TV_1080P)
 class ShowFocusTest {
+    private val watchChanges = WatchChanges()
+    private val playerStops = PlayerStops(testCoroutines(), watchChanges)
     private val clicks = mutableListOf<String>()
 
     private val actions =
@@ -222,6 +227,8 @@ class ShowFocusTest {
                 details,
                 FakeAccounts(),
                 FakeImages,
+                watchChanges,
+                playerStops,
                 "show",
                 null,
                 null,

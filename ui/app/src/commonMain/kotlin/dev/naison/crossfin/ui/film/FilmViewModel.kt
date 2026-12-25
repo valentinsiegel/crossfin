@@ -106,6 +106,8 @@ class FilmViewModel(
     private val details: DetailsRepository,
     accounts: AccountRepository,
     private val images: ImageUrls,
+    private val watchChanges: WatchChanges,
+    private val playerStops: PlayerStops,
     @Assisted private val filmId: String,
     @Assisted known: Item?,
     @Assisted overview: String?,
@@ -130,7 +132,8 @@ class FilmViewModel(
     private val _state = MutableStateFlow(FilmUiState())
     val state: StateFlow<FilmUiState> = _state.asStateFlow()
 
-    private val calls = DetailCalls(viewModelScope, details, accounts, navigate, replace)
+    private val calls =
+        DetailCalls(viewModelScope, details, accounts, watchChanges, navigate, replace)
     private var loading: Job? = null
 
     /** Watched marks made on this screen. */
@@ -151,7 +154,7 @@ class FilmViewModel(
             directors = emptyList(),
             cast = emptyList(),
             complete = false,
-            watchKnown = knownAt == WatchChanges.count,
+            watchKnown = knownAt == watchChanges.count,
         )
     }
 
@@ -171,7 +174,7 @@ class FilmViewModel(
      */
     fun onShown() {
         if (!calls.backFromPlayer()) return
-        val stop = PlayerStops.positions[filmId]
+        val stop = playerStops.positions[filmId]
         val showStop = {
             if (stop != null) _state.update { s -> s.copy(film = s.film?.copy(position = stop)) }
         }
@@ -181,7 +184,7 @@ class FilmViewModel(
             before?.join()
             if (_state.value.film?.complete != true) return@launch
             showStop()
-            PlayerStops.sent()
+            playerStops.sent()
             ask(first = false)
         }
     }
@@ -192,7 +195,7 @@ class FilmViewModel(
         loading = viewModelScope.launch {
             before?.join()
             if (_state.value.film?.complete != true) return@launch
-            PlayerStops.sent()
+            playerStops.sent()
             ask(first = false)
         }
     }

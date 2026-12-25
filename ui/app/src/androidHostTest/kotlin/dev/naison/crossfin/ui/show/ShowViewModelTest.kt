@@ -8,6 +8,7 @@ import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.core.Season
 import dev.naison.crossfin.ui.FakeImages
 import dev.naison.crossfin.ui.Screen
+import dev.naison.crossfin.ui.WatchChanges
 import dev.naison.crossfin.ui.design.EpisodeAction
 import dev.naison.crossfin.ui.detail.WatchToast
 import dev.naison.crossfin.ui.idle
@@ -17,6 +18,7 @@ import dev.naison.crossfin.ui.player.PlayerStops
 import dev.naison.crossfin.ui.signin.ACCOUNT
 import dev.naison.crossfin.ui.signin.FakeAccounts
 import dev.naison.crossfin.ui.signin.SERVER
+import dev.naison.crossfin.ui.testCoroutines
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.CompletableDeferred
@@ -31,6 +33,9 @@ import org.robolectric.Shadows.shadowOf
 
 @RunWith(RobolectricTestRunner::class)
 class ShowViewModelTest {
+    private val watchChanges = WatchChanges()
+    private val playerStops = PlayerStops(testCoroutines(), watchChanges)
+
     /** Season n: episode 1 watched, 2 in progress, 3 and 4 not watched. */
     private fun season(n: Int) =
         listOf(ep(n, 1, played = true), ep(n, 2, position = 9.minutes), ep(n, 3), ep(n, 4))
@@ -54,6 +59,8 @@ class ShowViewModelTest {
                 details,
                 accounts,
                 FakeImages,
+                watchChanges,
+                playerStops,
                 "show",
                 episodeId,
                 seasonId,
@@ -103,6 +110,8 @@ class ShowViewModelTest {
                 details,
                 accounts,
                 FakeImages,
+                watchChanges,
+                playerStops,
                 "show",
                 null,
                 null,
@@ -143,6 +152,8 @@ class ShowViewModelTest {
                 details,
                 accounts,
                 FakeImages,
+                watchChanges,
+                playerStops,
                 "show",
                 null,
                 null,
@@ -196,8 +207,7 @@ class ShowViewModelTest {
         val vm = loaded(ep(2, 3))
         vm.play(vm.state.value.current!!)
         // The player went on to the next episode and stopped there.
-        PlayerStops.positions.clear()
-        PlayerStops.send("s2e4", 7.minutes) {}
+        playerStops.send("s2e4", 7.minutes) {}
         details.showAnswer = CompletableDeferred(Outcome.Failure(DataError.Unreachable))
         details.episodesAnswer = { Outcome.Failure(DataError.Unreachable) }
         vm.onShown()

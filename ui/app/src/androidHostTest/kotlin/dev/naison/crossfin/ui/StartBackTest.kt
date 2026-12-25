@@ -58,10 +58,11 @@ class StartBackTest {
                 override suspend fun lastAccount() = restored.await()
             }
         val exits = mutableListOf<String>()
+        val graph = testGraph(FakeRepositories(accounts))
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
             scenario.onActivity {
                 it.setContent {
-                    App(FakeRepositories(accounts), onExit = { exits += "exit" })
+                    App(graph, onExit = { exits += "exit" })
                 }
             }
             idle()

@@ -1,7 +1,6 @@
 package dev.naison.crossfin.ui.player
 
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
 import dev.naison.crossfin.core.Conversion
 import dev.naison.crossfin.core.PictureFit
 import dev.naison.crossfin.core.PlaybackPlan
@@ -11,6 +10,24 @@ import kotlin.time.Duration
 
 /** The platform's video player. Call it from the main thread; [Listener] is called there too. */
 interface PlayerEngine {
+    /** Makes a new engine for each player screen. */
+    fun interface Factory {
+        fun create(): PlayerEngine
+    }
+
+    /**
+     * The video, filling the screen as [fit] says ("Picture fit", SetFit). [keepScreenOn] while
+     * playing.
+     */
+    @Composable fun Video(keepScreenOn: Boolean, fit: PictureFit)
+
+    /**
+     * The subtitles, their line ending [bottom] board px above the bottom of the screen: higher
+     * while the controls show (boards PlPlaying, PlControls, PlayerChapters). Text subtitles take
+     * the size, colour and background of [look] (Settings › Subtitles, [subtitleTextSize]).
+     */
+    @Composable fun Subtitles(bottom: Int, look: SubtitleSettings)
+
     /**
      * What this device plays, for [dev.naison.crossfin.core.PlaybackRepository.prepare]. Read once
      * per process.
@@ -107,31 +124,3 @@ enum class EngineState {
     Ready,
     Ended,
 }
-
-/** Makes a new engine for each player screen. */
-@Composable internal expect fun rememberEngineFactory(): () -> PlayerEngine
-
-/**
- * The video of [engine], filling the screen as [fit] says ("Picture fit", SetFit). [keepScreenOn]
- * while playing.
- */
-@Composable
-internal expect fun VideoSurface(
-    engine: PlayerEngine,
-    keepScreenOn: Boolean,
-    fit: PictureFit,
-    modifier: Modifier = Modifier,
-)
-
-/**
- * The subtitles of [engine], their line ending [bottom] board px above the bottom of the screen:
- * higher while the controls show (boards PlPlaying, PlControls, PlayerChapters). Text subtitles
- * take the size, colour and background of [look] (Settings › Subtitles, [subtitleTextSize]).
- */
-@Composable
-internal expect fun Subtitles(
-    engine: PlayerEngine,
-    bottom: Int,
-    look: SubtitleSettings,
-    modifier: Modifier = Modifier,
-)

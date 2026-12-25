@@ -74,7 +74,7 @@ sealed interface Screen {
         val filmId: String,
         val known: Item? = null,
         val overview: String? = null,
-        val knownAt: Int = WatchChanges.count,
+        val knownAt: Int,
     ) : Screen
 
     /**

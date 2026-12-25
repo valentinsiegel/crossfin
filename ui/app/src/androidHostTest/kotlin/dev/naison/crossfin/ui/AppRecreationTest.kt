@@ -54,13 +54,13 @@ class AppRecreationTest {
                 currentAccount.value = ACCOUNT
             }
         val home = FakeHome().apply { librariesAnswer.complete(Outcome.Success(listOf(FILMS))) }
-        val repositories = FakeRepositories(accounts, home)
+        val graph = testGraph(FakeRepositories(accounts, home))
         val exits = mutableListOf<String>()
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
             val remote = Remote(scenario)
             fun show(activity: String) {
                 scenario.onActivity {
-                    it.setContent { App(repositories, onExit = { exits += activity }) }
+                    it.setContent { App(graph, onExit = { exits += activity }) }
                 }
                 idle()
                 remote.draw()

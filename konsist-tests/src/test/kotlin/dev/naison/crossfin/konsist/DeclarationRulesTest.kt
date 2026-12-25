@@ -13,6 +13,7 @@ class DeclarationRulesTest : Rules() {
     /** A `val` that holds a mutable collection or a mutable flow is state like a `var`. */
     private val holder = Regex("""(=|by)\s*(mutable\w+Of\b|Mutable\w+[<(])""")
 
+    // Guard: no place breaks this rule today.
     @Test
     fun `no top-level var and no var in an object or an enum`() =
         check(
@@ -34,20 +35,6 @@ class DeclarationRulesTest : Rules() {
                                 .map { it.place("${o.name}.${it.name}") }
                         }
                         .distinct(),
-            known =
-                setOf(
-                    "app/android/src/main/kotlin/dev/naison/crossfin/MainActivity.kt repositories",
-                    "ui/app/src/androidMain/kotlin/dev/naison/crossfin/ui/player/DeviceCapabilities.kt loaded",
-                    "ui/app/src/androidMain/kotlin/dev/naison/crossfin/ui/player/VideoSurface.android.kt silentPlayback",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/design/Motion.kt HeldKey.held",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/design/Motion.kt Keys.arrowAt",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/design/Motion.kt Keys.swallowUp",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/design/Motion.kt Keys.presses",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/design/Motion.kt Keys.rowSlidePress",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/WatchChanges.kt WatchChanges.count",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerViewModel.kt PlayerStops.last",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerViewModel.kt PlayerStops.positions",
-                ),
         )
 
     private val coreInterfaces =
@@ -109,6 +96,7 @@ class DeclarationRulesTest : Rules() {
             "Provides",
         )
 
+    // Guard: no place breaks this rule today.
     @Test
     fun `an injected constructor or function has no default value, except with OptionalBinding`() =
         check(
@@ -141,16 +129,6 @@ class DeclarationRulesTest : Rules() {
                             }
                             .map { it.place("$owner.${it.name}") }
                     },
-            known =
-                setOf(
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/settings/SettingsViewModel.kt SettingsViewModel.updates",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/settings/SettingsViewModel.kt SettingsViewModel.version",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/settings/SettingsViewModel.kt SettingsViewModel.imageCache",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/settings/SettingsViewModel.kt SettingsViewModel.push",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/home/HomeViewModel.kt HomeViewModel.updates",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/home/HomeViewModel.kt HomeViewModel.known",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/start/StartViewModel.kt StartViewModel.settingsRead",
-                ),
         )
 
     private val composables =
@@ -159,6 +137,7 @@ class DeclarationRulesTest : Rules() {
             .withAnnotationNamed("Composable")
             .some("composable")
 
+    // Guard: no place breaks this rule today.
     @Test
     fun `a composable takes no core interface`() {
         val interfaces = Regex("""\b(${coreInterfaces.joinToString("|") { it.name }})\b""")
@@ -174,17 +153,6 @@ class DeclarationRulesTest : Rules() {
                             .filter { interfaces.containsMatchIn(it.text) }
                             .map { f.place("${f.name}.this") }
                 },
-            known =
-                setOf(
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/App.kt App.repositories",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/App.kt App.updater",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/App.kt Screens.repositories",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/screensaver/Screensaver.kt Screensaver.home",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/screensaver/Screensaver.kt Screensaver.screensaver",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/screensaver/Screensaver.kt Screensaver.settings",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/screensaver/Screensaver.kt Screensaver.images",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/screensaver/Screensaver.kt SystemScreensaver.repositories",
-                ),
         )
     }
 
@@ -295,9 +263,6 @@ class DeclarationRulesTest : Rules() {
             known =
                 setOf(
                     "ui/app/src/androidMain/kotlin/dev/naison/crossfin/ui/player/LanguageName.android.kt languageName",
-                    "ui/app/src/androidMain/kotlin/dev/naison/crossfin/ui/player/VideoSurface.android.kt rememberEngineFactory",
-                    "ui/app/src/androidMain/kotlin/dev/naison/crossfin/ui/player/VideoSurface.android.kt VideoSurface",
-                    "ui/app/src/androidMain/kotlin/dev/naison/crossfin/ui/player/VideoSurface.android.kt Subtitles",
                 ),
         )
     }

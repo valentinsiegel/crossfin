@@ -1,12 +1,10 @@
 package dev.naison.crossfin.ui.player
 
 import android.os.Looper
-import androidx.test.core.app.ApplicationProvider
 import dev.naison.crossfin.core.Conversion
 import dev.naison.crossfin.core.SubtitleDelivery
-import java.net.InetAddress
-import java.net.ServerSocket
 import kotlin.time.Duration
+import kotlinx.coroutines.awaitCancellation
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
@@ -21,7 +19,17 @@ import org.robolectric.Shadows.shadowOf
  */
 @RunWith(RobolectricTestRunner::class)
 class EngineSubtitleTest {
-    private val engine = ExoPlayerEngine(ApplicationProvider.getApplicationContext())
+    private val reads = mutableListOf<String>()
+
+    /** A file that never comes, as the server reading a track out of a whole film. */
+    private val engine = testEngine {
+        reads += "asked"
+        try {
+            awaitCancellation()
+        } finally {
+            reads += "cancelled"
+        }
+    }
     private val inFile =
         plan("p1", subtitleIndex = 3)
             .copy(
@@ -44,7 +52,7 @@ class EngineSubtitleTest {
     }
 
     @Test
-    fun anotherSubtitleClosesTheDownloadOfTheFileBefore() {
+    fun anotherSubtitleCancelsTheFileAskedBefore() {
         val events = mutableListOf<String>()
         engine.listener =
             object : PlayerEngine.Listener {
@@ -62,30 +70,16 @@ class EngineSubtitleTest {
                     events += "loaded"
                 }
             }
-        ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { server ->
-            server.soTimeout = 5_000
-            // A server that never answers, as the server reading a track out of a whole film.
-            val url = "http://127.0.0.1:${server.localPort}/Subtitles/3/0/Stream.srt"
-            val file =
-                inFile.copy(
-                    subtitleTracks =
-                        listOf(
-                            subtitle(3, SubtitleDelivery.External).copy(url = url, fileUrl = url),
-                        ),
-                )
-            engine.selectSubtitle(file, 3)
-            shadowOf(Looper.getMainLooper()).idle()
-            server.accept().use { socket ->
-                socket.soTimeout = 5_000
-                engine.selectSubtitle(inFile.copy(subtitleIndex = null), null)
-                shadowOf(Looper.getMainLooper()).idle()
-                // The request, then the end of the stream once the engine closed the connection; a
-                // read timeout fails the test.
-                val input = socket.getInputStream()
-                while (input.read() != -1) {}
-            }
-        }
+        val file =
+            inFile.copy(
+                subtitleTracks = listOf(subtitle(3, SubtitleDelivery.External).copy(url = "file3")),
+            )
+        engine.selectSubtitle(file, 3)
         shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(listOf("asked"), reads)
+        engine.selectSubtitle(inFile.copy(subtitleIndex = null), null)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(listOf("asked", "cancelled"), reads)
         assertEquals("a cancelled file tells nothing", emptyList<String>(), events)
         engine.release()
     }

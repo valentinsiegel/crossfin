@@ -36,12 +36,12 @@ class ScreensaverService : DreamService(), SavedStateRegistryOwner {
         super.onAttachedToWindow()
         isInteractive = false
         isFullscreen = true
-        val repositories = repositories()
+        val graph = (application as CrossfinApp).ui
         setContentView(
             ComposeView(this).apply {
                 setViewTreeLifecycleOwner(this@ScreensaverService)
                 setViewTreeSavedStateRegistryOwner(this@ScreensaverService)
-                setContent { SystemScreensaver(repositories) }
+                setContent { SystemScreensaver(graph) }
             },
         )
     }

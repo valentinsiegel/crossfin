@@ -17,13 +17,12 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.decoder.ffmpeg.FfmpegLibrary
 import androidx.media3.exoplayer.audio.AudioCapabilities
+import dev.naison.crossfin.core.AppCoroutines
 import dev.naison.crossfin.core.HdrFormat
 import dev.naison.crossfin.core.PlayerCapabilities
 import dev.naison.crossfin.core.VideoCapabilities
 import dev.naison.crossfin.core.VideoDecoder
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 
 /*
@@ -85,32 +84,24 @@ private val TEXT_SUBTITLES = setOf("vtt", "webvtt", "srt", "subrip", "ttml")
 private val PICTURE_SUBTITLES = setOf("dvbsub", "dvdsub", "idx")
 private val PGS = setOf("pgs", "pgssub")
 
-/** Read once per process, off the main thread. */
-private var loaded: Deferred<PlayerCapabilities>? = null
-
 /**
- * Starts reading what this TV plays, when the app starts, so that the player does not wait for it.
+ * Starts reading what this TV plays, off the main thread. Called once, when the app starts, so that
+ * the player does not wait for it.
  */
-fun preloadCapabilities(context: Context) {
-    capabilitiesOf(context)
-}
-
-internal fun capabilitiesOf(context: Context): Deferred<PlayerCapabilities> =
-    synchronized(CONTAINERS) {
-        loaded
-            ?: CoroutineScope(Dispatchers.Default)
-                .async {
-                    try {
-                        deviceCapabilities(context.applicationContext)
-                    } catch (e: RuntimeException) {
-                        Log.w(
-                            "CrossfinPlayer",
-                            "decoder scan failed, minimum TV formats used: ${e.javaClass.simpleName}",
-                        )
-                        MINIMUM
-                    }
-                }
-                .also { loaded = it }
+internal fun capabilitiesOf(
+    context: Context,
+    coroutines: AppCoroutines,
+): Deferred<PlayerCapabilities> =
+    coroutines.scope.async(coroutines.default) {
+        try {
+            deviceCapabilities(context)
+        } catch (e: RuntimeException) {
+            Log.w(
+                "CrossfinPlayer",
+                "decoder scan failed, minimum TV formats used: ${e.javaClass.simpleName}",
+            )
+            MINIMUM
+        }
     }
 
 /**

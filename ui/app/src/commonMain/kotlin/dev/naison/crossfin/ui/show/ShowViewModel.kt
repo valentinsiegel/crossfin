@@ -12,6 +12,7 @@ import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.core.Show
 import dev.naison.crossfin.core.countWithoutSpecials
 import dev.naison.crossfin.ui.Screen
+import dev.naison.crossfin.ui.WatchChanges
 import dev.naison.crossfin.ui.design.EpisodeAction
 import dev.naison.crossfin.ui.design.Picture
 import dev.naison.crossfin.ui.design.url
@@ -139,6 +140,8 @@ class ShowViewModel(
     private val details: DetailsRepository,
     accounts: AccountRepository,
     private val images: ImageUrls,
+    watchChanges: WatchChanges,
+    private val playerStops: PlayerStops,
     @Assisted private val showId: String,
     @Assisted private val openEpisodeId: String?,
     @Assisted private val openSeasonId: String?,
@@ -167,7 +170,8 @@ class ShowViewModel(
     private val _state = MutableStateFlow(ShowUiState())
     val state: StateFlow<ShowUiState> = _state.asStateFlow()
 
-    private val calls = DetailCalls(viewModelScope, details, accounts, navigate, replace)
+    private val calls =
+        DetailCalls(viewModelScope, details, accounts, watchChanges, navigate, replace)
     private val loaded = mutableMapOf<String, List<EpisodeEntry>>()
     private var seasonIds = emptyList<String>()
     private var loading: Job? = null
@@ -199,8 +203,8 @@ class ShowViewModel(
         // Opened by the player in place of the detail below (HandPlayer): shown at once with the
         // positions it stopped at, asked again once the player's stop report is sent, for the new
         // position.
-        val fromPlayer = PlayerStops.pending
-        if (fromPlayer) stops = PlayerStops.positions.toMap()
+        val fromPlayer = playerStops.pending
+        if (fromPlayer) stops = playerStops.positions.toMap()
         load()
         if (fromPlayer) reload()
     }
@@ -273,7 +277,7 @@ class ShowViewModel(
      */
     fun onShown() {
         if (!calls.backFromPlayer()) return
-        stops = PlayerStops.positions.toMap()
+        stops = playerStops.positions.toMap()
         stops.forEach { (id, position) -> changeEpisode(id) { it.copy(position = position) } }
         reload()
     }
@@ -288,7 +292,7 @@ class ShowViewModel(
             before?.join()
             if (_state.value.show == null) return@launch
             val seasonId = selectedSeasonId()
-            PlayerStops.sent()
+            playerStops.sent()
             forgetSentMarks()
             // Other seasons may have changed too (next episode, watched marks): they are asked
             // again when opened.

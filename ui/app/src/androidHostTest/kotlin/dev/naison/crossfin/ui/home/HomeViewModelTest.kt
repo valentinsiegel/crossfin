@@ -20,12 +20,14 @@ import dev.naison.crossfin.ui.detail.WatchToast
 import dev.naison.crossfin.ui.item
 import dev.naison.crossfin.ui.newViewModel
 import dev.naison.crossfin.ui.played
+import dev.naison.crossfin.ui.player.PlayerStops
 import dev.naison.crossfin.ui.runQueued
 import dev.naison.crossfin.ui.settings.FakeSettings
 import dev.naison.crossfin.ui.show.FakeDetailsRepository
 import dev.naison.crossfin.ui.signin.ACCOUNT
 import dev.naison.crossfin.ui.signin.FakeAccounts
 import dev.naison.crossfin.ui.signin.SERVER
+import dev.naison.crossfin.ui.testCoroutines
 import dev.naison.crossfin.ui.update.FakeUpdater
 import dev.naison.crossfin.ui.update.UpdateNews
 import dev.naison.crossfin.ui.update.Updates
@@ -48,6 +50,8 @@ import org.robolectric.Shadows.shadowOf
 /** Home view model with fake repositories, on the main looper as in the app. */
 @RunWith(RobolectricTestRunner::class)
 class HomeViewModelTest {
+    private val watchChanges = WatchChanges()
+    private val playerStops = PlayerStops(testCoroutines(), watchChanges)
     private val home = FakeHome()
     private val details = FakeDetailsRepository()
     private val accounts = FakeAccounts().apply { currentAccount.value = ACCOUNT }
@@ -67,10 +71,14 @@ class HomeViewModelTest {
             accounts,
             FakeImages,
             settings,
+            watchChanges,
+            playerStops,
             { opened += it },
             { navigated = it },
             { exited = true },
             UPTIME,
+            null,
+            null,
         )
     }
 
@@ -325,7 +333,7 @@ class HomeViewModelTest {
     fun tryAgainCancelsAReloadInProgress() {
         val vm = loaded()
         vm.onShown()
-        WatchChanges.add()
+        watchChanges.add()
         home.continueGate = CompletableDeferred()
         vm.onHidden()
         vm.onShown()
@@ -471,11 +479,14 @@ class HomeViewModelTest {
                 accounts,
                 FakeImages,
                 settings,
+                watchChanges,
+                playerStops,
                 {},
                 {},
                 {},
                 UPTIME,
                 updates,
+                null,
             )
         }
         runQueued()
@@ -502,11 +513,14 @@ class HomeViewModelTest {
                 accounts,
                 FakeImages,
                 settings,
+                watchChanges,
+                playerStops,
                 {},
                 {},
                 {},
                 UPTIME,
                 updates,
+                null,
             )
         }
         runQueued()
@@ -541,7 +555,7 @@ class HomeViewModelTest {
         home.calls.clear()
         home.continueAnswer = Outcome.Success(emptyList())
         home.continueGate = CompletableDeferred()
-        WatchChanges.add() // played, or marked watched on a detail screen
+        watchChanges.add() // played, or marked watched on a detail screen
         vm.onHidden()
         vm.onShown()
         runQueued()
@@ -565,7 +579,7 @@ class HomeViewModelTest {
         vm.onShown()
         runQueued()
         home.continueAnswer = Outcome.Failure(DataError.Unreachable)
-        WatchChanges.add()
+        watchChanges.add()
         vm.onHidden()
         vm.onShown()
         runQueued()
@@ -638,9 +652,13 @@ class HomeViewModelTest {
                 accounts,
                 FakeImages,
                 settings,
+                watchChanges,
+                playerStops,
                 { opened += it },
                 { replaced++ },
                 {},
+                updates = null,
+                known = null,
             )
         }
         runQueued()

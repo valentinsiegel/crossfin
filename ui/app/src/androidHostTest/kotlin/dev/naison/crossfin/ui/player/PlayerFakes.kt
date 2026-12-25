@@ -1,5 +1,8 @@
 package dev.naison.crossfin.ui.player
 
+import android.content.Context
+import androidx.compose.runtime.Composable
+import androidx.test.core.app.ApplicationProvider
 import dev.naison.crossfin.core.AudioTrack
 import dev.naison.crossfin.core.Conversion
 import dev.naison.crossfin.core.DataError
@@ -8,17 +11,20 @@ import dev.naison.crossfin.core.Item
 import dev.naison.crossfin.core.ItemKind
 import dev.naison.crossfin.core.Neighbours
 import dev.naison.crossfin.core.Outcome
+import dev.naison.crossfin.core.PictureFit
 import dev.naison.crossfin.core.PlaybackPlan
 import dev.naison.crossfin.core.PlaybackRepository
 import dev.naison.crossfin.core.PlayerCapabilities
 import dev.naison.crossfin.core.PlayerItem
 import dev.naison.crossfin.core.SourceFacts
 import dev.naison.crossfin.core.SubtitleDelivery
+import dev.naison.crossfin.core.SubtitleSettings
 import dev.naison.crossfin.core.SubtitleTrack
 import dev.naison.crossfin.core.TranscodeReport
 import dev.naison.crossfin.core.WatchState
 import dev.naison.crossfin.ui.signin.ACCOUNT
 import dev.naison.crossfin.ui.signin.FakeAccounts
+import dev.naison.crossfin.ui.testCoroutines
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.CompletableDeferred
@@ -94,6 +100,9 @@ class FakePlayback : PlaybackRepository {
     override suspend fun reportStop(plan: PlaybackPlan, position: Duration) =
         report("stop ${plan.playSessionId} $position")
 
+    override suspend fun subtitleFile(track: SubtitleTrack): Outcome<ByteArray> =
+        Outcome.Failure(DataError.NotFound)
+
     override suspend fun reportStop(
         plan: PlaybackPlan,
         position: Duration,
@@ -116,6 +125,10 @@ class FakePlayback : PlaybackRepository {
 
 /** [PlayerEngine] that plays nothing: the test moves [position] and sends the events. */
 class FakeEngine : PlayerEngine {
+    @Composable override fun Video(keepScreenOn: Boolean, fit: PictureFit) = Unit
+
+    @Composable override fun Subtitles(bottom: Int, look: SubtitleSettings) = Unit
+
     override suspend fun capabilities() =
         PlayerCapabilities(
             emptySet(),
@@ -352,3 +365,21 @@ fun playerAccounts() =
         currentAccount.value = ACCOUNT
         languagesAnswer = Outcome.Failure(DataError.Unreachable)
     }
+
+/** The Android engine for a test. [subtitleFile]: what a separate subtitle file answers. */
+internal fun testEngine(
+    silent: Boolean = false,
+    subtitleFile: suspend (SubtitleTrack) -> Outcome<ByteArray> = {
+        Outcome.Failure(DataError.NotFound)
+    },
+): ExoPlayerEngine {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val coroutines = testCoroutines()
+    return ExoPlayerEngine(
+        context,
+        capabilitiesOf(context, coroutines),
+        subtitleFile,
+        coroutines,
+        silent,
+    )
+}

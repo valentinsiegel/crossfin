@@ -104,15 +104,9 @@ class AppScreensaverTest {
 
     private fun launch(test: (ActivityScenario<ComponentActivity>, Remote) -> Unit) {
         val home = FakeHome().apply { librariesAnswer.complete(Outcome.Success(listOf(FILMS))) }
+        val graph = testGraph(FakeRepositories(accounts, home, screensaver = saver))
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
-            scenario.onActivity {
-                it.setContent {
-                    App(
-                        FakeRepositories(accounts, home, screensaver = saver),
-                        onExit = { exits += "exit" },
-                    )
-                }
-            }
+            scenario.onActivity { it.setContent { App(graph, onExit = { exits += "exit" }) } }
             idle()
             val remote = Remote(scenario)
             remote.draw()

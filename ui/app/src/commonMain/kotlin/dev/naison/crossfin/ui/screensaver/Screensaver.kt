@@ -34,15 +34,16 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import coil3.compose.AsyncImage
+import dev.naison.crossfin.core.AccountRepository
 import dev.naison.crossfin.core.Animations
 import dev.naison.crossfin.core.DisplaySettings
 import dev.naison.crossfin.core.HomeRepository
 import dev.naison.crossfin.core.ImageUrls
 import dev.naison.crossfin.core.Outcome
-import dev.naison.crossfin.core.Repositories
 import dev.naison.crossfin.core.SaverPicture
 import dev.naison.crossfin.core.ScreensaverRepository
 import dev.naison.crossfin.core.SettingsRepository
+import dev.naison.crossfin.ui.UiGraph
 import dev.naison.crossfin.ui.design.AnSaver
 import dev.naison.crossfin.ui.design.Colors
 import dev.naison.crossfin.ui.design.Crossfade
@@ -63,6 +64,7 @@ import dev.naison.crossfin.ui.design.spec
 import dev.naison.crossfin.ui.design.timeText
 import dev.naison.crossfin.ui.design.url
 import dev.naison.crossfin.ui.start.autoSignInAccount
+import dev.zacsweers.metro.Inject
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -136,20 +138,20 @@ internal fun choosePictures(
 /**
  * What the screensaver shows while [run] runs: a new picture every [PICTURE_TIME] ms, from batches
  * of [BATCH] titles of the libraries chosen; the clock changes corner every [CLOCK_TIME] ms when
- * "Move the clock" is on. [screen]: the TV's screen mode in pixels. The settings are read when it
- * starts.
+ * "Move the clock" is on. The settings are read when it starts.
  */
+@Inject
 internal class ScreensaverModel(
     private val home: HomeRepository,
     private val screensaver: ScreensaverRepository,
     private val settings: SettingsRepository,
     private val images: ImageUrls,
-    private val screen: IntSize?,
 ) {
     private val _state = MutableStateFlow(ScreensaverUiState())
     val state: StateFlow<ScreensaverUiState> = _state.asStateFlow()
 
-    suspend fun run(): Unit = coroutineScope {
+    /** [screen]: the TV's screen mode in pixels. */
+    suspend fun run(screen: IntSize?): Unit = coroutineScope {
         val saver = settings.screensaver.first()
         _state.update { it.copy(logo = saver.logo) }
         if (saver.moveClock) {
@@ -210,56 +212,61 @@ internal class ScreensaverModel(
  */
 @Composable internal expect fun screenMode(): IntSize?
 
-/** The screensaver with its pictures, for as long as it is composed and its screen is in front. */
+/**
+ * The screensaver with its pictures, for as long as it is composed and its screen is in front, on a
+ * model that [newModel] makes.
+ */
 @Composable
-internal fun Screensaver(
-    home: HomeRepository,
-    screensaver: ScreensaverRepository,
-    settings: SettingsRepository,
-    images: ImageUrls,
-) {
+internal fun Screensaver(newModel: () -> ScreensaverModel) {
     val screen = screenMode()
-    val model = remember { ScreensaverModel(home, screensaver, settings, images, screen) }
+    val model = remember { newModel() }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(model, lifecycle) {
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { model.run() }
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { model.run(screen) }
     }
     val state by model.state.collectAsState()
     ScreensaverScreen(state)
 }
 
 /**
- * Root of Android's screensaver (a DreamService): the app's screensaver with the app's settings,
- * shown once Settings › Display and the animations are read. In a process started for it, nobody is
- * signed in yet: it opens the account the app opens at start ("Sign in automatically"); with none,
- * it shows no pictures.
+ * What Android's screensaver reads before it shows pictures. In a process started for it, nobody is
+ * signed in yet: [signIn] opens the account the app opens at start ("Sign in automatically"); with
+ * none, it shows no pictures.
  */
-@Composable
-fun SystemScreensaver(repositories: Repositories) {
-    val accounts = repositories.accounts
-    val settings = repositories.settings
-    val animations by settings.animations.collectAsState(null)
-    val display by settings.display.collectAsState(null)
-    val account by accounts.currentAccount.collectAsState()
-    LaunchedEffect(accounts) {
-        if (accounts.currentAccount.value != null) return@LaunchedEffect
+@Inject
+internal class SystemScreensaverModel(
+    private val accounts: AccountRepository,
+    private val settings: SettingsRepository,
+) {
+    val animations = settings.animations
+    val display = settings.display
+    val account = accounts.currentAccount
+
+    suspend fun signIn() {
+        if (accounts.currentAccount.value != null) return
         accounts
             .lastAccount()
             ?.let { autoSignInAccount(accounts, settings, it) }
             ?.let { accounts.open(it) }
     }
+}
+
+/**
+ * Root of Android's screensaver (a DreamService), with the app's [graph]: the app's screensaver
+ * with the app's settings, shown once Settings › Display and the animations are read.
+ */
+@Composable
+fun SystemScreensaver(graph: UiGraph) {
+    val model = remember { graph.systemScreensaver }
+    val animations by model.animations.collectAsState(null)
+    val display by model.display.collectAsState(null)
+    val account by model.account.collectAsState()
+    LaunchedEffect(model) { model.signIn() }
     ProvideTextStyles {
         ProvideMotion(animations ?: Animations.Normal) {
             CompositionLocalProvider(LocalDisplay provides (display ?: DisplaySettings())) {
                 ScreensaverHost(display != null && animations != null) {
-                    key(account) {
-                        Screensaver(
-                            repositories.home,
-                            repositories.screensaver,
-                            settings,
-                            repositories.images,
-                        )
-                    }
+                    key(account) { Screensaver { graph.screensaver } }
                 }
             }
         }

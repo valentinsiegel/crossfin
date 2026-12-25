@@ -14,11 +14,13 @@ import dev.naison.crossfin.ui.detail.WatchToast
 import dev.naison.crossfin.ui.idle
 import dev.naison.crossfin.ui.newViewModel
 import dev.naison.crossfin.ui.played
+import dev.naison.crossfin.ui.player.PlayerStops
 import dev.naison.crossfin.ui.show.FakeDetailsRepository
 import dev.naison.crossfin.ui.show.credit
 import dev.naison.crossfin.ui.signin.ACCOUNT
 import dev.naison.crossfin.ui.signin.FakeAccounts
 import dev.naison.crossfin.ui.signin.SERVER
+import dev.naison.crossfin.ui.testCoroutines
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.CompletableDeferred
@@ -55,6 +57,8 @@ val MEDIA = MediaFacts(3840, 1600, HdrFormat.Hdr10, "dts", "DTS-HD MA", "5.1")
 
 @RunWith(RobolectricTestRunner::class)
 class FilmViewModelTest {
+    private val watchChanges = WatchChanges()
+    private val playerStops = PlayerStops(testCoroutines(), watchChanges)
     private val details = FakeDetailsRepository()
     private val accounts = FakeAccounts().apply { currentAccount.value = ACCOUNT }
     private val opened = mutableListOf<Screen>()
@@ -65,6 +69,8 @@ class FilmViewModelTest {
             details,
             accounts,
             FakeImages,
+            watchChanges,
+            playerStops,
             "film",
             null,
             null,
@@ -105,10 +111,12 @@ class FilmViewModelTest {
                 details,
                 accounts,
                 FakeImages,
+                watchChanges,
+                playerStops,
                 "film",
                 card,
                 "Summary",
-                WatchChanges.count,
+                watchChanges.count,
                 { opened += it },
                 { replaced = it },
                 {},
@@ -134,13 +142,15 @@ class FilmViewModelTest {
         assertEquals(listOf("Name d1"), vm.state.value.film?.directors)
     }
 
-    private fun preview(knownAt: Int = WatchChanges.count): FilmViewModel {
+    private fun preview(knownAt: Int = watchChanges.count): FilmViewModel {
         val card = dev.naison.crossfin.ui.item("film", name = "L'Odyssée", position = 60.minutes)
         return newViewModel {
             FilmViewModel(
                 details,
                 accounts,
                 FakeImages,
+                watchChanges,
+                playerStops,
                 "film",
                 card,
                 null,
@@ -173,7 +183,7 @@ class FilmViewModelTest {
 
     @Test
     fun aCardFromBeforeAWatchChangeWaitsForTheFilmBeforeItsButtons() {
-        val vm = preview(knownAt = WatchChanges.count - 1)
+        val vm = preview(knownAt = watchChanges.count - 1)
         assertFalse(vm.state.value.film!!.watchKnown)
         vm.resume()
         vm.play()

@@ -42,7 +42,7 @@ data class ItemCard(
  * opens its show on that episode (HandNew14). Each screen opened gets what the card knows
  * (HandNew13).
  */
-fun Item.toCard(images: ImageUrls, asShow: Boolean = false): ItemCard =
+fun Item.toCard(images: ImageUrls, knownAt: Int, asShow: Boolean = false): ItemCard =
     when {
         kind == ItemKind.Movie ->
             ItemCard(
@@ -51,7 +51,7 @@ fun Item.toCard(images: ImageUrls, asShow: Boolean = false): ItemCard =
                 images.url(primaryImage, Picture.Poster),
                 ImageKind.Film,
                 watch.played,
-                open = Screen.Film(id, known = this),
+                open = Screen.Film(id, known = this, knownAt = knownAt),
             )
         kind == ItemKind.Person -> {
             val image = images.url(primaryImage, Picture.Person)

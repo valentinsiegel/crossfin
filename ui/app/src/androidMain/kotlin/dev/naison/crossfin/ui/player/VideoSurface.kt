@@ -18,7 +18,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.Player
@@ -36,18 +35,6 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 
 /**
- * Test switch of debug builds: the player outputs no sound, for testing on a TV someone lives with.
- * Set once per process by the activity, which only does so when the app is debuggable.
- */
-var silentPlayback = false
-
-@Composable
-internal actual fun rememberEngineFactory(): () -> PlayerEngine {
-    val context = LocalContext.current.applicationContext
-    return remember(context) { { ExoPlayerEngine(context, silentPlayback) } }
-}
-
-/**
  * The video on a SurfaceView, the only view that shows video at the panel's own resolution when the
  * interface is drawn at 1080p on a 4K TV (developer.android.com/media/media3/ui/surface). "Picture
  * fit" as jellyfin-androidtv's zoom modes (VideoManager.setZoom): Fit shows the whole picture with
@@ -55,13 +42,13 @@ internal actual fun rememberEngineFactory(): () -> PlayerEngine {
  * picture's shape.
  */
 @Composable
-internal actual fun VideoSurface(
-    engine: PlayerEngine,
+internal fun VideoSurface(
+    engine: ExoPlayerEngine,
     keepScreenOn: Boolean,
     fit: PictureFit,
-    modifier: Modifier,
+    modifier: Modifier = Modifier,
 ) {
-    val player = (engine as ExoPlayerEngine).player
+    val player = engine.player
     AndroidView(
         factory = { context ->
             val frame = AspectRatioFrameLayout(context)
@@ -126,16 +113,15 @@ private class VideoViews(
  * engine parsed, chosen at each frame at the playing position minus the delay.
  */
 @Composable
-internal actual fun Subtitles(
-    engine: PlayerEngine,
+internal fun Subtitles(
+    engine: ExoPlayerEngine,
     bottom: Int,
     look: SubtitleSettings,
-    modifier: Modifier,
+    modifier: Modifier = Modifier,
 ) {
-    val exo = engine as ExoPlayerEngine
-    val player = exo.player
+    val player = engine.player
     var cues by remember { mutableStateOf(emptyList<Cue>()) }
-    val external = exo.externalCues
+    val external = engine.externalCues
     if (external == null) {
         DisposableEffect(player) {
             cues = stackCues(player.currentCues.cues)
@@ -156,7 +142,7 @@ internal actual fun Subtitles(
                 // Each frame while playing; while paused, often enough to follow a seek.
                 if (player.isPlaying) withFrameMillis {} else delay(PAUSED_CHECK)
                 val time =
-                    (player.currentPosition.milliseconds - exo.subtitleDelay).inWholeMicroseconds
+                    (player.currentPosition.milliseconds - engine.subtitleDelay).inWholeMicroseconds
                 if (shown != null && time >= shown.from && time < shown.until) continue
                 shown = timeline.at(time)
                 cues = stackCues(shown.cues)

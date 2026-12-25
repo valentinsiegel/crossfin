@@ -1,8 +1,7 @@
 package dev.naison.crossfin.ui.settings
 
 import coil3.ImageLoader
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.IO
+import dev.naison.crossfin.core.AppCoroutines
 import kotlinx.coroutines.withContext
 
 /**
@@ -19,15 +18,15 @@ interface ImageCache {
     suspend fun clear()
 }
 
-/**
- * The disk cache of the app's image loader (Coil). It takes the loader, not a context: the view
- * model that holds it outlives the activity.
- */
-class CoilImageCache(private val loader: ImageLoader) : ImageCache {
+/** The disk cache of the app's image loader (Coil), which [loader] gives when the cache is used. */
+class CoilImageCache(
+    private val loader: () -> ImageLoader,
+    private val coroutines: AppCoroutines,
+) : ImageCache {
     private val disk
-        get() = loader.diskCache
+        get() = loader().diskCache
 
-    override suspend fun used(): Long = withContext(Dispatchers.IO) { disk?.size ?: 0L }
+    override suspend fun used(): Long = withContext(coroutines.io) { disk?.size ?: 0L }
 
-    override suspend fun clear() = withContext(Dispatchers.IO) { disk?.clear() ?: Unit }
+    override suspend fun clear() = withContext(coroutines.io) { disk?.clear() ?: Unit }
 }

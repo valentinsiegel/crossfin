@@ -22,7 +22,9 @@ class KnownSettingsTest {
             object : SettingsRepository by FakeSettings() {
                 override val animations = stored
             }
-        val known = newViewModel { KnownSettings(settings) }
+        val known = newViewModel {
+            KnownSettings(settings, dev.naison.crossfin.ui.signin.FakeAccounts())
+        }
         var read = false
         known.viewModelScope.launch {
             known.read()

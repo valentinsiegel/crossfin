@@ -116,6 +116,7 @@ class DetailCalls(
     private val scope: CoroutineScope,
     private val details: DetailsRepository,
     private val accounts: AccountRepository,
+    private val watchChanges: WatchChanges,
     private val navigate: (Screen) -> Unit,
     private val replace: (List<Screen>) -> Unit,
 ) {
@@ -167,7 +168,7 @@ class DetailCalls(
         sent: () -> Unit = {},
     ) {
         mark(watched, Duration.ZERO)
-        WatchChanges.add()
+        watchChanges.add()
         marking++
         scope.launch {
             val result =

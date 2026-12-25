@@ -10,6 +10,7 @@ import dev.naison.crossfin.core.SearchKind
 import dev.naison.crossfin.ui.FakeImages
 import dev.naison.crossfin.ui.ItemCard
 import dev.naison.crossfin.ui.Screen
+import dev.naison.crossfin.ui.WatchChanges
 import dev.naison.crossfin.ui.design.ImageKind
 import dev.naison.crossfin.ui.item
 import dev.naison.crossfin.ui.newViewModel
@@ -31,6 +32,7 @@ fun page(vararg items: Item, total: Int = items.size): Outcome<Page<Item>> =
 
 @RunWith(RobolectricTestRunner::class)
 class SearchViewModelTest {
+    private val watchChanges = WatchChanges()
     private val search = FakeSearch()
     private val accounts = FakeAccounts().apply { currentAccount.value = ACCOUNT }
     private val store = ViewModelStore()
@@ -39,7 +41,15 @@ class SearchViewModelTest {
 
     private val vm =
         newViewModel(store) {
-            SearchViewModel(search, accounts, FakeImages, { opened += it }, { replaced = it }, {})
+            SearchViewModel(
+                search,
+                accounts,
+                FakeImages,
+                watchChanges,
+                { opened += it },
+                { replaced = it },
+                {},
+            )
         }
 
     private val state
@@ -73,7 +83,7 @@ class SearchViewModelTest {
                             "f1",
                             "url:f1",
                             ImageKind.Film,
-                            open = Screen.Film("f1", known = item("f1")),
+                            open = Screen.Film("f1", known = item("f1"), knownAt = 0),
                         ),
                     ),
                 ),

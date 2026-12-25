@@ -1,6 +1,7 @@
 package dev.naison.crossfin
 
 import com.sun.net.httpserver.HttpServer
+import dev.naison.crossfin.core.AppCoroutines
 import dev.naison.crossfin.core.AppRelease
 import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.Outcome
@@ -8,6 +9,8 @@ import java.net.InetSocketAddress
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -16,7 +19,9 @@ import org.robolectric.RuntimeEnvironment
 @RunWith(RobolectricTestRunner::class)
 class AndroidUpdaterTest {
     private val context = RuntimeEnvironment.getApplication()
-    private val updater = AndroidUpdater(context)
+    private val coroutines =
+        AppCoroutines(CoroutineScope(Dispatchers.Default), Dispatchers.IO, Dispatchers.Default)
+    private val updater = AndroidUpdater(context, coroutines)
 
     @Test
     fun anApkAtAnHttpAddressIsNotDownloaded() {
@@ -54,7 +59,7 @@ class AndroidUpdaterTest {
         updater.changeAutomatic(false)
         updater.markAnnounced(58)
         updater.markInstalling(58)
-        val again = AndroidUpdater(context)
+        val again = AndroidUpdater(context, coroutines)
         assertEquals(false, again.automatic)
         assertEquals(58, again.announced)
         assertEquals(58, again.installing)

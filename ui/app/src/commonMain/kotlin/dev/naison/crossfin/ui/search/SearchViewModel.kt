@@ -10,6 +10,7 @@ import dev.naison.crossfin.core.SearchKind
 import dev.naison.crossfin.core.SearchRepository
 import dev.naison.crossfin.ui.ItemCard
 import dev.naison.crossfin.ui.Screen
+import dev.naison.crossfin.ui.WatchChanges
 import dev.naison.crossfin.ui.signInAgainIfEnded
 import dev.naison.crossfin.ui.toCard
 import dev.zacsweers.metro.Assisted
@@ -64,6 +65,7 @@ class SearchViewModel(
     private val search: SearchRepository,
     private val accounts: AccountRepository,
     private val images: ImageUrls,
+    private val watchChanges: WatchChanges,
     @Assisted private val navigate: (Screen) -> Unit,
     @Assisted private val replace: (List<Screen>) -> Unit,
     @Assisted private val leave: () -> Unit,
@@ -138,7 +140,7 @@ class SearchViewModel(
                                 ResultRow(
                                     kind,
                                     page.totalCount,
-                                    page.items.map { it.toCard(images) },
+                                    page.items.map { it.toCard(images, watchChanges.count) },
                                 )
                             }
                 }
