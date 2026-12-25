@@ -10,7 +10,6 @@ class TextRulesTest : Rules() {
             why = "`!!` crashes the app when the value is null.",
             instead = "`?:` with the value or the return for the null case, or a non-null type.",
             found = main.matches(Regex("""!!""")),
-            known = setOf(),
         )
 
     @Test
@@ -20,7 +19,6 @@ class TextRulesTest : Rules() {
                 "`as? Outcome.Success` drops the failure without handling it, and `as` crashes on it.",
             instead = "a `when` over the Outcome with a branch for each failure.",
             found = main.matches(Regex("""\bas\??\s+(\w+\.)?Success\b""")),
-            known = setOf(),
         )
 
     @Test
@@ -32,10 +30,8 @@ class TextRulesTest : Rules() {
                 main
                     .slice { it.rel != "ui/app/src/commonMain/kotlin/dev/naison/crossfin/$TOKENS" }
                     .matches(Regex("""\bColor\s*\(""")),
-            known = setOf(),
         )
 
-    // Guard: no place breaks this rule today.
     @Test
     fun `no URL gets the access token`() =
         check(
@@ -61,17 +57,16 @@ class TextRulesTest : Rules() {
                         """^(?!import |package ).*?(?<![\w.])(java|javax|android|androidx|kotlin|kotlinx|org|com|dev|io|okhttp3|coil3)\.[a-z]\w*\.\w""",
                     ),
                 ),
-            known = setOf(),
         )
 
-    // `src/serverTest` is left out: its tests are run by `:data:jellyfin:serverTest` only.
+    // `src/serverTest` is left out: the task `:data:jellyfin:serverTest` runs its program.
     @Test
     fun `tests read no environment variable and no local-properties, and skip nothing`() =
         check(
             why =
                 "A test that reaches a real server, or is skipped without one, proves nothing in `check`.",
             instead =
-                "a fake server (`TestJellyfin`); a test of a real server lives in `src/serverTest`.",
+                "a fake server (`TestJellyfin.kt`); a check of a real server lives in `src/serverTest`.",
             found =
                 tests
                     .slice { it.sourceSetName != "serverTest" }
@@ -83,7 +78,31 @@ class TextRulesTest : Rules() {
                     ),
         )
 
-    // Guard: no place breaks this rule today.
+    @Test
+    fun `the source set serverTest holds no test class`() =
+        check(
+            why =
+                "It is compiled with the host tests: `check` would run a test class of it against a real server.",
+            instead = "a check in the program of `ServerTest.kt`.",
+            found =
+                tests
+                    .slice { it.sourceSetName == "serverTest" }
+                    .also { it.files.some("file of serverTest") }
+                    .matches(Regex("""@(\w+\.)*Test\b""")),
+        )
+
+    @Test
+    fun `a test file that starts an activity gives each of its tests a time limit`() =
+        check(
+            why = "A focus or scroll loop of a screen never ends: without a limit the build hangs.",
+            instead = "`@Test(timeout = TEST_TIMEOUT)`.",
+            found =
+                tests
+                    .slice { ACTIVITY.containsMatchIn(it.text) }
+                    .also { it.files.some("test file that starts an activity") }
+                    .matches(Regex("""@Test\b(?!\s*\(\s*timeout\b)""")),
+        )
+
     @Test
     fun `the English and the French strings have the same names`() {
         val names =
@@ -108,6 +127,9 @@ class TextRulesTest : Rules() {
     private companion object {
         const val TOKENS = "ui/design/Tokens.kt"
         const val STRINGS = "ui/app/src/commonMain/composeResources"
+
+        /** What starts an activity in a test: the scenario, and the helpers that hold one. */
+        val ACTIVITY = Regex("""\bActivityScenario\b|\bcaptureBoard\(|\bTv\(""")
         val STRING_NAME = Regex("""<(string|plurals) name="[^"]+"""")
     }
 }

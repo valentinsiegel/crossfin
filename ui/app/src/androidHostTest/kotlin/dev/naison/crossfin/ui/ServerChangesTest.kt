@@ -7,7 +7,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.ViewModel
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.naison.crossfin.core.Outcome
@@ -145,13 +144,5 @@ class ServerChangesTest {
             2,
             home.calls.count { it == "latest films" },
         )
-    }
-
-    @Suppress("UNCHECKED_CAST")
-    private fun backStackOf(activity: ComponentActivity): SnapshotStateList<Screen> {
-        val store = activity.viewModelStore
-        val vm: ViewModel =
-            store.keys().map { store[it]!! }.single { it.javaClass.simpleName == "BackStack" }
-        return vm.javaClass.getDeclaredMethod("getScreens").invoke(vm) as SnapshotStateList<Screen>
     }
 }

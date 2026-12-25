@@ -48,4 +48,5 @@ APK is built unsigned.
 
 The project's own lint rules are in `lint-checks/`, each with its tests; their ids start with `Crossfin`.
 
-The rules on declarations, imports and code text are tests in `konsist-tests/`: one test per rule, with its list of known places next to it.
+The rules on declarations, imports and code text are tests in `konsist-tests/`, one test per rule. Its
+`SuppressionsTest` lists every suppression with its reason; there is no lint baseline.

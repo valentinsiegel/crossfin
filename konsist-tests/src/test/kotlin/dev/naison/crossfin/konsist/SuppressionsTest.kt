@@ -12,12 +12,6 @@ class SuppressionsTest : Rules() {
                 "Nothing is backed up: `allowBackup` is false and the extraction rules exclude all, so no `fullBackupContent` is needed.",
             "app/android/src/main/kotlin/dev/naison/crossfin/AndroidUpdater.kt @Suppress(\"DEPRECATION\") intent.getParcelableExtra(Intent.EXTRA_INTENT)" to
                 "Before Android 13, `getParcelableExtra` exists only without the class argument.",
-            "app/android/build.gradle.kts @Suppress(\"UNCHECKED_CAST\") private fun Any?.map() = this as Map<String, Any?>" to
-                "`JsonSlurper` gives untyped maps.",
-            "ui/app/src/androidHostTest/kotlin/dev/naison/crossfin/ui/ServerChangesTest.kt @Suppress(\"UNCHECKED_CAST\") private fun backStackOf(activity: ComponentActivity): SnapshotStateList<Screen> {" to
-                "The test reads the back stack by reflection.",
-            "ui/app/src/androidHostTest/kotlin/dev/naison/crossfin/ui/FilmAfterPlayerTest.kt @Suppress(\"UNCHECKED_CAST\") private fun backStackOf(activity: ComponentActivity): SnapshotStateList<Screen> {" to
-                "The test reads the back stack by reflection.",
             "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/design/Scrolling.kt @Suppress(\"OVERRIDE_DEPRECATION\") override val scrollAnimationSpec: AnimationSpec<Float> = snap()" to
                 "`PageScroll` overrides the deprecated `scrollAnimationSpec` so that the scroll is not animated.",
             "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/design/Fields.kt @Suppress(\"DEPRECATION\") @Composable x3" to
@@ -59,8 +53,6 @@ class SuppressionsTest : Rules() {
     private val noinspection = Regex("""noinspection \w+""")
     private val xml =
         Regex("""tools:(ignore|targetApi)\s*=\s*(["'])[^"']*\2|<!--\s*suppress[^>]*-->""")
-    private val baselined =
-        Regex("""<issue\s+id="(\w+)".*?<location\s+file="([^"]+)"""", RegexOption.DOT_MATCHES_ALL)
 
     /** What a build script or `gradle.properties` can use to switch a check off or make it mild. */
     private val option =
@@ -82,11 +74,6 @@ class SuppressionsTest : Rules() {
                 code.substring(first).substringBefore('\n').trim() to first
             }
         return when {
-                name == "lint-baseline.xml" ->
-                    baselined.findAll(text).map {
-                        val (id, source) = it.destructured
-                        "$id ${source.substringAfterLast('/')}" to it.range.first
-                    }
                 extension == "xml" ->
                     if (name.startsWith("lint")) sequenceOf("" to 0)
                     else xml.findAll(text).map { it.value to it.range.first }
@@ -180,16 +167,9 @@ class SuppressionsTest : Rules() {
             listOf("tools:ignore='A'", "tools:targetApi=\"34\"", "<!--suppress B -->"),
             texts("a.xml", "<a tools:ignore='A' tools:targetApi=\"34\"/>", "<!--suppress B -->"),
         )
+        // A lint configuration and a lint baseline are suppressions as whole files.
         assertEquals(listOf(""), texts("lint.xml", "<lint/>"))
-        assertEquals(
-            listOf("Id A.kt", "Id A.kt", "Other B.kt"),
-            texts(
-                "lint-baseline.xml",
-                "<issue id=\"Id\" message=\"m\">\n<location file=\"src/A.kt\" line=\"1\"/></issue>",
-                "<issue id=\"Id\" message=\"m\">\n<location file=\"src/A.kt\" line=\"2\"/></issue>",
-                "<issue id=\"Other\">\n<location file=\"src/B.kt\"/></issue>",
-            ),
-        )
+        assertEquals(listOf(""), texts("lint-baseline.xml", "<issues/>"))
         val options =
             arrayOf(
                 "lint { abortOnError = false; warningsAsErrors = false }",

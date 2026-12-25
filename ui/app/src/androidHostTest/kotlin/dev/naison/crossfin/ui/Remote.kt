@@ -8,6 +8,7 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.SemanticsNode
@@ -115,6 +116,12 @@ fun ComponentActivity.cardBounds(title: String): Rect? {
     val node =
         roots(window.decorView).firstNotNullOfOrNull { find(it.semanticsOwner.rootSemanticsNode) }
     return node?.let { Rect(it.positionInRoot, it.size.toSize()) }
+}
+
+/** The back stack of the app that [activity] shows. */
+fun backStackOf(activity: ComponentActivity): SnapshotStateList<Screen> {
+    val store = activity.viewModelStore
+    return store.keys().firstNotNullOf { store[it] as? BackStack }.screens
 }
 
 /** Runs what the main thread has to do, for one second of the test clock. */

@@ -156,7 +156,8 @@ abstract class LicencesJson : DefaultTask() {
 
         val exported = JsonSlurper().parse(libraries.get().asFile).map()
         val published = exported["licenses"].map()
-        val projects = known["projects"].map().keys.sortedByDescending { it.length }
+        val projects =
+            known["projects"].map().keys.map { it.toString() }.sortedByDescending { it.length }
         val lines =
             (exported["libraries"] as List<*>)
                 .map { it.map() }
@@ -218,5 +219,5 @@ abstract class LicencesJson : DefaultTask() {
             }
             .filter { it.isNotEmpty() }
 
-    @Suppress("UNCHECKED_CAST") private fun Any?.map() = this as Map<String, Any?>
+    private fun Any?.map() = this as Map<*, *>
 }

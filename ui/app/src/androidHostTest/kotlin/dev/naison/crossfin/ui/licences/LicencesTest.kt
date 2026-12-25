@@ -81,7 +81,7 @@ class LicencesTest {
     }
 
     /** The screen then shows no licence; the app goes on. */
-    @Test
+    @Test(timeout = TEST_TIMEOUT)
     fun aFileThatIsNotAsTheBuildWritesItGivesNoLicence() {
         val noText = """{"projects":[{"name":"Coil","licence":"Apache","text":1}],"texts":[]}"""
         listOf("", "{", noText).forEach { json ->

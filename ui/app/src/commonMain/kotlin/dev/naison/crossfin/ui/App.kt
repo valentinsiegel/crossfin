@@ -622,7 +622,7 @@ internal class KnownSettings(settings: SettingsRepository, accounts: AccountRepo
  * The app's back stack, and [exit], which leaves the app through the activity that shows it now:
  * the screens' view models outlive the activity that created them (TV language change).
  */
-private class BackStack : ViewModel() {
+internal class BackStack : ViewModel() {
     val screens = mutableStateListOf<Screen>(Screen.Start)
     var exit: () -> Unit = {}
 }
