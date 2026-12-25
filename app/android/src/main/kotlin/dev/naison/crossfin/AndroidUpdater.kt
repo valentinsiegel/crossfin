@@ -21,6 +21,7 @@ import dev.naison.crossfin.core.parseRelease
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLConnection
 import kotlin.coroutines.resume
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -31,10 +32,14 @@ import kotlinx.coroutines.withContext
 
 /**
  * Updates from the GitHub Releases of the repository, at [BuildConfig.UPDATE_URL], installed with a
- * PackageInstaller session.
+ * PackageInstaller session. [open] opens the connection of an address, which is always https; a
+ * test gives the connection of its own server.
  */
-class AndroidUpdater(private val context: Context, private val coroutines: AppCoroutines) :
-    Updater {
+class AndroidUpdater(
+    private val context: Context,
+    private val coroutines: AppCoroutines,
+    private val open: (URL) -> URLConnection = URL::openConnection,
+) : Updater {
     private val preferences = context.getSharedPreferences("updates", Context.MODE_PRIVATE)
     private val apk = File(context.cacheDir, "update.apk")
 
@@ -235,7 +240,7 @@ class AndroidUpdater(private val context: Context, private val coroutines: AppCo
             var connection: HttpURLConnection? = null
             try {
                 // In the try: an address that is not a URL of the web is a failure like the others.
-                connection = URL(address).openConnection() as HttpURLConnection
+                connection = open(URL(address)) as HttpURLConnection
                 connection.connectTimeout = TIMEOUT
                 connection.readTimeout = TIMEOUT
                 connection.setRequestProperty("User-Agent", "Crossfin")
