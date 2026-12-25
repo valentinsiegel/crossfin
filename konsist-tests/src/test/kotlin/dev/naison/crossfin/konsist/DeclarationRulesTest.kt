@@ -344,8 +344,6 @@ class DeclarationRulesTest : Rules() {
                     },
             known =
                 setOf(
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/home/Carousel.kt HeroLayer.zoomJob",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/home/Carousel.kt HeroMotion.changes",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/design/Crossfade.kt Shown.changes",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/design/Loading.kt Arrival.open",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/design/Loading.kt Arrival.motion",

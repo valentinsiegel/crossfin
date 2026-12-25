@@ -67,7 +67,6 @@ class TextRulesTest : Rules() {
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/design/Windows.kt MENU_DIMMED",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/design/Windows.kt MENU_DETAIL_FOCUSED",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/design/Windows.kt SWATCH_BORDER",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/home/HomeScreen.kt DOT",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/licences/LicencesScreen.kt SCROLL_TRACK",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerParts.kt segmentColor x5",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerParts.kt FullScreenCard x3",

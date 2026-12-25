@@ -322,17 +322,6 @@
 
     <issue
         id="CrossfinWhenElseOnOwnType"
-        message="This `when` over `HomeToast` has an `else` branch: write one branch for each case it stands for. Do not suppress or baseline this without the owner&apos;s agreement."
-        errorLine1="            else ->"
-        errorLine2="            ^">
-        <location
-            file="src/commonMain/kotlin/dev/naison/crossfin/ui/home/HomeScreen.kt"
-            line="175"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="CrossfinWhenElseOnOwnType"
         message="This `when` over `DataError` has an `else` branch: write one branch for each case it stands for. Do not suppress or baseline this without the owner&apos;s agreement."
         errorLine1="                            else -> it.copy(unreachable = true)"
         errorLine2="                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">

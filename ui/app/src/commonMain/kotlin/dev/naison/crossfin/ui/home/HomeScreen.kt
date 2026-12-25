@@ -35,7 +35,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
@@ -46,6 +45,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
@@ -90,6 +90,7 @@ import dev.naison.crossfin.ui.design.Motion
 import dev.naison.crossfin.ui.design.Placeholder
 import dev.naison.crossfin.ui.design.PosterCard
 import dev.naison.crossfin.ui.design.RealTime
+import dev.naison.crossfin.ui.design.ScreenMargin
 import dev.naison.crossfin.ui.design.ServerError
 import dev.naison.crossfin.ui.design.TitledRow
 import dev.naison.crossfin.ui.design.ToastData
@@ -172,7 +173,8 @@ fun HomeScreen(
                         )
                 }
             is HomeToast.Watch -> watchToastData(shown.toast)
-            else ->
+            HomeToast.CantPlayEpisode,
+            null ->
                 ToastData(
                     stringResource(Res.string.toast_cant_play_episode),
                     stringResource(Res.string.toast_playback_not_started),
@@ -468,15 +470,16 @@ private fun continueRow(
         return RowOfHome(
             CONTINUE,
             false,
-            { ContinueRowPlaceholder(Modifier.padding(start = 92.bp)) },
+            { ContinueRowPlaceholder(Modifier.padding(start = CONTINUE_LEFT)) },
         ) { _, _, _ ->
         }
     if (continueWatching.isEmpty()) return null
     val continueTitle = stringResource(Res.string.home_continue_watching)
-    return RowOfHome(CONTINUE, true, { ContinueRowPlaceholder(Modifier.padding(start = 92.bp)) }) {
-        actions,
-        focus,
-        moves ->
+    return RowOfHome(
+        CONTINUE,
+        true,
+        { ContinueRowPlaceholder(Modifier.padding(start = CONTINUE_LEFT)) },
+    ) { actions, focus, moves ->
         // The card that has the focus, which pushes the next ones.
         var rowFocus by remember { mutableStateOf(false) }
         val focused =
@@ -508,18 +511,10 @@ private fun continueRow(
 @Composable
 private fun latestRow(row: LatestRow, arrival: Arrival): RowOfHome? {
     val items =
-        row.items
-            ?: return RowOfHome("row:${row.library.id}", false, { PosterRowPlaceholder() }) {
-                _,
-                _,
-                _ ->
-            }
+        row.items ?: return RowOfHome(rowKey(row), false, { PosterRowPlaceholder() }) { _, _, _ -> }
     if (items.isEmpty()) return null
     val title = stringResource(Res.string.home_recently_added, row.library.name)
-    return RowOfHome("row:${row.library.id}", true, { PosterRowPlaceholder() }) {
-        actions,
-        focus,
-        moves ->
+    return RowOfHome(rowKey(row), true, { PosterRowPlaceholder() }) { actions, focus, moves ->
         TitledRow(title, items, { it.id }, arrival = arrival) { entry ->
             PosterCard(
                 entry.title,
@@ -536,7 +531,9 @@ private fun latestRow(row: LatestRow, arrival: Arrival): RowOfHome? {
 
 private fun continueKey(entry: ContinueEntry) = "continue:${entry.id}"
 
-private fun posterKey(row: LatestRow, entry: ItemCard) = "row:${row.library.id}:${entry.id}"
+private fun rowKey(row: LatestRow) = "row:${row.library.id}"
+
+private fun posterKey(row: LatestRow, entry: ItemCard) = "${rowKey(row)}:${entry.id}"
 
 @Composable
 private fun continueSubtitle(entry: ContinueEntry): String =
@@ -567,9 +564,9 @@ private fun Hero(
     val motion = LocalMotion.current
     val scope = rememberCoroutineScope()
     val hero = remember(scope) { HeroMotion(slide, scope) }
-    hero.show(slide, motion)
-    LaunchedEffect(hero.changes) { hero.play() }
-    LaunchedEffect(hero.changes, motion, moving, shown) { hero.zoom(motion, moving, shown) }
+    val changes = hero.show(slide, motion)
+    LaunchedEffect(changes) { hero.play() }
+    LaunchedEffect(changes, motion, moving, shown) { hero.zoom(motion, moving, shown) }
     val layered = motion != Motion.None
     Box(
         modifier.fillMaxWidth().height(ROWS_TOP_WITH_HERO).onFocusChanged {
@@ -579,7 +576,7 @@ private fun Hero(
         Backdrop(HERO_FADE) {
             hero.pictures.forEach { layer -> key(layer) { HeroPicture(layer, layered) } }
         }
-        Column(Modifier.padding(start = 96.bp, top = 161.bp).width(780.bp)) {
+        Column(Modifier.padding(start = ScreenMargin, top = 161.bp).width(HERO_TEXT_WIDTH)) {
             Box {
                 hero.texts.forEach { layer -> key(layer) { HeroTexts(layer, layered) } }
             }
@@ -722,7 +719,7 @@ private fun HeroTitle(slide: Slide) {
         return
     }
     val measurer = rememberTextMeasurer()
-    val width = with(LocalDensity.current) { 780.bp.roundToPx() }
+    val width = with(LocalDensity.current) { HERO_TEXT_WIDTH.roundToPx() }
     val styles = listOf(Type.HeroTitle to 1, Type.HeroTitleMedium to 2)
     val small = Type.HeroTitleSmall
     val (style, lines) =
@@ -765,7 +762,8 @@ private fun PreloadSlides(slides: List<Slide>) {
             it.logo?.let { url -> logoRequest(url) },
         )
     }
-    LaunchedEffect(slides) {
+    // The pictures only: the slides also change when a number of seasons arrives.
+    LaunchedEffect(slides.map { it.image to it.logo }) {
         val loader = SingletonImageLoader.get(context)
         requests.forEach { loader.enqueue(it) }
     }
@@ -842,11 +840,19 @@ private fun Dots(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         repeat(count) { i ->
-            val width by
+            val width =
                 animateDpAsState(
                     if (i == index) 56.bp else 20.bp,
                     motion.spec(ease(AnHero.NORMAL_DOT)),
                 )
+            // The width is read when the dot is measured: no recomposition while it changes.
+            val size = Modifier.layout { measurable, _ ->
+                val dot =
+                    measurable.measure(
+                        Constraints.fixed(width.value.roundToPx(), 8.bp.roundToPx()),
+                    )
+                layout(dot.width, dot.height) { dot.place(0, 0) }
+            }
             when {
                 i == index && focused ->
                     Box(
@@ -856,7 +862,7 @@ private fun Dots(
                             .background(Colors.Text, Corners.Full),
                     )
                 i == index && timer ->
-                    Box(Modifier.size(width, 8.bp).clip(Corners.Full).background(DOT)) {
+                    Box(size.clip(Corners.Full).background(Colors.CarouselDot)) {
                         Box(
                             Modifier.fillMaxSize()
                                 .graphicsLayer {
@@ -866,8 +872,8 @@ private fun Dots(
                                 .background(Colors.Text),
                         )
                     }
-                i == index -> Box(Modifier.size(width, 8.bp).background(Colors.Text, Corners.Full))
-                else -> Box(Modifier.size(width, 8.bp).background(DOT, Corners.Full))
+                i == index -> Box(size.background(Colors.Text, Corners.Full))
+                else -> Box(size.background(Colors.CarouselDot, Corners.Full))
             }
         }
     }
@@ -882,7 +888,7 @@ private fun Loading(carousel: Boolean, actions: HomeActions) {
     Box(Modifier.fillMaxSize()) {
         if (carousel) HeroPlaceholder()
         ContinueRowPlaceholder(
-            Modifier.offset(x = 92.bp, y = if (carousel) ROWS_TOP_WITH_HERO else ROWS_TOP),
+            Modifier.offset(x = CONTINUE_LEFT, y = if (carousel) ROWS_TOP_WITH_HERO else ROWS_TOP),
         )
         TopBar(
             tabsLoading = true,
@@ -897,7 +903,7 @@ private fun Loading(carousel: Boolean, actions: HomeActions) {
 private fun HeroPlaceholder() {
     Box(Modifier.fillMaxWidth().height(ROWS_TOP_WITH_HERO)) {
         Backdrop(null, HERO_FADE)
-        Column(Modifier.offset(x = 96.bp, y = 240.bp)) {
+        Column(Modifier.offset(x = ScreenMargin, y = 240.bp)) {
             Placeholder(560.bp, 72.bp, Modifier.padding(top = 12.bp))
             Placeholder(360.bp, 18.bp, Modifier.padding(top = 34.bp))
             Placeholder(740.bp, 18.bp, Modifier.padding(top = 30.bp))
@@ -929,7 +935,10 @@ private fun ContinueRowPlaceholder(modifier: Modifier) {
 /** A "Recently added" row while it loads (board HoNoCarLoad). */
 @Composable
 private fun PosterRowPlaceholder() {
-    Column(Modifier.padding(start = 96.bp), verticalArrangement = Arrangement.spacedBy(16.bp)) {
+    Column(
+        Modifier.padding(start = ScreenMargin),
+        verticalArrangement = Arrangement.spacedBy(16.bp),
+    ) {
         LeaveAfter(AnLoad.cardDelay(0)) {
             Placeholder(340.bp, 26.bp, Modifier.padding(top = 9.bp, bottom = 8.bp))
         }
@@ -956,6 +965,12 @@ private class RowTop(val key: String, val onScreen: Float)
 private val ROWS_TOP_WITH_HERO = 700.bp
 private val ROWS_TOP = 150.bp
 
+/** Left edge of the "Continue watching" placeholders (boards HoLoad, HoNoCarLoad). */
+private val CONTINUE_LEFT = 92.bp
+
+/** Width of the carousel's texts; the title is measured in it. */
+private val HERO_TEXT_WIDTH = 780.bp
+
 private const val CONTINUE = "continue"
 
 /** Widths of the grey title lines under the posters of a loading row (board HoNoCarLoad). */
@@ -972,4 +987,3 @@ private const val HERO_FADE = 260
 /** Box of the carousel logo, in board px (HandNew5). */
 private const val LOGO_BOX_WIDTH = 720f
 private const val LOGO_BOX_HEIGHT = 160f
-private val DOT = Color(0x66FFFFFF)

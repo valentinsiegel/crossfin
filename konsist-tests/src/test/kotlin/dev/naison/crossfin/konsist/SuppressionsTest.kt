@@ -79,7 +79,6 @@ class SuppressionsTest : Rules() {
             "ui/app/lint-baseline.xml CrossfinForbiddenCall PlayerViewModel.kt x2",
             "ui/app/lint-baseline.xml CrossfinWhenElseOnOwnType Advanced.kt",
             "ui/app/lint-baseline.xml CrossfinWhenElseOnOwnType Display.kt",
-            "ui/app/lint-baseline.xml CrossfinWhenElseOnOwnType HomeScreen.kt",
             "ui/app/lint-baseline.xml CrossfinWhenElseOnOwnType PasswordViewModel.kt",
             "ui/app/lint-baseline.xml CrossfinWhenElseOnOwnType PersonScreen.kt",
             "ui/app/lint-baseline.xml CrossfinWhenElseOnOwnType Playback.kt",
