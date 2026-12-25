@@ -33,6 +33,7 @@ import dev.naison.crossfin.ui.design.bp
 import dev.naison.crossfin.ui.design.bsp
 import dev.naison.crossfin.ui.player.SUBTITLE_LINE_HEIGHT
 import dev.naison.crossfin.ui.player.SubtitleText
+import dev.naison.crossfin.ui.player.bibliographic
 import dev.naison.crossfin.ui.player.languageName
 import dev.naison.crossfin.ui.player.subtitleBottom
 import dev.naison.crossfin.ui.player.subtitleColour
@@ -450,17 +451,6 @@ private fun languageText(code: String?, none: StringResource): String =
         "jpn" -> stringResource(Res.string.settings_language_japanese)
         "spa" -> stringResource(Res.string.settings_language_spanish)
         else -> languageName(code) ?: code
-    }
-
-/**
- * The code Jellyfin's language list gives (ISO 639-2/B) for the other code of French and German
- * (ISO 639-2/T).
- */
-internal fun bibliographic(code: String) =
-    when (code.lowercase()) {
-        "fra" -> "fre"
-        "deu" -> "ger"
-        else -> code.lowercase()
     }
 
 /** The languages of SetSubsLang and SetAudioLang, after None or Original language. */

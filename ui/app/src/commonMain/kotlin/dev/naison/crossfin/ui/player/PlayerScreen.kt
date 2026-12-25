@@ -81,7 +81,6 @@ import dev.naison.crossfin.ui.design.LocalDisplay
 import dev.naison.crossfin.ui.design.LocalLeaving
 import dev.naison.crossfin.ui.design.LocalMotion
 import dev.naison.crossfin.ui.design.LocalScreenShown
-import dev.naison.crossfin.ui.design.MENU_DIMMED
 import dev.naison.crossfin.ui.design.MenuDivider
 import dev.naison.crossfin.ui.design.MenuPanel
 import dev.naison.crossfin.ui.design.MenuRow
@@ -1065,13 +1064,13 @@ private fun PictureDelayLine() {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.bp)) {
             BasicText(
                 stringResource(Res.string.player_subtitle_delay),
-                style = Type.MenuRow.copy(color = MENU_DIMMED),
+                style = Type.MenuRow.copy(color = Colors.MenuDimmed),
                 maxLines = 1,
                 softWrap = false,
             )
             BasicText(
                 stringResource(Res.string.player_delay_picture),
-                style = Type.MenuDetail.copy(color = MENU_DIMMED),
+                style = Type.MenuDetail.copy(color = Colors.MenuDimmed),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

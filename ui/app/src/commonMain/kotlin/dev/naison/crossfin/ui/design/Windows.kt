@@ -502,7 +502,7 @@ fun MenuRow(
         when {
             focused -> Color.Black
             enabled -> Colors.Text
-            else -> MENU_DIMMED
+            else -> Colors.MenuDimmed
         }
     Row(
         modifier
@@ -546,7 +546,7 @@ fun MenuRow(
                 when {
                     focused -> Colors.FocusedSecondary
                     enabled -> Colors.TextSecondary
-                    else -> MENU_DIMMED
+                    else -> Colors.MenuDimmed
                 }
             BasicText(detail, style = detailStyle.copy(color = color), maxLines = 1)
         }
@@ -567,6 +567,3 @@ fun MenuDivider() {
 
 private const val MENU_NORMAL = 500
 private const val MENU_WIDE = 820
-
-/** Text of a menu line that cannot be used (HandSystem). */
-internal val MENU_DIMMED = Colors.MenuDimmed

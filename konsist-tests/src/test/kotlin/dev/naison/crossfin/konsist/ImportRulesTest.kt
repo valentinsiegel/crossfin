@@ -26,7 +26,6 @@ class ImportRulesTest : Rules() {
             "androidx.datastore.",
         )
 
-    // Guard: no place breaks this rule today.
     // `:data:jellyfin` is not checked: the Jellyfin SDK it wraps is for the JVM only (owner's
     // decision).
     @Test
@@ -53,7 +52,6 @@ class ImportRulesTest : Rules() {
                     },
         )
 
-    // Guard: no place breaks this rule today.
     @Test
     fun `core imports no Compose, no Jellyfin SDK, no data and no ui package`() =
         check(
@@ -69,7 +67,6 @@ class ImportRulesTest : Rules() {
                 ),
         )
 
-    // Guard: no place breaks this rule today.
     @Test
     fun `data-jellyfin imports no ui package`() =
         check(
@@ -93,7 +90,6 @@ class ImportRulesTest : Rules() {
                 it.isNotEmpty() && it != "design"
             }
 
-    // Guard: no place breaks this rule today.
     @Test
     fun `ui design imports no feature package`() =
         check(
@@ -109,9 +105,8 @@ class ImportRulesTest : Rules() {
         mapOf(
             "detail" to setOf("player"),
             "film" to setOf("detail", "player"),
-            "home" to setOf("detail", "player", "settings", "update"),
-            "screensaver" to setOf("start"),
-            "settings" to setOf("update"),
+            "home" to setOf("detail", "player", "update"),
+            "settings" to setOf("player", "update"),
             "show" to setOf("detail", "player"),
         )
 
@@ -130,20 +125,5 @@ class ImportRulesTest : Rules() {
                         else import.place(import.name.removePrefix("$APP.ui."))
                     }
                 },
-            // `player` and `settings` import each other. When one direction is gone, the other one
-            // moves to the table.
-            known =
-                setOf(
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerViewModel.kt settings.bibliographic",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/settings/About.kt player.BAR_TRACK",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/settings/Playback.kt player.QUALITIES",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/settings/Playback.kt player.units",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/settings/Subtitles.kt player.SUBTITLE_LINE_HEIGHT",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/settings/Subtitles.kt player.SubtitleText",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/settings/Subtitles.kt player.languageName",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/settings/Subtitles.kt player.subtitleBottom",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/settings/Subtitles.kt player.subtitleColour",
-                    "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/settings/Subtitles.kt player.subtitleTextSize",
-                ),
         )
 }

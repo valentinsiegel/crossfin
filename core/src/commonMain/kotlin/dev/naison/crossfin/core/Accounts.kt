@@ -2,6 +2,7 @@ package dev.naison.crossfin.core
 
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.serialization.Serializable
 
 data class Server(val id: String, val name: String, val address: String)
@@ -122,4 +123,24 @@ interface AccountRepository {
 
     /** Ends the session on the server and removes the current account from this device. */
     suspend fun signOut(): Outcome<Unit>
+}
+
+/**
+ * The account "Sign in automatically" opens (Settings › Account), [last] being the account used
+ * last: null when Off, with "Always ask for the password" on, or for an account no longer saved.
+ */
+suspend fun autoSignInAccount(
+    accounts: AccountRepository,
+    settings: SettingsRepository,
+    last: Account,
+): Account? {
+    val signIn = settings.signIn.first()
+    return when (val auto = if (signIn.alwaysAskPassword) AutoSignIn.Off else signIn.autoSignIn) {
+        AutoSignIn.LastUsed -> last
+        AutoSignIn.Off -> null
+        is AutoSignIn.Account ->
+            accounts.savedAccounts.first().firstOrNull {
+                it.server.id == auto.serverId && it.user.id == auto.userId
+            }
+    }
 }

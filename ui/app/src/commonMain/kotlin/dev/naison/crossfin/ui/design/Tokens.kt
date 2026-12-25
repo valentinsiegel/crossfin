@@ -100,7 +100,7 @@ object Colors {
     val Menu = Color(0xF00C0C0C)
     val MenuDivider = Color(0x29FFFFFF)
 
-    /** Text of a menu line that cannot be used (HandSystem). */
+    /** Text of a menu line (HandSystem) or of a pill button that cannot be used. */
     val MenuDimmed = Color(0xFF6E6E6E)
 
     /** Second text of a focused line, on its white fill: a setting's description, a menu detail. */
@@ -184,10 +184,9 @@ object Colors {
     /** Player: a button with a fill, under the fill (PlEndDismiss). */
     val FillButtonRest = Color(0xFF2B2B2B)
 
-    /** Player: the subtitle delay panel and its Reset button, at rest and dimmed (PlayerDelay). */
+    /** Player: the subtitle delay panel and the outline of its Reset button (PlayerDelay). */
     val DelayPanel = Color(0xDB0C0C0C)
     val DelayResetOutline = Color(0x66FFFFFF)
-    val DelayResetDimmed = Color(0xFF6E6E6E)
 
     /**
      * Player: the shades of the full-screen cards, from the left and from the bottom (EndFullA).

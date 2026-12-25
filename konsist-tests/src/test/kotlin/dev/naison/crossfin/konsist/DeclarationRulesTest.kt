@@ -13,7 +13,6 @@ class DeclarationRulesTest : Rules() {
     /** A `val` that holds a mutable collection or a mutable flow is state like a `var`. */
     private val holder = Regex("""(=|by)\s*(mutable\w+Of\b|Mutable\w+[<(])""")
 
-    // Guard: no place breaks this rule today.
     @Test
     fun `no top-level var and no var in an object or an enum`() =
         check(
@@ -43,7 +42,6 @@ class DeclarationRulesTest : Rules() {
             .filterNot { it.hasSealedModifier }
             .some("core interface")
 
-    // Guard: no place breaks this rule today.
     @Test
     fun `core interfaces declare no var`() =
         check(
@@ -96,7 +94,6 @@ class DeclarationRulesTest : Rules() {
             "Provides",
         )
 
-    // Guard: no place breaks this rule today.
     @Test
     fun `an injected constructor or function has no default value, except with OptionalBinding`() =
         check(
@@ -137,7 +134,6 @@ class DeclarationRulesTest : Rules() {
             .withAnnotationNamed("Composable")
             .some("composable")
 
-    // Guard: no place breaks this rule today.
     @Test
     fun `a composable takes no core interface`() {
         val interfaces = Regex("""\b(${coreInterfaces.joinToString("|") { it.name }})\b""")
@@ -167,12 +163,11 @@ class DeclarationRulesTest : Rules() {
         secret.containsMatchIn(name) &&
             (type?.let { "->" !in it && string.containsMatchIn(it) } ?: ('"' in text))
 
-    // Guard: no place breaks this rule today.
     @Test
     fun `no String property or parameter is named like a secret`() =
         check(
             why = "A String secret is printed by any log line or toString that reaches it.",
-            instead = "a dedicated type for secrets whose toString does not print the value.",
+            instead = "`Secret` of `:core`, whose toString does not print the value.",
             found =
                 (main
                         .properties(includeNested = true)
@@ -204,7 +199,6 @@ class DeclarationRulesTest : Rules() {
                     .distinct(),
         )
 
-    // Guard: no place breaks this rule today.
     @Test
     fun `no import gives another name to a declaration that a rule looks for`() {
         val names =
@@ -251,10 +245,6 @@ class DeclarationRulesTest : Rules() {
                             ) in expected
                     }
                     .map { (_, d) -> (d as KoLocationProvider).place((d as KoNameProvider).name) },
-            known =
-                setOf(
-                    "ui/app/src/androidMain/kotlin/dev/naison/crossfin/ui/player/LanguageName.android.kt languageName",
-                ),
         )
     }
 
@@ -279,6 +269,5 @@ class DeclarationRulesTest : Rules() {
                             }
                             .map { it.place("${c.name}.${it.name}") }
                     },
-            known = setOf(),
         )
 }

@@ -43,6 +43,7 @@ import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.core.SaverPicture
 import dev.naison.crossfin.core.ScreensaverRepository
 import dev.naison.crossfin.core.SettingsRepository
+import dev.naison.crossfin.core.autoSignInAccount
 import dev.naison.crossfin.ui.UiGraph
 import dev.naison.crossfin.ui.design.AnSaver
 import dev.naison.crossfin.ui.design.Colors
@@ -63,7 +64,6 @@ import dev.naison.crossfin.ui.design.normalCrossing
 import dev.naison.crossfin.ui.design.spec
 import dev.naison.crossfin.ui.design.timeText
 import dev.naison.crossfin.ui.design.url
-import dev.naison.crossfin.ui.start.autoSignInAccount
 import dev.zacsweers.metro.Inject
 import kotlin.math.PI
 import kotlin.math.abs

@@ -1242,7 +1242,7 @@ internal fun BoxScope.DelayPanel(
             ) {
                 BasicText(
                     stringResource(Res.string.player_delay_reset),
-                    style = Type.Pill.copy(color = if (enabled) it else Colors.DelayResetDimmed),
+                    style = Type.Pill.copy(color = if (enabled) it else Colors.MenuDimmed),
                 )
             }
         }
@@ -1326,6 +1326,4 @@ private fun LoadingArc() {
     }
 }
 
-/** The track of a progress bar, for the download bar of Settings. */
-internal val BAR_TRACK = Colors.BarTrack
 private val CARD_SHAPE = RoundedCornerShape(22.bp)

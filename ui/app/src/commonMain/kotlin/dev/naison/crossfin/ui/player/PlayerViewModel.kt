@@ -39,7 +39,6 @@ import dev.naison.crossfin.ui.Screen
 import dev.naison.crossfin.ui.WatchChanges
 import dev.naison.crossfin.ui.design.Picture
 import dev.naison.crossfin.ui.design.url
-import dev.naison.crossfin.ui.settings.bibliographic
 import dev.naison.crossfin.ui.signInAgainIfEnded
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
@@ -95,10 +94,10 @@ internal fun startChoice(plan: PlaybackPlan): TrackChoice =
  */
 internal fun startAudio(plan: PlaybackPlan, languages: LanguageSettings?): Int? {
     if (languages == null) return startChoice(plan).audioIndex
-    val preferred = languages.audio?.let(::sameLanguage)
+    val preferred = languages.audio?.let(::bibliographic)
     val matching =
         plan.audioTracks
-            .filter { preferred != null && it.language?.let(::sameLanguage) == preferred }
+            .filter { preferred != null && it.language?.let(::bibliographic) == preferred }
             .ifEmpty { plan.audioTracks }
     return (matching.firstOrNull { it.isDefault } ?: matching.firstOrNull())?.index
 }
@@ -134,35 +133,32 @@ internal fun startSubtitle(
         return plan.subtitleTracks
             .firstOrNull { it.index == startChoice(plan).subtitleIndex }
             ?.let(::like)
-    val preferred = languages.subtitles?.let(::sameLanguage)
+    val preferred = languages.subtitles?.let(::bibliographic)
     val matching =
         plan.subtitleTracks.filter {
-            preferred != null && it.language?.let(::sameLanguage) == preferred
+            preferred != null && it.language?.let(::bibliographic) == preferred
         }
     if (matching.isNotEmpty()) return pick(matching.filter { !it.isForced }.ifEmpty { matching })
     val spoken =
         plan.audioTracks
             .firstOrNull { it.index == startAudio(plan, languages) }
             ?.language
-            ?.let(::sameLanguage)
+            ?.let(::bibliographic)
     val flagged =
         plan.subtitleTracks.firstOrNull { it.isDefault }
             ?: plan.subtitleTracks.firstOrNull {
-                it.isForced && spoken != null && it.language?.let(::sameLanguage) == spoken
+                it.isForced && spoken != null && it.language?.let(::bibliographic) == spoken
             }
     return flagged?.let(::like)
 }
-
-/** An ISO 639-2 code as Jellyfin's language list gives it, for French and German either code. */
-private fun sameLanguage(code: String) = bibliographic(code)
 
 /**
  * The audio track of [plan] for a saved [choice]: one in its language, the one at the same place
  * when several are. [preferred] when [plan] has none.
  */
 internal fun chosenAudio(plan: PlaybackPlan, choice: AudioChoice, preferred: Int?): Int? {
-    val language = choice.language?.let(::sameLanguage)
-    val matching = plan.audioTracks.filter { it.language?.let(::sameLanguage) == language }
+    val language = choice.language?.let(::bibliographic)
+    val matching = plan.audioTracks.filter { it.language?.let(::bibliographic) == language }
     return (matching.firstOrNull { it.index == choice.index } ?: matching.firstOrNull())?.index
         ?: preferred
 }
@@ -174,10 +170,10 @@ internal fun chosenAudio(plan: PlaybackPlan, choice: AudioChoice, preferred: Int
  */
 internal fun chosenSubtitle(plan: PlaybackPlan, choice: SubtitleChoice, preferred: Int?): Int? {
     if (choice.index == null) return null
-    val language = choice.language?.let(::sameLanguage)
+    val language = choice.language?.let(::bibliographic)
     val matching =
         plan.subtitleTracks.filter {
-            it.language?.let(::sameLanguage) == language && it.isForced == choice.forced
+            it.language?.let(::bibliographic) == language && it.isForced == choice.forced
         }
     val alike = matching.filter { it.isExternalFile == choice.external }.ifEmpty { matching }
     return (alike.firstOrNull { it.index == choice.index } ?: alike.firstOrNull())?.index
@@ -1995,12 +1991,6 @@ private fun audioCodecName(codec: String) =
         "dca" -> "DTS"
         else -> codec.uppercase()
     }
-
-/**
- * The name of an ISO 639-2 language in the TV's language, such as "English" for "eng". Null when
- * unknown.
- */
-internal expect fun languageName(code: String): String?
 
 /**
  * Choices of the Quality menu, in bits per second: the list of "Video quality" (SetQuality) and the

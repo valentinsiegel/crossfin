@@ -25,7 +25,6 @@ import dev.naison.crossfin.ui.design.Type
 import dev.naison.crossfin.ui.design.WindowHost
 import dev.naison.crossfin.ui.design.bp
 import dev.naison.crossfin.ui.focusMemory
-import dev.naison.crossfin.ui.player.BAR_TRACK
 import dev.naison.crossfin.ui.resources.Res
 import dev.naison.crossfin.ui.resources.cancel
 import dev.naison.crossfin.ui.resources.close
@@ -193,7 +192,7 @@ internal fun AboutWindows(state: SettingsUiState, actions: SettingsActions) {
                         Modifier.padding(start = 20.bp, top = 6.bp, end = 20.bp)
                             .fillMaxWidth()
                             .height(8.bp)
-                            .background(BAR_TRACK, BAR_SHAPE),
+                            .background(Colors.BarTrack, BAR_SHAPE),
                     ) {
                         Box(
                             Modifier.fillMaxWidth(progress / 100f)

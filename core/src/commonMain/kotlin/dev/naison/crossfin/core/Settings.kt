@@ -171,6 +171,12 @@ data class HomeSettings(
 )
 
 /**
+ * The rows Home has, in its own order: "Continue watching", then "Recently added" of each library.
+ */
+fun homeRowIds(libraries: List<Library>): List<String> =
+    listOf(HomeRow.CONTINUE_WATCHING) + libraries.map { HomeRow.recentlyAdded(it.id) }
+
+/**
  * The rows of Home in their order, for the rows Home has now ([available], in Home's own order):
  * the ones in [HomeSettings.rows] first, in their order, then the others, shown. A row that Home no
  * longer has is left out.

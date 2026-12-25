@@ -2,12 +2,11 @@ package dev.naison.crossfin.ui.start
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import dev.naison.crossfin.core.Account
 import dev.naison.crossfin.core.AccountRepository
-import dev.naison.crossfin.core.AutoSignIn
 import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.core.SettingsRepository
+import dev.naison.crossfin.core.autoSignInAccount
 import dev.naison.crossfin.ui.Screen
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
@@ -16,28 +15,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-
-/**
- * The account "Sign in automatically" opens (Settings › Account), [last] being the account used
- * last: null when Off, with "Always ask for the password" on, or for an account no longer saved.
- */
-internal suspend fun autoSignInAccount(
-    accounts: AccountRepository,
-    settings: SettingsRepository,
-    last: Account,
-): Account? {
-    val signIn = settings.signIn.first()
-    return when (val auto = if (signIn.alwaysAskPassword) AutoSignIn.Off else signIn.autoSignIn) {
-        AutoSignIn.LastUsed -> last
-        AutoSignIn.Off -> null
-        is AutoSignIn.Account ->
-            accounts.savedAccounts.first().firstOrNull {
-                it.server.id == auto.serverId && it.user.id == auto.userId
-            }
-    }
-}
 
 /**
  * Opens the account of "Sign in automatically" at start (Settings › Account), then replaces the

@@ -16,6 +16,7 @@ import dev.naison.crossfin.core.Library
 import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.core.SettingsRepository
 import dev.naison.crossfin.core.countWithoutSpecials
+import dev.naison.crossfin.core.homeRowIds
 import dev.naison.crossfin.core.homeRows
 import dev.naison.crossfin.ui.ItemCard
 import dev.naison.crossfin.ui.Screen
@@ -29,7 +30,6 @@ import dev.naison.crossfin.ui.detail.WatchToast
 import dev.naison.crossfin.ui.player.PlayerOpening
 import dev.naison.crossfin.ui.player.PlayerStops
 import dev.naison.crossfin.ui.player.PlayerTitle
-import dev.naison.crossfin.ui.settings.homeRowIds
 import dev.naison.crossfin.ui.signInAgainIfEnded
 import dev.naison.crossfin.ui.toCard
 import dev.naison.crossfin.ui.update.UpdateNews

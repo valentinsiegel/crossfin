@@ -24,6 +24,7 @@ import dev.naison.crossfin.core.SegmentKind
 import dev.naison.crossfin.core.SettingsRepository
 import dev.naison.crossfin.core.SignInSettings
 import dev.naison.crossfin.core.SubtitleSettings
+import dev.naison.crossfin.core.homeRowIds
 import dev.naison.crossfin.core.homeRows
 import dev.naison.crossfin.core.logFailure
 import dev.naison.crossfin.ui.Screen
@@ -179,12 +180,6 @@ data class SettingsUiState(
     val homeRows: List<HomeRow>?
         get() = libraries?.let { home.homeRows(homeRowIds(it)) }
 }
-
-/**
- * The rows Home has, in its own order: "Continue watching", then "Recently added" of each library.
- */
-internal fun homeRowIds(libraries: List<Library>) =
-    listOf(HomeRow.CONTINUE_WATCHING) + libraries.map { HomeRow.recentlyAdded(it.id) }
 
 /** What the user can do in Settings. Default bodies do nothing, for screenshots. */
 interface SettingsActions {
