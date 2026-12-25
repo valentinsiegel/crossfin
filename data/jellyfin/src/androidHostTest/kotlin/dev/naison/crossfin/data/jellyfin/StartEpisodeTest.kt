@@ -97,7 +97,7 @@ class StartEpisodeTest {
 
     @AfterTest
     fun stop() {
-        data.connection.signOut()
+        runBlocking { data.connection.signOut() }
         server.stop(0)
     }
 

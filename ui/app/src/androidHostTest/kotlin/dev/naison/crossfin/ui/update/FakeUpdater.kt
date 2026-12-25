@@ -18,7 +18,7 @@ class FakeUpdater(
     override val versionName = "0.2.$versionCode"
     override var automatic = true
     override var announced = 0
-    override var installing = 0
+    override var installing: Int? = null
     var mayInstall = true
     var releaseAnswer: Outcome<AppRelease> = Outcome.Failure(DataError.Unreachable)
     var downloadProgress = 42
@@ -27,6 +27,18 @@ class FakeUpdater(
     var downloads = 0
     var installs = 0
     var settingsOpened = 0
+
+    override fun changeAutomatic(automatic: Boolean) {
+        this.automatic = automatic
+    }
+
+    override fun markAnnounced(versionCode: Int) {
+        announced = versionCode
+    }
+
+    override fun markInstalling(versionCode: Int?) {
+        installing = versionCode
+    }
 
     override fun canInstall() = mayInstall
 

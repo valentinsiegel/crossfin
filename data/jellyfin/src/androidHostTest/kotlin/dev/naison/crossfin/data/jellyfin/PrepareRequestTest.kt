@@ -6,17 +6,23 @@ import com.sun.net.httpserver.HttpServer
 import dev.naison.crossfin.core.AdvancedSettings
 import dev.naison.crossfin.core.AudioSettings
 import dev.naison.crossfin.core.Conversion
+import dev.naison.crossfin.core.DataError
+import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.core.PlayerCapabilities
 import dev.naison.crossfin.core.SoundOutput
 import java.net.InetSocketAddress
 import java.nio.file.Files
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 
 /** The PlaybackInfo request of [JellyfinPlayback.prepare], read by a fake server on localhost. */
 class PrepareRequestTest {
@@ -27,6 +33,9 @@ class PrepareRequestTest {
     private val itemId = "00000000000000000000000000000002"
     private val bodies = mutableListOf<String>()
 
+    /** Status and body for a request, from its path. Only the request is read by default. */
+    private var answer: (path: String) -> Pair<Int, String> = { 500 to "" }
+
     private val server =
         HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
             executor = Executors.newCachedThreadPool()
@@ -35,8 +44,8 @@ class PrepareRequestTest {
                     val body = exchange.requestBody.readBytes().decodeToString()
                     synchronized(bodies) { bodies += body }
                 }
-                // The answer does not matter: only the request is read.
-                exchange.answer(500, "")
+                val (status, body) = answer(exchange.requestURI.path)
+                exchange.answer(status, body)
             }
             start()
         }
@@ -74,7 +83,7 @@ class PrepareRequestTest {
 
     @AfterTest
     fun stop() {
-        data.connection.signOut()
+        runBlocking { data.connection.signOut() }
         server.stop(0)
     }
 
@@ -152,6 +161,33 @@ class PrepareRequestTest {
                 "\"MaxAudioChannels\":2" in after,
             after,
         )
+    }
+
+    /**
+     * The item's media sources are asked at the same time as PlaybackInfo: a refusal does not wait
+     * for them.
+     */
+    @Test
+    fun aRefusalIsForbiddenAndDoesNotWaitForTheOtherRequest() {
+        val held = CountDownLatch(1)
+        answer = { path ->
+            if (path.endsWith("/PlaybackInfo")) {
+                200 to """{"MediaSources":[],"ErrorCode":"NotAllowed"}"""
+            } else {
+                held.await(30, TimeUnit.SECONDS)
+                500 to ""
+            }
+        }
+        try {
+            val plan = runBlocking {
+                withTimeout(10.seconds) {
+                    data.playback.prepare(itemId, Duration.ZERO, null, null, capabilities, null)
+                }
+            }
+            assertEquals(Outcome.Failure(DataError.Forbidden), plan)
+        } finally {
+            held.countDown()
+        }
     }
 
     private companion object {

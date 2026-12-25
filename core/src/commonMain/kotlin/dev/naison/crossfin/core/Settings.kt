@@ -143,7 +143,7 @@ data class HomeRow(val id: String, val shown: Boolean = true) {
     companion object {
         const val CONTINUE_WATCHING = "continue_watching"
 
-        fun recentlyAdded(libraryId: String) = "recently_added:$libraryId"
+        fun recentlyAdded(libraryId: String): String = "recently_added:$libraryId"
     }
 }
 
@@ -248,7 +248,8 @@ data class AdvancedSettings(
 
 /**
  * The app's settings, kept on this device. Each group is its defaults until the user changes one of
- * its settings; a value it cannot read counts as the default.
+ * its settings; a value it cannot read counts as the default. A change that cannot be written gives
+ * [DataError.Unexpected].
  */
 interface SettingsRepository {
     /**
@@ -257,43 +258,43 @@ interface SettingsRepository {
      */
     val hdr: Flow<Map<HdrSetting, HdrChoice>>
 
-    suspend fun setHdr(format: HdrSetting, choice: HdrChoice)
+    suspend fun setHdr(format: HdrSetting, choice: HdrChoice): Outcome<Unit>
 
     /** [Animations.Normal] until the user changes it. */
     val animations: Flow<Animations>
 
-    suspend fun setAnimations(animations: Animations)
+    suspend fun setAnimations(animations: Animations): Outcome<Unit>
 
     /** [ScreensaverSettings] defaults until the user changes them. */
     val screensaver: Flow<ScreensaverSettings>
 
-    suspend fun setScreensaver(screensaver: ScreensaverSettings)
+    suspend fun setScreensaver(screensaver: ScreensaverSettings): Outcome<Unit>
 
     val playback: Flow<PlaybackSettings>
 
-    suspend fun setPlayback(playback: PlaybackSettings)
+    suspend fun setPlayback(playback: PlaybackSettings): Outcome<Unit>
 
     val subtitles: Flow<SubtitleSettings>
 
-    suspend fun setSubtitles(subtitles: SubtitleSettings)
+    suspend fun setSubtitles(subtitles: SubtitleSettings): Outcome<Unit>
 
     val audio: Flow<AudioSettings>
 
-    suspend fun setAudio(audio: AudioSettings)
+    suspend fun setAudio(audio: AudioSettings): Outcome<Unit>
 
     val home: Flow<HomeSettings>
 
-    suspend fun setHome(home: HomeSettings)
+    suspend fun setHome(home: HomeSettings): Outcome<Unit>
 
     val display: Flow<DisplaySettings>
 
-    suspend fun setDisplay(display: DisplaySettings)
+    suspend fun setDisplay(display: DisplaySettings): Outcome<Unit>
 
     val signIn: Flow<SignInSettings>
 
-    suspend fun setSignIn(signIn: SignInSettings)
+    suspend fun setSignIn(signIn: SignInSettings): Outcome<Unit>
 
     val advanced: Flow<AdvancedSettings>
 
-    suspend fun setAdvanced(advanced: AdvancedSettings)
+    suspend fun setAdvanced(advanced: AdvancedSettings): Outcome<Unit>
 }

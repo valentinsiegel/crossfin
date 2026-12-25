@@ -494,6 +494,25 @@ class MappingTest {
         assertEquals(emptyList(), AccountStore(prefs).accounts.first())
     }
 
+    /**
+     * An account list with a field that this version does not know is read, and a save keeps it.
+     */
+    @Test
+    fun savedAccountsWithAnUnknownFieldAreKept() = runBlocking {
+        val file = Files.createTempDirectory("store").resolve("test.preferences_pb").toFile()
+        val prefs = PreferenceDataStoreFactory.create { file }
+        prefs.edit {
+            it[stringPreferencesKey("accounts")] =
+                """[{"serverId":"s","serverName":"Server","address":"http://a","userId":"u1","userName":"One","token":"t1","later":1}]"""
+        }
+        val store = AccountStore(prefs)
+        val a = StoredAccount("s", "Server", "http://a", "u1", "One", "t1")
+        assertEquals(listOf(a), store.accounts.first())
+        val b = a.copy(userId = "u2", userName = "Two", token = "t2")
+        store.save(b)
+        assertEquals(listOf(a, b), store.accounts.first())
+    }
+
     @Test
     fun chapters() {
         val withPicture =
@@ -554,7 +573,8 @@ class MappingTest {
                 ),
             )
         assertTrue("imageIndex" !in first, first)
-        data.connection.signOut()
+        assertNull(data.images.url(Image("not an id", ImageType.Backdrop, "tag"), 1920, 1080))
+        runBlocking { data.connection.signOut() }
     }
 
     @Test

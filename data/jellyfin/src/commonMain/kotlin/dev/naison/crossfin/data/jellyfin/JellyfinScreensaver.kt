@@ -39,7 +39,7 @@ internal class JellyfinScreensaver(private val connection: Connection) : Screens
                                     userId = userId,
                                     parentId = id.toUUID(),
                                     recursive = true,
-                                    includeItemTypes = libraryItemTypes,
+                                    includeItemTypes = LIBRARY_ITEM_TYPES,
                                     sortBy = listOf(ItemSortBy.RANDOM),
                                     limit = count,
                                     imageTypes = listOf(SdkImageType.BACKDROP),

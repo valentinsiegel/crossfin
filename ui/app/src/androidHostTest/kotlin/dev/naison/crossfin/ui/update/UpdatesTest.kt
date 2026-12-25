@@ -105,7 +105,7 @@ class UpdatesTest {
     fun firstLaunchAfterAnUpdateTellsHome() {
         val updater = FakeUpdater(versionCode = 51).apply { installing = 51 }
         assertEquals(UpdateNews.Updated("0.2.51"), create(updater).state.value.news)
-        assertEquals(0, updater.installing)
+        assertNull(updater.installing)
         assertNull(create(updater).state.value.news)
     }
 
@@ -151,7 +151,7 @@ class UpdatesTest {
         // The TV refused it.
         assertNull(updates.state.value.window)
         assertEquals(UpdateFailure.Install, updates.state.value.failure)
-        assertEquals(0, updater.installing)
+        assertNull(updater.installing)
     }
 
     @Test

@@ -93,8 +93,8 @@ class Updates(private val updater: Updater) : ViewModel() {
 
     init {
         val installing = updater.installing
-        if (installing != 0) {
-            updater.installing = 0
+        if (installing != null) {
+            updater.markInstalling(null)
             if (installing == updater.versionCode)
                 _state.update { it.copy(news = UpdateNews.Updated(updater.versionName)) }
         }
@@ -153,7 +153,7 @@ class Updates(private val updater: Updater) : ViewModel() {
     fun toggleAutomatic() {
         if (!_state.value.canBeAutomatic) return
         val on = !_state.value.automatic
-        updater.automatic = on
+        updater.changeAutomatic(on)
         _state.update { it.copy(automatic = on) }
     }
 
@@ -171,7 +171,7 @@ class Updates(private val updater: Updater) : ViewModel() {
 
     /** Home showed [UpdateState.news]: "Version … is available" is told once per version. */
     fun newsShown() {
-        (_state.value.news as? UpdateNews.Ready)?.let { updater.announced = it.versionCode }
+        (_state.value.news as? UpdateNews.Ready)?.let { updater.markAnnounced(it.versionCode) }
         _state.update { it.copy(news = null) }
     }
 
@@ -239,10 +239,10 @@ class Updates(private val updater: Updater) : ViewModel() {
     }
 
     private suspend fun install(release: AppRelease): Boolean {
-        updater.installing = release.versionCode
+        updater.markInstalling(release.versionCode)
         return updater.install().also { done ->
             if (!done) {
-                updater.installing = 0
+                updater.markInstalling(null)
                 downloaded = null
             }
         }
