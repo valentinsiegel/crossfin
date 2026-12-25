@@ -16,4 +16,5 @@ Accepted by the owner on 2026-12-22.
 - Metro is a Kotlin compiler plugin: a new Kotlin version waits for a Metro release that supports it.
 - The build needs JDK 21, which the Metro Gradle plugin requires.
 - A view model that takes arguments from its screen declares a factory that lists them.
-- Tests give fakes to constructors and to `App`, without Metro.
+- A test of a class gives fakes to its constructor, without Metro. A test of `App` gives its fakes to the
+  graph, which Metro builds.
