@@ -162,7 +162,31 @@ class TextRulesTest : Rules() {
                     ),
         )
 
+    // Guard: no place breaks this rule today.
+    @Test
+    fun `the English and the French strings have the same names`() {
+        val names =
+            listOf("values", "values-fr").map { folder ->
+                val path = "$STRINGS/$folder/strings.xml"
+                root.resolve(path).readLines().withIndex().mapNotNull { (index, line) ->
+                    STRING_NAME.find(line)?.let { Place("$path ${it.value}", "$path:${index + 1}") }
+                }
+            }
+        val (english, french) = names.map { all -> all.some("string").map { it.name }.toSet() }
+        check(
+            why = "A string missing in one language is shown in the other one, or not built.",
+            instead = "the same `name` in both `strings.xml` files.",
+            found =
+                names[0].filter { it.name !in french } + names[1].filter { it.name !in english },
+        )
+    }
+
+    private val Place.name
+        get() = key.substringAfter(' ')
+
     private companion object {
         const val TOKENS = "ui/design/Tokens.kt"
+        const val STRINGS = "ui/app/src/commonMain/composeResources"
+        val STRING_NAME = Regex("""<(string|plurals) name="[^"]+"""")
     }
 }
