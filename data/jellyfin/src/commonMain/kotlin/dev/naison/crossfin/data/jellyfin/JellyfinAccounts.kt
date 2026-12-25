@@ -12,6 +12,7 @@ import dev.naison.crossfin.core.Secret
 import dev.naison.crossfin.core.Server
 import dev.naison.crossfin.core.TrackOverride
 import dev.naison.crossfin.core.User
+import dev.naison.crossfin.core.log
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
@@ -56,7 +57,7 @@ internal class JellyfinAccounts(
         jellyfin.discovery
             .discoverLocalServers()
             .map { Server(id = it.id, name = it.name, address = it.address) }
-            .catch {}
+            .catch { log("server search ended", it) }
 
     override suspend fun connect(address: String): ConnectResult {
         val candidates = jellyfin.discovery.getAddressCandidates(address.trim()).toList()

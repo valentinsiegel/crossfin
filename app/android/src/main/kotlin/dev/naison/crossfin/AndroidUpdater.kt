@@ -17,6 +17,7 @@ import dev.naison.crossfin.core.AppRelease
 import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.core.Updater
+import dev.naison.crossfin.core.log
 import dev.naison.crossfin.core.parseRelease
 import java.io.File
 import java.net.HttpURLConnection
@@ -142,8 +143,9 @@ class AndroidUpdater(
             installed = commitAndWait(session)
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
+        } catch (e: Exception) {
             // I/O failures, and whatever else the installer throws: an update never stops the app.
+            log("update not installed", e)
         } finally {
             if (!installed) {
                 try {
@@ -250,9 +252,10 @@ class AndroidUpdater(
                 else read(connection)
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
+            } catch (e: Exception) {
                 // I/O failures, and whatever else the connection throws: an update never stops the
                 // app.
+                log("update request failed", e)
                 Outcome.Failure(DataError.Unreachable)
             } finally {
                 connection?.disconnect()

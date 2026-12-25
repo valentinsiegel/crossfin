@@ -1,6 +1,7 @@
 package dev.naison.crossfin.data.jellyfin
 
 import dev.naison.crossfin.core.DataError
+import dev.naison.crossfin.core.log
 import kotlinx.coroutines.CancellationException
 import org.jellyfin.sdk.api.client.exception.ApiClientException
 import org.jellyfin.sdk.api.client.exception.InvalidContentException
@@ -38,8 +39,10 @@ internal suspend fun <T> runCatchingRequest(block: suspend () -> T): Result<T> =
         throw e
     } catch (e: ApiClientException) {
         if (e.toDataError() == DataError.Unauthorized) throw e
+        log("request failed", e)
         Result.failure(e)
     } catch (e: Exception) {
+        log("request failed", e)
         Result.failure(e)
     }
 

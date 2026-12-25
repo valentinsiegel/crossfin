@@ -1,13 +1,13 @@
 package dev.naison.crossfin.data.jellyfin
 
 import android.content.Context
-import android.util.Log
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.preferencesDataStoreFile
 import dev.naison.crossfin.core.AppCoroutines
 import dev.naison.crossfin.core.Repositories
+import dev.naison.crossfin.core.log
 import io.github.oshai.kotlinlogging.Appender
 import io.github.oshai.kotlinlogging.DirectLoggerFactory
 import io.github.oshai.kotlinlogging.KLoggingEvent
@@ -51,21 +51,15 @@ fun jellyfinRepositories(
 /**
  * The SDK logs through kotlin-logging, which on Android goes to SLF4J (absent here:
  * NoClassDefFoundError) or to logcat at INFO and above, where it would log every request URL. Send
- * only WARN and above to logcat.
+ * only WARN and above to [log], which writes in debug builds only: the SDK's messages can hold an
+ * address, and the causes a part of an answer.
  */
 internal fun useAndroidLog() {
     KotlinLoggingConfiguration.loggerFactory = DirectLoggerFactory
     KotlinLoggingConfiguration.direct.logLevel = Level.WARN
     KotlinLoggingConfiguration.direct.appender =
         object : Appender {
-            override fun log(loggingEvent: KLoggingEvent) {
-                val priority = if (loggingEvent.level == Level.WARN) Log.WARN else Log.ERROR
-                val cause = loggingEvent.cause?.let { "\n" + Log.getStackTraceString(it) }.orEmpty()
-                Log.println(
-                    priority,
-                    loggingEvent.loggerName,
-                    loggingEvent.message.orEmpty() + cause,
-                )
-            }
+            override fun log(loggingEvent: KLoggingEvent) =
+                log("${loggingEvent.loggerName}: ${loggingEvent.message}", loggingEvent.cause)
         }
 }

@@ -5,6 +5,7 @@ import dev.naison.crossfin.core.AppCoroutines
 import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.core.Secret
+import dev.naison.crossfin.core.log
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.Named
@@ -94,8 +95,10 @@ internal class Connection(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: ApiClientException) {
+                log("request failed", e)
                 Outcome.Failure(e.toDataError())
             } catch (e: Exception) {
+                log("request failed", e)
                 Outcome.Failure(DataError.Unexpected)
             }
         }

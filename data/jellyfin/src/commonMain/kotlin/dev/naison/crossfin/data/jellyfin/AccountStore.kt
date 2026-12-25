@@ -11,6 +11,7 @@ import dev.naison.crossfin.core.Secret
 import dev.naison.crossfin.core.Server
 import dev.naison.crossfin.core.TrackOverride
 import dev.naison.crossfin.core.User
+import dev.naison.crossfin.core.log
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -138,6 +139,8 @@ internal class AccountStore(private val store: DataStore<Preferences>) {
         try {
             this[accountsKey]?.let { STORED.decodeFromString<List<StoredAccount>>(it) }.orEmpty()
         } catch (e: SerializationException) {
+            // Without the exception: its message quotes the text, which holds the tokens.
+            log("saved accounts not readable")
             emptyList()
         }
 

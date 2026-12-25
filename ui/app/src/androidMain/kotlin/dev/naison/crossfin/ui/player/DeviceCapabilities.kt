@@ -8,7 +8,6 @@ import android.media.MediaCodecInfo
 import android.media.MediaCodecInfo.CodecProfileLevel
 import android.media.MediaCodecList
 import android.os.Build
-import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -22,6 +21,7 @@ import dev.naison.crossfin.core.HdrFormat
 import dev.naison.crossfin.core.PlayerCapabilities
 import dev.naison.crossfin.core.VideoCapabilities
 import dev.naison.crossfin.core.VideoDecoder
+import dev.naison.crossfin.core.log
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 
@@ -96,10 +96,7 @@ internal fun capabilitiesOf(
         try {
             deviceCapabilities(context)
         } catch (e: RuntimeException) {
-            Log.w(
-                "CrossfinPlayer",
-                "decoder scan failed, minimum TV formats used: ${e.javaClass.simpleName}",
-            )
+            log("decoder scan failed, minimum TV formats used", e)
             MINIMUM
         }
     }

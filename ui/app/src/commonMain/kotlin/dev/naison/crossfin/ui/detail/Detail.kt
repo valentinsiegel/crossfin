@@ -10,6 +10,7 @@ import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.DetailsRepository
 import dev.naison.crossfin.core.ImageUrls
 import dev.naison.crossfin.core.Outcome
+import dev.naison.crossfin.core.log
 import dev.naison.crossfin.ui.FocusMemory
 import dev.naison.crossfin.ui.Screen
 import dev.naison.crossfin.ui.WatchChanges
@@ -147,7 +148,7 @@ class DetailCalls(
         while (true) {
             val result = ask()
             if (result !is Outcome.Failure || signInEnded(result.error)) return result
-            logWarning("$what not refreshed: ${result.error}")
+            log("$what not refreshed: ${result.error}")
             if (++tries == REFRESH_TRIES) return result
             delay(REFRESH_WAIT)
         }
@@ -190,6 +191,3 @@ class DetailCalls(
         val REFRESH_WAIT = 2.seconds
     }
 }
-
-/** A warning in the system log. */
-internal expect fun logWarning(message: String)

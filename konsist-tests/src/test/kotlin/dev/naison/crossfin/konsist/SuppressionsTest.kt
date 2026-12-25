@@ -47,23 +47,10 @@ class SuppressionsTest : Rules() {
                 "An id taken out is no longer an error.",
             "build.gradle.kts disable += lintDisabled" to
                 "Applies the `lintDisabled` list, whose entries are in `suppressions`.",
-            "build.gradle.kts module.file(\"lint-baseline.xml\").takeIf { it.exists() }?.let { baseline = it }" to
-                "Uses a module's `lint-baseline.xml` while the file exists.",
             "build.gradle.kts compilerOptions.allWarningsAsErrors = true" to
                 "A compiler warning fails the build.",
             "konsist-tests/build.gradle.kts exclude(\"**/build\", \"**/.*\")" to
                 "The inputs of these tests leave out build results and hidden directories.",
-        )
-
-    /**
-     * The findings that the lint baselines hold: check, file and number. To delete with the
-     * findings: the work on the static checks ends without a baseline.
-     */
-    private val baselines =
-        setOf(
-            "ui/app/lint-baseline.xml CrossfinForbiddenCall Detail.android.kt",
-            "ui/app/lint-baseline.xml CrossfinForbiddenCall DeviceCapabilities.kt",
-            "ui/app/lint-baseline.xml CrossfinForbiddenCall ExoPlayerEngine.kt x6",
         )
 
     /** The annotation by its name: with a package, a use-site target, in brackets or imported. */
@@ -154,7 +141,7 @@ class SuppressionsTest : Rules() {
                         Place("$path $what".trim(), "$path:$line")
                     }
                 },
-            known = suppressions.keys + options.keys + baselines,
+            known = suppressions.keys + options.keys,
         )
     }
 

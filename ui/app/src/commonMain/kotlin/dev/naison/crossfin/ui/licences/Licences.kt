@@ -3,6 +3,7 @@ package dev.naison.crossfin.ui.licences
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.naison.crossfin.core.AppCoroutines
+import dev.naison.crossfin.core.log
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -29,7 +30,8 @@ fun interface LicencesReader {
 internal fun LicencesReader.readOrEmpty(): List<LicensedProject> =
     try {
         read()
-    } catch (_: Exception) {
+    } catch (e: Exception) {
+        log("licences not read", e)
         emptyList()
     }
 

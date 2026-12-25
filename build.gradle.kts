@@ -85,8 +85,6 @@ fun com.android.build.api.dsl.Lint.configure(module: Project) {
         disable += "ModifierNodeInspectableProperties"
     }
     disable += lintDisabled
-    // Findings that were there when a check was added. A module without the file has none.
-    module.file("lint-baseline.xml").takeIf { it.exists() }?.let { baseline = it }
 }
 
 // The fast checks to run before reporting a change: format, Android Lint in every Android module,

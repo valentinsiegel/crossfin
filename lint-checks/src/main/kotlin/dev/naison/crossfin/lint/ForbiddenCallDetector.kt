@@ -95,8 +95,9 @@ class ForbiddenCallDetector : Detector(), SourceCodeScanner {
     companion object {
         private val LOGGER =
             Rule(
-                "the project's code writes nothing to the device log. Remove the call.",
-                "/JellyfinData.android.kt",
+                "call `log(message, cause)` of module core, which writes in debug builds only. " +
+                    "The message holds no address, title, user name or secret.",
+                "/core/Log.android.kt",
             )
         /** The file that creates the app's `AppCoroutines`, which the dependency graphs give. */
         private const val APP = "/CrossfinApp.kt"

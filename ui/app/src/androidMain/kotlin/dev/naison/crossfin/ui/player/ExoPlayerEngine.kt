@@ -3,7 +3,6 @@
 package dev.naison.crossfin.ui.player
 
 import android.content.Context
-import android.util.Log
 import androidx.annotation.OptIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -41,6 +40,7 @@ import dev.naison.crossfin.core.PlayerCapabilities
 import dev.naison.crossfin.core.SubtitleDelivery
 import dev.naison.crossfin.core.SubtitleSettings
 import dev.naison.crossfin.core.SubtitleTrack
+import dev.naison.crossfin.core.log
 import java.io.IOException
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -156,7 +156,7 @@ internal class ExoPlayerEngine(
                 }
 
                 override fun onPlayerError(error: PlaybackException) {
-                    Log.w(TAG, "playback error ${error.errorCodeName}")
+                    log("playback error ${error.errorCodeName}", error)
                     listener?.onError(conversion(error))
                 }
 
@@ -170,13 +170,13 @@ internal class ExoPlayerEngine(
                         subtitle?.delivery == SubtitleDelivery.Embedded &&
                             !selectSubtitle(plan, plan.subtitleIndex)
                     ) {
-                        Log.w(TAG, "subtitle track not found")
+                        log("subtitle track not found")
                         listener?.onSubtitleFailed()
                     }
                 }
 
                 override fun onRenderedFirstFrame() {
-                    Log.d(TAG, "first frame ${System.currentTimeMillis() - openedAt} ms after open")
+                    log("first frame ${System.currentTimeMillis() - openedAt} ms after open")
                     if (waitingFirstFrame && player.playbackState == Player.STATE_READY) {
                         waitingFirstFrame = false
                         listener?.onState(EngineState.Ready)
@@ -224,7 +224,7 @@ internal class ExoPlayerEngine(
         player.setMediaItem(item.build(), start.inWholeMilliseconds)
         player.playWhenReady = play
         player.prepare()
-        Log.d(TAG, "open ${plan.method} ${plan.container}, video ${plan.source.video?.codec}")
+        log("open ${plan.method} ${plan.container}, video ${plan.source.video?.codec}")
     }
 
     override fun play() {
@@ -257,7 +257,7 @@ internal class ExoPlayerEngine(
             }
         val group = found?.let(groups::get)?.takeIf { it.isSupported }
         if (group == null) {
-            Log.w(TAG, "audio $index not matched among ${groups.size} tracks")
+            log("audio $index not matched among ${groups.size} tracks")
             return false
         }
         select(group)
@@ -344,7 +344,7 @@ internal class ExoPlayerEngine(
                 ensureActive()
                 if (cues == null) {
                     externalUrl = null
-                    Log.w(TAG, "subtitle file ${track.urlFormat} not loaded")
+                    log("subtitle file ${track.urlFormat} not loaded")
                     listener?.onSubtitleFailed()
                 } else {
                     externalCues = cues
@@ -374,10 +374,6 @@ internal class ExoPlayerEngine(
     override fun release() {
         subtitleLoad?.cancel()
         player.release()
-    }
-
-    private companion object {
-        const val TAG = "CrossfinPlayer"
     }
 }
 

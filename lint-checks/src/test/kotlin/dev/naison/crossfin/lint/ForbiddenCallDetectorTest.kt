@@ -44,7 +44,9 @@ class ForbiddenCallDetectorTest {
                 "kotlinx.coroutines.Dispatchers.Main is not used here: to wait on the main",
             )
             .expectContains("kotlinx.coroutines.Dispatchers.Unconfined is not used here")
-            .expectContains("kotlin.io.println is not used here: the project's code writes nothing")
+            .expectContains(
+                "kotlin.io.println is not used here: call log(message, cause) of module",
+            )
             .expectContains("kotlin.io.print is not used here")
             .expectContains("android.util.Log is not used here")
             .expectContains("java.lang.Thread.sleep is not used here: it blocks")
@@ -124,8 +126,8 @@ class ForbiddenCallDetectorTest {
             """
         val sink =
             """
-            package dev.naison.crossfin.data.jellyfin
-            fun sink() = android.util.Log.w("tag", "text")
+            package dev.naison.crossfin.core
+            fun sink() = android.util.Log.d("tag", "text")
             """
         val coroutines =
             """
@@ -143,8 +145,7 @@ class ForbiddenCallDetectorTest {
                 ForbiddenCallDetector.ISSUE,
                 kotlin("src/dev/naison/crossfin/data/jellyfin/Calls.kt", request).indented(),
                 kotlin("src/dev/naison/crossfin/AndroidUpdater.kt", request).indented(),
-                kotlin("src/dev/naison/crossfin/data/jellyfin/JellyfinData.android.kt", sink)
-                    .indented(),
+                kotlin("src/dev/naison/crossfin/core/Log.android.kt", sink).indented(),
                 kotlin("src/dev/naison/crossfin/CrossfinApp.kt", coroutines).indented(),
                 kotlin("src/dev/naison/crossfin/ui/design/Motion.kt", wait).indented(),
             )
