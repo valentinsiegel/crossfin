@@ -34,7 +34,7 @@ internal suspend fun continueWatching(
         played
             .filter { it.seriesId != null && it.watch.lastPlayed != null }
             .groupBy { it.seriesId }
-            .mapValues { (_, episodes) -> episodes.maxBy { it.watch.lastPlayed!! } }
+            .mapValues { (_, episodes) -> episodes.maxWith(compareBy { it.watch.lastPlayed }) }
 
     val next =
         nextUp

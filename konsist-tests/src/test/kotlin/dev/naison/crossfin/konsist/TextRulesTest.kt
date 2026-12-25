@@ -12,8 +12,6 @@ class TextRulesTest : Rules() {
             found = main.matches(Regex("""!!""")),
             known =
                 setOf(
-                    "data/jellyfin/src/commonMain/kotlin/dev/naison/crossfin/data/jellyfin/ContinueWatching.kt continueWatching",
-                    "data/jellyfin/src/commonMain/kotlin/dev/naison/crossfin/data/jellyfin/JellyfinBrowse.kt JellyfinHome",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/design/Scrolling.kt RowScroller",
                     "ui/app/src/commonMain/kotlin/dev/naison/crossfin/ui/player/PlayerViewModel.kt PlayerViewModel",
                 ),

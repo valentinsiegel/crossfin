@@ -9,6 +9,8 @@ import dev.zacsweers.metro.Named
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.jellyfin.sdk.Jellyfin
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.model.DeviceInfo
@@ -40,12 +42,15 @@ internal class Connection(
             deviceInfo = DeviceInfo(id = store.deviceId(), name = deviceName),
         )
 
-    suspend fun signIn(account: StoredAccount) {
+    // One change at a time: [current] and [account] are two values for one account.
+    private val changes = Mutex()
+
+    suspend fun signIn(account: StoredAccount) = changes.withLock {
         signed.value = Signed(account, api(account.address, account.token))
         signedAccount.value = account.toAccount()
     }
 
-    fun signOut() {
+    suspend fun signOut() = changes.withLock {
         signed.value = null
         signedAccount.value = null
     }

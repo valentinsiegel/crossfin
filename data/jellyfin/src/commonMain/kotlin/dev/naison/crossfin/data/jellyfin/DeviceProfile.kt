@@ -20,15 +20,15 @@ import org.jellyfin.sdk.model.api.VideoRangeType
 import org.jellyfin.sdk.model.deviceprofile.buildDeviceProfile
 
 // Codecs the server can put in an HLS MPEG-TS transcode, as in jellyfin-androidtv.
-private val hlsVideoCodecs = listOf("hevc", "h264")
-private val hlsAudioCodecs = listOf("aac", "ac3", "eac3", "mp3")
+private val HLS_VIDEO_CODECS = listOf("hevc", "h264")
+private val HLS_AUDIO_CODECS = listOf("aac", "ac3", "eac3", "mp3")
 
 // Subtitle formats of jellyfin-androidtv's "assDirectPlay" and "pgsDirectPlay".
-private val assSubtitles = setOf("ass", "ssa")
-private val pgsSubtitles = setOf("pgs", "pgssub")
+private val ASS_SUBTITLES = setOf("ass", "ssa")
+private val PGS_SUBTITLES = setOf("pgs", "pgssub")
 
 /** The codecs of each passthrough setting, as jellyfin-androidtv's bitstream settings. */
-private val passthroughCodecs =
+private val PASSTHROUGH_CODECS =
     mapOf(
         Passthrough.DolbyDigital to setOf("ac3"),
         Passthrough.DolbyDigitalPlus to setOf("eac3"),
@@ -40,7 +40,7 @@ private val passthroughCodecs =
  * "Sound output" Stereo: the codecs of jellyfin-androidtv's DOWNMIX_TO_STEREO, none of which Media3
  * passes through.
  */
-private val stereoCodecs = setOf("aac", "mp2", "mp3")
+private val STEREO_CODECS = setOf("aac", "mp2", "mp3")
 
 /**
  * These capabilities with the settings of Settings › Advanced but "HDR formats", and "Sound output"
@@ -71,9 +71,9 @@ internal fun PlayerCapabilities.following(
         }
     val sound =
         when (audio.soundOutput) {
-            SoundOutput.Stereo -> audioCodecs intersect stereoCodecs
+            SoundOutput.Stereo -> audioCodecs intersect STEREO_CODECS
             SoundOutput.Passthrough ->
-                passthroughCodecs.entries.fold(audioCodecs) { codecs, (format, names) ->
+                PASSTHROUGH_CODECS.entries.fold(audioCodecs) { codecs, (format, names) ->
                     when (advanced.passthrough[format]) {
                         HdrChoice.On -> codecs + names
                         HdrChoice.Off -> codecs - names
@@ -94,12 +94,12 @@ internal fun PlayerCapabilities.following(
             if (audio.soundOutput == SoundOutput.Stereo) minOf(2, maxAudioChannels)
             else maxAudioChannels,
         externalSubtitleFormats =
-            if (advanced.assSubtitles) externalSubtitleFormats + assSubtitles
+            if (advanced.assSubtitles) externalSubtitleFormats + ASS_SUBTITLES
             else externalSubtitleFormats,
         embeddedSubtitleFormats =
             embeddedSubtitleFormats
-                .let { if (advanced.assSubtitles) it + assSubtitles else it }
-                .let { if (advanced.pgsSubtitles) it else it - pgsSubtitles },
+                .let { if (advanced.assSubtitles) it + ASS_SUBTITLES else it }
+                .let { if (advanced.pgsSubtitles) it else it - PGS_SUBTITLES },
     )
 }
 
@@ -161,8 +161,8 @@ internal fun PlayerCapabilities.toDeviceProfile(
         context = EncodingContext.STREAMING
         container = "ts"
         protocol = MediaStreamProtocol.HLS
-        videoCodec(*hlsVideoCodecs.filter { it in videoCodecs }.toTypedArray())
-        audioCodec(*hlsAudioCodecs.filter { it in audioCodecs }.toTypedArray())
+        videoCodec(*HLS_VIDEO_CODECS.filter { it in videoCodecs }.toTypedArray())
+        audioCodec(*HLS_AUDIO_CODECS.filter { it in audioCodecs }.toTypedArray())
     }
 
     directPlayProfile {

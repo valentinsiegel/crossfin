@@ -573,7 +573,8 @@ class MappingTest {
                 ),
             )
         assertTrue("imageIndex" !in first, first)
-        data.connection.signOut()
+        assertNull(data.images.url(Image("not an id", ImageType.Backdrop, "tag"), 1920, 1080))
+        runBlocking { data.connection.signOut() }
     }
 
     @Test

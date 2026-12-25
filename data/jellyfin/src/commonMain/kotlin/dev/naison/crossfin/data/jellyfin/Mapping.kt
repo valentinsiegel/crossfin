@@ -70,7 +70,7 @@ internal fun BaseItemKind.toItemKind(): ItemKind =
         else -> ItemKind.Other
     }
 
-internal fun UserItemDataDto?.toWatchState() =
+internal fun UserItemDataDto?.toWatchState(): WatchState =
     WatchState(
         played = this?.played ?: false,
         position = (this?.playbackPositionTicks ?: 0).ticksToDuration(),
@@ -104,7 +104,7 @@ internal fun BaseItemDto.backdropImage(): Image? =
             }
         }
 
-internal fun BaseItemDto.toItem() =
+internal fun BaseItemDto.toItem(): Item =
     Item(
         id = id.toString(),
         kind = type.toItemKind(),
@@ -127,7 +127,7 @@ internal fun BaseItemDto.toItem() =
         seasonId = seasonId?.toString(),
     )
 
-internal fun BaseItemDto.toFeaturedTitle() =
+internal fun BaseItemDto.toFeaturedTitle(): FeaturedTitle =
     FeaturedTitle(
         toItem(),
         overview,
@@ -136,7 +136,7 @@ internal fun BaseItemDto.toFeaturedTitle() =
         running = status == "Continuing",
     )
 
-internal fun BaseItemDto.toSeason() =
+internal fun BaseItemDto.toSeason(): Season =
     Season(
         id = id.toString(),
         name = name.orEmpty(),
@@ -144,7 +144,7 @@ internal fun BaseItemDto.toSeason() =
         watch = userData.toWatchState(),
     )
 
-internal fun BaseItemDto.toEpisode() =
+internal fun BaseItemDto.toEpisode(): Episode =
     Episode(
         id = id.toString(),
         name = name.orEmpty(),
@@ -173,7 +173,7 @@ internal fun PersonKind.toCreditType(): CreditType =
 private val PersonKind.hasCharacter
     get() = this == PersonKind.ACTOR || this == PersonKind.GUEST_STAR
 
-internal fun BaseItemPerson.toCredit() =
+internal fun BaseItemPerson.toCredit(): Credit =
     Credit(
         personId = id.toString(),
         name = name.orEmpty(),
@@ -247,7 +247,7 @@ internal fun MediaSourceInfo.toSourceFacts(): SourceFacts {
  * [index] is the chapter's position in the server's list, which is also its picture index
  * (ChapterRepository).
  */
-internal fun ChapterInfo.toChapter(itemId: String, index: Int) =
+internal fun ChapterInfo.toChapter(itemId: String, index: Int): Chapter =
     Chapter(
         name = name,
         start = startPositionTicks.ticksToDuration(),

@@ -2,7 +2,6 @@ package dev.naison.crossfin.data.jellyfin
 
 import dev.naison.crossfin.core.AudioTrack
 import dev.naison.crossfin.core.Conversion
-import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.Item
 import dev.naison.crossfin.core.ItemKind
 import dev.naison.crossfin.core.MediaSegment
@@ -27,6 +26,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import org.jellyfin.sdk.api.client.ApiClient
+import org.jellyfin.sdk.api.client.exception.InvalidStatusException
 import org.jellyfin.sdk.api.client.extensions.libraryApi
 import org.jellyfin.sdk.api.client.extensions.mediaInfoApi
 import org.jellyfin.sdk.api.client.extensions.mediaSegmentApi
@@ -125,7 +125,7 @@ internal class JellyfinPlayback(
                         // seasons.
                         adjacentTo = id,
                         isMissing = false,
-                        fields = episodeFields,
+                        fields = EPISODE_FIELDS,
                         enableUserData = true,
                     )
                     .content
@@ -146,7 +146,8 @@ internal class JellyfinPlayback(
         val hdr = settings.hdr.first()
         val advanced = settings.advanced.first()
         val device = capabilities.following(advanced, settings.audio.first())
-        val result = connection.withUser {
+        return connection.withUser {
+            // A failure ends the scope, and with it the request of [sources].
             coroutineScope {
                 // The server's own pick for this user is on the item's media sources; PlaybackInfo
                 // replaces it with the indexes asked
@@ -197,13 +198,11 @@ internal class JellyfinPlayback(
                         .content
                 when (info.errorCode) {
                     null -> Unit
-                    PlaybackErrorCode.NOT_ALLOWED ->
-                        return@coroutineScope Outcome.Failure(DataError.Forbidden)
-                    else -> return@coroutineScope Outcome.Failure(DataError.Unexpected)
+                    // The refusal comes in a 200 answer: handled as a 403.
+                    PlaybackErrorCode.NOT_ALLOWED -> throw InvalidStatusException(403)
+                    else -> unusable("playback error ${info.errorCode}")
                 }
-                val source =
-                    info.mediaSources.firstOrNull()
-                        ?: return@coroutineScope Outcome.Failure(DataError.Unexpected)
+                val source = info.mediaSources.firstOrNull() ?: unusable("no media source")
                 val transcodingUrl = source.transcodingUrl
                 val url =
                     when {
@@ -219,51 +218,45 @@ internal class JellyfinPlayback(
                         // Remux or transcode; the server puts the token in this URL.
                         transcodingUrl != null ->
                             api.createUrl(transcodingUrl, ignorePathParameters = true)
-                        else -> return@coroutineScope Outcome.Failure(DataError.Unexpected)
+                        else -> unusable("no stream URL")
                     }
                 val streams = source.mediaStreams.orEmpty()
-                Outcome.Success(
-                    PlaybackPlan(
-                        itemId = itemId,
-                        mediaSourceId = source.id ?: unusable("no media source id"),
-                        playSessionId = info.playSessionId ?: unusable("no play session id"),
-                        url = url,
-                        isTranscoded = !source.supportsDirectPlay,
-                        container =
-                            if (source.supportsDirectPlay) source.container
-                            else source.transcodingContainer,
-                        duration = source.runTimeTicks?.ticksToDuration(),
-                        audioTracks =
-                            streams
-                                .filter { it.type == MediaStreamType.AUDIO }
-                                .map { it.toAudioTrack() },
-                        subtitleTracks =
-                            streams
-                                .filter { it.type == MediaStreamType.SUBTITLE }
-                                .map { stream ->
-                                    stream.toSubtitleTrack(
-                                        api,
-                                        subtitleFile(itemId, source, stream),
-                                    )
-                                },
-                        audioIndex = audioIndex ?: source.defaultAudioStreamIndex,
-                        subtitleIndex = subtitleIndex,
-                        source = source.toSourceFacts(),
-                        serverChoice =
-                            sources.await()?.firstOrNull { it.id == source.id }?.toTrackChoice(),
-                        method = source.playMethod(),
-                        reasons =
-                            transcodingUrl
-                                ?.takeUnless { source.supportsDirectPlay }
-                                ?.let(::urlReasons)
-                                .orEmpty(),
-                    ),
+                PlaybackPlan(
+                    itemId = itemId,
+                    mediaSourceId = source.id ?: unusable("no media source id"),
+                    playSessionId = info.playSessionId ?: unusable("no play session id"),
+                    url = url,
+                    isTranscoded = !source.supportsDirectPlay,
+                    container =
+                        if (source.supportsDirectPlay) source.container
+                        else source.transcodingContainer,
+                    duration = source.runTimeTicks?.ticksToDuration(),
+                    audioTracks =
+                        streams
+                            .filter { it.type == MediaStreamType.AUDIO }
+                            .map { it.toAudioTrack() },
+                    subtitleTracks =
+                        streams
+                            .filter { it.type == MediaStreamType.SUBTITLE }
+                            .map { stream ->
+                                stream.toSubtitleTrack(
+                                    api,
+                                    subtitleFile(itemId, source, stream),
+                                )
+                            },
+                    audioIndex = audioIndex ?: source.defaultAudioStreamIndex,
+                    subtitleIndex = subtitleIndex,
+                    source = source.toSourceFacts(),
+                    serverChoice =
+                        sources.await()?.firstOrNull { it.id == source.id }?.toTrackChoice(),
+                    method = source.playMethod(),
+                    reasons =
+                        transcodingUrl
+                            ?.takeUnless { source.supportsDirectPlay }
+                            ?.let(::urlReasons)
+                            .orEmpty(),
                 )
             }
-        }
-        return when (result) {
-            is Outcome.Success -> result.value
-            is Outcome.Failure -> result
         }
     }
 
@@ -290,64 +283,70 @@ internal class JellyfinPlayback(
             }
         }
 
-    override suspend fun reportStart(plan: PlaybackPlan, position: Duration, paused: Boolean) =
-        connection.withUser {
-            api.sessionApi.reportPlaybackStart(
-                PlaybackStartInfo(
-                    canSeek = true,
-                    itemId = plan.itemId.toUUID(),
-                    mediaSourceId = plan.mediaSourceId,
-                    audioStreamIndex = plan.audioIndex,
-                    subtitleStreamIndex = plan.subtitleIndex ?: NO_SUBTITLES,
-                    isPaused = paused,
-                    isMuted = false,
-                    positionTicks = position.toTicks(),
-                    playMethod = plan.playMethod,
-                    playSessionId = plan.playSessionId,
-                    repeatMode = RepeatMode.REPEAT_NONE,
-                    playbackOrder = PlaybackOrder.DEFAULT,
-                ),
-            )
-            Unit
-        }
+    override suspend fun reportStart(
+        plan: PlaybackPlan,
+        position: Duration,
+        paused: Boolean,
+    ): Outcome<Unit> = connection.withUser {
+        api.sessionApi.reportPlaybackStart(
+            PlaybackStartInfo(
+                canSeek = true,
+                itemId = plan.itemId.toUUID(),
+                mediaSourceId = plan.mediaSourceId,
+                audioStreamIndex = plan.audioIndex,
+                subtitleStreamIndex = plan.subtitleIndex ?: NO_SUBTITLES,
+                isPaused = paused,
+                isMuted = false,
+                positionTicks = position.toTicks(),
+                playMethod = plan.playMethod,
+                playSessionId = plan.playSessionId,
+                repeatMode = RepeatMode.REPEAT_NONE,
+                playbackOrder = PlaybackOrder.DEFAULT,
+            ),
+        )
+    }
 
-    override suspend fun reportProgress(plan: PlaybackPlan, position: Duration, paused: Boolean) =
-        connection.withUser {
-            api.sessionApi.reportPlaybackProgress(
-                PlaybackProgressInfo(
-                    canSeek = true,
-                    itemId = plan.itemId.toUUID(),
-                    mediaSourceId = plan.mediaSourceId,
-                    audioStreamIndex = plan.audioIndex,
-                    subtitleStreamIndex = plan.subtitleIndex ?: NO_SUBTITLES,
-                    isPaused = paused,
-                    isMuted = false,
-                    positionTicks = position.toTicks(),
-                    playMethod = plan.playMethod,
-                    playSessionId = plan.playSessionId,
-                    repeatMode = RepeatMode.REPEAT_NONE,
-                    playbackOrder = PlaybackOrder.DEFAULT,
-                ),
-            )
-            Unit
-        }
+    override suspend fun reportProgress(
+        plan: PlaybackPlan,
+        position: Duration,
+        paused: Boolean,
+    ): Outcome<Unit> = connection.withUser {
+        api.sessionApi.reportPlaybackProgress(
+            PlaybackProgressInfo(
+                canSeek = true,
+                itemId = plan.itemId.toUUID(),
+                mediaSourceId = plan.mediaSourceId,
+                audioStreamIndex = plan.audioIndex,
+                subtitleStreamIndex = plan.subtitleIndex ?: NO_SUBTITLES,
+                isPaused = paused,
+                isMuted = false,
+                positionTicks = position.toTicks(),
+                playMethod = plan.playMethod,
+                playSessionId = plan.playSessionId,
+                repeatMode = RepeatMode.REPEAT_NONE,
+                playbackOrder = PlaybackOrder.DEFAULT,
+            ),
+        )
+    }
 
-    override suspend fun reportStop(plan: PlaybackPlan, position: Duration) =
+    override suspend fun reportStop(plan: PlaybackPlan, position: Duration): Outcome<Unit> =
         reportStop(plan, position, failed = false)
 
-    override suspend fun reportStop(plan: PlaybackPlan, position: Duration, failed: Boolean) =
-        connection.withUser {
-            api.sessionApi.reportPlaybackStopped(
-                PlaybackStopInfo(
-                    itemId = plan.itemId.toUUID(),
-                    mediaSourceId = plan.mediaSourceId,
-                    positionTicks = position.toTicks(),
-                    playSessionId = plan.playSessionId,
-                    failed = failed,
-                ),
-            )
-            Unit
-        }
+    override suspend fun reportStop(
+        plan: PlaybackPlan,
+        position: Duration,
+        failed: Boolean,
+    ): Outcome<Unit> = connection.withUser {
+        api.sessionApi.reportPlaybackStopped(
+            PlaybackStopInfo(
+                itemId = plan.itemId.toUUID(),
+                mediaSourceId = plan.mediaSourceId,
+                positionTicks = position.toTicks(),
+                playSessionId = plan.playSessionId,
+                failed = failed,
+            ),
+        )
+    }
 
     /**
      * A text track inside the file as a separate SRT file: the server extracts and converts it on
@@ -376,7 +375,7 @@ internal class JellyfinPlayback(
         get() = if (isTranscoded) SdkPlayMethod.TRANSCODE else SdkPlayMethod.DIRECT_PLAY
 }
 
-internal fun MediaStream.toAudioTrack() =
+internal fun MediaStream.toAudioTrack(): AudioTrack =
     AudioTrack(
         index = index,
         language = language,
@@ -417,7 +416,7 @@ internal fun urlReasons(url: String): List<TranscodeReason> =
     }
 
 /** Jellyfin's -1 is "no subtitles". */
-internal fun MediaSourceInfo.toTrackChoice() =
+internal fun MediaSourceInfo.toTrackChoice(): TrackChoice =
     TrackChoice(defaultAudioStreamIndex, defaultSubtitleStreamIndex?.takeIf { it != NO_SUBTITLES })
 
 /** [fileUrl]: [SubtitleTrack.fileUrl]. */

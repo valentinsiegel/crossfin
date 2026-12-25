@@ -27,7 +27,7 @@ import org.jellyfin.sdk.model.api.PersonKind
 import org.jellyfin.sdk.model.api.SortOrder
 import org.jellyfin.sdk.model.serializer.toUUID
 
-internal val episodeFields = listOf(ItemFields.OVERVIEW, ItemFields.PEOPLE)
+internal val EPISODE_FIELDS: List<ItemFields> = listOf(ItemFields.OVERVIEW, ItemFields.PEOPLE)
 
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
@@ -35,15 +35,7 @@ internal class JellyfinDetails(private val connection: Connection) : DetailsRepo
     override suspend fun show(id: String): Outcome<Show> = connection.withUser {
         val seriesId = id.toUUID()
         coroutineScope {
-            val seasons = async {
-                secondary(emptyList()) {
-                    api.showApi
-                        .getSeasons(seriesId, userId, enableUserData = true)
-                        .content
-                        .items
-                        .map { it.toSeason() }
-                }
-            }
+            val seasons = async { secondary(emptyList()) { seasons(seriesId) } }
             val startEpisode = async { secondary(null) { startEpisode(seriesId) } }
             val item = api.libraryApi.getItem(seriesId, userId).content
             Show(
@@ -67,7 +59,8 @@ internal class JellyfinDetails(private val connection: Connection) : DetailsRepo
 
     /**
      * See [Show.startEpisode]; the rule of continueWatching() for one show. The next episode needs
-     * the last played one first: two requests in a row.
+     * the last played one first: two requests in a row. After the show's last episode, and for a
+     * show without a season 1, one more request each.
      */
     private suspend fun Connection.Signed.startEpisode(seriesId: UUID): Episode? {
         val last =
@@ -80,7 +73,7 @@ internal class JellyfinDetails(private val connection: Connection) : DetailsRepo
                     sortBy = listOf(ItemSortBy.DATE_PLAYED),
                     sortOrder = listOf(SortOrder.DESCENDING),
                     limit = 1,
-                    fields = episodeFields,
+                    fields = EPISODE_FIELDS,
                     enableUserData = true,
                     enableTotalRecordCount = false,
                 )
@@ -96,11 +89,12 @@ internal class JellyfinDetails(private val connection: Connection) : DetailsRepo
                 // server keeps none (UserDataManager.UpdatePlayState, 12.4).
                 watch.position > Duration.ZERO || !watch.played -> last
                 else ->
-                    episodesInOrder(seriesId, episodeFields, from = last.id, limit = 2).getOrNull(1)
+                    episodesInOrder(seriesId, EPISODE_FIELDS, from = last.id, limit = 2)
+                        .getOrNull(1)
             }
         return (start
-                ?: episodesInOrder(seriesId, episodeFields, season = 1).firstOrNull()
-                ?: episodesInOrder(seriesId, episodeFields).firstOrNull())
+                ?: episodesInOrder(seriesId, EPISODE_FIELDS, season = 1).firstOrNull()
+                ?: episodesInOrder(seriesId, EPISODE_FIELDS).firstOrNull())
             ?.toEpisode()
     }
 
@@ -111,7 +105,7 @@ internal class JellyfinDetails(private val connection: Connection) : DetailsRepo
                     seriesId = showId.toUUID(),
                     userId = userId,
                     seasonId = seasonId.toUUID(),
-                    fields = episodeFields,
+                    fields = EPISODE_FIELDS,
                     enableUserData = true,
                 )
                 .content
@@ -120,10 +114,13 @@ internal class JellyfinDetails(private val connection: Connection) : DetailsRepo
         }
 
     override suspend fun seasons(showId: String): Outcome<List<Season>> = connection.withUser {
-        api.showApi.getSeasons(showId.toUUID(), userId, enableUserData = true).content.items.map {
+        seasons(showId.toUUID())
+    }
+
+    private suspend fun Connection.Signed.seasons(seriesId: UUID): List<Season> =
+        api.showApi.getSeasons(seriesId, userId, enableUserData = true).content.items.map {
             it.toSeason()
         }
-    }
 
     override suspend fun film(id: String): Outcome<Film> = connection.withUser {
         val filmId = id.toUUID()
