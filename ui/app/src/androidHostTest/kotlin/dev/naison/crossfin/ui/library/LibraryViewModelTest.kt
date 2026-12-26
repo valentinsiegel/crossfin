@@ -16,7 +16,6 @@ import dev.naison.crossfin.ui.Screen
 import dev.naison.crossfin.ui.WatchChanges
 import dev.naison.crossfin.ui.item
 import dev.naison.crossfin.ui.newViewModel
-import dev.naison.crossfin.ui.played
 import dev.naison.crossfin.ui.runQueued
 import dev.naison.crossfin.ui.signin.ACCOUNT
 import dev.naison.crossfin.ui.signin.FakeAccounts
@@ -49,7 +48,7 @@ class LibraryViewModelTest {
         i: Int,
         sortName: String,
         name: String = sortName,
-        kind: ItemKind = ItemKind.Movie,
+        kind: ItemKind = ItemKind.Film,
     ): Item {
         sortNames["f$i"] = sortName
         return item("f$i", kind).copy(name = name)
@@ -226,8 +225,8 @@ class LibraryViewModelTest {
             listOf(
                 film(0, "007 spectre", "007 Spectre"),
                 film(1, "12 angry men", "12 Angry Men"),
-                film(2, "americans", "The Americans", ItemKind.Series),
-                film(3, "andor", "Andor", ItemKind.Series),
+                film(2, "americans", "The Americans", ItemKind.Show),
+                film(3, "andor", "Andor", ItemKind.Show),
                 film(4, "matrix", "The Matrix"),
                 film(5, "zodiac", "Zodiac"),
             )
@@ -263,15 +262,15 @@ class LibraryViewModelTest {
                     .copy(
                         watch =
                             WatchState(
-                                played = true,
+                                watched = true,
                                 position = kotlin.time.Duration.ZERO,
-                                unplayedCount = null,
+                                unwatchedCount = null,
                                 lastPlayed = null,
                             ),
                     ),
-                film(1, "a show", kind = ItemKind.Series)
+                film(1, "a show", kind = ItemKind.Show)
                     .copy(watch = WatchState(false, kotlin.time.Duration.ZERO, 4, null)),
-                film(2, "b show", kind = ItemKind.Series)
+                film(2, "b show", kind = ItemKind.Show)
                     .copy(watch = WatchState(true, kotlin.time.Duration.ZERO, 0, null)),
             )
         val vm = create()

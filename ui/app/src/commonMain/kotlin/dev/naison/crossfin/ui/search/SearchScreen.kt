@@ -289,7 +289,7 @@ private fun Hint() {
         Icon(Icons.Search, 72.bp, Colors.NoImageIcon)
         BasicText(
             stringResource(Res.string.search_hint),
-            style = Type.HeroSummary.copy(color = Colors.TextSecondary),
+            style = Type.CarouselSummary.copy(color = Colors.TextSecondary),
             maxLines = 1,
         )
     }
@@ -414,7 +414,7 @@ private fun ResultsRow(
     val title =
         stringResource(
             when (row.kind) {
-                SearchKind.Movies -> Res.string.search_films
+                SearchKind.Films -> Res.string.search_films
                 SearchKind.Shows -> Res.string.search_shows
                 SearchKind.Episodes -> Res.string.search_episodes
                 SearchKind.People -> Res.string.search_people

@@ -116,7 +116,7 @@ class ParallelRequestsTest {
     fun featuredLibrariesGoTogetherAndOneFailureIsNoSlide() = runBlocking {
         val libraries =
             listOf(
-                Library("00000000000000000000000000000010", "A", LibraryKind.Movies),
+                Library("00000000000000000000000000000010", "A", LibraryKind.Films),
                 Library("00000000000000000000000000000011", "B", LibraryKind.Shows),
             )
         expected = CountDownLatch(2)

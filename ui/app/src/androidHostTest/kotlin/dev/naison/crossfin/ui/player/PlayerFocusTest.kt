@@ -492,7 +492,7 @@ class PlayerFocusTest {
                 subtitles =
                     listOf(PLAYING.subtitles.first(), TrackOption(6, "French", null, "PGS")),
                 subtitleIndex = 6,
-                delayLine = DelayLine.Picture,
+                delayLine = DelayLine.ImageSize,
             ),
         ) {
             draw()

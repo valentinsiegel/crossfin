@@ -53,7 +53,7 @@ class BrowseScreenshotTest {
             shows.forEach {
                 PosterCard(
                     it,
-                    PICTURE,
+                    IMAGE,
                     ImageKind.Show,
                     {},
                     if (it == shows.first()) Modifier.focusedAtStart() else Modifier,
@@ -134,7 +134,7 @@ class BrowseScreenshotTest {
             TitledRow("TV shows", shows, { it.first }, count = 3) { (title, role) ->
                 PosterCard(
                     title,
-                    PICTURE,
+                    IMAGE,
                     ImageKind.Show,
                     {},
                     if (title == "New Girl") Modifier.focusedAtStart() else Modifier,
@@ -144,7 +144,7 @@ class BrowseScreenshotTest {
             }
             val episodes = listOf("S1 E1 · Pilot", "S2 E4 · Neighbors", "S7 E8 · Engram Pattersky")
             TitledRow("Episodes", episodes, { it }, count = 35) {
-                EpisodeCard(it, "New Girl", PICTURE, {}, watched = it.startsWith("S1"))
+                EpisodeCard(it, "New Girl", IMAGE, {}, watched = it.startsWith("S1"))
             }
         }
     }
@@ -244,7 +244,7 @@ class BrowseScreenshotTest {
                 EpisodeCard(
                     title,
                     length,
-                    PICTURE,
+                    IMAGE,
                     {},
                     if (focusEpisode && title.startsWith("10")) Modifier.focusedAtStart()
                     else Modifier,
@@ -269,7 +269,7 @@ class BrowseScreenshotTest {
             Modifier.offset(y = 878.bp).padding(top = 0.bp),
             small = true,
         ) { (name, role) ->
-            PersonCard(name, role, PICTURE, {})
+            PersonCard(name, role, IMAGE, {})
         }
     }
 }

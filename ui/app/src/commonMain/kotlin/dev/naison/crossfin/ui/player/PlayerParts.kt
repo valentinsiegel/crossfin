@@ -97,8 +97,8 @@ import dev.naison.crossfin.core.MediaSegment
 import dev.naison.crossfin.core.SegmentKind
 import dev.naison.crossfin.core.TranscodeReason
 import dev.naison.crossfin.core.Trickplay
-import dev.naison.crossfin.core.TrickplayPicture
-import dev.naison.crossfin.core.picture
+import dev.naison.crossfin.core.TrickplayImage
+import dev.naison.crossfin.core.image
 import dev.naison.crossfin.ui.design.AnStep
 import dev.naison.crossfin.ui.design.Button
 import dev.naison.crossfin.ui.design.ButtonSize
@@ -242,11 +242,11 @@ fun ProgressBar(
                         Colors.BarScrub,
                         size = Size(size.width * fraction(scrub), size.height),
                     )
-                val played = size.width * fraction(position)
-                if (played > 0f)
+                val elapsed = size.width * fraction(position)
+                if (elapsed > 0f)
                     drawRoundRect(
-                        Brush.horizontalGradient(RingColors, 0f, played),
-                        size = Size(played, size.height),
+                        Brush.horizontalGradient(RingColors, 0f, elapsed),
+                        size = Size(elapsed, size.height),
                         cornerRadius = corner,
                     )
                 segments.forEach {
@@ -392,7 +392,7 @@ internal fun BoxScope.ScrubRow(trickplay: Trickplay, scrub: Scrub, chapter: Stri
         }
     }
     if (slide != null && !slide.done) {
-        SlidingPictures(trickplay, scrub, slide)
+        SlidingImages(trickplay, scrub, slide)
     } else {
         for (place in -2..2) {
             val index = scrub.index + place * scrub.step
@@ -414,7 +414,7 @@ internal fun BoxScope.ScrubRow(trickplay: Trickplay, scrub: Scrub, chapter: Stri
                             else Modifier,
                         ),
                 ) {
-                    PreviewPicture(trickplay, index, Modifier.fillMaxSize())
+                    PreviewImage(trickplay, index, Modifier.fillMaxSize())
                 }
             }
         }
@@ -450,7 +450,7 @@ private class StepSlide(from: Float, val fromIndex: Int) {
  * %. The white frame and its shadow stay in the middle.
  */
 @Composable
-private fun BoxScope.SlidingPictures(trickplay: Trickplay, scrub: Scrub, slide: StepSlide) {
+private fun BoxScope.SlidingImages(trickplay: Trickplay, scrub: Scrub, slide: StepSlide) {
     Box(Modifier.offset(700.bp, 570.bp).size(520.bp, 292.bp).centreShadow())
     for (place in -4..4) {
         val index = scrub.index + place * scrub.step
@@ -470,7 +470,7 @@ private fun BoxScope.SlidingPictures(trickplay: Trickplay, scrub: Scrub, slide: 
                 .clip(Corners.Card)
                 .background(Colors.PreviewBox),
         ) {
-            PreviewPicture(trickplay, index, Modifier.fillMaxSize())
+            PreviewImage(trickplay, index, Modifier.fillMaxSize())
         }
     }
     Box(
@@ -530,7 +530,7 @@ internal fun BoxScope.ScrubTexts(time: Duration, chapter: String?) {
  * Picture [index] of [trickplay], cut out of its sheet. The sheet is decoded no larger than the
  * centre picture needs (all slots share that one size, so one decode per sheet), which also keeps
  * it under Coil's 4096 px limit for most grids. The crop does not depend on the decoded size: see
- * [drawTrickplayPicture].
+ * [drawTrickplayImage].
  *
  * Memory: one decoded sheet per sheet on screen. The five pictures of the row come from at most
  * five sheets, usually one or two; a 10 × 10 sheet of 320 × 180 pictures is 23 MB decoded, so 46 MB
@@ -538,14 +538,14 @@ internal fun BoxScope.ScrubTexts(time: Duration, chapter: String?) {
  * limit.
  */
 @Composable
-private fun PreviewPicture(trickplay: Trickplay, index: Int, modifier: Modifier) {
-    val picture = trickplay.picture(index)
+private fun PreviewImage(trickplay: Trickplay, index: Int, modifier: Modifier) {
+    val image = trickplay.image(index)
     val shown = with(LocalDensity.current) { 520.bp.roundToPx() }
     val width = minOf(trickplay.width, shown)
     val height = width * trickplay.height / trickplay.width
     val request =
         ImageRequest.Builder(LocalPlatformContext.current)
-            .data(picture.url)
+            .data(image.url)
             .httpHeaders(
                 NetworkHeaders.Builder()
                     .set("Authorization", trickplay.authorization.reveal())
@@ -556,22 +556,22 @@ private fun PreviewPicture(trickplay: Trickplay, index: Int, modifier: Modifier)
     val sheet = rememberAsyncImagePainter(request)
     Canvas(modifier) {
         if (sheet.intrinsicSize == Size.Unspecified) return@Canvas
-        drawTrickplayPicture(sheet, trickplay, picture)
+        drawTrickplayImage(sheet, trickplay, image)
     }
 }
 
 /**
- * Draws [picture] of [trickplay] from [sheet] to fill this area. The server pads every sheet to the
+ * Draws [image] of [trickplay] from [sheet] to fill this area. The server pads every sheet to the
  * full grid of columns × rows, so the picture is found by proportion: right whatever size the sheet
  * was decoded at.
  */
-internal fun DrawScope.drawTrickplayPicture(
+internal fun DrawScope.drawTrickplayImage(
     sheet: Painter,
     trickplay: Trickplay,
-    picture: TrickplayPicture,
+    image: TrickplayImage,
 ) {
-    val column = picture.x / trickplay.width
-    val row = picture.y / trickplay.height
+    val column = image.x / trickplay.width
+    val row = image.y / trickplay.height
     clipRect {
         translate(-column * size.width, -row * size.height) {
             with(sheet) { draw(Size(trickplay.columns * size.width, trickplay.rows * size.height)) }
@@ -659,7 +659,7 @@ private fun ChapterCard(
                 chapter.image,
                 ImageKind.Episode,
                 Modifier.fillMaxSize().padding(3.bp),
-                shape = Corners.Picture,
+                shape = Corners.Image,
             )
         }
         Column(

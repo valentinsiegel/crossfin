@@ -180,7 +180,7 @@ class SubtitleFileTest {
             (runBlocking { data.playback.prepare(itemId, Duration.ZERO, null, 3, capabilities) }
                     as Outcome.Success)
                 .value
-        val (inside, picture, external) = plan.subtitleTracks
+        val (inside, image, external) = plan.subtitleTracks
         assertEquals(SubtitleDelivery.Embedded, inside.delivery)
         val url = requireNotNull(inside.fileUrl)
         assertTrue(
@@ -195,11 +195,11 @@ class SubtitleFileTest {
         )
         assertFalse("ApiKey" in plan.url, plan.url)
         assertTrue("Token=\"t\"" in plan.authorization.reveal())
-        assertFalse(inside.picture)
-        assertNull(picture.fileUrl)
-        assertTrue(picture.picture)
+        assertFalse(inside.image)
+        assertNull(image.fileUrl)
+        assertTrue(image.image)
         assertNull(external.fileUrl, "a file already")
-        assertFalse(external.picture)
+        assertFalse(external.image)
     }
 
     private fun track(url: String) =

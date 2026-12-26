@@ -34,7 +34,7 @@ import kotlinx.coroutines.launch
  * Size in pixels asked of the server for each kind of picture: the largest any screen draws at
  * 1080p, so that every screen shares the same picture in the cache and scales it down.
  */
-enum class Picture(val width: Int, val height: Int) {
+enum class ImageSize(val width: Int, val height: Int) {
     /**
      * Film and show posters: rows of Home, Search and the cast detail; the library grid draws them
      * smaller.
@@ -56,9 +56,9 @@ enum class Picture(val width: Int, val height: Int) {
     Logo(1440, 400),
 }
 
-/** URL of [image] at the size of [picture]; null without an image. */
-fun ImageUrls.url(image: Image?, picture: Picture): String? = image?.let {
-    url(it, picture.width, picture.height)
+/** URL of [image] at [size]; null without an image. */
+fun ImageUrls.url(image: Image?, size: ImageSize): String? = image?.let {
+    url(it, size.width, size.height)
 }
 
 /** What a picture shows, to choose its "no picture" icon (board ShImgKinds). */

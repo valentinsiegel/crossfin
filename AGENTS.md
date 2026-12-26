@@ -50,3 +50,6 @@ The project's own lint rules are in `lint-checks/`, each with its tests; their i
 
 The rules on declarations, imports and code text are tests in `konsist-tests/`, one test per rule. Its
 `SuppressionsTest` lists every suppression with its reason; there is no lint baseline.
+
+The code uses one word per concept in its names. The list is the `glossary` of `NamingRulesTest` in
+`konsist-tests/`.

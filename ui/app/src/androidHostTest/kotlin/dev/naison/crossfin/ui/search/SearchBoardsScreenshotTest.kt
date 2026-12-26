@@ -12,8 +12,8 @@ import dev.naison.crossfin.ui.ItemCard
 import dev.naison.crossfin.ui.TEST_TIMEOUT
 import dev.naison.crossfin.ui.TV_1080P
 import dev.naison.crossfin.ui.design.Board
+import dev.naison.crossfin.ui.design.IMAGE
 import dev.naison.crossfin.ui.design.ImageKind
-import dev.naison.crossfin.ui.design.PICTURE
 import dev.naison.crossfin.ui.design.capture
 import dev.naison.crossfin.ui.design.registerActivity
 import dev.naison.crossfin.ui.rememberFocusMemory
@@ -95,7 +95,7 @@ open class SearchBoardsScreenshotTest {
                 ItemCard(
                     title,
                     title,
-                    PICTURE,
+                    IMAGE,
                     kind,
                     watched = left == 0,
                     remaining = left?.takeIf { it > 0 },
@@ -103,13 +103,13 @@ open class SearchBoardsScreenshotTest {
             }
 
         private fun people(vararg names: Pair<String, Boolean>) = names.map { (name, photo) ->
-            ItemCard(name, name, PICTURE.takeIf { photo }, ImageKind.Person)
+            ItemCard(name, name, IMAGE.takeIf { photo }, ImageKind.Person)
         }
 
         val ROWS =
             listOf(
                 ResultRow(
-                    SearchKind.Movies,
+                    SearchKind.Films,
                     8,
                     posters(
                         ImageKind.Film,
@@ -147,7 +147,7 @@ open class SearchBoardsScreenshotTest {
                             ItemCard(
                                 "e${i + 1}",
                                 episode.third,
-                                PICTURE,
+                                IMAGE,
                                 ImageKind.Episode,
                                 season = episode.first,
                                 episode = episode.second,

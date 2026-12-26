@@ -25,7 +25,7 @@ import kotlinx.coroutines.launch
  * board px.
  */
 @Stable
-internal class HeroLayer(slide: Slide) {
+internal class CarouselLayer(slide: Slide) {
     var slide by mutableStateOf(slide)
     var alpha by mutableFloatStateOf(1f)
     var metaAlpha by mutableFloatStateOf(1f)
@@ -45,16 +45,16 @@ internal class HeroLayer(slide: Slide) {
  * The carousel's pictures and texts while the slide changes (AnHeroMin, AnHeroNorm): two pictures
  * and two sets of texts at most. Minimal: the new picture and texts crossfade with the old ones in
  * [AnHero.MINIMAL]. Normal: the old texts fade out in [AnHero.NORMAL_TEXT_OUT]; the new picture
- * fades in over the old one in [AnHero.NORMAL_PICTURE]; the new title, then facts and summary fade
- * in and rise. While the carousel moves, the picture grows to [AnHero.NORMAL_ZOOM] ([zoom]). A
- * change during a crossfade keeps, of the two pictures, the one that shows more and drops the other
- * (a third full-screen layer would be needed to keep both), and the texts that show more fade out
- * from where they are. The first slide shows at once. Everything stops with [scope].
+ * fades in over the old one in [AnHero.NORMAL_IMAGE]; the new title, then facts and summary fade in
+ * and rise. While the carousel moves, the picture grows to [AnHero.NORMAL_ZOOM] ([zoom]). A change
+ * during a crossfade keeps, of the two pictures, the one that shows more and drops the other (a
+ * third full-screen layer would be needed to keep both), and the texts that show more fade out from
+ * where they are. The first slide shows at once. Everything stops with [scope].
  */
 @Stable
-internal class HeroMotion(first: Slide, private val scope: CoroutineScope) {
-    val pictures = mutableStateListOf(HeroLayer(first))
-    val texts = mutableStateListOf(HeroLayer(first))
+internal class CarouselMotion(first: Slide, private val scope: CoroutineScope) {
+    val images = mutableStateListOf(CarouselLayer(first))
+    val texts = mutableStateListOf(CarouselLayer(first))
 
     private var changes = 0
 
@@ -71,35 +71,35 @@ internal class HeroMotion(first: Slide, private val scope: CoroutineScope) {
             // The same slide with new facts (the number of seasons, a reload): no change to
             // animate.
             current.slide = slide
-            pictures.last().slide = slide
+            images.last().slide = slide
             return changes
         }
         changes++
         this.motion = motion
         if (motion == Motion.None) {
-            pictures.forEach { it.zoomWith(null) }
-            pictures.clear()
-            pictures += HeroLayer(slide)
+            images.forEach { it.zoomWith(null) }
+            images.clear()
+            images += CarouselLayer(slide)
             texts.clear()
-            texts += HeroLayer(slide)
+            texts += CarouselLayer(slide)
             return changes
         }
-        if (pictures.size > 1) {
+        if (images.size > 1) {
             // Past half-way the picture coming in stays, at full opacity; before, it goes.
-            val incoming = pictures.last()
-            val dropped = if (incoming.alpha >= 0.5f) pictures.first() else incoming
-            pictures.remove(dropped)
+            val incoming = images.last()
+            val dropped = if (incoming.alpha >= 0.5f) images.first() else incoming
+            images.remove(dropped)
             dropped.zoomWith(null)
-            pictures.last().alpha = 1f
+            images.last().alpha = 1f
         }
-        pictures += HeroLayer(slide).apply { alpha = 0f }
+        images += CarouselLayer(slide).apply { alpha = 0f }
         if (texts.size > 1) {
             val kept = texts.maxBy { maxOf(it.alpha, it.metaAlpha) }
             texts.retainAll { it === kept }
         }
         val rise = if (motion == Motion.Normal) AnHero.NORMAL_RISE.toFloat() else 0f
         texts +=
-            HeroLayer(slide).apply {
+            CarouselLayer(slide).apply {
                 alpha = 0f
                 metaAlpha = 0f
                 this.rise = rise
@@ -116,16 +116,16 @@ internal class HeroMotion(first: Slide, private val scope: CoroutineScope) {
         if (motion == Motion.None) return
         val normal = motion == Motion.Normal
         coroutineScope {
-            val picture = pictures.last()
+            val image = images.last()
             launch {
                 animate(
-                    picture.alpha,
+                    image.alpha,
                     1f,
-                    animationSpec = ease(if (normal) AnHero.NORMAL_PICTURE else AnHero.MINIMAL),
+                    animationSpec = ease(if (normal) AnHero.NORMAL_IMAGE else AnHero.MINIMAL),
                 ) { value, _ ->
-                    picture.alpha = value
+                    image.alpha = value
                 }
-                while (pictures.size > 1) pictures.removeAt(0).zoomWith(null)
+                while (images.size > 1) images.removeAt(0).zoomWith(null)
             }
             if (texts.size < 2) return@coroutineScope
             val out = texts.first()
@@ -172,10 +172,10 @@ internal class HeroMotion(first: Slide, private val scope: CoroutineScope) {
      * keeps growing until it has gone.
      */
     fun zoom(motion: Motion, moving: Boolean, shown: Duration) {
-        val layer = pictures.last()
+        val layer = images.last()
         layer.zoomWith(null)
         if (motion != Motion.Normal || !moving) return
-        val span = SLIDE_TIME + AnHero.NORMAL_PICTURE.milliseconds
+        val span = SLIDE_TIME + AnHero.NORMAL_IMAGE.milliseconds
         val from = 1f + (AnHero.NORMAL_ZOOM - 1f) * (shown / span).toFloat().coerceIn(0f, 1f)
         val millis = (span - shown).inWholeMilliseconds.toInt().coerceAtLeast(0)
         layer.zoomWith(

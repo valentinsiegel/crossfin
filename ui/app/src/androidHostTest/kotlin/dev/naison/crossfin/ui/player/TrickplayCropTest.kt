@@ -12,7 +12,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import dev.naison.crossfin.core.Secret
 import dev.naison.crossfin.core.Trickplay
-import dev.naison.crossfin.core.picture
+import dev.naison.crossfin.core.image
 import dev.naison.crossfin.ui.TEST_TIMEOUT
 import kotlin.time.Duration.Companion.seconds
 import org.junit.Assert.assertEquals
@@ -51,7 +51,7 @@ class TrickplayCropTest {
         val trickplay = Trickplay(480, 270, 2, 2, 4, 10.seconds, listOf("sheet"), Secret("a"))
         val target = ImageBitmap(104, 58)
         CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(target), Size(104f, 58f)) {
-            drawTrickplayPicture(BitmapPainter(sheet), trickplay, trickplay.picture(index))
+            drawTrickplayImage(BitmapPainter(sheet), trickplay, trickplay.image(index))
         }
         val pixels = target.toPixelMap()
         // Inside the picture, away from the edges where filtering mixes the neighbours.

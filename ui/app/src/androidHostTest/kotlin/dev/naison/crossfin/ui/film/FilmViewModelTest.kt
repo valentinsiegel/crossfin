@@ -13,13 +13,13 @@ import dev.naison.crossfin.ui.WatchChanges
 import dev.naison.crossfin.ui.detail.WatchToast
 import dev.naison.crossfin.ui.idle
 import dev.naison.crossfin.ui.newViewModel
-import dev.naison.crossfin.ui.played
 import dev.naison.crossfin.ui.player.PlayerStops
 import dev.naison.crossfin.ui.show.FakeDetailsRepository
 import dev.naison.crossfin.ui.show.credit
 import dev.naison.crossfin.ui.signin.ACCOUNT
 import dev.naison.crossfin.ui.signin.FakeAccounts
 import dev.naison.crossfin.ui.signin.SERVER
+import dev.naison.crossfin.ui.starts
 import dev.naison.crossfin.ui.testCoroutines
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
@@ -133,7 +133,7 @@ class FilmViewModelTest {
         assertTrue(known.inProgress)
         // Resume works before the film is there: nothing waits on the request.
         vm.resume()
-        assertEquals(listOf("film" to 60.minutes), opened.played())
+        assertEquals(listOf("film" to 60.minutes), opened.starts())
         details.filmAnswer.complete(
             Outcome.Success(testFilm(WatchState(false, 60.minutes, null, null))),
         )
@@ -167,7 +167,7 @@ class FilmViewModelTest {
     fun aMarkMadeWhileTheFilmLoadsIsKeptOverItsAnswer() {
         val vm = preview()
         vm.toggleWatched()
-        assertTrue(vm.state.value.film!!.played)
+        assertTrue(vm.state.value.film!!.watched)
         // The film's answer was asked before the mark, and comes while the mark is still being
         // sent.
         details.filmAnswer.complete(
@@ -175,10 +175,10 @@ class FilmViewModelTest {
         )
         idle()
         assertTrue(vm.state.value.film!!.complete)
-        assertTrue(vm.state.value.film!!.played)
+        assertTrue(vm.state.value.film!!.watched)
         details.watchedAnswer.complete(Outcome.Success(Unit))
         idle()
-        assertTrue(vm.state.value.film!!.played)
+        assertTrue(vm.state.value.film!!.watched)
     }
 
     @Test
@@ -196,7 +196,7 @@ class FilmViewModelTest {
         idle()
         assertTrue(vm.state.value.film!!.watchKnown)
         vm.resume()
-        assertEquals(listOf("film" to 70.minutes), opened.played())
+        assertEquals(listOf("film" to 70.minutes), opened.starts())
     }
 
     @Test
@@ -218,7 +218,7 @@ class FilmViewModelTest {
         assertTrue(state.film!!.inProgress)
         vm.resume()
         vm.startOver()
-        assertEquals(listOf(("film" to 60.minutes), ("film" to Duration.ZERO)), opened.played())
+        assertEquals(listOf(("film" to 60.minutes), ("film" to Duration.ZERO)), opened.starts())
     }
 
     @Test
@@ -226,7 +226,7 @@ class FilmViewModelTest {
         load(WatchState(true, Duration.ZERO, null, null))
         assertFalse(state.film!!.inProgress)
         vm.play()
-        assertEquals(listOf(("film" to Duration.ZERO)), opened.played())
+        assertEquals(listOf(("film" to Duration.ZERO)), opened.starts())
     }
 
     @Test
@@ -236,17 +236,17 @@ class FilmViewModelTest {
         assertTrue(state.film!!.inProgress)
         assertTrue(state.film!!.marksWatched)
         vm.resume()
-        assertEquals(listOf("film" to 60.minutes), opened.played())
+        assertEquals(listOf("film" to 60.minutes), opened.starts())
         vm.toggleWatched()
         idle()
         assertEquals(Duration.ZERO, state.film!!.position)
-        assertTrue(state.film!!.played)
+        assertTrue(state.film!!.watched)
         assertFalse(state.film!!.marksWatched)
         assertEquals("watched film true", details.calls.last())
         // Refused: back to watched with its position.
         details.watchedAnswer.complete(Outcome.Failure(DataError.Unreachable))
         idle()
-        assertTrue(state.film!!.played)
+        assertTrue(state.film!!.watched)
         assertEquals(60.minutes, state.film!!.position)
         assertEquals(WatchToast.CantMarkWatched, state.toast)
     }
@@ -256,11 +256,11 @@ class FilmViewModelTest {
         load(WatchState(false, 60.minutes, null, null))
         vm.toggleWatched()
         idle()
-        assertTrue(state.film!!.played)
+        assertTrue(state.film!!.watched)
         assertFalse(state.film!!.inProgress)
         details.watchedAnswer.complete(Outcome.Success(Unit))
         idle()
-        assertTrue(state.film!!.played)
+        assertTrue(state.film!!.watched)
         assertNull(state.toast)
         assertEquals("watched film true", details.calls.last())
     }
@@ -270,10 +270,10 @@ class FilmViewModelTest {
         load(WatchState(true, Duration.ZERO, null, null))
         vm.toggleWatched()
         idle()
-        assertFalse(state.film!!.played)
+        assertFalse(state.film!!.watched)
         details.watchedAnswer.complete(Outcome.Failure(DataError.Unreachable))
         idle()
-        assertTrue(state.film!!.played)
+        assertTrue(state.film!!.watched)
         assertEquals(WatchToast.CantMarkUnwatched, state.toast)
         vm.toastShown()
         assertNull(state.toast)

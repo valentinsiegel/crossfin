@@ -5,7 +5,7 @@ import androidx.compose.ui.unit.IntSize
 import dev.naison.crossfin.core.Image
 import dev.naison.crossfin.core.ImageType
 import dev.naison.crossfin.core.Outcome
-import dev.naison.crossfin.core.SaverPicture
+import dev.naison.crossfin.core.SaverImage
 import dev.naison.crossfin.ui.FILMS
 import dev.naison.crossfin.ui.FakeImages
 import dev.naison.crossfin.ui.SHOWS
@@ -41,29 +41,29 @@ class ScreensaverTest {
     @Test
     fun onlyPicturesAsLargeAsTheScreenOnePerTitle() {
         val chosen =
-            choosePictures(
+            chooseImages(
                 listOf(
-                    picture("a", 1920, 1080),
-                    picture("a", 3840, 2160, 1),
-                    picture("b", 3840, 1600),
+                    image("a", 1920, 1080),
+                    image("a", 3840, 2160, 1),
+                    image("b", 3840, 1600),
                 ),
                 UHD,
             )
-        assertEquals(listOf(picture("a", 3840, 2160, 1)), chosen)
+        assertEquals(listOf(image("a", 3840, 2160, 1)), chosen)
     }
 
     @Test
     fun withNoLargePictureEveryPictureIsUsed() {
-        val pictures = listOf(picture("a", 1920, 1080), picture("b", 1280, 720))
-        assertEquals(setOf("a", "b"), choosePictures(pictures, UHD).map { it.itemId }.toSet())
-        assertEquals(2, choosePictures(pictures, null).size)
+        val images = listOf(image("a", 1920, 1080), image("b", 1280, 720))
+        assertEquals(setOf("a", "b"), chooseImages(images, UHD).map { it.itemId }.toSet())
+        assertEquals(2, chooseImages(images, null).size)
     }
 
     @Test
     fun aPictureOfUnknownSizeIsKeptOnlyWithoutTheRule() {
-        val pictures = listOf(picture("a", null, null), picture("b", 3840, 2160))
-        assertEquals(listOf("b"), choosePictures(pictures, UHD).map { it.itemId })
-        assertEquals(setOf("a", "b"), choosePictures(pictures, null).map { it.itemId }.toSet())
+        val images = listOf(image("a", null, null), image("b", 3840, 2160))
+        assertEquals(listOf("b"), chooseImages(images, UHD).map { it.itemId })
+        assertEquals(setOf("a", "b"), chooseImages(images, null).map { it.itemId }.toSet())
     }
 
     @Test
@@ -77,7 +77,7 @@ class ScreensaverTest {
             FakeHome().apply { librariesAnswer.complete(Outcome.Success(listOf(FILMS, SHOWS))) }
         val saver =
             FakeScreensaver(
-                Outcome.Success(listOf(picture("a", 3840, 2160), picture("b", 3840, 2160))),
+                Outcome.Success(listOf(image("a", 3840, 2160), image("b", 3840, 2160))),
             )
         val model = ScreensaverModel(home, saver, settings, FakeImages)
         val scope = CoroutineScope(Dispatchers.Main)
@@ -121,8 +121,8 @@ class ScreensaverTest {
 
     private fun advance(time: Duration) = shadowOf(Looper.getMainLooper()).idleFor(time)
 
-    private fun picture(id: String, width: Int?, height: Int?, index: Int = 0) =
-        SaverPicture(id, id, Image(id, ImageType.Backdrop, "t$index", index), width, height, null)
+    private fun image(id: String, width: Int?, height: Int?, index: Int = 0) =
+        SaverImage(id, id, Image(id, ImageType.Backdrop, "t$index", index), width, height, null)
 
     private companion object {
         val UHD = IntSize(3840, 2160)

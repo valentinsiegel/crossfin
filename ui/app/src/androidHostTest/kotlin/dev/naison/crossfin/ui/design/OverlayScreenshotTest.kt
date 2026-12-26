@@ -50,7 +50,7 @@ class OverlayScreenshotTest {
         EpisodeCard(
             "10 · Girl Fight",
             "22 min",
-            PICTURE,
+            IMAGE,
             {},
             Modifier.offset(x = 436.bp, y = 616.bp),
             progress = 0.42f,

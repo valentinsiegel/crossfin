@@ -29,11 +29,11 @@ class StartEpisodeTest {
 
     private fun episode(
         number: Int,
-        played: Boolean = false,
+        watched: Boolean = false,
         minutes: Int = 0,
-        playedOn: String? = null,
+        lastPlayedOn: String? = null,
     ) =
-        """{"Id":"${id(number)}","Type":"Episode","Name":"E$number","ParentIndexNumber":1,"IndexNumber":$number,"UserData":{"PlaybackPositionTicks":${minutes * 600_000_000L},"PlayCount":0,"IsFavorite":false,"Played":$played,${playedOn?.let { """"LastPlayedDate":"$it",""" }.orEmpty()}"Key":"k","ItemId":"${id(number)}"}}"""
+        """{"Id":"${id(number)}","Type":"Episode","Name":"E$number","ParentIndexNumber":1,"IndexNumber":$number,"UserData":{"PlaybackPositionTicks":${minutes * 600_000_000L},"PlayCount":0,"IsFavorite":false,"Played":$watched,${lastPlayedOn?.let { """"LastPlayedDate":"$it",""" }.orEmpty()}"Key":"k","ItemId":"${id(number)}"}}"""
 
     private fun list(vararg items: String?) =
         """{"Items":[${items.filterNotNull().joinToString(",")}],"TotalRecordCount":0,"StartIndex":0}"""
@@ -88,34 +88,34 @@ class StartEpisodeTest {
 
     @Test
     fun anEpisodeInProgressIsTheStart() {
-        lastPlayed = episode(3, minutes = 10, playedOn = today)
+        lastPlayed = episode(3, minutes = 10, lastPlayedOn = today)
         assertEquals(3, start())
         assertEquals(emptyList(), episodeRequests)
     }
 
     @Test
     fun aWatchedEpisodeInProgressIsTheStart() {
-        lastPlayed = episode(3, played = true, minutes = 10, playedOn = today)
+        lastPlayed = episode(3, watched = true, minutes = 10, lastPlayedOn = today)
         assertEquals(3, start())
     }
 
     /** The server keeps no position for a stop in the first minutes. */
     @Test
     fun anEpisodeStoppedEarlyIsTheStart() {
-        lastPlayed = episode(3, playedOn = today)
+        lastPlayed = episode(3, lastPlayedOn = today)
         assertEquals(3, start())
     }
 
     @Test
     fun afterAFinishedEpisodeTheStartIsTheNextInOrder() {
-        lastPlayed = episode(3, played = true, playedOn = today)
+        lastPlayed = episode(3, watched = true, lastPlayedOn = today)
         assertEquals(4, start())
         assertTrue("startItemId=${id(3)}" in episodeRequests.single(), "$episodeRequests")
     }
 
     @Test
     fun afterTheLastEpisodeTheStartIsTheFirst() {
-        lastPlayed = episode(5, played = true, playedOn = today)
+        lastPlayed = episode(5, watched = true, lastPlayedOn = today)
         assertEquals(1, start())
     }
 

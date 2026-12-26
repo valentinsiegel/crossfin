@@ -59,7 +59,7 @@ class SearchViewModelTest {
 
     /** A film for every kind but people, which find nobody. */
     private val oneFilm: (SearchKind) -> Outcome<Page<Item>> = {
-        if (it == SearchKind.Movies) page(item("f1"), total = 8) else page()
+        if (it == SearchKind.Films) page(item("f1"), total = 8) else page()
     }
 
     @Test
@@ -75,7 +75,7 @@ class SearchViewModelTest {
         assertEquals(
             listOf(
                 ResultRow(
-                    SearchKind.Movies,
+                    SearchKind.Films,
                     8,
                     listOf(
                         ItemCard(
@@ -139,8 +139,8 @@ class SearchViewModelTest {
         runQueued()
         search.reply("x") {
             when (it) {
-                SearchKind.Movies -> Outcome.Failure(DataError.Unreachable)
-                SearchKind.Shows -> page(item("s1", ItemKind.Series, unplayed = 3), total = 3)
+                SearchKind.Films -> Outcome.Failure(DataError.Unreachable)
+                SearchKind.Shows -> page(item("s1", ItemKind.Show, unwatched = 3), total = 3)
                 else -> page()
             }
         }
@@ -252,14 +252,14 @@ class SearchViewModelTest {
         runQueued()
         search.reply("x") {
             when (it) {
-                SearchKind.Movies -> page(item("f1"))
-                SearchKind.Shows -> page(item("s1", ItemKind.Series))
+                SearchKind.Films -> page(item("f1"))
+                SearchKind.Shows -> page(item("s1", ItemKind.Show))
                 SearchKind.Episodes ->
                     page(
                         item(
                             "e1",
                             ItemKind.Episode,
-                            seriesId = "s1",
+                            showId = "s1",
                             season = 1,
                             episode = 3,
                             seasonId = "season1",
@@ -299,7 +299,7 @@ class SearchViewModelTest {
         vm.refresh()
         runQueued()
         assertEquals("the results stay", listOf("f1"), state.rows!!.single().cards.map { it.id })
-        search.reply("b") { if (it == SearchKind.Movies) page(item("f0"), item("f1")) else page() }
+        search.reply("b") { if (it == SearchKind.Films) page(item("f0"), item("f1")) else page() }
         runQueued()
         assertEquals(listOf("f0", "f1"), state.rows!!.single().cards.map { it.id })
         val before = state

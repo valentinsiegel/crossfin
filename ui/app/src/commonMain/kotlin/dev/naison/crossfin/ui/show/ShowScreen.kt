@@ -158,7 +158,7 @@ fun ShowScreen(
                 episodeLabel(holding),
                 when {
                     holding.inProgress -> EpisodeState.InProgress
-                    holding.played -> EpisodeState.Watched
+                    holding.watched -> EpisodeState.Watched
                     else -> EpisodeState.NotWatched
                 },
                 { actions.apply(holding, it) },
@@ -454,7 +454,7 @@ private fun Episodes(
                                 drawContent()
                         },
                     progress = episode.progress,
-                    watched = episode.played,
+                    watched = episode.watched,
                     selected = holding == episode.id,
                     onLongClick = { actions.hold(episode) },
                 )
@@ -528,7 +528,7 @@ private fun Header(
         val crossing =
             when {
                 was.episode?.id == episode?.id && was.failed == seasonFailed ->
-                    if (was.episode?.played == false && episode?.played == true)
+                    if (was.episode?.watched == false && episode?.watched == true)
                         motion.normalCrossing(AnMark.NORMAL_REST)
                     else null
                 keys.arrowMove() -> motion.normalCrossing(AnHead.NORMAL)

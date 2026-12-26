@@ -255,8 +255,8 @@ fun playerItem(id: String, kind: ItemKind = ItemKind.Episode) =
             name = "Name $id",
             year = 2014,
             runtime = 55.minutes,
-            seriesId = if (kind == ItemKind.Episode) "show" else null,
-            seriesName = if (kind == ItemKind.Episode) "Black Sails" else null,
+            showId = if (kind == ItemKind.Episode) "show" else null,
+            showName = if (kind == ItemKind.Episode) "Black Sails" else null,
             seasonNumber = 1,
             episodeNumber = 6,
             watch = WatchState(false, Duration.ZERO, null, null),
@@ -297,7 +297,7 @@ fun subtitle(
     language: String = "fre",
     codec: String = "subrip",
     fileUrl: String? = null,
-    picture: Boolean = false,
+    image: Boolean = false,
 ) =
     SubtitleTrack(
         index,
@@ -311,7 +311,7 @@ fun subtitle(
         if (delivery == SubtitleDelivery.External) "sub$index" else null,
         "srt",
         null,
-        picture,
+        image,
         fileUrl,
     )
 
@@ -344,7 +344,7 @@ fun plan(
         source = SourceFacts("mkv", null, null, null),
     )
 
-fun neighbour(id: String, position: Duration = Duration.ZERO, played: Boolean = false) =
+fun neighbour(id: String, position: Duration = Duration.ZERO, watched: Boolean = false) =
     Episode(
         id = id,
         name = "Name $id",
@@ -353,7 +353,7 @@ fun neighbour(id: String, position: Duration = Duration.ZERO, played: Boolean = 
         number = 7,
         runtime = 57.minutes,
         overview = null,
-        watch = WatchState(played, position, null, null),
+        watch = WatchState(watched, position, null, null),
         image = null,
         guestStars = emptyList(),
     )

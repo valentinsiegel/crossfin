@@ -220,7 +220,7 @@ object Corners {
     val Window = RoundedCornerShape(24.bp)
 
     /** Picture inside a card: clipped inside the card's 3 px border, so 14 − 3 px. */
-    val Picture = RoundedCornerShape(11.bp)
+    val Image = RoundedCornerShape(11.bp)
 
     /** Buttons, pills, tabs. Icon buttons are circles. */
     val Full = RoundedCornerShape(50)
@@ -243,21 +243,21 @@ class TextStyles(private val quicksand: FontFamily, private val noto: FontFamily
         style(noto, NOTO_HEIGHT, size, weight, lineHeight)
 
     // Line heights in board px; "1.1" on a board is 1.1 × the font size.
-    val HeroTitle = q(88, FontWeight.Bold, 88 * 1.1f)
+    val CarouselTitle = q(88, FontWeight.Bold, 88 * 1.1f)
 
     /**
      * Home carousel title without a logo, too long for 88 px on one line, then for 64 px on two
      * (HandNew5).
      */
-    val HeroTitleMedium = q(64, FontWeight.Bold, 64 * 1.1f)
-    val HeroTitleSmall = q(52, FontWeight.Bold, 52 * 1.1f)
+    val CarouselTitleMedium = q(64, FontWeight.Bold, 64 * 1.1f)
+    val CarouselTitleSmall = q(52, FontWeight.Bold, 52 * 1.1f)
     val DetailTitle = q(72, FontWeight.Bold, 72 * 1.1f)
 
     /** Home carousel: "2026 · 2 h 52 min · Adventure" (board Main). */
-    val HeroMeta = n(26, FontWeight.Normal, 36f).copy(color = Colors.TextSecondary)
+    val CarouselMeta = n(26, FontWeight.Normal, 36f).copy(color = Colors.TextSecondary)
 
     /** Home carousel summary (board Main). */
-    val HeroSummary = n(28, FontWeight.Normal, 28 * 1.45f).copy(color = Colors.TextSummary)
+    val CarouselSummary = n(28, FontWeight.Normal, 28 * 1.45f).copy(color = Colors.TextSummary)
 
     /**
      * Detail screens summary, 3 lines at most (boards Detail, Film). The boards' 1.42 gives 34.08

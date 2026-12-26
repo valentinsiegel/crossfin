@@ -21,17 +21,17 @@ class TrickplayTest {
 
     @Test
     fun picturesGoRowByRowThenToTheNextSheet() {
-        assertEquals(TrickplayPicture("sheet0", 0, 0), trickplay.picture(0))
-        assertEquals(TrickplayPicture("sheet0", 640, 0), trickplay.picture(2))
-        assertEquals(TrickplayPicture("sheet0", 0, 180), trickplay.picture(3))
-        assertEquals(TrickplayPicture("sheet0", 640, 180), trickplay.picture(5))
-        assertEquals(TrickplayPicture("sheet1", 0, 0), trickplay.picture(6))
-        assertEquals(TrickplayPicture("sheet1", 320, 0), trickplay.picture(7))
+        assertEquals(TrickplayImage("sheet0", 0, 0), trickplay.image(0))
+        assertEquals(TrickplayImage("sheet0", 640, 0), trickplay.image(2))
+        assertEquals(TrickplayImage("sheet0", 0, 180), trickplay.image(3))
+        assertEquals(TrickplayImage("sheet0", 640, 180), trickplay.image(5))
+        assertEquals(TrickplayImage("sheet1", 0, 0), trickplay.image(6))
+        assertEquals(TrickplayImage("sheet1", 320, 0), trickplay.image(7))
     }
 
     @Test
     fun nothingOutsideThePictures() {
-        assertFailsWith<IllegalArgumentException> { trickplay.picture(-1) }
-        assertFailsWith<IllegalArgumentException> { trickplay.picture(8) }
+        assertFailsWith<IllegalArgumentException> { trickplay.image(-1) }
+        assertFailsWith<IllegalArgumentException> { trickplay.image(8) }
     }
 }

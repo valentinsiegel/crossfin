@@ -355,6 +355,6 @@ private class FakeImageCache(var size: Long) : ImageCache {
 
 private val LIBRARIES =
     listOf(
-        Library("films", "Films", LibraryKind.Movies),
+        Library("films", "Films", LibraryKind.Films),
         Library("shows", "Séries", LibraryKind.Shows),
     )

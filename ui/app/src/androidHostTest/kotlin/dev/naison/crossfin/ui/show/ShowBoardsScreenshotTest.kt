@@ -11,11 +11,10 @@ import androidx.test.core.app.ActivityScenario
 import dev.naison.crossfin.ui.TEST_TIMEOUT
 import dev.naison.crossfin.ui.TV_1080P
 import dev.naison.crossfin.ui.design.Board
-import dev.naison.crossfin.ui.design.PICTURE
+import dev.naison.crossfin.ui.design.IMAGE
 import dev.naison.crossfin.ui.design.capture
 import dev.naison.crossfin.ui.design.registerActivity
 import dev.naison.crossfin.ui.detail.PersonEntry
-import dev.naison.crossfin.ui.played
 import dev.naison.crossfin.ui.rememberFocusMemory
 import java.time.Duration
 import kotlin.time.Duration.Companion.minutes
@@ -114,7 +113,7 @@ open class ShowBoardsScreenshotTest {
      */
     @Test(timeout = TEST_TIMEOUT)
     fun detailWithLogo() =
-        captureWithPictures({
+        captureWithImages({
             Show(NEW_GIRL.copy(show = NEW_GIRL.show!!.copy(logo = LOGO)), "episode:s4e10")
         }) { scenario ->
             assertEquals(Color.WHITE, pixel(scenario, 97, 156))
@@ -141,21 +140,21 @@ open class ShowBoardsScreenshotTest {
     /**
      * [capture] with Coil's real pipeline, so that the logo is cropped; [check] reads the screen.
      */
-    private fun captureWithPictures(
+    private fun captureWithImages(
         content: @Composable BoxScope.() -> Unit,
         check: (ActivityScenario<ComponentActivity>) -> Unit,
     ) {
         registerActivity()
-        useTestPictures()
+        useTestImages()
         try {
             ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
-                scenario.onActivity { it.setContent { Board { WithRealPictures { content() } } } }
-                waitForPictures(scenario)
+                scenario.onActivity { it.setContent { Board { WithRealImages { content() } } } }
+                waitForImages(scenario)
                 scenario.capture("${javaClass.simpleName}.${test.methodName}")
                 check(scenario)
             }
         } finally {
-            resetPictures()
+            resetImages()
         }
     }
 
@@ -181,7 +180,7 @@ open class ShowBoardsScreenshotTest {
 
         private fun people(vararg names: Pair<String, String>, prefix: String) =
             names.mapIndexed { i, (name, role) ->
-                PersonEntry("$prefix$i", name, role, PICTURE)
+                PersonEntry("$prefix$i", name, role, IMAGE)
             }
 
         private val GUESTS =
@@ -201,8 +200,8 @@ open class ShowBoardsScreenshotTest {
                 number = n,
                 runtime = if (n == 9) 21.minutes else 22.minutes,
                 overview = SUMMARIES[n],
-                image = PICTURE,
-                played = n < 10,
+                image = IMAGE,
+                watched = n < 10,
                 position = if (n == 10) 9.minutes + 14.seconds else kotlin.time.Duration.ZERO,
                 guests = GUESTS,
             )
@@ -224,7 +223,7 @@ open class ShowBoardsScreenshotTest {
                         i + 1,
                         22.minutes,
                         null,
-                        PICTURE,
+                        IMAGE,
                         false,
                         kotlin.time.Duration.ZERO,
                         emptyList(),
@@ -233,7 +232,7 @@ open class ShowBoardsScreenshotTest {
 
         val NEW_GIRL =
             ShowUiState(
-                show = ShowFacts("New Girl", PICTURE, PICTURE, 2011, 2018, 7, "Comedy", "TV-14"),
+                show = ShowFacts("New Girl", IMAGE, IMAGE, 2011, 2018, 7, "Comedy", "TV-14"),
                 seasons = (1..7).map { SeasonPill("s$it", "Season $it") },
                 season = 3,
                 episodes = (1..16).map { episode(it) },
@@ -264,7 +263,7 @@ open class ShowBoardsScreenshotTest {
                         if (i == 0)
                             "In the spring of 1989, five boys of color are arrested, interrogated and coerced into confessing to the vicious attack of a woman in Central Park."
                         else null,
-                        PICTURE,
+                        IMAGE,
                         true,
                         kotlin.time.Duration.ZERO,
                         emptyList(),
@@ -276,8 +275,8 @@ open class ShowBoardsScreenshotTest {
                 show =
                     ShowFacts(
                         "When They See Us",
-                        PICTURE,
-                        PICTURE,
+                        IMAGE,
+                        IMAGE,
                         2019,
                         null,
                         1,

@@ -23,15 +23,15 @@ internal const val FRAME = 16
 
 /*
  * Robolectric keeps the pixels of a bitmap outside the Java heap, where the garbage collector does
- * not count them: the pictures a test takes are freed when it ends ([releasePictures], in @After).
+ * not count them: the pictures a test takes are freed when it ends ([releaseImages], in @After).
  */
-private val pictures = mutableListOf<Bitmap>()
+private val images = mutableListOf<Bitmap>()
 
-private fun Bitmap.kept(): Bitmap = also { pictures += it }
+private fun Bitmap.kept(): Bitmap = also { images += it }
 
-internal fun releasePictures() {
-    pictures.forEach(Bitmap::recycle)
-    pictures.clear()
+internal fun releaseImages() {
+    images.forEach(Bitmap::recycle)
+    images.clear()
 }
 
 /** The part [r] of this picture, in screen px: x, y, width, height. */
@@ -42,7 +42,7 @@ internal fun idle(millis: Int) =
     shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(millis.toLong()))
 
 /** The picture of [content] at [motion] after [keys], once everything has settled. */
-internal fun picture(
+internal fun image(
     motion: Motion?,
     content: @Composable () -> Unit,
     keys: Tv.() -> Unit,
@@ -50,7 +50,7 @@ internal fun picture(
     Tv(motion, content).use { tv ->
         tv.keys()
         tv.wait(1000)
-        tv.picture()
+        tv.image()
     }
 
 /**
@@ -119,7 +119,7 @@ internal class Tv(motion: Motion?, content: @Composable () -> Unit) : AutoClosea
     /**
      * Moves the test clock by [millis], one frame at a time (paused, Robolectric gives one frame
      * per move), and draws each frame as the TV does: Robolectric lays a Compose screen out again
-     * only when something draws it. The picture of a frame is taken only by [picture].
+     * only when something draws it. The picture of a frame is taken only by [image].
      */
     fun wait(millis: Int) {
         var left = millis
@@ -133,7 +133,7 @@ internal class Tv(motion: Motion?, content: @Composable () -> Unit) : AutoClosea
         }
     }
 
-    fun picture(): Bitmap {
+    fun image(): Bitmap {
         val view = activity.window.decorView
         return Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
             .also { view.draw(Canvas(it)) }
@@ -141,7 +141,7 @@ internal class Tv(motion: Motion?, content: @Composable () -> Unit) : AutoClosea
     }
 
     /** The part [r] of the screen, in screen px: x, y, width, height. Not kept: recycle it. */
-    fun picture(r: IntArray): Bitmap =
+    fun image(r: IntArray): Bitmap =
         Bitmap.createBitmap(r[2], r[3], Bitmap.Config.ARGB_8888).also {
             val canvas = Canvas(it)
             canvas.translate(-r[0].toFloat(), -r[1].toFloat())

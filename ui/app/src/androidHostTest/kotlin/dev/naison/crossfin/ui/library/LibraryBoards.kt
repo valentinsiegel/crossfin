@@ -5,14 +5,14 @@ import dev.naison.crossfin.core.Library
 import dev.naison.crossfin.core.LibraryKind
 import dev.naison.crossfin.ui.ItemCard
 import dev.naison.crossfin.ui.Screen
+import dev.naison.crossfin.ui.design.IMAGE
 import dev.naison.crossfin.ui.design.ImageKind
-import dev.naison.crossfin.ui.design.PICTURE
 
 /** The boards' example data: libraries, the Films and Séries grids. */
 object LibraryBoards {
     val LIBRARIES =
         listOf(
-            Library("films", "Films", LibraryKind.Movies),
+            Library("films", "Films", LibraryKind.Films),
             Library("series", "Séries", LibraryKind.Shows),
             Library("anime", "Animés", LibraryKind.Shows),
             Library("crime", "True crime", LibraryKind.Mixed),
@@ -22,7 +22,7 @@ object LibraryBoards {
         ItemCard(
             title,
             title,
-            PICTURE,
+            IMAGE,
             ImageKind.Film,
             watched,
             open = Screen.Film(title, knownAt = 0),
@@ -32,7 +32,7 @@ object LibraryBoards {
         ItemCard(
             title,
             title,
-            PICTURE,
+            IMAGE,
             ImageKind.Show,
             watched = left == 0,
             remaining = left.takeIf { it > 0 },

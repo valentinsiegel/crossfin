@@ -50,7 +50,7 @@ class DisplayTest {
     private val display = mutableStateOf(DisplaySettings(timeFormat = TimeFormat.Hours24))
 
     /** The pictures asked, by their model. */
-    private val pictures = mutableListOf<String>()
+    private val images = mutableListOf<String>()
 
     @Test(timeout = TEST_TIMEOUT)
     fun topBarClockFollowsClockAndTimeFormat() =
@@ -106,10 +106,10 @@ class DisplayTest {
         display.value = display.value.copy(backgroundImages = false)
         screen({ Box(Modifier.fillMaxSize()) { Backdrop("backdrop") } }) { frames ->
             val _ = frames()
-            assertTrue(pictures.isEmpty())
+            assertTrue(images.isEmpty())
             display.value = display.value.copy(backgroundImages = true)
             val _ = frames()
-            assertEquals(setOf("backdrop"), pictures.toSet())
+            assertEquals(setOf("backdrop"), images.toSet())
         }
     }
 
@@ -124,7 +124,7 @@ class DisplayTest {
     ) {
         registerActivity()
         val preview = AsyncImagePreviewHandler { request ->
-            pictures += request.data.toString()
+            images += request.data.toString()
             ColorDrawable(0xFF34404C.toInt()).asImage()
         }
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->

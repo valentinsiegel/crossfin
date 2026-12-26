@@ -124,15 +124,15 @@ internal class JellyfinPlayback(
         }
 
     override suspend fun neighbours(item: Item): Outcome<Neighbours> {
-        val seriesId =
-            item.seriesId?.takeIf { item.kind == ItemKind.Episode }
+        val showId =
+            item.showId?.takeIf { item.kind == ItemKind.Episode }
                 ?: return Outcome.Success(Neighbours(null, null))
         return connection.withUser {
             val id = item.id.toUUID()
             val (previous, next) =
                 api.showApi
                     .getEpisodes(
-                        seriesId = seriesId.toUUID(),
+                        seriesId = showId.toUUID(),
                         userId = userId,
                         // The server returns the episode with the one before and after it, across
                         // seasons.
@@ -494,7 +494,7 @@ internal fun MediaStream.toSubtitleTrack(api: ApiClient, fileUrl: String? = null
         // DeliveryUrl ends with "Stream.<format>".
         urlFormat = path?.substringBefore('?')?.substringAfterLast('.', "")?.ifEmpty { null },
         serverLabel = displayTitle,
-        picture = !isTextSubtitleStream,
+        image = !isTextSubtitleStream,
         fileUrl = fileUrl,
     )
 }

@@ -285,12 +285,13 @@ class HomeFocusTest {
     @Test(timeout = TEST_TIMEOUT)
     fun theFocusedCardMovedFirstByAReloadShowsWhole() = home {
         press(KeyEvent.KEYCODE_DPAD_RIGHT, 5) // "Paprika": the row has moved by two cards
-        val played = CONTENT.continueWatching!!.first { it.id == "Paprika" }
+        val openedCard = CONTENT.continueWatching!!.first { it.id == "Paprika" }
         actions.state =
             actions.state.copy(
                 content =
                     CONTENT.copy(
-                        continueWatching = listOf(played) + CONTENT.continueWatching.minus(played),
+                        continueWatching =
+                            listOf(openedCard) + CONTENT.continueWatching.minus(openedCard),
                     ),
             )
         draw()
@@ -309,13 +310,13 @@ class HomeFocusTest {
     fun aKeyPressedAsTheFocusedCardMovesShowsTheNewFocusedCardWhole() = home {
         press(KeyEvent.KEYCODE_DPAD_RIGHT, 5) // "Paprika": the row has moved by two cards
         val cards = CONTENT.continueWatching!!
-        val played = cards.first { it.id == "Paprika" }
+        val openedCard = cards.first { it.id == "Paprika" }
         actions.state =
             actions.state.copy(
                 content =
                     CONTENT.copy(
                         continueWatching =
-                            cards.minus(played).toMutableList().apply { add(2, played) },
+                            cards.minus(openedCard).toMutableList().apply { add(2, openedCard) },
                     ),
             )
         press(KeyEvent.KEYCODE_DPAD_RIGHT) // "Station Eleven"
@@ -337,15 +338,15 @@ class HomeFocusTest {
      */
     @Test(timeout = TEST_TIMEOUT)
     fun theRowDoesNotMoveWhenTheCardPlayedComesFirstWithTheFocusOnAnother() {
-        val played = CONTINUE_CARDS.first { it.id == "Dexter: Resurrection" }
+        val openedCard = CONTINUE_CARDS.first { it.id == "Dexter: Resurrection" }
         continueChanges(
             "continue:Dexter: Resurrection",
             KeyEvent.KEYCODE_DPAD_RIGHT,
             1,
             "House",
-            listOf(played) + CONTINUE_CARDS.minus(played),
+            listOf(openedCard) + CONTINUE_CARDS.minus(openedCard),
         ) {
-            assertEquals(ROW_START - CARD_OFFSET, it.cardBounds(played.title)!!.left, 0.5f)
+            assertEquals(ROW_START - CARD_OFFSET, it.cardBounds(openedCard.title)!!.left, 0.5f)
         }
         assertEquals(listOf("House"), clicks)
     }
@@ -356,13 +357,13 @@ class HomeFocusTest {
      */
     @Test(timeout = TEST_TIMEOUT)
     fun theFocusedCardStaysWhenTheCardPlayedComesFirstWithTheFocusLeftOfIt() {
-        val played = CONTINUE_CARDS.first { it.id == "Dexter: Resurrection" }
+        val openedCard = CONTINUE_CARDS.first { it.id == "Dexter: Resurrection" }
         continueChanges(
             "continue:Dexter: Resurrection",
             KeyEvent.KEYCODE_DPAD_LEFT,
             1,
             "Blade Runner 2099",
-            listOf(played) + CONTINUE_CARDS.minus(played),
+            listOf(openedCard) + CONTINUE_CARDS.minus(openedCard),
         )
         assertEquals(listOf("Blade Runner 2099"), clicks)
     }
@@ -379,8 +380,8 @@ class HomeFocusTest {
      */
     @Test(timeout = TEST_TIMEOUT)
     fun theRowAtItsEndDoesNotMoveWhenACardOnScreenComesFirst() {
-        val played = CONTINUE_CARDS.first { it.id == "New Girl" }
-        endOfRowChanges(listOf(played) + CONTINUE_CARDS.minus(played))
+        val openedCard = CONTINUE_CARDS.first { it.id == "New Girl" }
+        endOfRowChanges(listOf(openedCard) + CONTINUE_CARDS.minus(openedCard))
     }
 
     private fun endOfRowChanges(cards: List<ContinueEntry>) = home {
@@ -409,12 +410,13 @@ class HomeFocusTest {
                 tv.press(KeyEvent.KEYCODE_DPAD_RIGHT) // "Paprika": the row slides by one card
                 tv.wait(1000)
                 val before = tv.withActivity { it.cardBounds("Paprika") }!!
-                val played = CONTINUE_CARDS.first { it.id == "New Girl" }
+                val openedCard = CONTINUE_CARDS.first { it.id == "New Girl" }
                 actions.state =
                     actions.state.copy(
                         content =
                             CONTENT.copy(
-                                continueWatching = listOf(played) + CONTINUE_CARDS.minus(played),
+                                continueWatching =
+                                    listOf(openedCard) + CONTINUE_CARDS.minus(openedCard),
                             ),
                     )
                 tv.wait(16)
@@ -442,14 +444,14 @@ class HomeFocusTest {
                     tv.wait(1000)
                     tv.press(KeyEvent.KEYCODE_DPAD_RIGHT) // "Paprika": the row slides by one card
                     tv.wait(100)
-                    val played = CONTINUE_CARDS.first { it.id == "New Girl" }
+                    val openedCard = CONTINUE_CARDS.first { it.id == "New Girl" }
                     if (reorder)
                         actions.state =
                             actions.state.copy(
                                 content =
                                     CONTENT.copy(
                                         continueWatching =
-                                            listOf(played) + CONTINUE_CARDS.minus(played),
+                                            listOf(openedCard) + CONTINUE_CARDS.minus(openedCard),
                                     ),
                             )
                     tv.wait(1000)
@@ -475,19 +477,19 @@ class HomeFocusTest {
      */
     private fun keyBeforeTheReload(key: Int?) {
         for (motion in listOf(Motion.Normal, Motion.Minimal)) {
-            for (played in 2..5) {
-                val moved = backThenReload(motion, played, key, after = 750)
+            for (opened in 2..5) {
+                val moved = backThenReload(motion, opened, key, after = 750)
                 if (key == null)
                     assertEquals(
-                        "$motion, played at $played",
+                        "$motion, played at $opened",
                         ROW_START - CARD_OFFSET,
                         moved.left,
                         0.5f,
                     )
                 else
                     assertEquals(
-                        "$motion, played at $played",
-                        backThenReload(motion, played, key, after = 750, reload = false).left,
+                        "$motion, played at $opened",
+                        backThenReload(motion, opened, key, after = 750, reload = false).left,
                         moved.left,
                         END,
                     )
@@ -501,20 +503,20 @@ class HomeFocusTest {
      */
     @Test(timeout = LONG_TEST_TIMEOUT)
     fun theCardPlayedComingFirstAsTheRowSlidesLeavesNoCardCut() {
-        for (played in 3..4) {
+        for (opened in 3..4) {
             val still =
                 backThenReload(
                     Motion.Normal,
-                    played,
+                    opened,
                     KeyEvent.KEYCODE_DPAD_RIGHT,
                     after = 0,
                     reload = false,
                 )
             for (after in 0..320 step FRAME) {
                 assertEquals(
-                    "played at $played, reload $after ms after Right",
+                    "played at $opened, reload $after ms after Right",
                     still.left,
-                    backThenReload(Motion.Normal, played, KeyEvent.KEYCODE_DPAD_RIGHT, after).left,
+                    backThenReload(Motion.Normal, opened, KeyEvent.KEYCODE_DPAD_RIGHT, after).left,
                     END,
                 )
             }
@@ -527,12 +529,12 @@ class HomeFocusTest {
      */
     @Test(timeout = LONG_TEST_TIMEOUT)
     fun theCardPlayedComingFirstAsTheRowSlidesKeepsTheSlideTime() {
-        for (played in 3..4) {
+        for (opened in 3..4) {
             for (after in 0..224 step FRAME) {
                 // The reload takes 2 frames: the checks come AnRow.NORMAL + 3 frames after Right.
                 backThenReload(
                     Motion.Normal,
-                    played,
+                    opened,
                     KeyEvent.KEYCODE_DPAD_RIGHT,
                     after,
                     settle = AnRow.NORMAL + FRAME - after,
@@ -542,7 +544,7 @@ class HomeFocusTest {
     }
 
     /**
-     * Home at [motion], the card at [played] opened (reached with Right) and the player left with
+     * Home at [motion], the card at [opened] opened (reached with Right) and the player left with
      * Back; [key] (null: none) is pressed 250 ms after Back and, when [reload], the card played
      * comes first [after] ms after the key; the checks come [settle] ms after the reload ends. At
      * rest, the cards up to the focused one sit at whole-card places from the row's start, and the
@@ -550,21 +552,21 @@ class HomeFocusTest {
      */
     private fun backThenReload(
         motion: Motion,
-        played: Int,
+        opened: Int,
         key: Int?,
         after: Int,
         reload: Boolean = true,
         settle: Int = 1500,
     ): Rect {
-        val card = CONTINUE_CARDS[played]
+        val card = CONTINUE_CARDS[opened]
         val focused =
             when (key) {
-                KeyEvent.KEYCODE_DPAD_RIGHT -> CONTINUE_CARDS[played + 1]
-                KeyEvent.KEYCODE_DPAD_LEFT -> CONTINUE_CARDS[played - 1]
+                KeyEvent.KEYCODE_DPAD_RIGHT -> CONTINUE_CARDS[opened + 1]
+                KeyEvent.KEYCODE_DPAD_LEFT -> CONTINUE_CARDS[opened - 1]
                 else -> card
             }
         val cards = if (reload) listOf(card) + CONTINUE_CARDS.minus(card) else CONTINUE_CARDS
-        val where = "$motion, played at $played, key $key, reload $reload $after ms after it"
+        val where = "$motion, played at $opened, key $key, reload $reload $after ms after it"
         actions.state = HomeUiState(CONTENT)
         clicks.clear()
         var player by mutableStateOf(false)
@@ -585,7 +587,7 @@ class HomeFocusTest {
                     }
                 }
                 .use { tv ->
-                    repeat(played) {
+                    repeat(opened) {
                         tv.press(KeyEvent.KEYCODE_DPAD_RIGHT)
                         tv.wait(500)
                     }

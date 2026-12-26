@@ -18,8 +18,8 @@ interface HomeRepository {
      * Latest added items of a library. In a show library one entry per show, whose kind is Episode,
      * Season or Series depending on what was added. Episode and Season entries are drawn as their
      * show: they carry their show's poster as [Item.primaryImage] (a season keeps its own poster
-     * when it has one) and their show's [Item.watch] (episodes left in [WatchState.unplayedCount],
-     * all watched in [WatchState.played]). The shows' watch states are a second request, which
+     * when it has one) and their show's [Item.watch] (episodes left in [WatchState.unwatchedCount],
+     * all watched in [WatchState.watched]). The shows' watch states are a second request, which
      * needs the first; if it fails, entries keep their own. [hideWatched]: only what the user has
      * not watched ("Hide watched titles in “Recently added”").
      */
@@ -74,7 +74,7 @@ interface LibraryRepository {
 data class LetterStart(val letter: Char, val index: Int, val hasTitles: Boolean)
 
 enum class SearchKind {
-    Movies,
+    Films,
     Shows,
     Episodes,
     People,

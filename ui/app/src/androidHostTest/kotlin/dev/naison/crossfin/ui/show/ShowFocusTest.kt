@@ -26,12 +26,12 @@ import dev.naison.crossfin.ui.design.registerActivity
 import dev.naison.crossfin.ui.detail.PersonEntry
 import dev.naison.crossfin.ui.idle
 import dev.naison.crossfin.ui.newViewModel
-import dev.naison.crossfin.ui.played
 import dev.naison.crossfin.ui.player.PlayerStops
 import dev.naison.crossfin.ui.rememberFocusMemory
 import dev.naison.crossfin.ui.show.ShowBoardsScreenshotTest.Companion.NEW_GIRL
 import dev.naison.crossfin.ui.show.ShowBoardsScreenshotTest.Companion.WHEN_THEY_SEE_US
 import dev.naison.crossfin.ui.signin.FakeAccounts
+import dev.naison.crossfin.ui.starts
 import dev.naison.crossfin.ui.testCoroutines
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.CompletableDeferred
@@ -68,7 +68,7 @@ class ShowFocusTest {
                         ShowBoardsScreenshotTest.episode(it)
                             .copy(
                                 id = "s5e$it",
-                                played = it == 1,
+                                watched = it == 1,
                                 position = kotlin.time.Duration.ZERO,
                             )
                     }
@@ -277,9 +277,9 @@ class ShowFocusTest {
         details.showAnswer.complete(Outcome.Success(testShow(ep(2, 3))))
         draw()
         press(KeyEvent.KEYCODE_DPAD_CENTER) // nothing to focus yet
-        answer("s2", ep(2, 1, played = true), ep(2, 2, played = true), ep(2, 3), ep(2, 4))
+        answer("s2", ep(2, 1, watched = true), ep(2, 2, watched = true), ep(2, 3), ep(2, 4))
         press(KeyEvent.KEYCODE_DPAD_CENTER)
-        assertEquals(listOf(("s2e3" to kotlin.time.Duration.ZERO)), opened.played())
+        assertEquals(listOf(("s2e3" to kotlin.time.Duration.ZERO)), opened.starts())
     }
 
     /** The focus moved to Back while the episodes load: it stays there when they arrive. */
@@ -289,7 +289,7 @@ class ShowFocusTest {
         draw()
         target = "back"
         draw()
-        answer("s2", ep(2, 1, played = true), ep(2, 2, played = true), ep(2, 3), ep(2, 4))
+        answer("s2", ep(2, 1, watched = true), ep(2, 2, watched = true), ep(2, 3), ep(2, 4))
         press(KeyEvent.KEYCODE_DPAD_CENTER)
         assertEquals(1, left)
     }
@@ -305,7 +305,7 @@ class ShowFocusTest {
         draw()
         details.showAnswer.complete(Outcome.Success(testShow(ep(2, 3))))
         draw()
-        answer("s2", ep(2, 1, played = true), ep(2, 2, played = true), ep(2, 3), ep(2, 4))
+        answer("s2", ep(2, 1, watched = true), ep(2, 2, watched = true), ep(2, 3), ep(2, 4))
         press(KeyEvent.KEYCODE_DPAD_CENTER)
         assertEquals(1, left)
     }
@@ -317,10 +317,10 @@ class ShowFocusTest {
         press(KeyEvent.KEYCODE_DPAD_UP)
         press(KeyEvent.KEYCODE_DPAD_LEFT)
         press(KeyEvent.KEYCODE_DPAD_CENTER) // Season 1, loading
-        answer("s1", ep(1, 1, played = true), ep(1, 2), ep(1, 3))
+        answer("s1", ep(1, 1, watched = true), ep(1, 2), ep(1, 3))
         press(KeyEvent.KEYCODE_DPAD_DOWN)
         press(KeyEvent.KEYCODE_DPAD_CENTER)
-        assertEquals(listOf(("s1e2" to kotlin.time.Duration.ZERO)), opened.played())
+        assertEquals(listOf(("s1e2" to kotlin.time.Duration.ZERO)), opened.starts())
     }
 
     @Test(timeout = TEST_TIMEOUT)
@@ -338,10 +338,10 @@ class ShowFocusTest {
         waiting.remove("s1")
         press(KeyEvent.KEYCODE_DPAD_CENTER)
         assertEquals(2, details.calls.count { it == "episodes s1" })
-        answer("s1", ep(1, 1, played = true), ep(1, 2))
+        answer("s1", ep(1, 1, watched = true), ep(1, 2))
         draw()
         press(KeyEvent.KEYCODE_DPAD_CENTER)
-        assertEquals(listOf(("s1e2" to kotlin.time.Duration.ZERO)), opened.played())
+        assertEquals(listOf(("s1e2" to kotlin.time.Duration.ZERO)), opened.starts())
         // Up from the cards goes back to the pills: Season 2 is still there.
         press(KeyEvent.KEYCODE_DPAD_UP)
         press(KeyEvent.KEYCODE_DPAD_RIGHT)
@@ -372,7 +372,7 @@ class ShowFocusTest {
         assertEquals(1, vm.state.value.season)
         // The focus stays on the pill: OK again does nothing, where on a card it would play.
         press(KeyEvent.KEYCODE_DPAD_CENTER)
-        assertEquals(emptyList<Pair<String, kotlin.time.Duration>>(), opened.played())
+        assertEquals(emptyList<Pair<String, kotlin.time.Duration>>(), opened.starts())
     }
 
     @Test(timeout = TEST_TIMEOUT)
@@ -392,7 +392,7 @@ class ShowFocusTest {
         press(KeyEvent.KEYCODE_DPAD_CENTER)
         assertEquals(
             listOf(("s2e4" to kotlin.time.Duration.ZERO), ("s2e4" to 3.minutes)),
-            opened.played(),
+            opened.starts(),
         )
     }
 

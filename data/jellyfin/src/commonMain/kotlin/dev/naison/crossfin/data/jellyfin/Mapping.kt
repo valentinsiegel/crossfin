@@ -63,8 +63,8 @@ internal fun DateTime.utcYear(): Int = toUtc().year
 
 internal fun BaseItemKind.toItemKind(): ItemKind =
     when (this) {
-        BaseItemKind.MOVIE -> ItemKind.Movie
-        BaseItemKind.SERIES -> ItemKind.Series
+        BaseItemKind.MOVIE -> ItemKind.Film
+        BaseItemKind.SERIES -> ItemKind.Show
         BaseItemKind.SEASON -> ItemKind.Season
         BaseItemKind.EPISODE -> ItemKind.Episode
         BaseItemKind.PERSON -> ItemKind.Person
@@ -73,9 +73,9 @@ internal fun BaseItemKind.toItemKind(): ItemKind =
 
 internal fun UserItemDataDto?.toWatchState(): WatchState =
     WatchState(
-        played = this?.played ?: false,
+        watched = this?.played ?: false,
         position = (this?.playbackPositionTicks ?: 0).ticksToDuration(),
-        unplayedCount = this?.unplayedItemCount,
+        unwatchedCount = this?.unplayedItemCount,
         lastPlayed = this?.lastPlayedDate.orNullIfMissing()?.toInstant(),
     )
 
@@ -87,7 +87,7 @@ internal fun BaseItemDto.primaryImage(): Image? = ownImage(SdkImageType.PRIMARY,
 /** The item's own logo only: films and shows are the only titles drawn as a logo. */
 internal fun BaseItemDto.logoImage(): Image? = ownImage(SdkImageType.LOGO, ImageType.Logo)
 
-internal fun BaseItemDto.seriesPoster(): Image? = seriesId?.let { id ->
+internal fun BaseItemDto.showPoster(): Image? = seriesId?.let { id ->
     seriesPrimaryImageTag?.let { Image(id.toString(), ImageType.Primary, it) }
 }
 
@@ -112,14 +112,14 @@ internal fun BaseItemDto.toItem(): Item =
         name = name.orEmpty(),
         year = productionYear,
         runtime = runTimeTicks?.ticksToDuration(),
-        seriesId = seriesId?.toString(),
-        seriesName = seriesName,
+        showId = seriesId?.toString(),
+        showName = seriesName,
         seasonNumber =
             if (type == BaseItemKind.EPISODE) parentIndexNumber
             else if (type == BaseItemKind.SEASON) indexNumber else null,
         episodeNumber = if (type == BaseItemKind.EPISODE) indexNumber else null,
         watch = userData.toWatchState(),
-        primaryImage = primaryImage() ?: seriesPoster().takeIf { type == BaseItemKind.SEASON },
+        primaryImage = primaryImage() ?: showPoster().takeIf { type == BaseItemKind.SEASON },
         thumbImage = thumbImage(),
         backdropImage = backdropImage(),
         logo = logoImage(),

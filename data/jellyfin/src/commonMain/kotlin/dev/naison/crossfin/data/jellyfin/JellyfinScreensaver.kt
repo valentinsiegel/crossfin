@@ -3,7 +3,7 @@ package dev.naison.crossfin.data.jellyfin
 import dev.naison.crossfin.core.Image
 import dev.naison.crossfin.core.ImageType
 import dev.naison.crossfin.core.Outcome
-import dev.naison.crossfin.core.SaverPicture
+import dev.naison.crossfin.core.SaverImage
 import dev.naison.crossfin.core.ScreensaverRepository
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
@@ -24,11 +24,11 @@ internal class JellyfinScreensaver(private val connection: Connection) : Screens
     // One request per library, then one per title for its backdrops' sizes (GET
     // /Items/{id}/Images), all at the same time. A title whose sizes cannot be read gives no
     // picture.
-    override suspend fun pictures(
+    override suspend fun images(
         libraryIds: List<String>,
         maxAge: Int?,
         count: Int,
-    ): Outcome<List<SaverPicture>> = connection.withUser {
+    ): Outcome<List<SaverImage>> = connection.withUser {
         coroutineScope {
             val titles =
                 libraryIds
@@ -70,7 +70,7 @@ internal class JellyfinScreensaver(private val connection: Connection) : Screens
                                         tag,
                                         info.imageIndex ?: 0,
                                     )
-                                SaverPicture(
+                                SaverImage(
                                     title.id.toString(),
                                     title.name.orEmpty(),
                                     backdrop,

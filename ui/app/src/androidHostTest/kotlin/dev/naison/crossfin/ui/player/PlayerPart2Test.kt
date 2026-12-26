@@ -620,7 +620,7 @@ class PlayerPart2Test {
 
     @Test
     fun aFilmOrTheLastEpisodeClosesAtTheEnd() {
-        playing(playerItem("e6", ItemKind.Movie))
+        playing(playerItem("e6", ItemKind.Film))
         engine.ended()
         run()
         assertEquals(listOf(PlayerExit()), exits)
@@ -1179,7 +1179,7 @@ class PlayerPart2Test {
                     listOf(
                         subtitle(3, SubtitleDelivery.Embedded, fileUrl = "file3"),
                         subtitle(4, SubtitleDelivery.External, external = true, language = "eng"),
-                        subtitle(6, SubtitleDelivery.Embedded, codec = "pgssub", picture = true),
+                        subtitle(6, SubtitleDelivery.Embedded, codec = "pgssub", image = true),
                     ),
             )
 
@@ -1427,7 +1427,7 @@ class PlayerPart2Test {
     @Test
     fun aPictureTrackCannotBeMoved() {
         val vm = playing(plan = inFile(subtitleIndex = 6))
-        assertEquals(DelayLine.Picture, vm.state.value.delayLine)
+        assertEquals(DelayLine.ImageSize, vm.state.value.delayLine)
         val selects = engine.selected.size
         vm.setSubtitleDelay(500.milliseconds)
         assertEquals(selects, engine.selected.size)

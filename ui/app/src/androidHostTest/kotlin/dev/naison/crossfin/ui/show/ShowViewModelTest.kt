@@ -13,11 +13,11 @@ import dev.naison.crossfin.ui.design.EpisodeAction
 import dev.naison.crossfin.ui.detail.WatchToast
 import dev.naison.crossfin.ui.idle
 import dev.naison.crossfin.ui.newViewModel
-import dev.naison.crossfin.ui.played
 import dev.naison.crossfin.ui.player.PlayerStops
 import dev.naison.crossfin.ui.signin.ACCOUNT
 import dev.naison.crossfin.ui.signin.FakeAccounts
 import dev.naison.crossfin.ui.signin.SERVER
+import dev.naison.crossfin.ui.starts
 import dev.naison.crossfin.ui.testCoroutines
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
@@ -38,7 +38,7 @@ class ShowViewModelTest {
 
     /** Season n: episode 1 watched, 2 in progress, 3 and 4 not watched. */
     private fun season(n: Int) =
-        listOf(ep(n, 1, played = true), ep(n, 2, position = 9.minutes), ep(n, 3), ep(n, 4))
+        listOf(ep(n, 1, watched = true), ep(n, 2, position = 9.minutes), ep(n, 3), ep(n, 4))
 
     /** Answers waiting for the test, by season id; a season without one answers at once. */
     private val waiting = mutableMapOf<String, CompletableDeferred<Outcome<List<Episode>>>>()
@@ -103,7 +103,7 @@ class ShowViewModelTest {
     fun whatTheCardKnowsShowsWhileTheShowLoads() {
         val card =
             dev.naison.crossfin.ui
-                .item("show", ItemKind.Series, name = "New Girl")
+                .item("show", ItemKind.Show, name = "New Girl")
                 .copy(year = 2011, endYear = 2018, officialRating = "TV-14")
         val vm = newViewModel {
             ShowViewModel(
@@ -146,7 +146,7 @@ class ShowViewModelTest {
 
     @Test
     fun theTitleKeepsItsPlaceholderWhenTheOpenerDoesNotKnowTheLogo() {
-        val card = dev.naison.crossfin.ui.item("show", ItemKind.Series, name = "New Girl")
+        val card = dev.naison.crossfin.ui.item("show", ItemKind.Show, name = "New Girl")
         fun known(item: dev.naison.crossfin.core.Item, logoKnown: Boolean) = newViewModel {
             ShowViewModel(
                 details,
@@ -199,7 +199,7 @@ class ShowViewModelTest {
         vm.apply(vm.state.value.episodes!!.last(), EpisodeAction.MarkWatched)
         again.complete(Outcome.Success(season(2)))
         idle()
-        assertTrue(vm.state.value.episodes!!.last().played)
+        assertTrue(vm.state.value.episodes!!.last().watched)
     }
 
     @Test
@@ -216,7 +216,7 @@ class ShowViewModelTest {
         // The load, then three tries.
         assertEquals(4, details.calls.count { it == "show show" })
         vm.play(vm.state.value.episodes!!.last())
-        assertEquals("s2e4" to 7.minutes, opened.played().last())
+        assertEquals("s2e4" to 7.minutes, opened.starts().last())
     }
 
     @Test
@@ -230,7 +230,7 @@ class ShowViewModelTest {
         assertEquals("s1e3", vm.state.value.rowFocus)
         assertEquals("s1e3", vm.state.value.current?.id)
         vm.play(vm.state.value.current!!)
-        assertEquals(listOf("s1e3" to kotlin.time.Duration.ZERO), opened.played())
+        assertEquals(listOf("s1e3" to kotlin.time.Duration.ZERO), opened.starts())
     }
 
     private fun loaded(start: Episode?, seasons: Int = 2): ShowViewModel {
@@ -414,7 +414,7 @@ class ShowViewModelTest {
         vm.play(watched)
         assertEquals(
             listOf(("s2e2" to 9.minutes), ("s2e3" to Duration.ZERO), ("s2e1" to Duration.ZERO)),
-            opened.played(),
+            opened.starts(),
         )
     }
 
@@ -430,7 +430,7 @@ class ShowViewModelTest {
         vm.hold(inProgress)
         vm.closeWindow()
         assertNull(vm.state.value.holding)
-        assertEquals(listOf(("s2e2" to 9.minutes), ("s2e2" to Duration.ZERO)), opened.played())
+        assertEquals(listOf(("s2e2" to 9.minutes), ("s2e2" to Duration.ZERO)), opened.starts())
     }
 
     @Test
@@ -438,7 +438,7 @@ class ShowViewModelTest {
         // The server keeps a resume position on an episode marked watched (issue #42).
         details.episodesAnswer = {
             Outcome.Success(
-                listOf(ep(2, 1, played = true, position = 11.minutes), ep(2, 2), ep(2, 3)),
+                listOf(ep(2, 1, watched = true, position = 11.minutes), ep(2, 2), ep(2, 3)),
             )
         }
         val vm = loaded(ep(2, 3))
@@ -446,16 +446,16 @@ class ShowViewModelTest {
         assertTrue(episode.inProgress)
         assertEquals(0.5f, episode.progress)
         vm.play(episode)
-        assertEquals(listOf("s2e1" to 11.minutes), opened.played())
+        assertEquals(listOf("s2e1" to 11.minutes), opened.starts())
         vm.apply(episode, EpisodeAction.MarkWatched)
         idle()
-        assertTrue(vm.state.value.episodes!![0].played)
+        assertTrue(vm.state.value.episodes!![0].watched)
         assertEquals(Duration.ZERO, vm.state.value.episodes!![0].position)
         assertEquals("watched s2e1 true", details.calls.last())
         // Refused: back to watched with its position.
         details.watchedAnswer.complete(Outcome.Failure(DataError.Unreachable))
         idle()
-        assertTrue(vm.state.value.episodes!![0].played)
+        assertTrue(vm.state.value.episodes!![0].watched)
         assertEquals(11.minutes, vm.state.value.episodes!![0].position)
     }
 
@@ -464,12 +464,12 @@ class ShowViewModelTest {
         val vm = loaded(ep(2, 3))
         vm.apply(vm.state.value.current!!, EpisodeAction.MarkWatched)
         idle()
-        assertTrue(vm.state.value.episodes!![2].played)
-        assertTrue(vm.state.value.current!!.played)
+        assertTrue(vm.state.value.episodes!![2].watched)
+        assertTrue(vm.state.value.current!!.watched)
         assertEquals("watched s2e3 true", details.calls.last())
         details.watchedAnswer.complete(Outcome.Success(Unit))
         idle()
-        assertTrue(vm.state.value.episodes!![2].played)
+        assertTrue(vm.state.value.episodes!![2].watched)
         assertNull(vm.state.value.toast)
     }
 
@@ -479,12 +479,12 @@ class ShowViewModelTest {
         val inProgress = vm.state.value.episodes!![1]
         vm.apply(inProgress, EpisodeAction.MarkWatched)
         idle()
-        assertTrue(vm.state.value.episodes!![1].played)
+        assertTrue(vm.state.value.episodes!![1].watched)
         // The user moves on meanwhile: that change stays.
         vm.focusEpisode(vm.state.value.episodes!![3])
         details.watchedAnswer.complete(Outcome.Failure(DataError.Unreachable))
         idle()
-        assertFalse(vm.state.value.episodes!![1].played)
+        assertFalse(vm.state.value.episodes!![1].watched)
         assertEquals(9.minutes, vm.state.value.episodes!![1].position)
         assertEquals("s2e4", vm.state.value.current?.id)
         assertEquals(WatchToast.CantMarkWatched, vm.state.value.toast)
@@ -538,8 +538,8 @@ class ShowViewModelTest {
         details.episodesAnswer = {
             Outcome.Success(
                 listOf(
-                    ep(2, 1, played = true),
-                    ep(2, 2, played = true),
+                    ep(2, 1, watched = true),
+                    ep(2, 2, watched = true),
                     ep(2, 3, position = 5.minutes),
                 ),
             )

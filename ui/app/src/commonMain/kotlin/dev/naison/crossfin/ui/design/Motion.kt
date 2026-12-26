@@ -322,7 +322,7 @@ object AnHero {
     const val NORMAL_TEXT_OUT = 150
 
     /** The new picture fades in over the old one. */
-    const val NORMAL_PICTURE = 600
+    const val NORMAL_IMAGE = 600
 
     /** The picture grows to this, linearly, from its change to the end of its slide's crossfade. */
     const val NORMAL_ZOOM = 1.06f

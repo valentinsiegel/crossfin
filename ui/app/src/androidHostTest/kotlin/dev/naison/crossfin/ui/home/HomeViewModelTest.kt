@@ -19,7 +19,6 @@ import dev.naison.crossfin.ui.design.EpisodeAction
 import dev.naison.crossfin.ui.detail.WatchToast
 import dev.naison.crossfin.ui.item
 import dev.naison.crossfin.ui.newViewModel
-import dev.naison.crossfin.ui.played
 import dev.naison.crossfin.ui.player.PlayerStops
 import dev.naison.crossfin.ui.runQueued
 import dev.naison.crossfin.ui.settings.FakeSettings
@@ -27,6 +26,7 @@ import dev.naison.crossfin.ui.show.FakeDetailsRepository
 import dev.naison.crossfin.ui.signin.ACCOUNT
 import dev.naison.crossfin.ui.signin.FakeAccounts
 import dev.naison.crossfin.ui.signin.SERVER
+import dev.naison.crossfin.ui.starts
 import dev.naison.crossfin.ui.testCoroutines
 import dev.naison.crossfin.ui.update.FakeUpdater
 import dev.naison.crossfin.ui.update.UpdateNews
@@ -91,7 +91,7 @@ class HomeViewModelTest {
             Outcome.Success(
                 listOf(
                     featured(item("f1")),
-                    featured(item("s1", ItemKind.Series)),
+                    featured(item("s1", ItemKind.Show)),
                     featured(item("f2")),
                 ),
             )
@@ -99,7 +99,7 @@ class HomeViewModelTest {
             Outcome.Success(
                 listOf(
                     item("f3", position = 25.minutes),
-                    item("e1", ItemKind.Episode, seriesId = "s2", season = 1, episode = 2),
+                    item("e1", ItemKind.Episode, showId = "s2", season = 1, episode = 2),
                 ),
             )
         home.latestAnswer = {
@@ -116,7 +116,7 @@ class HomeViewModelTest {
         runQueued()
         assertNull("loading", vm.state.value.content)
         home.featuredAnswer =
-            Outcome.Success(listOf(featured(item("f1")), featured(item("s1", ItemKind.Series))))
+            Outcome.Success(listOf(featured(item("f1")), featured(item("s1", ItemKind.Show))))
         home.librariesAnswer.complete(Outcome.Success(listOf(FILMS, SHOWS)))
         runQueued()
         val content = vm.state.value.content!!
@@ -153,7 +153,10 @@ class HomeViewModelTest {
         vm.apply(film, EpisodeAction.Resume)
         assertNull(vm.state.value.holding)
         vm.apply(film, EpisodeAction.StartOver)
-        assertEquals(listOf("f3" to 25.minutes, "f3" to kotlin.time.Duration.ZERO), opened.played())
+        assertEquals(
+            listOf("f3" to 25.minutes, "f3" to kotlin.time.Duration.ZERO),
+            opened.starts(),
+        )
     }
 
     @Test
@@ -165,7 +168,7 @@ class HomeViewModelTest {
         assertNull("no bar", vm.state.value.content!!.continueWatching!!.first().progress)
         home.continueAnswer =
             Outcome.Success(
-                listOf(item("e1", ItemKind.Episode, seriesId = "s2", season = 1, episode = 2)),
+                listOf(item("e1", ItemKind.Episode, showId = "s2", season = 1, episode = 2)),
             )
         details.watchedAnswer.complete(Outcome.Success(Unit))
         runQueued()
@@ -246,10 +249,10 @@ class HomeViewModelTest {
         val vm = loaded()
         vm.onShown()
         runQueued()
-        vm.onHeroFocus(true)
+        vm.onCarouselFocus(true)
         wait(SLIDE_TIME * 3)
         assertEquals(0, vm.state.value.slide)
-        vm.onHeroFocus(false)
+        vm.onCarouselFocus(false)
         wait(SLIDE_TIME)
         assertEquals(1, vm.state.value.slide)
     }
@@ -260,12 +263,12 @@ class HomeViewModelTest {
         vm.onShown()
         runQueued()
         wait(4.seconds)
-        vm.onHeroFocus(true)
+        vm.onCarouselFocus(true)
         assertEquals(4.seconds, vm.state.value.slideShown)
         assertFalse(vm.state.value.carouselMoves)
         wait(SLIDE_TIME * 3)
         assertEquals(0, vm.state.value.slide)
-        vm.onHeroFocus(false)
+        vm.onCarouselFocus(false)
         assertTrue(vm.state.value.carouselMoves)
         wait(SLIDE_TIME - 4.seconds - 1.seconds)
         assertEquals("the slide goes on from where it was", 0, vm.state.value.slide)
@@ -284,10 +287,10 @@ class HomeViewModelTest {
         vm.onShown()
         runQueued()
         wait(4.seconds)
-        vm.onHeroFocus(true)
+        vm.onCarouselFocus(true)
         vm.nextSlide()
         assertEquals(kotlin.time.Duration.ZERO, vm.state.value.slideShown)
-        vm.onHeroFocus(false)
+        vm.onCarouselFocus(false)
         wait(SLIDE_TIME - 1.seconds)
         assertEquals(1, vm.state.value.slide)
         wait(1.seconds)
@@ -304,12 +307,12 @@ class HomeViewModelTest {
         vm.onShown()
         runQueued()
         wait(4.seconds)
-        vm.onHeroOnScreen(false)
+        vm.onCarouselOnScreen(false)
         assertFalse(vm.state.value.carouselMoves)
         assertEquals(4.seconds, vm.state.value.slideShown)
         wait(SLIDE_TIME * 3)
         assertEquals(0, vm.state.value.slide)
-        vm.onHeroOnScreen(true)
+        vm.onCarouselOnScreen(true)
         wait(SLIDE_TIME - 4.seconds - 1.seconds)
         assertEquals(0, vm.state.value.slide)
         wait(1.seconds)
@@ -383,7 +386,7 @@ class HomeViewModelTest {
     fun continueCardPlaysWhereItStopped() {
         val vm = loaded()
         vm.play(vm.state.value.content!!.continueWatching!!.first())
-        assertEquals(listOf(("f3" to 25.minutes)), opened.played())
+        assertEquals(listOf(("f3" to 25.minutes)), opened.starts())
     }
 
     @Test
@@ -393,7 +396,7 @@ class HomeViewModelTest {
             CompletableDeferred(Outcome.Success(show("s1", episode("e7", 3.minutes))))
         vm.play(vm.state.value.content!!.slides!![1])
         runQueued()
-        assertEquals(listOf(("e7" to 3.minutes)), opened.played())
+        assertEquals(listOf(("e7" to 3.minutes)), opened.starts())
         vm.more(vm.state.value.content!!.slides!![1])
         assertEquals("s1", (opened.last() as Screen.Show).showId)
     }
@@ -414,7 +417,7 @@ class HomeViewModelTest {
         }
         val running =
             dev.naison.crossfin.core.FeaturedTitle(
-                item("s1", ItemKind.Series).copy(year = 2019),
+                item("s1", ItemKind.Show).copy(year = 2019),
                 null,
                 listOf("Drama"),
                 null,
@@ -422,7 +425,7 @@ class HomeViewModelTest {
             )
         val ended =
             dev.naison.crossfin.core.FeaturedTitle(
-                item("s2", ItemKind.Series).copy(year = 2011, endYear = 2018),
+                item("s2", ItemKind.Show).copy(year = 2011, endYear = 2018),
                 null,
                 listOf("Comedy"),
                 null,
@@ -624,7 +627,7 @@ class HomeViewModelTest {
         home.continueAnswer = Outcome.Failure(DataError.Unreachable)
         home.latestAnswer = {
             if (it == FILMS.id) Outcome.Failure(DataError.Unreachable)
-            else Outcome.Success(listOf(item("s1", ItemKind.Series)))
+            else Outcome.Success(listOf(item("s1", ItemKind.Show)))
         }
         home.librariesAnswer.complete(Outcome.Success(listOf(FILMS, SHOWS)))
         val vm = homeViewModel()
@@ -788,7 +791,7 @@ class HomeViewModelTest {
             listOf("f4"),
             vm.state.value.content!!.rows.first().items!!.map { it.id },
         )
-        val added = Library("more", "Documentaries", LibraryKind.Movies)
+        val added = Library("more", "Documentaries", LibraryKind.Films)
         home.librariesAnswer.complete(Outcome.Success(listOf(FILMS, SHOWS, added)))
         runQueued()
         val content = vm.state.value.content!!

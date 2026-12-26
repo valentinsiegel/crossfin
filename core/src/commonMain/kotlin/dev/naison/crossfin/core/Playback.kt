@@ -113,7 +113,7 @@ data class SubtitleTrack(
     val urlFormat: String?,
     val serverLabel: String?,
     /** A picture format (PGS, VobSub, DVB): the player cannot move it in time. */
-    val picture: Boolean = false,
+    val image: Boolean = false,
     /**
      * A text track inside the video file as a separate SRT file, which the server extracts on
      * request (SubtitleController, 12.4) without a new play session; null for other tracks.
@@ -294,7 +294,7 @@ data class MediaSegment(val kind: SegmentKind, val start: Duration, val end: Dur
 /**
  * Scrubbing preview pictures at one width. The server packs them in sheets of [columns] × [rows]
  * pictures, row by row; picture `i` shows the video at `i × interval`, for `i` in `0 until count`.
- * Get one with [picture].
+ * Get one with [image].
  */
 data class Trickplay(
     /** Of one picture, in pixels. */
@@ -314,13 +314,13 @@ data class Trickplay(
  * Picture [index] of [Trickplay]: crop the rectangle ([x], [y], [Trickplay.width],
  * [Trickplay.height]) of [url].
  */
-data class TrickplayPicture(val url: String, val x: Int, val y: Int)
+data class TrickplayImage(val url: String, val x: Int, val y: Int)
 
-fun Trickplay.picture(index: Int): TrickplayPicture {
+fun Trickplay.image(index: Int): TrickplayImage {
     require(index in 0 until count) { "picture $index of $count" }
     val perSheet = columns * rows
     val place = index % perSheet
-    return TrickplayPicture(
+    return TrickplayImage(
         sheetUrls[index / perSheet],
         x = place % columns * width,
         y = place / columns * height,
@@ -330,7 +330,7 @@ fun Trickplay.picture(index: Int): TrickplayPicture {
 /** What the player shows about an item besides the stream and the neighbouring episodes. */
 data class PlayerItem(
     /**
-     * Header titles: [Item.name], [Item.seriesName], [Item.seasonNumber], [Item.episodeNumber],
+     * Header titles: [Item.name], [Item.showName], [Item.seasonNumber], [Item.episodeNumber],
      * [Item.year].
      */
     val item: Item,

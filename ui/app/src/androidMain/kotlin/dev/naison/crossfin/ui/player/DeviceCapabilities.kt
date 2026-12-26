@@ -81,7 +81,7 @@ private val PCM = setOf("pcm_alaw", "pcm_mulaw", "pcm_s16le", "pcm_s20le", "pcm_
  * the stream.
  */
 private val TEXT_SUBTITLES = setOf("vtt", "webvtt", "srt", "subrip", "ttml")
-private val PICTURE_SUBTITLES = setOf("dvbsub", "dvdsub", "idx")
+private val IMAGE_SUBTITLES = setOf("dvbsub", "dvdsub", "idx")
 private val PGS = setOf("pgs", "pgssub")
 
 /**
@@ -159,7 +159,7 @@ private fun deviceCapabilities(context: Context): PlayerCapabilities {
         maxAudioChannels = PlaybackDefaults.MAX_AUDIO_CHANNELS,
         maxBitrate = PlaybackDefaults.MAX_BITRATE,
         externalSubtitleFormats = TEXT_SUBTITLES,
-        embeddedSubtitleFormats = TEXT_SUBTITLES + PICTURE_SUBTITLES + PGS,
+        embeddedSubtitleFormats = TEXT_SUBTITLES + IMAGE_SUBTITLES + PGS,
         videoDecoders = video.videoDecoders,
         dolbyVisionProfile7 = video.dolbyVisionProfile7,
         hardwareVideo = hardware.takeIf { it != video },

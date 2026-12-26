@@ -113,7 +113,7 @@ fun FilmScreen(
     // On opening, coming back, and when the buttons change with the watched mark: the element that
     // had the focus (Back included, if the user moved there while the film loaded), else the first
     // button.
-    LaunchedEffect(film != null, film?.watchKnown, film?.played, film?.inProgress) {
+    LaunchedEffect(film != null, film?.watchKnown, film?.watched, film?.inProgress) {
         if (film != null && !focus.focus()) focus.focus(FIRST)
     }
 }
