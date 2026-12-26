@@ -3,6 +3,8 @@ package dev.naison.crossfin.ui.design
 import android.content.pm.ActivityInfo
 import android.graphics.drawable.ColorDrawable
 import android.os.Looper
+import android.os.SystemClock
+import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -45,6 +47,47 @@ fun captureBoard(content: @Composable BoxScope.() -> Unit) {
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
         scenario.onActivity { it.window.decorView.captureRoboImage() }
     }
+}
+
+/**
+ * [captureBoard] on a tablet: [content] is drawn as on a phone or a tablet ([ProvideTouch]). The
+ * test class or method sets the size with TABLET_LANDSCAPE or TABLET_PORTRAIT. [before]: what the
+ * finger does first.
+ */
+fun captureTouchBoard(
+    before: ActivityScenario<ComponentActivity>.() -> Unit = {},
+    content: @Composable BoxScope.() -> Unit,
+) {
+    registerActivity()
+    ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
+        scenario.onActivity { it.setContent { ProvideTouch(true) { Board(content) } } }
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+        scenario.before()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+        scenario.onActivity { it.window.decorView.captureRoboImage() }
+    }
+}
+
+/** One touch event at ([x], [y]) dp of a tablet; returns the time of its down event. */
+fun ActivityScenario<ComponentActivity>.touch(
+    action: Int,
+    x: Int,
+    y: Int,
+    down: Long = SystemClock.uptimeMillis(),
+): Long {
+    onActivity {
+        val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x * 2f, y * 2f, 0)
+        it.window.decorView.dispatchTouchEvent(event)
+        event.recycle()
+    }
+    shadowOf(Looper.getMainLooper()).idle()
+    return down
+}
+
+fun ActivityScenario<ComponentActivity>.tap(x: Int, y: Int) {
+    val down = touch(MotionEvent.ACTION_DOWN, x, y)
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(50))
+    touch(MotionEvent.ACTION_UP, x, y, down)
 }
 
 /**

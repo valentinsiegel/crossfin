@@ -9,6 +9,7 @@ import dev.naison.crossfin.core.ScreensaverSettings
 import dev.naison.crossfin.core.TimeFormat
 import dev.naison.crossfin.ui.FocusMemory
 import dev.naison.crossfin.ui.design.ChoiceWindow
+import dev.naison.crossfin.ui.design.LocalTouch
 import dev.naison.crossfin.ui.design.SettingRow
 import dev.naison.crossfin.ui.design.SettingsSection
 import dev.naison.crossfin.ui.design.clockText
@@ -83,18 +84,22 @@ import org.jetbrains.compose.resources.stringResource
 internal fun Display(state: SettingsUiState, actions: SettingsActions, focus: FocusMemory) =
     Page(stringResource(Res.string.settings_display)) {
         val display = state.display
+        // A phone or a tablet has no clock and no screensaver (tablet rules, "Removed").
+        val touch = LocalTouch.current
         SettingsSection(stringResource(Res.string.settings_on_screen)) {
-            ChoiceRow(
-                Res.string.settings_clock,
-                Res.string.settings_clock_text,
-                stringResource(clockName(display.clock)),
-                SettingWindow.Clock,
-                "clock",
-                state.window,
-                actions,
-                focus,
-            )
-            TimeFormatRow(display.timeFormat, state.window, actions, focus)
+            if (!touch) {
+                ChoiceRow(
+                    Res.string.settings_clock,
+                    Res.string.settings_clock_text,
+                    stringResource(clockName(display.clock)),
+                    SettingWindow.Clock,
+                    "clock",
+                    state.window,
+                    actions,
+                    focus,
+                )
+                TimeFormatRow(display.timeFormat, state.window, actions, focus)
+            }
             Switch(
                 Res.string.settings_watched_badges,
                 Res.string.settings_watched_badges_text,
@@ -138,7 +143,8 @@ internal fun Display(state: SettingsUiState, actions: SettingsActions, focus: Fo
                 selected = state.pickAnimations,
             )
         }
-        ScreensaverSection(state.saver, state.libraries, state.saverWindow, actions, focus)
+        if (!touch)
+            ScreensaverSection(state.saver, state.libraries, state.saverWindow, actions, focus)
     }
 
 @Composable

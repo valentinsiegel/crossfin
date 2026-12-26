@@ -2,6 +2,10 @@
 
 package dev.naison.crossfin.ui.player
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.pm.ActivityInfo
 import android.view.Gravity
 import android.view.SurfaceView
 import android.widget.FrameLayout
@@ -18,8 +22,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.common.text.Cue
@@ -29,6 +37,7 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.SubtitleView
 import dev.naison.crossfin.core.PictureFit
 import dev.naison.crossfin.core.SubtitleSettings
+import dev.naison.crossfin.ui.design.LocalTouch
 import dev.naison.crossfin.ui.design.bp
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
@@ -49,6 +58,24 @@ internal fun VideoSurface(
     modifier: Modifier = Modifier,
 ) {
     val player = engine.player
+    // Phones and tablets: no status or navigation bar over the video. A swipe from an edge shows
+    // them for a moment. The player is landscape only there (tablet rules); the orientation of
+    // before comes back when it closes.
+    val view = LocalView.current
+    val touch = LocalTouch.current
+    DisposableEffect(view, touch) {
+        val activity = view.context.activity()
+        val bars = activity?.window?.let { WindowCompat.getInsetsController(it, view) }
+        bars?.systemBarsBehavior =
+            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        bars?.hide(WindowInsetsCompat.Type.systemBars())
+        val orientation = activity?.requestedOrientation
+        if (touch) activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        onDispose {
+            bars?.show(WindowInsetsCompat.Type.systemBars())
+            if (touch && orientation != null) activity.requestedOrientation = orientation
+        }
+    }
     AndroidView(
         factory = { context ->
             val frame = AspectRatioFrameLayout(context)
@@ -231,3 +258,7 @@ internal fun stackCues(cues: List<Cue>): List<Cue> {
 }
 
 private val PAUSED_CHECK = 100.milliseconds
+
+/** The activity that shows this context, null in a screensaver. */
+internal tailrec fun Context.activity(): Activity? =
+    this as? Activity ?: (this as? ContextWrapper)?.baseContext?.activity()

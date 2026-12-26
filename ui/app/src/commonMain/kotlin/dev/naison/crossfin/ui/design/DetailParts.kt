@@ -225,6 +225,13 @@ fun positionText(position: Duration): String {
     return if (h > 0) "$h:${m.toString().padStart(2, '0')}:$s" else "$m:$s"
 }
 
+/** The time left at [position] of a video of [duration]: "−38:25", "−1:59:31" (PlControls). */
+fun remainingText(position: Duration, duration: Duration): String {
+    // In whole seconds, as the position beside it: both change at the same time.
+    val left = (duration.inWholeSeconds - position.inWholeSeconds).coerceAtLeast(0)
+    return "−${positionText(left.seconds)}"
+}
+
 /**
  * The time of day [remaining] from now, as the clocks write it: "23:45", "11:45 PM". It moves with
  * the clock.

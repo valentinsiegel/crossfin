@@ -16,8 +16,7 @@ internal object PlaybackDefaults {
 
     /**
      * Where the subtitles' line ends while the controls show, in board px above the bottom of the
-     * screen: 268 px (PlControls); with the chapters row, 578 px (PlayerChapters).
+     * screen: 268 px (PlControls). They go up with the controls when the first row shows.
      */
     const val SUBTITLE_BOTTOM_RAISED = 268
-    const val SUBTITLE_BOTTOM_CHAPTERS = 578
 }

@@ -147,7 +147,7 @@ fun ShowTitle(title: String, logo: String?) {
 fun FilmTitle(title: String, logo: String?) {
     var failed by remember(logo) { mutableStateOf(false) }
     Box(
-        Modifier.width(DETAIL_TEXT_WIDTH.bp).height(326.bp),
+        Modifier.width(DETAIL_TEXT_WIDTH.bp).height(FILM_TITLE_HEIGHT.bp),
         contentAlignment = Alignment.CenterStart,
     ) {
         if (logo != null && !failed) Logo(logo, title, 720, 200, { failed = true })
@@ -155,8 +155,9 @@ fun FilmTitle(title: String, logo: String?) {
     }
 }
 
-/** Top of the film detail's title box, in board px. */
+/** Top and height of the film detail's title box, in board px. */
 const val FILM_TITLE_TOP = 110
+const val FILM_TITLE_HEIGHT = 326
 
 /** Top of the show detail's header, whose first part is the title, in board px. */
 const val SHOW_HEADER_TOP = 155

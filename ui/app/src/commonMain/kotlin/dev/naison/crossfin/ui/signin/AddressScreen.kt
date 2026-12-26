@@ -26,6 +26,8 @@ import dev.naison.crossfin.ui.design.FormNote
 import dev.naison.crossfin.ui.design.FormWaiting
 import dev.naison.crossfin.ui.design.Icons
 import dev.naison.crossfin.ui.design.LocalMotion
+import dev.naison.crossfin.ui.design.LocalTouch
+import dev.naison.crossfin.ui.design.TOUCH_FORM_WIDTH
 import dev.naison.crossfin.ui.design.TextField
 import dev.naison.crossfin.ui.design.Type
 import dev.naison.crossfin.ui.design.bp
@@ -130,16 +132,17 @@ private fun Form(
                 Button(
                     stringResource(Res.string.cancel),
                     onCancel,
-                    Modifier.focusRequester(cancel),
+                    Modifier.focusRequester(cancel).formButton(),
                     size = ButtonSize.Form,
                 )
             } else {
                 Button(
                     stringResource(Res.string.sign_connect),
                     onConnect,
-                    Modifier.focusMemory(focus, CONNECT),
+                    Modifier.focusMemory(focus, CONNECT).formButton(),
                     size = ButtonSize.Form,
                     enabled = state.canConnect,
+                    primary = true,
                 )
             }
         },
@@ -150,7 +153,7 @@ private fun Form(
 @Composable
 private fun AddressesTried(addresses: List<String>) {
     Column(
-        Modifier.width(640.bp)
+        Modifier.width(if (LocalTouch.current) TOUCH_FORM_WIDTH else 640.bp)
             .background(Colors.TriedAddresses, Corners.Card)
             .padding(start = 22.bp, top = 16.bp, end = 22.bp, bottom = 14.bp),
     ) {

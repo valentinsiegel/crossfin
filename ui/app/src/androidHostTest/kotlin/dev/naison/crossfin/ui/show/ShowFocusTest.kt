@@ -16,6 +16,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import dev.naison.crossfin.core.Episode
 import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.ui.FakeImages
+import dev.naison.crossfin.ui.PersonEntry
 import dev.naison.crossfin.ui.Screen
 import dev.naison.crossfin.ui.TEST_TIMEOUT
 import dev.naison.crossfin.ui.TV_1080P
@@ -23,7 +24,6 @@ import dev.naison.crossfin.ui.WatchChanges
 import dev.naison.crossfin.ui.design.Board
 import dev.naison.crossfin.ui.design.EpisodeAction
 import dev.naison.crossfin.ui.design.registerActivity
-import dev.naison.crossfin.ui.detail.PersonEntry
 import dev.naison.crossfin.ui.idle
 import dev.naison.crossfin.ui.newViewModel
 import dev.naison.crossfin.ui.player.PlayerStops

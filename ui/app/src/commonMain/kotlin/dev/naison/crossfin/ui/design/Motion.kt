@@ -269,12 +269,11 @@ object AnWin {
     const val MINIMAL = 150
 
     /**
-     * Opening: the dark layer fades in; the window grows from [NORMAL_IN_SCALE], through
-     * [NORMAL_HALF_SCALE] half-way.
+     * Opening: the dark layer fades in; the window grows from [NORMAL_IN_SCALE] in one movement.
+     * AnWinNorm draws two (0.5 to 0.8, then to 1): the growth stops for a moment half-way.
      */
     const val NORMAL_IN = 260
     const val NORMAL_IN_SCALE = 0.5f
-    const val NORMAL_HALF_SCALE = 0.8f
 
     /** Opening: the window is opaque half-way. */
     const val NORMAL_OPAQUE = 130
@@ -309,6 +308,37 @@ object AnPress {
     const val NORMAL_DOWN = 60
     const val NORMAL_UP = 60
     const val NORMAL_SHRINK = 0.05f
+}
+
+/** A finger on an element (TbAnTouchButtons, TbAnTouchCards). */
+object AnTouch {
+    /** The disc grows from the finger. Minimal: the layer covers the element at once. */
+    const val NORMAL_GROW = 300
+
+    /** It fades when the finger leaves, at both levels. */
+    const val FADE = 150
+}
+
+/** Letter bubble of the tablet's letter rail (TbAnRailL, TbAnRailP), at both levels. */
+object AnRail {
+    const val IN = 100
+    const val OUT = 150
+}
+
+/** Letter rail: the titles of the other letters (AnLetterMin, AnLetterNorm). Minimal: at once. */
+object AnLetter {
+    /** The veil fades in when a letter is chosen and when it changes. */
+    const val NORMAL_IN = 150
+
+    /** It fades out when the rail is left. */
+    const val NORMAL_OUT = 400
+}
+
+/** "Mark as watched" button (AnWatchedMin, AnWatchedNorm). Minimal: the words change at once. */
+object AnWatched {
+    /** The old words fade out, then the new ones fade in, linearly. */
+    const val NORMAL_OUT = 80
+    const val NORMAL_IN = 120
 }
 
 /**

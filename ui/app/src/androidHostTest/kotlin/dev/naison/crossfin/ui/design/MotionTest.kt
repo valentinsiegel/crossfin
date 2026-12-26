@@ -513,17 +513,12 @@ class MotionTest {
     @Composable
     private fun WithWindow() {
         val button = remember { FocusRequester() }
-        NavigationBackHandler(
-            rememberNavigationEventState(NavigationEventInfo.None),
-            isBackEnabled = open,
-            onBackCompleted = { open = false },
-        )
         Button(
             "Sign out",
             { open = true },
             Modifier.focusRequester(button).padding(top = 400.bp, start = 96.bp),
         )
-        WindowHost(open) {
+        WindowHost(open, { open = false }) {
             ConfirmWindow(
                 "Sign out?",
                 "Alex is removed from this TV.",

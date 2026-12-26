@@ -44,13 +44,18 @@ class PlayerItemTest {
                 val path = exchange.requestURI.path
                 synchronized(requests) { requests += path }
                 when {
+                    path.replace("-", "").endsWith(showId) && path.startsWith("/Items/") ->
+                        exchange.answer(
+                            200,
+                            """{"Id":"$showId","Type":"Series","People":[$ACTOR]}""",
+                        )
                     path.startsWith("/Items/") -> {
                         bothArrived.countDown()
                         if (!bothArrived.await(5, TimeUnit.SECONDS)) exchange.answer(500, "")
                         else
                             exchange.answer(
                                 200,
-                                """{"Id":"$itemId","Type":"Episode","SeriesId":"$showId","Name":"E"}""",
+                                """{"Id":"$itemId","Type":"Episode","SeriesId":"$showId","Name":"E","People":[$ACTOR,$GUEST]}""",
                             )
                     }
                     path.startsWith("/MediaSegments/") -> {
@@ -97,6 +102,15 @@ class PlayerItemTest {
     }
 
     @Test
+    fun theGuestsComeWithTheEpisodeAndTheCastFromItsShow() = runBlocking {
+        val item = (playerItem() as Outcome.Success).value
+        assertEquals(listOf("Guest"), item.guests.map { it.name })
+        val cast = data.playback.showCast(item.item.showId!!)
+        assertTrue(cast is Outcome.Success, "$cast")
+        assertEquals(listOf("Actor" to "Role"), cast.value.map { it.name to it.character })
+    }
+
+    @Test
     fun failedSegmentsGiveNone() {
         for (status in listOf(404, 500, 503)) {
             segmentsStatus = status
@@ -135,5 +149,12 @@ class PlayerItemTest {
         synchronized(requests) { requests.clear() }
         assertEquals(Outcome.Success(Neighbours(null, null)), data.playback.neighbours(film))
         assertEquals(emptyList(), synchronized(requests) { requests.toList() })
+    }
+
+    private companion object {
+        const val ACTOR =
+            """{"Id":"00000000000000000000000000000005","Name":"Actor","Role":"Role","Type":"Actor"}"""
+        const val GUEST =
+            """{"Id":"00000000000000000000000000000006","Name":"Guest","Type":"GuestStar"}"""
     }
 }

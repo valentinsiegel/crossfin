@@ -27,6 +27,7 @@ import dev.naison.crossfin.core.SubtitleSize
 import dev.naison.crossfin.ui.FocusMemory
 import dev.naison.crossfin.ui.design.Colors
 import dev.naison.crossfin.ui.design.Corners
+import dev.naison.crossfin.ui.design.LocalTouch
 import dev.naison.crossfin.ui.design.SettingsSection
 import dev.naison.crossfin.ui.design.Type
 import dev.naison.crossfin.ui.design.bp
@@ -190,19 +191,21 @@ internal fun Audio(state: SettingsUiState, actions: SettingsActions, focus: Focu
                 divider = false,
             )
         }
-        SettingsSection(stringResource(Res.string.settings_sound)) {
-            ChoiceRow(
-                Res.string.settings_sound_output,
-                Res.string.settings_sound_output_text,
-                stringResource(soundOutputName(state.audio.soundOutput)),
-                SettingWindow.SoundOutput,
-                "sound-output",
-                state.window,
-                actions,
-                focus,
-                divider = false,
-            )
-        }
+        // A phone or a tablet plays the sound itself: no amplifier or sound bar to choose for.
+        if (!LocalTouch.current)
+            SettingsSection(stringResource(Res.string.settings_sound)) {
+                ChoiceRow(
+                    Res.string.settings_sound_output,
+                    Res.string.settings_sound_output_text,
+                    stringResource(soundOutputName(state.audio.soundOutput)),
+                    SettingWindow.SoundOutput,
+                    "sound-output",
+                    state.window,
+                    actions,
+                    focus,
+                    divider = false,
+                )
+            }
     }
 
 /**

@@ -52,6 +52,8 @@ import org.jetbrains.compose.resources.stringResource
  * Dark pills behind the tabs and the clock, and a dark fill on the buttons, keep them readable on a
  * light picture (board HoLight). The tabs are centred; when there are more than fit, their strip
  * starts [TAB_STRIP_START] from the margin and takes the room up to the buttons (HandNew6).
+ *
+ * On a phone or a tablet (TbLHome): no clock, 48 dp high, under the status bar.
  */
 @Composable
 fun TopBar(
@@ -68,6 +70,8 @@ fun TopBar(
     searchModifier: Modifier = Modifier,
     settingsModifier: Modifier = Modifier,
 ) {
+    val touch = LocalTouch.current
+    val margin = screenMargin()
     Layout(
         content = {
             Box {
@@ -101,7 +105,7 @@ fun TopBar(
                 }
             }
             Row(
-                horizontalArrangement = Arrangement.spacedBy(12.bp),
+                horizontalArrangement = Arrangement.spacedBy(if (touch) 18.bp else 12.bp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (onSearch != null)
@@ -120,7 +124,7 @@ fun TopBar(
                         NO_UP.then(settingsModifier),
                         Colors.TopBarButton,
                     )
-                if (LocalDisplay.current.clock.whileBrowsing) {
+                if (!touch && LocalDisplay.current.clock.whileBrowsing) {
                     if (onSearch != null || onSettings != null) Box(Modifier.width(8.bp))
                     // A fixed width, so that the bar does not move when the digits change
                     // (HandNew14).
@@ -137,8 +141,8 @@ fun TopBar(
         modifier =
             modifier
                 .fillMaxWidth()
-                .padding(start = ScreenMargin, top = 54.bp, end = ScreenMargin)
-                .height(56.bp),
+                .padding(start = margin, top = if (touch) touchTop() else 54.bp, end = margin)
+                .height(if (touch) 72.bp else 56.bp),
     ) { (back, tabStrip, right), constraints ->
         val loose = Constraints(maxWidth = constraints.maxWidth, maxHeight = constraints.maxHeight)
         val backPlaced = back.measure(loose)
@@ -180,7 +184,9 @@ private fun Tabs(
     // width.
     // Composed again when the tabs start or stop fitting, not at each change of the range.
     val scrolls by remember(scroll) { derivedStateOf { scroll.maxValue > 0 } }
-    val room = if (scrolls) 0.bp else GLOW_ROOM
+    // By touch no tab glows: the strip is as high as its pill and leaves the page around it free.
+    val touch = LocalTouch.current
+    val room = if (scrolls || touch) 0.bp else GLOW_ROOM
     Box(
         Modifier.layout { measurable, constraints ->
                 val roomPx = room.roundToPx()
@@ -198,10 +204,14 @@ private fun Tabs(
         Row(
             Modifier.focusRestorer()
                 .horizontalScroll(scroll)
-                .padding(horizontal = 16.bp + room, vertical = 24.bp + room),
+                .padding(
+                    horizontal = if (touch) 0.bp else 16.bp + room,
+                    vertical = if (touch) 0.bp else 24.bp + room,
+                ),
         ) {
             Row(
-                Modifier.background(Colors.TopBarBacking, Corners.Full).padding(horizontal = 6.bp),
+                Modifier.background(Colors.TopBarBacking, Corners.Full)
+                    .padding(horizontal = 6.bp, vertical = if (touch) 3.bp else 0.bp),
                 horizontalArrangement = Arrangement.spacedBy(8.bp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

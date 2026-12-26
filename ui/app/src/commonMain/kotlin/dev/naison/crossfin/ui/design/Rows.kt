@@ -114,7 +114,7 @@ fun TitledRowPlaceholder(
  * Titled row of cards that scrolls sideways by one card when the focus would leave the screen
  * ([RowScroller]). Items need a stable [key]. Coming back to the row puts the focus on the card
  * that had it. With [arrival], the title and the cards fade in from left to right as they arrive
- * (AnLoadNorm).
+ * (AnLoadNorm). [onTitle]: a tap on the title, which then has an arrow (Home of a tablet, TbLHome).
  */
 @Composable
 fun <T> TitledRow(
@@ -126,13 +126,25 @@ fun <T> TitledRow(
     small: Boolean = false,
     state: LazyListState = rememberLazyListState(),
     arrival: Arrival? = null,
+    onTitle: (() -> Unit)? = null,
     item: @Composable (T) -> Unit,
 ) {
+    val margin = screenMargin()
+    val touch = LocalTouch.current
     val arrive = { i: Int ->
         if (arrival != null) Modifier.arrive(arrival, AnLoad.cardDelay(i)) else Modifier
     }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(titleGap(small))) {
-        RowTitle(title, arrive(0).padding(start = ScreenMargin), count, small)
+        Row(
+            arrive(0)
+                .padding(start = margin)
+                .then(if (onTitle != null) Modifier.tap(onClick = onTitle) else Modifier),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            RowTitle(title, count = count, small = small)
+            if (onTitle != null)
+                Icon(Icons.ChevronRight, 30.bp, Colors.Text, Modifier.padding(start = 9.bp))
+        }
         val scroller = rememberRowScroller(state)
         // The key of the card that has the focus: when the items change under it (the card played
         // comes first in "Continue watching"), that card stays where it is on screen, then the row
@@ -141,6 +153,10 @@ fun <T> TitledRow(
         val shown = remember { arrayOf<List<T>?>(null) }
         if (shown[0] != items) {
             scroller.keep(items.map(key), focused[0])
+            // By touch no focus brings the row to a card: a row at its start stays there when a
+            // card
+            // arrives before the first one (the title played last).
+            if (touch && !state.canScrollBackward) state.requestScrollToItem(0)
             shown[0] = items
         }
         LaunchedEffect(items) { scroller.changed(items.map(key)) { focused[0] } }
@@ -148,7 +164,7 @@ fun <T> TitledRow(
             LazyRow(
                 Modifier.focusRestorer(),
                 state = state,
-                contentPadding = PaddingValues(horizontal = ScreenMargin),
+                contentPadding = PaddingValues(horizontal = margin),
                 horizontalArrangement = Arrangement.spacedBy(CARD_GAP),
             ) {
                 itemsIndexed(items, { _, it -> key(it) }) { i, it ->

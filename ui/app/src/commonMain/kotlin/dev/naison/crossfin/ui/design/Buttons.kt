@@ -1,5 +1,8 @@
 package dev.naison.crossfin.ui.design
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -18,13 +21,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 
 /**
@@ -62,11 +69,17 @@ enum class ButtonSize(
 
     /** "Try again" in place of a season's episodes (board SdEpisodesErr): not enlarged. */
     Inline(56, 28, 22, 1f, ring = 4),
+
+    /** Header buttons of the tablet's detail screens (boards TbLFilm, TbLShow). */
+    TouchDetail(72, 36, 24, 1f),
 }
 
 /**
  * Pill button. Not focused: outline and dark fill, or a grey fill with [grey] (second button of a
- * form or a window). Focused: ring, white fill, black text, enlarged as its [size] says.
+ * form or a window). Focused: ring, white fill, black text, enlarged as its [size] says. On a phone
+ * or a tablet a [primary] button, the main action of its screen, has the white fill, and a button
+ * is at least 48 dp high (tablet rules). [otherText]: the text this button takes at the next click;
+ * it keeps the width of the longer one, and its words cross-fade (AnWatchedNorm).
  */
 @Composable
 fun Button(
@@ -77,27 +90,38 @@ fun Button(
     size: ButtonSize = ButtonSize.Regular,
     grey: Boolean = false,
     enabled: Boolean = true,
+    primary: Boolean = false,
+    otherText: String? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
-    val content = if (focused) Color.Black else Colors.Text
+    val touch = LocalTouch.current
+    // By touch nothing has the focus: the white fill marks the main action of the screen.
+    val white = focused || (touch && primary)
+    val content = if (white) Color.Black else Colors.Text
     Box(
         modifier
             .unavailable(!enabled)
-            .focusClick(onClick, { focused = it }, enabled, enlarge = size.scale)
+            .focusClick(
+                onClick,
+                { focused = it },
+                enabled,
+                enlarge = size.scale,
+                ripple = Ripple(Corners.Full, onWhite = white),
+            )
             .semantics { role = Role.Button }
             .then(if (size == ButtonSize.Form) Modifier.width(FORM_WIDTH) else Modifier)
-            .height(size.height.bp)
+            .height(if (touch) maxOf(size.height, TOUCH_BUTTON_HEIGHT).bp else size.height.bp)
             .focusRing(focused, Corners.Full, ring = size.ring.bp)
             .background(
                 when {
-                    focused -> Colors.Text
+                    white -> Colors.Text
                     grey -> Colors.ButtonGrey
                     else -> Colors.ButtonFill
                 },
                 Corners.Full,
             )
             .then(
-                if (focused || grey) Modifier
+                if (white || grey) Modifier
                 else Modifier.border(2.bp, Colors.ButtonOutline, Corners.Full),
             )
             .padding(horizontal = size.padding.bp),
@@ -106,23 +130,59 @@ fun Button(
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) {
                 // The filled triangle is drawn at 24 px with a 12 px gap, stroke icons at 26 px
-                // with 10 px.
-                val iconSize = if (icon == Icons.Play) 24 else 26
+                // with 10 px; on a tablet both are 18 dp, 8 dp before the words.
+                val iconSize =
+                    when {
+                        touch -> 27
+                        icon == Icons.Play -> 24
+                        else -> 26
+                    }
                 Icon(icon, iconSize.bp, content)
-                Box(Modifier.width((36 - iconSize).bp))
+                Box(Modifier.width((if (touch) 12 else 36 - iconSize).bp))
             }
-            BasicText(
-                text,
-                style = Type.Button.copy(color = content, fontSize = size.text.bsp),
-                maxLines = 1,
-            )
+            val style = Type.Button.copy(color = content, fontSize = size.text.bsp)
+            if (otherText == null) BasicText(text, style = style, maxLines = 1)
+            else ChangingText(text, otherText, style)
         }
     }
 }
 
 /**
+ * [text], as wide as the longer of [text] and [other], in the centre. When it changes at Normal the
+ * old words fade out, then the new ones fade in ([AnWatched]).
+ */
+@Composable
+private fun ChangingText(text: String, other: String, style: TextStyle) {
+    val motion = LocalMotion.current
+    var shown by remember { mutableStateOf(text) }
+    val opacity = remember { Animatable(1f) }
+    LaunchedEffect(text, motion) {
+        if (shown != text && motion == Motion.Normal)
+            opacity.animateTo(0f, tween(AnWatched.NORMAL_OUT, easing = LinearEasing))
+        shown = text
+        opacity.animateTo(1f, motion.spec(tween(AnWatched.NORMAL_IN, easing = LinearEasing)))
+    }
+    Box(contentAlignment = Alignment.Center) {
+        // Takes the width of the other words, without drawing them.
+        BasicText(
+            other,
+            Modifier.drawWithContent {}.clearAndSetSemantics {},
+            style = style,
+            maxLines = 1,
+        )
+        BasicText(
+            if (motion == Motion.Normal) shown else text,
+            Modifier.graphicsLayer { alpha = opacity.value },
+            style = style,
+            maxLines = 1,
+        )
+    }
+}
+
+/**
  * Circular icon button: Back, Search, Settings. [label] is read by accessibility services. [fill]:
- * the circle when not focused; the top bar uses [Colors.TopBarButton].
+ * the circle when not focused; the top bar uses [Colors.TopBarButton]. 48 dp on a phone or a
+ * tablet.
  */
 @Composable
 fun IconButton(
@@ -133,6 +193,7 @@ fun IconButton(
     fill: Color = Colors.IconButton,
 ) {
     var focused by remember { mutableStateOf(false) }
+    val touch = LocalTouch.current
     Box(
         modifier
             .focusClick(onClick, { focused = it }, enlarge = 1.06f)
@@ -140,12 +201,12 @@ fun IconButton(
                 role = Role.Button
                 contentDescription = label
             }
-            .size(56.bp)
+            .size(if (touch) 72.bp else 56.bp)
             .focusRing(focused, Corners.Full, ring = 4.bp)
             .background(if (focused) Colors.Text else fill, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, 26.bp, if (focused) Color.Black else Colors.Text)
+        Icon(icon, if (touch) 33.bp else 26.bp, if (focused) Color.Black else Colors.Text)
     }
 }
 
@@ -172,7 +233,11 @@ fun Tab(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier
             }
             .focusRing(focused, Corners.Full, ring = 5.bp, fill = Colors.Text)
             .selectedOutline(selected && !focused, Corners.Full)
-            .padding(horizontal = 26.bp, vertical = 10.bp),
+            .then(
+                if (LocalTouch.current) Modifier.height(66.bp).padding(horizontal = 30.bp)
+                else Modifier.padding(horizontal = 26.bp, vertical = 10.bp),
+            ),
+        contentAlignment = Alignment.Center,
     ) {
         val black = if (motion == Motion.Normal) labelFocused else focused
         val style =
@@ -196,11 +261,11 @@ fun Pill(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifie
                 role = Role.Tab
                 this.selected = selected
             }
-            .height(52.bp)
+            .height(if (LocalTouch.current) 66.bp else 52.bp)
             .focusRing(focused, Corners.Full, ring = 4.bp)
             .background(if (focused) Colors.Text else Color.Transparent, Corners.Full)
             .selectedOutline(selected && !focused, Corners.Full)
-            .padding(horizontal = 20.bp),
+            .padding(horizontal = if (LocalTouch.current) 27.bp else 20.bp),
         contentAlignment = Alignment.Center,
     ) {
         val color =
@@ -277,3 +342,6 @@ fun Key(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, wide: 
         )
     }
 }
+
+/** Least height of a button used by touch, in board px: 48 dp. */
+private const val TOUCH_BUTTON_HEIGHT = 72

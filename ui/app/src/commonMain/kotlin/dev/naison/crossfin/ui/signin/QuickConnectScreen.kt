@@ -33,6 +33,7 @@ import dev.naison.crossfin.ui.design.Icon
 import dev.naison.crossfin.ui.design.Icons
 import dev.naison.crossfin.ui.design.Type
 import dev.naison.crossfin.ui.design.bp
+import dev.naison.crossfin.ui.design.deviceText
 import dev.naison.crossfin.ui.resources.Res
 import dev.naison.crossfin.ui.resources.cancel
 import dev.naison.crossfin.ui.resources.sign_quick_accepted
@@ -171,7 +172,7 @@ private fun Line(state: QuickConnectState?) {
             BasicText(stringResource(Res.string.sign_quick_expired), style = style)
         is QuickConnectState.Failed ->
             BasicText(
-                stringResource(Res.string.sign_quick_unreachable),
+                stringResource(deviceText(Res.string.sign_quick_unreachable)),
                 style = style.copy(color = Colors.Error, fontWeight = FontWeight.SemiBold),
             )
         is QuickConnectState.Accepted ->

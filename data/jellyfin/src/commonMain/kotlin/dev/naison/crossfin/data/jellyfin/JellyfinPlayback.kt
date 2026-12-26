@@ -2,6 +2,7 @@ package dev.naison.crossfin.data.jellyfin
 
 import dev.naison.crossfin.core.AudioTrack
 import dev.naison.crossfin.core.Conversion
+import dev.naison.crossfin.core.Credit
 import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.Item
 import dev.naison.crossfin.core.ItemKind
@@ -109,6 +110,8 @@ internal class JellyfinPlayback(
                             }
                         },
                 segments = segments.await(),
+                guests = item.guestStars(),
+                cast = item.cast(),
             )
         }
     }
@@ -146,6 +149,10 @@ internal class JellyfinPlayback(
                     .around { it.id == id }
             Neighbours(previous?.toEpisode(), next?.toEpisode())
         }
+    }
+
+    override suspend fun showCast(showId: String): Outcome<List<Credit>> = connection.withUser {
+        api.libraryApi.getItem(showId.toUUID(), userId).content.cast()
     }
 
     override suspend fun prepare(

@@ -12,6 +12,9 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.naison.crossfin.core.Library
@@ -139,6 +142,31 @@ class LibraryFocusTest {
         press(KeyEvent.KEYCODE_DPAD_UP, 3)
         press(KeyEvent.KEYCODE_DPAD_CENTER)
         assertEquals(listOf("6 Days to Air : Le Making-of de South Park"), clicks)
+    }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun backFromTheScrolledGridGoesToTheTabAndDownComesBackThenBackLeaves() = library {
+        press(KeyEvent.KEYCODE_DPAD_DOWN, 4) // scrolled
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        val title = clicks.single()
+        press(KeyEvent.KEYCODE_BACK)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        assertEquals(listOf(title, "Films", title), clicks)
+        press(KeyEvent.KEYCODE_DPAD_LEFT)
+        press(KeyEvent.KEYCODE_BACK)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        assertEquals("from the rail", listOf(title, "Films", title, "Films"), clicks)
+        press(KeyEvent.KEYCODE_BACK)
+        assertEquals("from the tab: leaves", "left", clicks.last())
+    }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun backFromTheTopOfTheGridLeaves() = library {
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        press(KeyEvent.KEYCODE_BACK)
+        assertEquals(listOf("left"), clicks)
     }
 
     @Test(timeout = TEST_TIMEOUT)
@@ -356,7 +384,18 @@ class LibraryFocusTest {
     /** Opens the Films library with its tabs only; with [loaded], its titles then arrive. */
     private fun library(loaded: Boolean = true, test: Remote.() -> Unit) {
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
-            scenario.onActivity { it.setContent { Board { LibraryScreen(state, actions) } } }
+            scenario.onActivity {
+                it.setContent {
+                    Board {
+                        // As the app, which then leaves the screen.
+                        NavigationBackHandler(
+                            rememberNavigationEventState(NavigationEventInfo.None),
+                            onBackCompleted = { clicks += "left" },
+                        )
+                        LibraryScreen(state, actions)
+                    }
+                }
+            }
             idle()
             val remote = Remote(scenario)
             if (loaded) {

@@ -343,6 +343,13 @@ data class PlayerItem(
      * them. Also empty when the segments request fails, since they are not needed to play.
      */
     val segments: List<MediaSegment>,
+    /** The guest stars of an episode. */
+    val guests: List<Credit> = emptyList(),
+    /**
+     * The actors of the item itself: for the cast of an episode's show,
+     * [PlaybackRepository.showCast].
+     */
+    val cast: List<Credit> = emptyList(),
 )
 
 /**
@@ -378,6 +385,9 @@ interface PlaybackRepository {
      * none: playback goes on.
      */
     suspend fun neighbours(item: Item): Outcome<Neighbours>
+
+    /** The cast of the show of an episode, as on the show's page. */
+    suspend fun showCast(showId: String): Outcome<List<Credit>>
 
     /**
      * [subtitleIndex] null means no subtitles. Null [audioIndex] lets the server choose. The player

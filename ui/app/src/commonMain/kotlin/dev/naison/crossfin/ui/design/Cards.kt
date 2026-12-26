@@ -4,10 +4,13 @@ import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -38,6 +41,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.shadow.Shadow
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -49,21 +53,23 @@ import androidx.compose.ui.unit.DpOffset
 import dev.naison.crossfin.ui.resources.Res
 import dev.naison.crossfin.ui.resources.badge_episodes_left
 import dev.naison.crossfin.ui.resources.badge_watched
+import kotlin.math.roundToInt
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * Poster widths, as drawn: rows on Home, Search and Cast detail; the library grid. Height is 1.5 ×
- * width.
+ * Poster widths, as drawn: rows on Home; rows of Search and Cast detail; the library grid. Height
+ * is 1.5 × width. [touchWidth]: on a phone or a tablet, 150 dp and 126 dp; null: the width its
+ * place gives (a column of the grid).
  */
-enum class PosterSize(internal val width: Int) {
-    Row(208),
-    Grid(188),
+enum class PosterSize(internal val width: Int, internal val touchWidth: Int?) {
+    Row(208, 225),
+    Result(208, 189),
+    Grid(188, null),
 }
 
-/** Label at the bottom left of a show poster. */
 /**
  * Film or show poster. [remaining]: episodes left to watch (shows); [watched]: check mark. Each
  * badge shows only when its setting is on ("Watched badges", "Episode count badge"). Focused: ring
@@ -84,15 +90,16 @@ fun PosterCard(
     padded: Boolean = subtitle != null,
 ) {
     var focused by remember { mutableStateOf(false) }
+    val presses = rememberPresses()
     Column(
         modifier
-            .focusClick(onClick, { focused = it }, enlarge = 1.06f)
+            .focusClick(onClick, { focused = it }, enlarge = 1.06f, presses = presses)
             .semantics(mergeDescendants = true) { role = Role.Button }
-            .width(size.width.bp),
+            .cardWidth(size.here()),
         verticalArrangement = Arrangement.spacedBy(CARD_TEXT_GAP),
     ) {
-        CardFrame(size.width, size.width * 3 / 2, focused) {
-            ItemImage(image, kind, Modifier.fillMaxSize().padding(3.bp), shape = Corners.Image)
+        CardFrame(size.here(), 2f / 3, focused, presses = presses) {
+            CardImage(image, kind)
             val display = LocalDisplay.current
             when {
                 remaining != null ->
@@ -159,12 +166,12 @@ fun ContinueCard(
     ) {
         CardFrame(
             CONTINUE_IMAGE_WIDTH,
-            CONTINUE_IMAGE_HEIGHT,
+            CONTINUE_IMAGE_WIDTH.toFloat() / CONTINUE_IMAGE_HEIGHT,
             focused,
             modifier = Modifier.padding(CONTINUE_RING_ROOM),
             selected = selected,
         ) {
-            ItemImage(image, kind, Modifier.fillMaxSize().padding(3.bp), shape = Corners.Image)
+            CardImage(image, kind)
             if (progress != null) {
                 Box(
                     Modifier.align(Alignment.BottomCenter)
@@ -173,7 +180,7 @@ fun ContinueCard(
                         .height(72.bp)
                         .background(PROGRESS_SHADE),
                 )
-                ProgressBar(
+                CardProgress(
                     progress,
                     Modifier.align(Alignment.BottomCenter)
                         .padding(start = 19.bp, end = 19.bp, bottom = 17.bp),
@@ -205,6 +212,7 @@ fun EpisodeCard(
     onLongClick: (() -> Unit)? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
+    val presses = rememberPresses()
     val mark = remember { Mark() }
     mark.update(watched, progress, LocalMotion.current)
     LaunchedEffect(mark.marks) { mark.play() }
@@ -212,27 +220,31 @@ fun EpisodeCard(
     val rest = if (mark.playing) mark.rest else 1f
     Column(
         modifier
-            .focusClick(onClick, { focused = it }, onLongClick = onLongClick, enlarge = 1.06f)
+            .focusClick(
+                onClick,
+                { focused = it },
+                onLongClick = onLongClick,
+                enlarge = 1.06f,
+                presses = presses,
+            )
             .semantics(mergeDescendants = true) { role = Role.Button }
-            .width(EPISODE_WIDTH.bp),
+            .cardWidth(episodeWidth()),
         verticalArrangement = Arrangement.spacedBy(CARD_TEXT_GAP),
     ) {
-        CardFrame(EPISODE_WIDTH, EPISODE_HEIGHT, focused, selected = selected) {
-            ItemImage(
+        CardFrame(episodeWidth(), 16f / 9, focused, selected = selected, presses = presses) {
+            CardImage(
                 image,
                 ImageKind.Episode,
-                Modifier.fillMaxSize().padding(3.bp),
                 alpha =
                     when {
                         !watched -> 1f
                         mark.playing -> 1f - (1f - WATCHED_ALPHA) * rest
                         else -> WATCHED_ALPHA
                     },
-                shape = Corners.Image,
             )
             val bar = progress ?: mark.lastProgress.takeIf { mark.playing }
             if (bar != null) {
-                ProgressBar(
+                CardProgress(
                     bar,
                     Modifier.align(Alignment.BottomCenter)
                         .padding(start = 17.bp, end = 17.bp, bottom = 15.bp)
@@ -337,30 +349,40 @@ private class Mark {
     }
 }
 
-/** Cast or guest card: photo 168×252 px, name, role. */
+/**
+ * Cast or guest card: photo 168×252 px, name, role. [onClick] null: it opens nothing; it still
+ * takes the focus on the TV, and answers no touch (the player's rows).
+ */
 @Composable
 fun PersonCard(
     name: String,
     role: String?,
     image: String?,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     var focused by remember { mutableStateOf(false) }
+    val presses = rememberPresses()
     Column(
         modifier
-            .focusClick(onClick, { focused = it }, enlarge = 1.06f)
-            .semantics(mergeDescendants = true) { this.role = Role.Button }
+            .then(
+                // Takes the tap, which else reaches what is under the cards.
+                if (onClick == null && presses != null)
+                    Modifier.pointerInput(Unit) { detectTapGestures {} }
+                else
+                    Modifier.focusClick(
+                        onClick ?: {},
+                        { focused = it },
+                        enlarge = 1.06f,
+                        presses = presses,
+                    ),
+            )
+            .semantics(mergeDescendants = true) { if (onClick != null) this.role = Role.Button }
             .width(PERSON_WIDTH.bp),
         verticalArrangement = Arrangement.spacedBy(CARD_TEXT_GAP),
     ) {
-        CardFrame(PERSON_WIDTH, PERSON_HEIGHT, focused) {
-            ItemImage(
-                image,
-                ImageKind.Person,
-                Modifier.fillMaxSize().padding(3.bp),
-                shape = Corners.Image,
-            )
+        CardFrame(PERSON_WIDTH, 2f / 3, focused, presses = presses) {
+            CardImage(image, ImageKind.Person)
         }
         CardTexts(name, role, Type.CardTitle)
     }
@@ -378,18 +400,19 @@ fun PosterCardPlaceholder(
     padded: Boolean = lines > 1,
 ) {
     val w = size.width
-    CardPlaceholder(w, w * 3 / 2, listOf(w * 7 / 10, w * 42 / 100).take(lines), modifier, padded)
+    val texts = listOf(w * 7 / 10, w * 42 / 100).take(lines)
+    CardPlaceholder(size.here(), 2f / 3, texts, modifier, padded)
 }
 
 /** Loading placeholder of an episode card. */
 @Composable
 fun EpisodeCardPlaceholder(modifier: Modifier = Modifier) =
-    CardPlaceholder(EPISODE_WIDTH, EPISODE_HEIGHT, listOf(224, 134), modifier)
+    CardPlaceholder(episodeWidth(), 16f / 9, listOf(224, 134), modifier)
 
 /** Loading placeholder of a person card. */
 @Composable
 fun PersonCardPlaceholder(modifier: Modifier = Modifier) =
-    CardPlaceholder(PERSON_WIDTH, PERSON_HEIGHT, listOf(117, 70), modifier)
+    CardPlaceholder(PERSON_WIDTH, 2f / 3, listOf(117, 70), modifier)
 
 /** Loading placeholder of a "Continue watching" card. */
 @Composable
@@ -433,7 +456,7 @@ fun RatingBadge(text: String, modifier: Modifier = Modifier) {
 
 /** White progress bar on a picture: 8 px high, [progress] from 0 to 1. */
 @Composable
-private fun ProgressBar(progress: Float, modifier: Modifier, track: Color, roundFill: Boolean) {
+internal fun CardProgress(progress: Float, modifier: Modifier, track: Color, roundFill: Boolean) {
     Box(modifier.fillMaxWidth().height(8.bp).clip(Corners.Full).background(track)) {
         Box(
             Modifier.fillMaxHeight()
@@ -443,19 +466,57 @@ private fun ProgressBar(progress: Float, modifier: Modifier, track: Color, round
     }
 }
 
-/** Picture box of a card: ring when focused, white outline when [selected]. */
+/** The width of a card in board px; null: the width its place gives. */
+private fun Modifier.cardWidth(width: Int?) = if (width != null) width(width.bp) else fillMaxWidth()
+
+/**
+ * The box of a card's picture, [ratio] wide for 1 high. With a [width] its height is fixed: a card
+ * cut by the edge of the screen keeps it.
+ */
+private fun Modifier.cardImage(width: Int?, ratio: Float) =
+    if (width != null) size(width.bp, (width / ratio).roundToInt().bp)
+    else fillMaxWidth().aspectRatio(ratio)
+
+@Composable private fun PosterSize.here(): Int? = if (LocalTouch.current) touchWidth else width
+
+/** Width of an episode card: 320 px; on a phone or a tablet 240 dp (TbLSearch). */
+@Composable
+private fun episodeWidth() = if (LocalTouch.current) EPISODE_TOUCH_WIDTH else EPISODE_WIDTH
+
+/**
+ * The picture of a card, 3 px inside its frame; by touch, where the frame draws no ring, over the
+ * whole frame.
+ */
+@Composable
+private fun CardImage(image: String?, kind: ImageKind, alpha: Float = 1f) {
+    val touch = LocalTouch.current
+    ItemImage(
+        image,
+        kind,
+        Modifier.fillMaxSize().then(if (touch) Modifier else Modifier.padding(3.bp)),
+        alpha = alpha,
+        shape = if (touch) Corners.Card else Corners.Image,
+    )
+}
+
+/**
+ * Picture box of a card, see [cardImage]: ring when focused, white outline when [selected], the
+ * ripple of its [presses].
+ */
 @Composable
 private fun CardFrame(
-    width: Int,
-    height: Int,
+    width: Int?,
+    ratio: Float,
     focused: Boolean,
     modifier: Modifier = Modifier,
     selected: Boolean = false,
+    presses: InteractionSource? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     Box(
         modifier
-            .size(width.bp, height.bp)
+            .cardImage(width, ratio)
+            .pressedImage(presses, Corners.Card)
             .focusRing(focused, Corners.Card, ring = 6.bp)
             .selectedOutline(selected && !focused, Corners.Card)
             .background(Colors.ImageBox, Corners.Card),
@@ -488,14 +549,14 @@ private fun CardTexts(
 
 @Composable
 private fun CardPlaceholder(
-    width: Int,
-    height: Int,
+    width: Int?,
+    ratio: Float,
     lines: List<Int>,
     modifier: Modifier,
     padded: Boolean = lines.size > 1,
 ) {
-    Column(modifier.width(width.bp), verticalArrangement = Arrangement.spacedBy(CARD_TEXT_GAP)) {
-        Box(Modifier.size(width.bp, height.bp).placeholderFill(Corners.Card))
+    Column(modifier.cardWidth(width), verticalArrangement = Arrangement.spacedBy(CARD_TEXT_GAP)) {
+        Box(Modifier.cardImage(width, ratio).placeholderFill(Corners.Card))
         Column(Modifier.padding(horizontal = if (padded) 4.bp else 0.bp)) {
             lines.forEachIndexed { i, w -> PlaceholderLine(w, if (i == 0) 30 else 26) }
         }
@@ -511,7 +572,7 @@ private fun PlaceholderLine(width: Int, lineHeight: Int) {
 
 /** "Watched" badge: white circle with a check mark, top right of the picture. */
 @Composable
-private fun WatchedBadge(modifier: Modifier) {
+internal fun WatchedBadge(modifier: Modifier) {
     val label = stringResource(Res.string.badge_watched)
     Box(
         modifier
@@ -552,13 +613,12 @@ private fun Modifier.badgeShadow() =
     )
 
 /** Opacity of a watched episode's picture. */
-private const val WATCHED_ALPHA = 0.55f
+internal const val WATCHED_ALPHA = 0.55f
 
 /** Sizes that a card and its loading placeholder share, in board px. */
 private const val EPISODE_WIDTH = 320
-private const val EPISODE_HEIGHT = 180
+private const val EPISODE_TOUCH_WIDTH = 360
 private const val PERSON_WIDTH = 168
-private const val PERSON_HEIGHT = 252
 private const val CONTINUE_IMAGE_WIDTH = 396
 private const val CONTINUE_IMAGE_HEIGHT = 225
 
@@ -572,7 +632,8 @@ private const val CONTINUE_ENLARGE = 1.08f
 /** 4 px gap, plus the 6 px of the ring's room that the boards keep under the picture. */
 private val CARD_TEXT_GAP = 10.bp
 
-private val PROGRESS_SHADE = Brush.verticalGradient(listOf(Color.Transparent, Colors.ProgressShade))
+internal val PROGRESS_SHADE =
+    Brush.verticalGradient(listOf(Color.Transparent, Colors.ProgressShade))
 
 /** Corners of the labels of the film detail. */
 private val BADGE = RoundedCornerShape(6.bp)

@@ -1,11 +1,10 @@
 package dev.naison.crossfin.ui.design
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Easing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,18 +18,22 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -43,6 +46,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -50,6 +54,9 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import dev.naison.crossfin.ui.resources.Res
 import dev.naison.crossfin.ui.resources.cancel
 import dev.naison.crossfin.ui.resources.exit_leave
@@ -66,9 +73,11 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * Window in the centre of the screen over a dark veil. Focus stays inside it, with its own focus
- * ring ([FocusRingArea]), unless [covered]: another window is open over it ("HDR formats"). The
- * caller closes it on Back. Shown through [WindowHost], it opens and closes with the window
- * animation of the level in force.
+ * ring ([FocusRingArea]), unless [covered]: another window is open over it ("HDR formats"). Shown
+ * through [WindowHost], it closes on Back, and opens and closes with the window animation of the
+ * level in force. Touches do not go through it to the screen behind; on a phone or a tablet a tap
+ * on the veil closes it. On a phone or a tablet a window taller than the screen scrolls under a
+ * finger, 24 dp from the top and the bottom of the screen.
  */
 @Composable
 fun Window(
@@ -83,9 +92,14 @@ fun Window(
     val opener = remember { trail?.last.takeIf { animation?.byKey == false } }
     var origin by remember { mutableStateOf(TransformOrigin.Center) }
     val shown = LocalScreenShown.current
+    val touch = LocalTouch.current
+    val close by rememberUpdatedState(LocalWindowClose.current.takeIf { touch })
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        // The veil takes the touches, which otherwise reach the screen behind; the panel takes its
+        // own, so that a tap on its texts does not close it.
         Box(
             Modifier.matchParentSize()
+                .pointerInput(Unit) { detectTapGestures { close?.invoke() } }
                 .then(
                     if (animation == null) Modifier
                     else Modifier.graphicsLayer { alpha = animation.scrim.value },
@@ -94,7 +108,7 @@ fun Window(
         )
         FocusRingArea {
             Column(
-                Modifier
+                (if (touch) Modifier.padding(vertical = 24.tdp) else Modifier)
                     // While it closes, the focus goes back to the screen and cannot come in. While
                     // its screen leaves, the focus goes to the new screen.
                     .focusProperties {
@@ -125,7 +139,9 @@ fun Window(
                         },
                     )
                     .width(width.bp)
+                    .pointerInput(Unit) {}
                     .windowSurface()
+                    .then(if (touch) Modifier.verticalScroll(rememberScrollState()) else Modifier)
                     .padding(start = 16.bp, top = 28.bp, end = 16.bp, bottom = 16.bp),
                 verticalArrangement = Arrangement.spacedBy(4.bp),
                 content = content,
@@ -140,13 +156,30 @@ fun Window(
  * out of its own centre with [byKey], for a window that a key opened, not an element ("Leave the
  * app?" after Back, AnWinKeyNorm). While it closes it keeps the last [value]. Opened again while it
  * closes, it is composed anew: its contents take the focus again, and it grows out of the element
- * focused now. At None it shows and goes at once.
+ * focused now. At None it shows and goes at once. Back calls [onClose] while [value] is not null,
+ * before the Back of the screen or of a window opened earlier; so does a tap on the veil on a phone
+ * or a tablet, unless [closeOnVeil] is false.
  */
 @Composable
-fun <T : Any> WindowHost(value: T?, byKey: Boolean = false, content: @Composable (T) -> Unit) {
+fun <T : Any> WindowHost(
+    value: T?,
+    onClose: () -> Unit,
+    byKey: Boolean = false,
+    closeOnVeil: Boolean = true,
+    content: @Composable (T) -> Unit,
+) {
+    // Added when the window opens: the handler added last is the first asked.
+    if (value != null)
+        NavigationBackHandler(
+            rememberNavigationEventState(NavigationEventInfo.None),
+            onBackCompleted = onClose,
+        )
     val motion = LocalMotion.current
+    // None while it closes.
+    val close = onClose.takeIf { value != null && closeOnVeil }
     if (motion == Motion.None) {
-        if (value != null) content(value)
+        if (value != null)
+            CompositionLocalProvider(LocalWindowClose provides close) { content(value) }
         return
     }
     val kept = remember { mutableStateOf<T?>(null) }
@@ -164,14 +197,23 @@ fun <T : Any> WindowHost(value: T?, byKey: Boolean = false, content: @Composable
     val opening = remember(value != null) { if (value != null) ++opens[0] else opens[0] }
     val shown = value ?: kept.value ?: return
     key(opening) {
-        CompositionLocalProvider(LocalWindowAnimation provides animation) { content(shown) }
+        CompositionLocalProvider(
+            LocalWindowAnimation provides animation,
+            LocalWindowClose provides close,
+        ) {
+            content(shown)
+        }
     }
 }
 
 /** [WindowHost] for a window shown while [shown] is true. */
 @Composable
-fun WindowHost(shown: Boolean, byKey: Boolean = false, content: @Composable () -> Unit) =
-    WindowHost(shown.takeIf { it }, byKey) { content() }
+fun WindowHost(
+    shown: Boolean,
+    onClose: () -> Unit,
+    byKey: Boolean = false,
+    content: @Composable () -> Unit,
+) = WindowHost(shown.takeIf { it }, onClose, byKey) { content() }
 
 /**
  * The values a [Window] shown by a [WindowHost] is drawn with; also the player's menus, which have
@@ -194,7 +236,7 @@ internal class WindowAnimation(val byKey: Boolean, private val dims: Boolean = t
         } else {
             if (dims) launch { scrim.animateTo(1f, ease(AnWin.NORMAL_IN)) }
             launch { alpha.animateTo(1f, ease(AnWin.NORMAL_OPAQUE)) }
-            scale.animateTo(1f, tween(AnWin.NORMAL_IN, easing = WINDOW_GROWTH))
+            scale.animateTo(1f, ease(AnWin.NORMAL_IN))
         }
     }
 
@@ -213,14 +255,8 @@ internal class WindowAnimation(val byKey: Boolean, private val dims: Boolean = t
 
 private val LocalWindowAnimation = staticCompositionLocalOf<WindowAnimation?> { null }
 
-/**
- * The window's growth as the board's CSS draws it: two intervals on [Ease], from 0.5 to 0.8, then
- * to 1 (AnWinNorm).
- */
-private val WINDOW_GROWTH = Easing { t ->
-    val half = (AnWin.NORMAL_HALF_SCALE - AnWin.NORMAL_IN_SCALE) / (1f - AnWin.NORMAL_IN_SCALE)
-    if (t < 0.5f) half * Ease.transform(2 * t) else half + (1 - half) * Ease.transform(2 * t - 1)
-}
+/** What a tap on the veil calls; null: nothing. */
+private val LocalWindowClose = compositionLocalOf<(() -> Unit)?> { null }
 
 /**
  * Window with the choices of a setting (boards SetPick2, SetAnimPick): its name, a text, one line
@@ -478,7 +514,7 @@ fun MenuPanel(
  * [iconSpace] false: no icon space, the text starts at the edge (SetAdvHdr). [outlined]: the line
  * whose window is open over this one, in semibold (SetAdvHdrPick). [arrowSize], [detailStyle]: 24
  * px and the Settings value size in the windows of Settings (SetAdvHdr). [swatch]: a colour dot
- * before the text (SetSubsColour).
+ * before the text (SetSubsColour). 52 dp high on a phone or a tablet (TbPlayerMenu).
  */
 @Composable
 fun MenuRow(
@@ -506,13 +542,19 @@ fun MenuRow(
         }
     Row(
         modifier
-            .focusClick(onClick, { focused = it }, enabled, enlarge = if (enlarge) 1.03f else 1f)
+            .focusClick(
+                onClick,
+                { focused = it },
+                enabled,
+                enlarge = if (enlarge) 1.03f else 1f,
+                ripple = Ripple(Corners.Card),
+            )
             .semantics {
                 role = Role.Button
                 this.selected = selected
             }
             .fillMaxWidth()
-            .height(64.bp)
+            .height(if (LocalTouch.current) 78.bp else 64.bp)
             .focusRing(focused, Corners.Card, ring = 4.bp)
             .background(if (focused) Colors.Text else Color.Transparent, Corners.Card)
             .selectedOutline(outlined && !focused, Corners.Card)

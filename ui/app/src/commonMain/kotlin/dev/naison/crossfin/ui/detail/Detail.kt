@@ -5,23 +5,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
 import dev.naison.crossfin.core.AccountRepository
-import dev.naison.crossfin.core.Credit
 import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.DetailsRepository
-import dev.naison.crossfin.core.ImageUrls
 import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.core.log
 import dev.naison.crossfin.ui.FocusMemory
+import dev.naison.crossfin.ui.PersonEntry
 import dev.naison.crossfin.ui.Screen
 import dev.naison.crossfin.ui.WatchChanges
 import dev.naison.crossfin.ui.design.Arrival
 import dev.naison.crossfin.ui.design.EventToast
 import dev.naison.crossfin.ui.design.FocusRow
-import dev.naison.crossfin.ui.design.ImageSize
 import dev.naison.crossfin.ui.design.PersonCard
 import dev.naison.crossfin.ui.design.TitledRow
 import dev.naison.crossfin.ui.design.ToastData
-import dev.naison.crossfin.ui.design.url
 import dev.naison.crossfin.ui.focusMemory
 import dev.naison.crossfin.ui.player.PlayerOpening
 import dev.naison.crossfin.ui.resources.Res
@@ -35,17 +32,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
-
-/** A cast or guest card of the show and film details. */
-data class PersonEntry(
-    val personId: String,
-    val name: String,
-    val role: String?,
-    val image: String?,
-)
-
-fun Credit.toEntry(images: ImageUrls) =
-    PersonEntry(personId, name, character, images.url(image, ImageSize.Person))
 
 /** The focus key of the row [key] of [peopleRow]. */
 fun rowKey(key: Any) = "row:$key"

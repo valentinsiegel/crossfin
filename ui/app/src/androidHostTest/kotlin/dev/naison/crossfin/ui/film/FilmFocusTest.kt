@@ -16,12 +16,12 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import dev.naison.crossfin.ui.PersonEntry
 import dev.naison.crossfin.ui.Remote
 import dev.naison.crossfin.ui.TEST_TIMEOUT
 import dev.naison.crossfin.ui.TV_1080P
 import dev.naison.crossfin.ui.design.Board
 import dev.naison.crossfin.ui.design.registerActivity
-import dev.naison.crossfin.ui.detail.PersonEntry
 import dev.naison.crossfin.ui.film.FilmBoardsScreenshotTest.Companion.ODYSSEY
 import dev.naison.crossfin.ui.idle
 import dev.naison.crossfin.ui.rememberFocusMemory

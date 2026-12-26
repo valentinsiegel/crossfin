@@ -55,6 +55,9 @@ object Icons {
     /** Arrow at the end of a menu line that opens a list. */
     val ChevronRight = stroke(2f, "M9 5l7 7-7 7")
 
+    /** Cross that empties the Search field of a tablet (board TbLSearch). */
+    val Clear = stroke(2f, "M6 6l12 12M18 6L6 18")
+
     val ToastFailure = stroke(1.8f, circle(12f, 12f, 10f), "M12 8v4", "M12 16h.01")
 
     /** A request failed, in place of results (board SeErr). */

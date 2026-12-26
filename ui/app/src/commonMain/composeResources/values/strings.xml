@@ -29,6 +29,8 @@
     <string name="resume_at">Resume at %1$s</string>
     <string name="start_over">Start over</string>
     <string name="play">Play</string>
+    <string name="resume_episode">Resume %1$s</string>
+    <string name="play_episode">Play %1$s</string>
     <string name="mark_watched">Mark as watched</string>
     <string name="mark_unwatched">Mark as unwatched</string>
 
@@ -202,6 +204,7 @@
     <string name="search_searching">Searching</string>
     <string name="search_none_title">No results for “%1$s”</string>
     <string name="search_none_text">Check the spelling or try another word.</string>
+    <string name="search_clear">Clear the text</string>
 
     <!-- Library -->
     <string name="library_jump_to">Jump to %1$s</string>
@@ -253,6 +256,7 @@
     <string name="player_subtitles_off">Off</string>
     <string name="player_subtitle_delay">Subtitle delay</string>
     <string name="player_external">External</string>
+    <string name="player_more_below">Chapters, guests and cast</string>
     <string name="player_count">%1$d of %2$d</string>
     <string name="player_buffering">Buffering</string>
     <string name="toast_cant_play_film">Can’t play this film</string>
@@ -544,4 +548,28 @@
     </plurals>
     <string name="settings_time_24_name">24-hour</string>
     <string name="settings_time_12_name">12-hour</string>
+    <!-- Phone or tablet: the texts that name the TV, the remote or a key on the TV. -->
+    <string name="error_server_text_touch">Check that the server is on and that this device is on the same network.</string>
+    <string name="sign_quick_unreachable_touch">Can’t reach the server. Check that it is on and that this device is on the same network.</string>
+    <string name="settings_hdr_text_touch">HDR10, HDR10+ and Dolby Vision: use what the device reports, or force each one on or off.</string>
+    <string name="settings_hdr_window_text_touch">The app uses what the device reports. Change a format only if HDR videos look wrong or do not play.</string>
+    <string name="settings_hdr_choice_text_touch">Auto uses what the device reports. On and Off force it.</string>
+    <string name="settings_user_text_touch">The account used on this device.</string>
+    <string name="settings_server_text_touch">The Jellyfin server this device is connected to.</string>
+    <string name="settings_sign_out_text_touch">Removes your account from this device. Your library is not changed.</string>
+    <string name="settings_sign_out_ask_touch">%1$s is removed from this device. Your library is not changed.</string>
+    <string name="settings_version_text_touch">The version of Crossfin installed on this device.</string>
+    <string name="settings_update_found_text_touch">A newer version of Crossfin is ready. Tap to see it.</string>
+    <string name="settings_update_automatically_impossible_touch">Not possible on this device: it asks you to confirm every update.</string>
+    <string name="update_permission_text_touch">Your device asks for this once. In the device’s settings, turn on “Install unknown apps” for Crossfin, then come back.</string>
+    <string name="update_open_tv_settings_touch">Open the device’s settings</string>
+    <string name="settings_still_watching_text_touch">Pauses after several episodes in a row if the screen was not touched.</string>
+    <string name="settings_jump_text_touch">How far the −10 and +10 buttons, and a double tap, move in the video.</string>
+    <string name="settings_rows_window_text_touch">The arrows move a row up or down. The switch shows or hides it.</string>
+    <string name="settings_ass_text_touch">Plays styled ASS subtitles on this device. Experimental: may not work reliably.</string>
+    <string name="settings_pgs_text_touch">Plays picture-based PGS subtitles on this device. When off, the server converts the video.</string>
+    <string name="settings_h264_text_touch">The highest H.264 level this device is asked to play. Leave on Auto unless videos fail.</string>
+    <string name="settings_hevc_text_touch">The highest HEVC level this device is asked to play. Leave on Auto unless videos fail.</string>
+    <string name="settings_software_decoding_text_touch">Lets the app decode a video itself when the device has no chip for it. Can be slow.</string>
+    <string name="settings_cache_size_text_touch">The most space posters and pictures can use on this device. When it is full, the oldest are removed.</string>
 </resources>

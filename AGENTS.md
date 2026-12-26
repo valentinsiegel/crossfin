@@ -12,6 +12,7 @@ maintain as possible.
 | Tasks, bugs, feature specs, open questions | GitHub issues: `gh issue list`, `gh issue view N` |
 | Product scope and needs | `docs/requirements.md` |
 | Decisions | `docs/decisions/` |
+| Features that differ by platform | `docs/platforms.md`, updated in the pull request that changes one |
 
 GitHub is the same from every branch and worktree. Files are shared only once merged into `main`.
 

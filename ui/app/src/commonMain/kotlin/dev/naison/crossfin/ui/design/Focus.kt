@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -150,6 +151,10 @@ val LocalHoldFocus = staticCompositionLocalOf<() -> Unit> { {} }
  * then calls [onClick] (AnPressNorm); a key pressed meanwhile calls it at once and does nothing
  * else. At Minimal and None both happen at once.
  *
+ * On a phone or a tablet ([LocalTouch]) a tap is [onClick] and touch and hold is [onLongClick]; the
+ * element does not take the focus after a touch. The [ripple] shows the touch; with [presses], the
+ * picture of the element shows it instead ([pressedImage]).
+ *
  * Repeated key downs of a held OK are dropped: after a hold opens a window, the focus moves to its
  * first line while OK is still down, and the clickable would take a repeat for a new press and
  * click that line on release. The long press itself is timed from the first key down.
@@ -165,19 +170,25 @@ fun Modifier.focusClick(
     onLongClick: (() -> Unit)? = null,
     enlarge: Float = 1f,
     enlargeFrom: TransformOrigin = TransformOrigin.Center,
+    ripple: Ripple = Ripple(Corners.Full),
+    presses: MutableInteractionSource? = null,
 ): Modifier {
     val press = remember { PressLink() }
+    val touch = LocalTouch.current
+    // On a TV the element takes the focus in touch mode too: this overrides the clickable's own
+    // rule. On a phone or a tablet the clickable's rule stands: no focus after a touch, the focus
+    // of a keyboard otherwise.
+    val focusable = if (touch) Modifier else Modifier.focusProperties { canFocus = enabled }
     return this then
         FocusScaleElement(enlarge, enlargeFrom, press)
             .onFocusChanged { onFocusChange(it.isFocused) }
             .onPreviewKeyEvent {
                 it.type == KeyEventType.KeyDown && it.key in OK_KEYS && it.isRepeat()
             }
-            // Overrides the clickable's own focusability, which drops it in touch mode.
-            .focusProperties { canFocus = enabled }
+            .then(focusable)
             .combinedClickable(
-                interactionSource = null,
-                indication = null,
+                interactionSource = presses,
+                indication = ripple.takeIf { touch && presses == null },
                 enabled = enabled,
                 onLongClick = onLongClick,
                 onClick = { press.run(onClick) },
@@ -291,7 +302,12 @@ private class FocusScaleNode(var factor: Float, var origin: TransformOrigin) :
     /** OK: the press, then [action]. */
     fun press(action: () -> Unit) {
         finishPress()
-        if (!isAttached || currentValueOf(LocalMotion) != Motion.Normal) return action()
+        if (
+            !isAttached ||
+                currentValueOf(LocalTouch) ||
+                currentValueOf(LocalMotion) != Motion.Normal
+        )
+            return action()
         pending = action
         drawUnder(false)
         launch {
@@ -679,9 +695,10 @@ fun Modifier.enlarge(focused: Boolean, factor: Float): Modifier {
     }
 }
 
-/** Selected, not focused: a 2 px outline. */
+/** Selected, not focused: a 2 px outline, 2 dp on a phone or a tablet. */
+@Composable
 fun Modifier.selectedOutline(selected: Boolean, shape: RoundedCornerShape): Modifier =
-    if (selected) border(2.bp, Colors.Selected, shape) else this
+    if (selected) border(if (LocalTouch.current) 3.bp else 2.bp, Colors.Selected, shape) else this
 
 /**
  * Makes room for an element that [focusClick] enlarges by [factor] from its start edge: the next

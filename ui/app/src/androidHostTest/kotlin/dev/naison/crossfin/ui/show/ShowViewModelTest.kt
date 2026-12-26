@@ -434,6 +434,52 @@ class ShowViewModelTest {
     }
 
     @Test
+    fun theTabletHeaderPlaysTheStartEpisodeThenTheOneTheShowGivesAfterThePlayer() {
+        val vm = loaded(ep(2, 2, position = 9.minutes))
+        val next = vm.state.value.next!!
+        assertEquals("s2e2", next.id)
+        // "Resume S2 E2", then "Start over".
+        vm.play(next)
+        vm.apply(next, EpisodeAction.StartOver)
+        assertEquals(listOf(("s2e2" to 9.minutes), ("s2e2" to Duration.ZERO)), opened.starts())
+        // Watched to its end: the show's start episode is the one after it.
+        details.showAnswer = CompletableDeferred(Outcome.Success(testShow(ep(2, 3))))
+        vm.onShown()
+        idle()
+        assertEquals("s2e3", vm.state.value.next?.id)
+        // The TV's header stays on the episode that had the focus.
+        assertEquals("s2e2", vm.state.value.current?.id)
+    }
+
+    @Test
+    fun theTabletHeaderKeepsTheEpisodeTheScreenOpenedOnUntilSomethingIsPlayed() {
+        val vm = vm(episodeId = "s1e3", seasonId = "s1")
+        details.showAnswer.complete(Outcome.Success(testShow(ep(2, 3))))
+        idle()
+        assertEquals("s1e3", vm.state.value.next?.id)
+        vm.refresh()
+        idle()
+        assertEquals("s1e3", vm.state.value.next?.id)
+        vm.play(vm.state.value.next!!)
+        vm.onShown()
+        idle()
+        assertEquals("s2e3", vm.state.value.next?.id)
+    }
+
+    @Test
+    fun theTabletHeaderShowsAMarkMadeOnItsEpisodeAndStaysWhenASeasonOpens() {
+        val vm = loaded(ep(2, 2, position = 9.minutes))
+        details.watchedAnswer.complete(Outcome.Success(Unit))
+        vm.apply(vm.state.value.next!!, EpisodeAction.MarkWatched)
+        idle()
+        assertTrue(vm.state.value.next!!.watched)
+        assertFalse(vm.state.value.next!!.inProgress)
+        vm.openSeason(0)
+        idle()
+        assertEquals("s2e2", vm.state.value.next?.id)
+    }
+
+    @Test
     fun aWatchedEpisodeWithAPositionIsInProgress() {
         // The server keeps a resume position on an episode marked watched (issue #42).
         details.episodesAnswer = {

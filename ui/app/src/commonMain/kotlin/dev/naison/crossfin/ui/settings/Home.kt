@@ -40,11 +40,13 @@ import dev.naison.crossfin.ui.design.Colors
 import dev.naison.crossfin.ui.design.Corners
 import dev.naison.crossfin.ui.design.Icon
 import dev.naison.crossfin.ui.design.Icons
+import dev.naison.crossfin.ui.design.LocalTouch
 import dev.naison.crossfin.ui.design.SettingsSection
 import dev.naison.crossfin.ui.design.Toggle
 import dev.naison.crossfin.ui.design.Type
 import dev.naison.crossfin.ui.design.Window
 import dev.naison.crossfin.ui.design.bp
+import dev.naison.crossfin.ui.design.deviceText
 import dev.naison.crossfin.ui.design.focusClick
 import dev.naison.crossfin.ui.design.focusRing
 import dev.naison.crossfin.ui.design.toggleColor
@@ -87,6 +89,7 @@ import org.jetbrains.compose.resources.stringResource
 internal fun HomeScreenPage(state: SettingsUiState, actions: SettingsActions, focus: FocusMemory) =
     Page(stringResource(Res.string.settings_home)) {
         val home = state.home
+        val touch = LocalTouch.current
         SettingsSection(stringResource(Res.string.settings_layout)) {
             Switch(
                 Res.string.settings_carousel,
@@ -113,17 +116,19 @@ internal fun HomeScreenPage(state: SettingsUiState, actions: SettingsActions, fo
             )
         }
         SettingsSection(stringResource(Res.string.settings_content)) {
-            Switch(
-                Res.string.settings_play_directly,
-                Res.string.settings_play_directly_text,
-                home.playContinueWatchingDirectly,
-                "play-directly",
-                focus,
-            ) {
-                actions.changeHome {
-                    it.copy(playContinueWatchingDirectly = !it.playContinueWatchingDirectly)
+            // By touch the picture plays and the title opens the detail: no setting for it.
+            if (!touch)
+                Switch(
+                    Res.string.settings_play_directly,
+                    Res.string.settings_play_directly_text,
+                    home.playContinueWatchingDirectly,
+                    "play-directly",
+                    focus,
+                ) {
+                    actions.changeHome {
+                        it.copy(playContinueWatchingDirectly = !it.playContinueWatchingDirectly)
+                    }
                 }
-            }
             ChoiceRow(
                 Res.string.settings_keep_show,
                 Res.string.settings_keep_show_text,
@@ -147,18 +152,20 @@ internal fun HomeScreenPage(state: SettingsUiState, actions: SettingsActions, fo
                 }
             }
         }
-        SettingsSection(stringResource(Res.string.settings_leaving)) {
-            Switch(
-                Res.string.settings_ask_leaving,
-                Res.string.settings_ask_leaving_text,
-                home.askBeforeLeaving,
-                "ask-leaving",
-                focus,
-                divider = false,
-            ) {
-                actions.changeHome { it.copy(askBeforeLeaving = !it.askBeforeLeaving) }
+        // A phone or a tablet has no "Leave the app?" window (tablet rules, "Removed").
+        if (!touch)
+            SettingsSection(stringResource(Res.string.settings_leaving)) {
+                Switch(
+                    Res.string.settings_ask_leaving,
+                    Res.string.settings_ask_leaving_text,
+                    home.askBeforeLeaving,
+                    "ask-leaving",
+                    focus,
+                    divider = false,
+                ) {
+                    actions.changeHome { it.copy(askBeforeLeaving = !it.askBeforeLeaving) }
+                }
             }
-        }
     }
 
 /**
@@ -206,7 +213,7 @@ private fun RowsWindow(rows: List<HomeRow>, libraries: List<Library>, actions: S
             style = Type.WindowTitle,
         )
         BasicText(
-            stringResource(Res.string.settings_rows_window_text),
+            stringResource(deviceText(Res.string.settings_rows_window_text)),
             Modifier.padding(start = 20.bp, top = 8.bp, end = 20.bp, bottom = 18.bp),
             style = Type.WindowText.copy(color = Colors.TextSecondary),
         )

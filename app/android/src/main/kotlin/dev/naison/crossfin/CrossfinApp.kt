@@ -1,6 +1,8 @@
 package dev.naison.crossfin
 
 import android.app.Application
+import android.content.ComponentName
+import android.content.pm.PackageManager
 import dev.naison.crossfin.core.AppCoroutines
 import dev.naison.crossfin.data.jellyfin.jellyfinRepositories
 import dev.naison.crossfin.ui.UiGraph
@@ -18,6 +20,20 @@ class CrossfinApp : Application() {
      * process ends.
      */
     var silentPlayback = false
+
+    /** A phone or a tablet, used by touch: a television has the leanback feature. */
+    val touch by lazy { !packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) }
+
+    override fun onCreate() {
+        super.onCreate()
+        // The screensaver is for the TV: Android's settings do not offer it on a phone or a tablet.
+        if (touch)
+            packageManager.setComponentEnabledSetting(
+                ComponentName(this, ScreensaverService::class.java),
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                PackageManager.DONT_KILL_APP,
+            )
+    }
 
     /**
      * Made at the first use, on the main thread. One per process: DataStore allows a single

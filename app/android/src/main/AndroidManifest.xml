@@ -3,8 +3,11 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Android 17 and later: without it the app does not reach a server of the home network. Asked by MainActivity. -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
 
-    <uses-feature android:name="android.software.leanback" android:required="true" />
+    <!-- One APK for televisions, phones and tablets: nothing a device may lack is required. -->
+    <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
     <!-- Home servers are often plain http on the local network. Nothing is backed up or moved to another
@@ -29,11 +32,12 @@
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity>
 
-        <!-- Offered as a screensaver in Android's settings. -->
+        <!-- Offered as a screensaver in Android's settings on a TV; CrossfinApp turns it off elsewhere. -->
         <service
             android:name=".ScreensaverService"
             android:exported="true"

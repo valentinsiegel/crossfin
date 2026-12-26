@@ -50,6 +50,31 @@ object Colors {
     val Backdrop = Color(0xFF141414)
     val BackdropShade = Color(0xD9000000)
 
+    /**
+     * Shades behind the texts of the tablet: over the carousel image, over the image of a film, and
+     * over the lower part of an image in portrait (boards TbLHome, TbLFilm, TbPFilm).
+     */
+    val CarouselShadeMiddle = Color(0x80000000)
+    val TouchShade = Color(0xCC000000)
+    val TouchShadeMiddle = Color(0x59000000)
+
+    /** Settings of the tablet: panel of a section, switch turned off (board TbLSettings). */
+    val TouchPanel = Color(0xFF141414)
+    val TouchToggleOff = Color(0xFF8A8A8A)
+
+    /** What a finger shows on the element it touches: on a white button, elsewhere (TbAnTouch…). */
+    val TouchOnWhite = Color(0x29000000)
+    val TouchOnDark = Color(0x33FFFFFF)
+
+    /** Bubble of the letter rail: its shadow (TbAnRailL). */
+    val BubbleShadow = Color(0x99000000)
+
+    /** Veil on the titles of the other letters while a letter of the rail is chosen (AnLetter…). */
+    val LetterVeil = Color(0xA6000000)
+
+    /** Player: ring around the knob under a finger, white 25 % (board TbPlayerScrub). */
+    val KnobHalo = Color(0x40FFFFFF)
+
     /** Progress bar on a card's picture: its track on "Continue watching" and on an episode. */
     val ContinueTrack = Color(0x4DFFFFFF)
     val EpisodeTrack = Color(0x59FFFFFF)
@@ -142,6 +167,9 @@ object Colors {
      * The previews of the subtitle settings: frame, label, bar of another position, checker grid.
      */
     val PreviewFrame = Color(0x99FFFFFF)
+
+    /** Around a chapter with no image, over the video. */
+    val ChapterOutline = Color(0x66FFFFFF)
     val PreviewLabel = Color(0x99000000)
     val PreviewPositionBar = Color(0x4DFFFFFF)
     val PreviewCheckerLight = Color(0xFF6E6E6E)
@@ -166,6 +194,9 @@ object Colors {
 
     /** Player: the shade under the top of the controls (PlControls). */
     val PlayerTopShade = Color(0xCC000000)
+
+    /** Player: the veil over the video under the guests and the cast (PlGuests). */
+    val PlayerRowsVeil = Color(0xB8000000)
 
     /** Progress bar: its track, and the part up to the scrub point (ScrubB). */
     val BarTrack = Color(0x47FFFFFF)

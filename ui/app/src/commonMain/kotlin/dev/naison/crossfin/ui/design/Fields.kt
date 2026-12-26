@@ -2,16 +2,21 @@ package dev.naison.crossfin.ui.design
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -32,6 +37,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -41,6 +47,8 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
@@ -64,6 +72,9 @@ import org.jetbrains.compose.resources.stringResource
  * Focused: ring only, the field stays dark. [enabled] false: dimmed while the form waits.
  * [onKeyboardClosed]: called when the keyboard opened from this field closes (board SignAddr checks
  * the address then).
+ *
+ * On a phone or a tablet (TbLSignCred): 420 × 52 dp with no icon; a tap opens the system keyboard,
+ * and the field being typed in has the gradient ring.
  */
 @Suppress("DEPRECATION")
 @Composable
@@ -165,11 +176,25 @@ private fun FieldLayout(
     enabled: Boolean,
     field: @Composable () -> Unit,
 ) {
+    val touch = LocalTouch.current
     Column(
-        modifier.width(FORM_WIDTH).alpha(if (enabled) 1f else WAITING_ALPHA),
-        verticalArrangement = Arrangement.spacedBy(8.bp),
+        modifier
+            .width(if (touch) TOUCH_FORM_WIDTH else FORM_WIDTH)
+            .alpha(if (enabled) 1f else WAITING_ALPHA),
+        verticalArrangement = Arrangement.spacedBy(if (touch) 4.tdp else 8.bp),
     ) {
-        BasicText(label, style = Type.FieldLabel)
+        if (touch) {
+            val style =
+                Type.FieldLabel.copy(
+                    color = Colors.TextSecondary,
+                    fontSize = 14.tsp,
+                    lineHeight = 20.tsp,
+                    fontWeight = FontWeight.Normal,
+                )
+            BasicText(label, Modifier.padding(start = 6.tdp), style = style)
+        } else {
+            BasicText(label, style = Type.FieldLabel)
+        }
         field()
     }
 }
@@ -204,28 +229,43 @@ private fun Field(
     val focused = areaFocused || typing
     val currentOnKeyboardClosed by rememberUpdatedState(onKeyboardClosed)
     val focusManager = LocalFocusManager.current
+    val touch = LocalTouch.current
     LaunchedEffect(typing) { if (typing) text.requestFocus() }
-    // Closed with the keyboard's own keys (Back, Done): the focus comes back to the text area.
+    // Closed with the keyboard's own keys (Back, Done): the focus comes back to the text area. By
+    // touch nothing keeps the focus, so that the ring goes with the keyboard.
     fun keyboardClosed() {
         if (typing) {
             typing = false
-            area.requestFocus()
+            if (touch) focusManager.clearFocus() else area.requestFocus()
             currentOnKeyboardClosed?.invoke()
         }
     }
     KeyboardClosedEffect(::keyboardClosed)
     val password = transformation != VisualTransformation.None
+    // The text of a field on a phone or a tablet: 16 dp (TbLSignCred).
+    val touchValue = Type.FieldValue.copy(fontSize = 16.tsp, fontWeight = FontWeight.Normal)
+    val box =
+        if (touch)
+            Modifier.size(TOUCH_FORM_WIDTH, 56.tdp)
+                .touchField(focused, if (focused) Colors.FieldFocused else Colors.Field)
+                .padding(start = 16.tdp, end = 6.tdp)
+        else
+            Modifier.size(FORM_WIDTH, 72.bp)
+                .focusRing(focused, Corners.Card, ring = 5.bp)
+                .background(if (focused) Colors.FieldFocused else Colors.Field, Corners.Card)
+                .padding(start = 22.bp, end = endPadding.bp)
     Row(
-        Modifier.size(FORM_WIDTH, 72.bp)
-            .focusRing(focused, Corners.Card, ring = 5.bp)
-            .background(if (focused) Colors.FieldFocused else Colors.Field, Corners.Card)
-            .padding(start = 22.bp, end = endPadding.bp),
+        box,
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.bp),
     ) {
-        Icon(icon, 30.bp, Colors.Text)
+        if (!touch) Icon(icon, 30.bp, Colors.Text)
         Box(
             Modifier.weight(1f)
+                .then(
+                    if (touch) Modifier.fillMaxHeight().openOnTap(enabled) { typing = true }
+                    else Modifier,
+                )
                 .focusRequester(area)
                 .onFocusChanged { areaFocused = it.isFocused }
                 .onKeyEvent {
@@ -234,6 +274,7 @@ private fun Field(
                     true
                 }
                 .focusable(enabled),
+            contentAlignment = Alignment.CenterStart,
         ) {
             // The cursor at the end, also for a value set from outside: a text longer than the
             // field shows its end (board SignPassLong).
@@ -271,7 +312,12 @@ private fun Field(
                         },
                 enabled = enabled,
                 singleLine = true,
-                textStyle = if (password) Type.FieldPassword else Type.FieldValue,
+                textStyle =
+                    when {
+                        touch -> touchValue
+                        password -> Type.FieldPassword
+                        else -> Type.FieldValue
+                    },
                 keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
                 // Done reaches the app, Back does not.
                 keyboardActions = KeyboardActions(onDone = { keyboardClosed() }),
@@ -282,7 +328,10 @@ private fun Field(
                         if (value.isEmpty())
                             BasicText(
                                 placeholder,
-                                style = Type.FieldPlaceholder.copy(color = Colors.FieldPlaceholder),
+                                style =
+                                    (if (touch) touchValue else Type.FieldPlaceholder).copy(
+                                        color = Colors.FieldPlaceholder,
+                                    ),
                                 maxLines = 1,
                             )
                         inner()
@@ -295,11 +344,32 @@ private fun Field(
 }
 
 /**
+ * The box of a text field on a phone or a tablet, filled with [fill]; the gradient ring of the one
+ * being typed in ([typing]) is the 2 dp around it, inside this element (TbLSignCred, TbLSearch).
+ */
+internal fun Modifier.touchField(typing: Boolean, fill: Color): Modifier =
+    then(
+            if (typing) Modifier.background(Brush.linearGradient(RingColors), TOUCH_RING)
+            else Modifier,
+        )
+        .padding(2.tdp)
+        .background(fill, TouchCorners.Card)
+
+/** By touch a tap on the text of a field opens the keyboard at once ([open]). */
+private fun Modifier.openOnTap(enabled: Boolean, open: () -> Unit): Modifier =
+    pointerInput(enabled) {
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            if (enabled && waitForUpOrCancellation(PointerEventPass.Initial) != null) open()
+        }
+    }
+
+/**
  * Calls [onClosed] when the keyboard hides. Back closes the keyboard without the app receiving it:
  * only the window insets tell. On Android they need an edge-to-edge window.
  */
 @Composable
-private fun KeyboardClosedEffect(onClosed: () -> Unit) {
+internal fun KeyboardClosedEffect(onClosed: () -> Unit) {
     val ime = WindowInsets.ime
     val density = LocalDensity.current
     val currentOnClosed by rememberUpdatedState(onClosed)
@@ -317,6 +387,7 @@ private fun KeyboardClosedEffect(onClosed: () -> Unit) {
 private fun PasswordToggle(shown: Boolean, onShownChange: (Boolean) -> Unit, enabled: Boolean) {
     var focused by remember { mutableStateOf(false) }
     val label = stringResource(Res.string.show_password)
+    val touch = LocalTouch.current
     Box(
         Modifier.focusClick({ onShownChange(!shown) }, { focused = it }, enabled, enlarge = 1.06f)
             .semantics {
@@ -324,7 +395,7 @@ private fun PasswordToggle(shown: Boolean, onShownChange: (Boolean) -> Unit, ena
                 contentDescription = label
                 toggleableState = ToggleableState(shown)
             }
-            .size(48.bp)
+            .size(if (touch) 44.tdp else 48.bp)
             .focusRing(focused, Corners.Full, ring = 5.bp)
             .background(if (focused) Colors.Text else Color.Transparent, CircleShape)
             // Board SignCred: password shown, focus elsewhere.
@@ -337,7 +408,7 @@ private fun PasswordToggle(shown: Boolean, onShownChange: (Boolean) -> Unit, ena
                 shown -> Colors.Text
                 else -> Colors.TextSecondary
             }
-        Icon(if (shown) Icons.Eye else Icons.EyeOff, 26.bp, color)
+        Icon(if (shown) Icons.Eye else Icons.EyeOff, if (touch) 20.tdp else 26.bp, color)
     }
 }
 
@@ -346,3 +417,7 @@ private const val WAITING_ALPHA = 0.4f
 
 /** Width of the fields and of the buttons of a form. */
 internal val FORM_WIDTH = 640.bp
+
+/** The same on a phone or a tablet (TbLSignCred). */
+val TOUCH_FORM_WIDTH = 420.tdp
+private val TOUCH_RING = RoundedCornerShape(12.tdp)

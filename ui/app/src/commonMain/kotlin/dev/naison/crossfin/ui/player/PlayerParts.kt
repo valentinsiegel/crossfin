@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,9 +20,6 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -31,10 +27,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -47,7 +41,6 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -73,6 +66,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -110,6 +104,7 @@ import dev.naison.crossfin.ui.design.ImageKind
 import dev.naison.crossfin.ui.design.ItemImage
 import dev.naison.crossfin.ui.design.LocalKeys
 import dev.naison.crossfin.ui.design.LocalMotion
+import dev.naison.crossfin.ui.design.LocalTouch
 import dev.naison.crossfin.ui.design.Motion
 import dev.naison.crossfin.ui.design.RingColors
 import dev.naison.crossfin.ui.design.ScreenMargin
@@ -123,13 +118,11 @@ import dev.naison.crossfin.ui.design.focusClick
 import dev.naison.crossfin.ui.design.focusRing
 import dev.naison.crossfin.ui.design.isRepeat
 import dev.naison.crossfin.ui.design.positionText
+import dev.naison.crossfin.ui.design.remainingText
 import dev.naison.crossfin.ui.design.spin
 import dev.naison.crossfin.ui.design.unavailable
 import dev.naison.crossfin.ui.design.withoutRing
 import dev.naison.crossfin.ui.resources.Res
-import dev.naison.crossfin.ui.resources.player_chapter_playing
-import dev.naison.crossfin.ui.resources.player_chapters
-import dev.naison.crossfin.ui.resources.player_count
 import dev.naison.crossfin.ui.resources.player_delay_max
 import dev.naison.crossfin.ui.resources.player_delay_min
 import dev.naison.crossfin.ui.resources.player_delay_reset
@@ -215,7 +208,9 @@ import org.jetbrains.compose.resources.stringResource
  * Progress bar of the player (boards PlControls, PlSegAll, ScrubB): the track, the [scrub] point in
  * white 60 %, the played part in the focus gradient, each segment in its colour, the chapter marks,
  * and the knob. [focused]: the knob is the focus knob, at [scrub] while scrubbing, else at the
- * playing position.
+ * playing position. [height], [knob] and [halo]: the sizes of the bar, of its knob and of the ring
+ * of white at 25 % around the knob under a finger, on a phone or a tablet (TbPlayer,
+ * TbPlayerScrub).
  */
 @Composable
 fun ProgressBar(
@@ -226,11 +221,14 @@ fun ProgressBar(
     chapters: List<Duration> = emptyList(),
     scrub: Duration? = null,
     focused: Boolean = false,
+    height: Dp = 8.bp,
+    knob: Dp = 18.bp,
+    halo: Dp = 0.bp,
 ) {
     fun fraction(time: Duration) =
         if (duration == null || duration <= Duration.ZERO) 0f
         else (time / duration).toFloat().coerceIn(0f, 1f)
-    Box(modifier.height(8.bp).fillMaxWidth()) {
+    Box(modifier.height(height).fillMaxWidth()) {
         Canvas(Modifier.matchParentSize()) {
             val corner = CornerRadius(size.height / 2)
             clipPath(
@@ -269,13 +267,20 @@ fun ProgressBar(
                     }
             }
         }
-        val knob = fraction(scrub ?: position)
+        val at = fraction(scrub ?: position)
         if (focused) {
             // Taller than the bar: the layout centres it on the bar.
-            FocusKnob(Modifier.centredAt(knob).requiredSize(36.bp), glow = true)
+            FocusKnob(Modifier.centredAt(at).requiredSize(36.bp), glow = true)
         } else {
             Box(
-                Modifier.centredAt(knob).requiredSize(18.bp).background(Color.White, CircleShape),
+                Modifier.centredAt(at)
+                    .requiredSize(knob + halo * 2)
+                    .background(
+                        if (halo > 0.bp) Colors.KnobHalo else Color.Transparent,
+                        CircleShape,
+                    )
+                    .padding(halo)
+                    .background(Color.White, CircleShape),
             )
         }
     }
@@ -331,6 +336,56 @@ internal fun Modifier.onLeftRight(
     true
 }
 
+/** The time left (PlControls); only this text redraws as the position moves. */
+@Composable
+internal fun RemainingText(
+    position: () -> Duration,
+    duration: Duration,
+    style: TextStyle,
+    modifier: Modifier = Modifier,
+) {
+    BasicText(
+        remainingText(position(), duration),
+        modifier,
+        style = style.copy(color = Colors.PlayerLine),
+    )
+}
+
+/**
+ * The buttons of the controls over the whole width: [start] and [end] at the ends, [middle] in the
+ * centre of the row (PlControls, TbPlayer), moved aside on a screen where it would touch them. Each
+ * is one element.
+ */
+@Composable
+internal fun ButtonsRow(
+    modifier: Modifier,
+    middle: (@Composable () -> Unit)?,
+    end: @Composable () -> Unit,
+    start: @Composable () -> Unit,
+) {
+    Layout(listOf(start, middle ?: {}, end), modifier) { (starts, middles, ends), constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val first = starts.first().measure(loose)
+        val last = ends.first().measure(loose)
+        val centre = middles.firstOrNull()?.measure(loose)
+        val width = constraints.maxWidth
+        val height = maxOf(first.height, last.height)
+        layout(width, height) {
+            first.placeRelative(0, (height - first.height) / 2)
+            centre?.let {
+                val gap = 12.bp.roundToPx()
+                val left = first.width + gap
+                val right = (width - last.width - gap - it.width).coerceAtLeast(left)
+                it.placeRelative(
+                    ((width - it.width) / 2).coerceIn(left, right),
+                    (height - it.height) / 2,
+                )
+            }
+            last.placeRelative(width - last.width, (height - last.height) / 2)
+        }
+    }
+}
+
 /** Board PlSegAll and HandScrub. */
 private fun segmentColor(kind: SegmentKind) =
     when (kind) {
@@ -349,11 +404,13 @@ internal fun chapterAt(chapters: List<ChapterOption>, time: Duration): String? =
  * Board ScrubB: the row of preview pictures above the bar, the centre one at [scrub], two on each
  * side [Scrub.step] pictures apart, none before the first or after the last (ScrubBStart,
  * ScrubBEnd); the chapter name above, the time below. At Normal one step slides the pictures one
- * place (AnStepNorm), unless the key is held.
+ * place (AnStepNorm), unless the key is held. On a tablet: the same at two thirds, under a finger
+ * (TbPlayerScrub).
  */
 @Composable
 internal fun BoxScope.ScrubRow(trickplay: Trickplay, scrub: Scrub, chapter: String?) {
-    val motion = LocalMotion.current
+    // Under a finger the pictures change at once.
+    val motion = if (LocalTouch.current) Motion.None else LocalMotion.current
     // The scrub and the step drawn last; the release of a held key changes the step alone.
     val keys = LocalKeys.current
     val before = remember { arrayOfNulls<Scrub>(1) }
@@ -538,7 +595,7 @@ internal fun BoxScope.ScrubTexts(time: Duration, chapter: String?) {
  * limit.
  */
 @Composable
-private fun PreviewImage(trickplay: Trickplay, index: Int, modifier: Modifier) {
+internal fun PreviewImage(trickplay: Trickplay, index: Int, modifier: Modifier) {
     val image = trickplay.image(index)
     val shown = with(LocalDensity.current) { 520.bp.roundToPx() }
     val width = minOf(trickplay.width, shown)
@@ -575,109 +632,6 @@ internal fun DrawScope.drawTrickplayImage(
     clipRect {
         translate(-column * size.width, -row * size.height) {
             with(sheet) { draw(Size(trickplay.columns * size.width, trickplay.rows * size.height)) }
-        }
-    }
-}
-
-/**
- * Board PlayerChapters: "Chapters" and "11 of 27", then the chapter cards. Focus comes in on the
- * chapter playing, which starts the row. [onFocus]: the row has the focus, so the controls move up.
- */
-@Composable
-internal fun ChaptersRow(
-    chapters: List<ChapterOption>,
-    position: () -> Duration,
-    onChoose: (Duration) -> Unit,
-    onFocus: (Boolean) -> Unit,
-    modifier: Modifier,
-) {
-    // -1: the position is before the first chapter.
-    val playing by
-        remember(chapters) { derivedStateOf { chapters.indexOfLast { it.start <= position() } } }
-    // The chapter playing when the row shows, else the first one: the row starts with it and the
-    // focus comes in on it.
-    val start = remember { playing.coerceAtLeast(0) }
-    var focusedIndex by remember { mutableIntStateOf(start) }
-    val first = remember { FocusRequester() }
-    val list = rememberLazyListState(initialFirstVisibleItemIndex = start)
-    Column(modifier.onFocusChanged { onFocus(it.hasFocus) }) {
-        Row(Modifier.padding(start = ScreenMargin)) {
-            BasicText(
-                stringResource(Res.string.player_chapters),
-                Modifier.alignByBaseline(),
-                style = Type.MenuTitle,
-            )
-            BasicText(
-                stringResource(Res.string.player_count, focusedIndex + 1, chapters.size),
-                Modifier.alignByBaseline().padding(start = 14.bp),
-                style = Type.MenuDetail.copy(color = Colors.TextSecondary),
-            )
-        }
-        LazyRow(
-            // The row starts with the chapter playing: the one before it stays hidden, only the
-            // focus ring has room.
-            Modifier.padding(start = 80.bp, top = 20.bp).focusRestorer(first),
-            state = list,
-            contentPadding = PaddingValues(start = 16.bp, end = ScreenMargin),
-            horizontalArrangement = Arrangement.spacedBy(20.bp),
-        ) {
-            itemsIndexed(chapters, key = { i, _ -> i }) { i, chapter ->
-                ChapterCard(
-                    chapter,
-                    playing = i == playing,
-                    onClick = { onChoose(chapter.start) },
-                    modifier =
-                        Modifier.then(if (i == start) Modifier.focusRequester(first) else Modifier)
-                            .onFocusChanged { if (it.isFocused) focusedIndex = i },
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ChapterCard(
-    chapter: ChapterOption,
-    playing: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier,
-) {
-    var focused by remember { mutableStateOf(false) }
-    Column(
-        modifier
-            .focusClick(onClick, { focused = it }, enlarge = 1.06f)
-            .semantics(mergeDescendants = true) { role = Role.Button }
-            .width(256.bp),
-        verticalArrangement = Arrangement.spacedBy(4.bp),
-    ) {
-        Box(
-            Modifier.size(256.bp, 144.bp)
-                .focusRing(focused, Corners.Card, ring = 6.bp)
-                .background(Colors.ImageBox, Corners.Card),
-        ) {
-            ItemImage(
-                chapter.image,
-                ImageKind.Episode,
-                Modifier.fillMaxSize().padding(3.bp),
-                shape = Corners.Image,
-            )
-        }
-        Column(
-            Modifier.padding(horizontal = 4.bp),
-            verticalArrangement = Arrangement.spacedBy(2.bp),
-        ) {
-            BasicText(
-                chapter.name.orEmpty(),
-                style = Type.ChapterName,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            val time = positionText(chapter.start)
-            BasicText(
-                if (playing) stringResource(Res.string.player_chapter_playing, time) else time,
-                style = Type.ChapterTime,
-                maxLines = 1,
-            )
         }
     }
 }
@@ -1253,7 +1207,11 @@ internal fun BoxScope.DelayPanel(
                 .withoutRing()
                 .onFocusChanged { sliderFocused = it.isFocused }
                 .onLeftRight(actions::moveSubtitleDelay, actions::subtitleDelayReleased)
-                .focusable(),
+                .focusable()
+                .then(
+                    if (LocalTouch.current) Modifier.delayDrag(actions::setSubtitleDelay)
+                    else Modifier,
+                ),
         ) {
             val fraction = (delay / DELAY_MAX).toFloat()
             Canvas(Modifier.fillMaxSize()) {
