@@ -718,13 +718,13 @@ class BrowseMotionTest {
 
     @Test(timeout = TEST_TIMEOUT)
     fun searchResultsSlideAtNormal() =
-        plays(Motion.Normal, AnDown.NORMAL, { Search("Movies:Black Bear") }) {
+        plays(Motion.Normal, AnDown.NORMAL, { Search("Films:Black Bear") }) {
             press(KeyEvent.KEYCODE_DPAD_DOWN)
         }
 
     @Test(timeout = TEST_TIMEOUT)
     fun searchResultsJumpAtMinimal() =
-        atOnce(Motion.Minimal, { Search("Movies:Black Bear") }) {
+        atOnce(Motion.Minimal, { Search("Films:Black Bear") }) {
             press(KeyEvent.KEYCODE_DPAD_DOWN)
         }
 

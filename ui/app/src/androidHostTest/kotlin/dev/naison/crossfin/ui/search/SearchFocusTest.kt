@@ -116,7 +116,7 @@ class SearchFocusTest {
 
     @Test(timeout = TEST_TIMEOUT)
     fun upFromTheFirstRowGoesToBack() =
-        search(SearchUiState("black", ROWS), "Movies:Black Dog") {
+        search(SearchUiState("black", ROWS), "Films:Black Dog") {
             press(KeyEvent.KEYCODE_DPAD_UP)
             press(KeyEvent.KEYCODE_DPAD_CENTER)
             assertEquals(listOf("back"), clicks)
@@ -129,7 +129,7 @@ class SearchFocusTest {
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
             scenario.onActivity {
                 it.setContent {
-                    Board { SearchScreen(state, actions, rememberFocusMemory("Movies:Black Dog")) }
+                    Board { SearchScreen(state, actions, rememberFocusMemory("Films:Black Dog")) }
                 }
             }
             idle()

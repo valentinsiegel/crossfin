@@ -60,7 +60,7 @@ open class SearchBoardsScreenshotTest {
     }
 
     @Test(timeout = TEST_TIMEOUT)
-    fun seResult() = capture { Search(SearchUiState("black", ROWS), "Movies:Black Bear") }
+    fun seResult() = capture { Search(SearchUiState("black", ROWS), "Films:Black Bear") }
 
     @Test(timeout = TEST_TIMEOUT)
     fun seLong() = capture {
