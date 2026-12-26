@@ -34,6 +34,7 @@ import dev.naison.crossfin.ui.design.FocusRow
 import dev.naison.crossfin.ui.design.FocusRows
 import dev.naison.crossfin.ui.design.Loadable
 import dev.naison.crossfin.ui.design.LocalLeaving
+import dev.naison.crossfin.ui.design.LocalTouch
 import dev.naison.crossfin.ui.design.Placeholder
 import dev.naison.crossfin.ui.design.Portrait
 import dev.naison.crossfin.ui.design.PosterCardPlaceholder
@@ -67,7 +68,7 @@ import org.jetbrains.compose.resources.stringResource
 /**
  * Cast detail (boards Person, PersonDown, CaDirector, CaLoad, CaLoadKnown, CaNoImg). The focus
  * starts on the first card. With the focus on a lower row, the header goes, the name moves beside
- * Back and that row comes to the top (board PersonDown).
+ * Back and that row comes to the top (board PersonDown). On a phone or a tablet: [TouchPerson].
  */
 @Composable
 fun PersonScreen(
@@ -75,6 +76,7 @@ fun PersonScreen(
     actions: PersonActions,
     focus: FocusMemory = rememberFocusMemory(),
 ) {
+    val touch = LocalTouch.current
     Box(Modifier.fillMaxSize()) {
         val person = state.person
         val arrival = rememberArrival(person != null)
@@ -89,6 +91,8 @@ fun PersonScreen(
         }
         if (state.unreachable) {
             ServerError(actions::retry, actions::back)
+        } else if (touch) {
+            TouchPerson(state, arrival, actions)
         } else {
             Loadable(
                 arrival,
@@ -103,7 +107,7 @@ fun PersonScreen(
     }
     val person = state.person
     LaunchedEffect(person != null) {
-        if (person == null) return@LaunchedEffect
+        if (person == null || touch) return@LaunchedEffect
         val first =
             person.rows.firstOrNull()?.let { (row, cards) -> cardKey(row, cards.first().card) }
         // The element that had the focus, Back included if the user moved there while the page
@@ -192,8 +196,9 @@ private fun Header(person: PersonDetail, arrival: Arrival, known: BooleanArray) 
     }
 }
 
+/** A row of what the person did, with the character or the role under each title. */
 @Composable
-private fun CreditRow(
+internal fun CreditRow(
     kind: CreditRow,
     credits: List<CreditCard>,
     modifier: Modifier,
@@ -247,7 +252,7 @@ private fun secondLine(card: CreditCard): String? {
 
 /** "22 July 1960". */
 @Composable
-private fun dateText(date: Date): String {
+internal fun dateText(date: Date): String {
     val months = stringArrayResource(Res.array.months)
     // French writes the first day "1er".
     val day =

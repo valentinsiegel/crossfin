@@ -8,13 +8,13 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
 import androidx.test.core.app.ActivityScenario
+import dev.naison.crossfin.ui.PersonEntry
 import dev.naison.crossfin.ui.TEST_TIMEOUT
 import dev.naison.crossfin.ui.TV_1080P
 import dev.naison.crossfin.ui.design.Board
 import dev.naison.crossfin.ui.design.IMAGE
 import dev.naison.crossfin.ui.design.capture
 import dev.naison.crossfin.ui.design.registerActivity
-import dev.naison.crossfin.ui.detail.PersonEntry
 import dev.naison.crossfin.ui.rememberFocusMemory
 import java.time.Duration
 import kotlin.time.Duration.Companion.minutes

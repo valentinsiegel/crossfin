@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -36,6 +37,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import dev.naison.crossfin.ui.design.AnFind
 import dev.naison.crossfin.ui.design.Colors
 import dev.naison.crossfin.ui.design.Corners
@@ -45,20 +47,30 @@ import dev.naison.crossfin.ui.design.Icon
 import dev.naison.crossfin.ui.design.IconButton
 import dev.naison.crossfin.ui.design.Icons
 import dev.naison.crossfin.ui.design.LocalMotion
+import dev.naison.crossfin.ui.design.LocalTouch
 import dev.naison.crossfin.ui.design.Type
 import dev.naison.crossfin.ui.design.bp
 import dev.naison.crossfin.ui.design.enlarge
 import dev.naison.crossfin.ui.design.focusClick
 import dev.naison.crossfin.ui.design.focusRing
 import dev.naison.crossfin.ui.design.normalCrossing
+import dev.naison.crossfin.ui.design.pressedImage
+import dev.naison.crossfin.ui.design.rememberPresses
 import dev.naison.crossfin.ui.design.spin
+import dev.naison.crossfin.ui.design.tdp
+import dev.naison.crossfin.ui.design.touchMargin
+import dev.naison.crossfin.ui.design.tsp
 import dev.naison.crossfin.ui.resources.Res
 import dev.naison.crossfin.ui.resources.back
 import org.jetbrains.compose.resources.stringResource
 
-/** Back button at the top left of the sign in screens, except the first one. */
+/**
+ * Back button at the top left of the sign in screens, except the first one. On a phone or a tablet:
+ * the round button of the tablet screens, at their margin (TbLSignUsers).
+ */
 @Composable
 internal fun BoxScope.SignInBack(onBack: () -> Unit) {
+    if (LocalTouch.current) return TouchBack(onBack)
     IconButton(
         Icons.Back,
         stringResource(Res.string.back),
@@ -70,7 +82,7 @@ internal fun BoxScope.SignInBack(onBack: () -> Unit) {
 /**
  * Layout of the form screens (boards SignAddr, SignPass, SignCred): a 640 px column at 96 px from
  * the top with the round [avatar], the [title], an optional [status] line, the [fields] and the
- * [buttons].
+ * [buttons]. On a phone or a tablet: [TouchFormScreen].
  */
 @Composable
 internal fun FormScreen(
@@ -81,6 +93,7 @@ internal fun FormScreen(
     fields: @Composable ColumnScope.() -> Unit,
     buttons: @Composable ColumnScope.() -> Unit,
 ) {
+    if (LocalTouch.current) return TouchFormScreen(title, onBack, status, fields, buttons)
     Box(Modifier.fillMaxSize()) {
         SignInBack(onBack)
         Column(
@@ -131,7 +144,9 @@ internal fun AvatarIcon(icon: ImageVector) {
  * Layout of the tile screens (boards SignServer, SignUsers): title and [text] centred at 270 px
  * from the top, then a row of round tiles that scrolls when it does not fit. [waiting]: the text
  * has the turning wait icon before it (board SignServerSearch); when the wait ends, at Normal the
- * line crossfades to the result's (AnFindNorm).
+ * line crossfades to the result's (AnFindNorm). On a phone or a tablet (TbLSignUsers, TbPSignUsers)
+ * the title is at a quarter of the height (380 of 1280 dp in portrait) and the row scrolls under a
+ * finger.
  */
 @Composable
 internal fun TileScreen(
@@ -141,40 +156,77 @@ internal fun TileScreen(
     waiting: Boolean = false,
     tiles: LazyListScope.() -> Unit,
 ) {
-    Box(Modifier.fillMaxSize()) {
-        if (onBack != null) SignInBack(onBack)
-        Column(
-            Modifier.fillMaxWidth().padding(top = 270.bp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            BasicText(title, style = Type.ErrorTitle)
-            val line = TileLine(text, waiting)
-            val waited = remember { booleanArrayOf(waiting) }
-            val crossing =
-                if (waited[0] && !waiting) LocalMotion.current.normalCrossing(AnFind.NORMAL_LINE)
-                else null
-            SideEffect { waited[0] = waiting }
-            Crossfade(line, { it }, crossing) { shown ->
-                if (shown.text != null) {
-                    Row(
-                        Modifier.padding(top = 12.bp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.bp),
-                    ) {
-                        if (shown.waiting)
-                            Icon(Icons.FormWaiting, 26.bp, Colors.TextSecondary, Modifier.spin())
-                        BasicText(shown.text, style = Type.Body.copy(color = Colors.TextSecondary))
-                    }
+    if (LocalTouch.current) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val portrait = maxHeight > maxWidth
+            if (onBack != null) SignInBack(onBack)
+            val top = maxHeight * if (portrait) 380f / 1280 else 200f / 800
+            Tiles(title, text, waiting, top, touchMargin(portrait), tiles)
+        }
+    } else {
+        Box(Modifier.fillMaxSize()) {
+            if (onBack != null) SignInBack(onBack)
+            Tiles(title, text, waiting, 270.bp, FocusRoom, tiles)
+        }
+    }
+}
+
+/** The title, the line and the tiles of a [TileScreen], [top] under the top of the screen. */
+@Composable
+private fun Tiles(
+    title: String,
+    text: String?,
+    waiting: Boolean,
+    top: Dp,
+    side: Dp,
+    tiles: LazyListScope.() -> Unit,
+) {
+    val touch = LocalTouch.current
+    Column(
+        Modifier.fillMaxWidth().padding(top = top),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        BasicText(
+            title,
+            style =
+                if (touch) Type.ErrorTitle.copy(fontSize = 36.tsp, lineHeight = 44.tsp)
+                else Type.ErrorTitle,
+        )
+        val line = TileLine(text, waiting)
+        val waited = remember { booleanArrayOf(waiting) }
+        val crossing =
+            if (waited[0] && !waiting) LocalMotion.current.normalCrossing(AnFind.NORMAL_LINE)
+            else null
+        SideEffect { waited[0] = waiting }
+        Crossfade(line, { it }, crossing) { shown ->
+            val byTouch = LocalTouch.current
+            if (shown.text != null) {
+                Row(
+                    Modifier.padding(top = if (byTouch) 6.tdp else 12.bp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.bp),
+                ) {
+                    if (shown.waiting)
+                        Icon(Icons.FormWaiting, 26.bp, Colors.TextSecondary, Modifier.spin())
+                    val style = Type.Body.copy(color = Colors.TextSecondary)
+                    BasicText(
+                        shown.text,
+                        style =
+                            if (byTouch) style.copy(fontSize = 16.tsp, lineHeight = 24.tsp)
+                            else style,
+                    )
                 }
             }
-            // The room around the tiles keeps the enlarged ring and its glow inside the list.
-            LazyRow(
-                Modifier.fillMaxWidth().padding(top = 72.bp - FocusRoom),
-                contentPadding = PaddingValues(FocusRoom),
-                horizontalArrangement = Arrangement.spacedBy(40.bp, Alignment.CenterHorizontally),
-                content = tiles,
-            )
         }
+        // The room around the tiles keeps the enlarged ring and its glow inside the list.
+        LazyRow(
+            Modifier.fillMaxWidth().padding(top = if (touch) 48.tdp else 72.bp - FocusRoom),
+            contentPadding =
+                if (touch) PaddingValues(horizontal = side) else PaddingValues(FocusRoom),
+            horizontalArrangement =
+                Arrangement.spacedBy(if (touch) 24.tdp else 40.bp, Alignment.CenterHorizontally),
+            content = tiles,
+        )
     }
 }
 
@@ -198,7 +250,10 @@ internal sealed interface TileContent {
     ) : TileContent
 }
 
-/** Round tile with its [name] under it, and an optional grey [detail] line (the server address). */
+/**
+ * Round tile with its [name] under it, and an optional grey [detail] line (the server address). On
+ * a phone or a tablet: a circle of 140 dp in a cell of 156 dp (TbLSignUsers).
+ */
 @Composable
 internal fun Tile(
     content: TileContent,
@@ -208,18 +263,21 @@ internal fun Tile(
     detail: String? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
+    val touch = LocalTouch.current
+    val presses = rememberPresses()
     Column(
         modifier
-            .focusClick(onClick, { focused = it })
+            .focusClick(onClick, { focused = it }, presses = presses)
             .semantics { role = Role.Button }
-            .width(220.bp),
+            .width(if (touch) 156.tdp else 220.bp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         val white = focused && content is TileContent.Action && content.whiteWhenFocused
         val action = content is TileContent.Action && !focused
         Box(
             Modifier.enlarge(focused, 1.06f)
-                .size(200.bp)
+                .size(if (touch) 140.tdp else 200.bp)
+                .pressedImage(presses, CircleShape)
                 .focusRing(focused, Corners.Full, ring = 6.bp)
                 .background(
                     when {
@@ -230,7 +288,8 @@ internal fun Tile(
                     CircleShape,
                 )
                 .then(
-                    if (action) Modifier.border(2.bp, Colors.TileOutline, CircleShape)
+                    if (action)
+                        Modifier.border(if (touch) 2.tdp else 2.bp, Colors.TileOutline, CircleShape)
                     else Modifier,
                 ),
             contentAlignment = Alignment.Center,
@@ -242,13 +301,16 @@ internal fun Tile(
                     else -> Colors.Text
                 }
             when (content) {
-                is TileContent.Action -> Icon(content.icon, content.iconSize.bp, color)
+                is TileContent.Action ->
+                    Icon(content.icon, if (touch) 42.tdp else content.iconSize.bp, color)
                 is TileContent.Item ->
                     when {
                         content.letter != null ->
                             BasicText(
                                 content.letter,
-                                style = Type.TileLetter.copy(color = color),
+                                style =
+                                    if (touch) Type.TileLetter.copy(color, fontSize = 62.tsp)
+                                    else Type.TileLetter.copy(color = color),
                             )
                         content.icon != null -> Icon(content.icon, 76.bp, color)
                     }
@@ -256,8 +318,13 @@ internal fun Tile(
         }
         BasicText(
             name,
-            Modifier.padding(top = 22.bp),
-            style = if (focused) Type.TileNameFocused else Type.TileName,
+            Modifier.padding(top = if (touch) 12.tdp else 22.bp),
+            style =
+                when {
+                    touch -> Type.TileName.copy(fontSize = 16.tsp, lineHeight = 22.tsp)
+                    focused -> Type.TileNameFocused
+                    else -> Type.TileName
+                },
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )

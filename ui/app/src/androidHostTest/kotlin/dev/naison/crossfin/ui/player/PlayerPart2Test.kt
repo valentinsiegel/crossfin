@@ -31,6 +31,7 @@ import dev.naison.crossfin.ui.newViewModel
 import dev.naison.crossfin.ui.settings.FakeSettings
 import dev.naison.crossfin.ui.testCoroutines
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -196,6 +197,29 @@ class PlayerPart2Test {
         run(100.milliseconds)
         assertEquals(28.seconds, engine.position)
         assertFalse("the OSD closes", vm.state.value.controls)
+        assertNull(vm.state.value.scrub)
+        assertTrue("playback resumes", engine.playing)
+    }
+
+    @Test
+    fun aFingerOnTheBarShowsThePictureNearestToItAndPlaybackJumpsWhenItLeaves() {
+        val vm = playing(playerItem("e6").copy(trickplay = listOf(trickplay())))
+        engine.position = 21.seconds
+        vm.scrubTo(50.seconds)
+        assertNull("nothing while the controls are hidden", vm.state.value.scrub)
+        vm.showControls()
+        engine.pause()
+        vm.scrubTo(50.seconds)
+        assertEquals("nearest to 50 s is picture 13 (52 s)", Scrub(13, 1), vm.state.value.scrub)
+        run(PlayerViewModel.CONTROLS_TIME + 1.seconds)
+        assertTrue("the controls stay while the finger is down", vm.state.value.controls)
+        assertEquals(21.seconds, engine.position)
+        vm.scrubTo(10.hours)
+        assertEquals("the last picture", 999, vm.state.value.scrub?.index)
+        vm.scrubTo(61.seconds)
+        vm.scrubDropped()
+        assertEquals(60.seconds, engine.position)
+        assertFalse("the controls close", vm.state.value.controls)
         assertNull(vm.state.value.scrub)
         assertTrue("playback resumes", engine.playing)
     }

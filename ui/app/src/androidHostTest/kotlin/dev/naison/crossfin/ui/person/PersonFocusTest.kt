@@ -10,12 +10,12 @@ import androidx.compose.runtime.setValue
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.naison.crossfin.ui.ItemCard
+import dev.naison.crossfin.ui.PersonEntry
 import dev.naison.crossfin.ui.Remote
 import dev.naison.crossfin.ui.TEST_TIMEOUT
 import dev.naison.crossfin.ui.TV_1080P
 import dev.naison.crossfin.ui.design.Board
 import dev.naison.crossfin.ui.design.registerActivity
-import dev.naison.crossfin.ui.detail.PersonEntry
 import dev.naison.crossfin.ui.film.FilmActions
 import dev.naison.crossfin.ui.film.FilmBoardsScreenshotTest.Companion.ODYSSEY
 import dev.naison.crossfin.ui.film.FilmScreen

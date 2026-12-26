@@ -68,6 +68,7 @@ import dev.naison.crossfin.ui.design.Key
 import dev.naison.crossfin.ui.design.Loadable
 import dev.naison.crossfin.ui.design.LocalKeys
 import dev.naison.crossfin.ui.design.LocalMotion
+import dev.naison.crossfin.ui.design.LocalTouch
 import dev.naison.crossfin.ui.design.Message
 import dev.naison.crossfin.ui.design.Motion
 import dev.naison.crossfin.ui.design.NoScrollToFocus
@@ -103,8 +104,9 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * Search (boards SearchEmptyHint, SearchKeys, SearchDown, SearchNoneMsg, ShImg1, SeResult, SeLoad,
- * SeErr): the app's own key grid at the left, the results at the right. Opens with the focus on A;
- * coming back with Back, on what was opened (board NavBack).
+ * SeErr): the text typed in the centre of the top row, the app's own key grid at the left, the
+ * results at the right. Opens with the focus on A; coming back with Back, on what was opened (board
+ * NavBack). On a phone or a tablet: [TouchSearch].
  */
 @Composable
 fun SearchScreen(
@@ -112,17 +114,18 @@ fun SearchScreen(
     actions: SearchActions,
     focus: FocusMemory = rememberFocusMemory(),
 ) {
+    if (LocalTouch.current) return TouchSearch(state, actions)
     if (state.unreachable) {
         ServerError(actions::retry, actions::back)
     } else {
         var keysFocused by remember { mutableStateOf(false) }
         Box(Modifier.fillMaxSize()) {
             TopBar(onBack = actions::back)
-            QueryLine(state.query, cursor = keysFocused, Modifier.offset(ScreenMargin, 134.bp))
+            QueryLine(state.query, cursor = keysFocused, Modifier.offset(712.bp, 50.bp))
             Keys(
                 actions,
                 focus,
-                Modifier.offset(ScreenMargin, 230.bp).onFocusChanged { keysFocused = it.hasFocus },
+                Modifier.offset(ScreenMargin, 134.bp).onFocusChanged { keysFocused = it.hasFocus },
             )
             val blank = state.query.isBlank()
             val arrival = rememberArrival(state.rows != null)
@@ -137,7 +140,7 @@ fun SearchScreen(
             Crossfade(state, { it.query.isBlank() }, crossing, Modifier.fillMaxSize()) { shown ->
                 val rows = shown.rows
                 if (shown.query.isBlank()) {
-                    Hint()
+                    Hint(MESSAGE_PLACE)
                 } else {
                     Loadable(
                         arrival,
@@ -147,9 +150,12 @@ fun SearchScreen(
                     ) {
                         when {
                             rows == null -> Unit
-                            shown.failed -> Failed(Modifier.arrive(arrival))
+                            shown.failed -> Failed(Modifier.arrive(arrival).then(MESSAGE_PLACE))
                             rows.isEmpty() ->
-                                NoResults(shown.query.trim(), Modifier.arrive(arrival))
+                                NoResults(
+                                    shown.query.trim(),
+                                    Modifier.arrive(arrival).then(MESSAGE_PLACE),
+                                )
                             else -> Results(rows, arrival, actions, focus)
                         }
                     }
@@ -280,9 +286,9 @@ private fun Keys(actions: SearchActions, focus: FocusMemory, modifier: Modifier)
 
 /** Board SearchEmptyHint. */
 @Composable
-private fun Hint() {
+internal fun Hint(modifier: Modifier) {
     Column(
-        Modifier.offset(676.bp, 134.bp).size(1148.bp, 592.bp),
+        modifier,
         verticalArrangement = Arrangement.spacedBy(24.bp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -297,24 +303,24 @@ private fun Hint() {
 
 /** Board SearchNoneMsg. */
 @Composable
-private fun NoResults(query: String, modifier: Modifier) {
+internal fun NoResults(query: String, modifier: Modifier) {
     Message(
         Icons.NoResults,
         stringResource(Res.string.search_none_title, query),
         stringResource(Res.string.search_none_text),
-        modifier.offset(676.bp, 134.bp).size(1148.bp, 592.bp),
+        modifier,
         boxed = true,
     )
 }
 
 /** Board SeErr. */
 @Composable
-private fun Failed(modifier: Modifier) {
+internal fun Failed(modifier: Modifier) {
     Message(
         Icons.Failure,
         stringResource(Res.string.search_error_title),
         stringResource(Res.string.error_server_returned),
-        modifier.offset(676.bp, 134.bp).size(1148.bp, 592.bp),
+        modifier,
         boxed = true,
     )
 }
@@ -404,8 +410,9 @@ private fun Results(
     }
 }
 
+/** A row of results: its title with the count, then its cards. */
 @Composable
-private fun ResultsRow(
+internal fun ResultsRow(
     row: ResultRow,
     actions: SearchActions,
     focus: FocusMemory,
@@ -432,6 +439,9 @@ private fun ResultsRow(
 }
 
 private fun resultKey(kind: SearchKind, card: ItemCard) = "$kind:${card.id}"
+
+/** Where a message shows in place of the results (board SearchNoneMsg). */
+private val MESSAGE_PLACE = Modifier.offset(676.bp, 134.bp).size(1148.bp, 592.bp)
 
 private fun gridKey(key: Char) = "key:$key"
 

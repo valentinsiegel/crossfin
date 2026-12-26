@@ -82,7 +82,8 @@ internal constructor(
     private val millis: Int,
     private val animated: () -> Boolean,
 ) {
-    private var position = Float.NaN
+    /** Observed, so that what [share] draws also follows a page that jumps. */
+    private var position by mutableFloatStateOf(Float.NaN)
     private var job: Job? = null
 
     /** [offset] when the running slide started; 0 when none runs. */
@@ -114,9 +115,10 @@ internal constructor(
 
     /** The page is laid out at [y] px. */
     fun moveTo(y: Float) {
-        val before = position
+        val before = Snapshot.withoutReadObservation { position }
+        if (before == y) return
         position = y
-        if (before.isNaN() || before == y) return
+        if (before.isNaN()) return
         job?.cancel()
         if (!animated()) {
             offset = 0f
@@ -131,14 +133,19 @@ internal constructor(
     }
 }
 
-/** A [Slide] in [millis] that animates at Normal after an arrow key. */
+/**
+ * A [Slide] in [millis] that animates at Normal after an arrow key. [always]: whatever moves the
+ * page, unless a key is held.
+ */
 @Composable
-fun rememberSlide(millis: Int = AnDown.NORMAL): Slide {
+fun rememberSlide(millis: Int = AnDown.NORMAL, always: Boolean = false): Slide {
     val scope = rememberCoroutineScope()
     val motion = LocalMotion.current
     val keys = LocalKeys.current
-    return remember(scope, motion, millis) {
-        Slide(scope, millis) { motion == Motion.Normal && keys.arrowMove() }
+    return remember(scope, motion, millis, always) {
+        Slide(scope, millis) {
+            motion == Motion.Normal && if (always) !keys.held else keys.arrowMove()
+        }
     }
 }
 

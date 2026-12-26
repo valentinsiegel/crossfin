@@ -13,6 +13,7 @@ import dev.naison.crossfin.ui.design.ImageKind
 import dev.naison.crossfin.ui.design.ImageSize
 import dev.naison.crossfin.ui.design.PersonCard
 import dev.naison.crossfin.ui.design.PosterCard
+import dev.naison.crossfin.ui.design.PosterSize
 import dev.naison.crossfin.ui.design.TitledRow
 import dev.naison.crossfin.ui.design.episodeLine
 import dev.naison.crossfin.ui.design.url
@@ -159,6 +160,7 @@ fun ItemCardRow(
                     card.kind,
                     onClick,
                     cardFocus,
+                    PosterSize.Result,
                     subtitle = subtitle(i),
                     watched = card.watched,
                     remaining = card.remaining,

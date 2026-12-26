@@ -117,13 +117,13 @@ class PlayerViewModelTest {
     }
 
     @Test
-    fun theControlsHideAfter3SecondsWithoutAKeyAlsoWhilePaused() {
+    fun theControlsHideAfter5SecondsWithoutAKeyAlsoWhilePaused() {
         val vm = playing()
         vm.playPause()
         vm.showControls()
-        run(2.seconds)
+        run(4.seconds)
         vm.onKey()
-        run(2.seconds)
+        run(4.seconds)
         assertTrue(vm.state.value.controls)
         run(1.seconds)
         assertFalse(vm.state.value.controls)
@@ -149,7 +149,7 @@ class PlayerViewModelTest {
     }
 
     @Test
-    fun aMenuStaysWithoutAKeyUntilBackThenTheControlsHide3SecondsLater() {
+    fun aMenuStaysWithoutAKeyUntilBackThenTheControlsHide5SecondsLater() {
         val vm = playing()
         for (menu in
             listOf(
@@ -162,21 +162,21 @@ class PlayerViewModelTest {
             vm.showControls()
             vm.onKey()
             vm.openMenu(menu)
-            run(5.seconds)
+            run(10.seconds)
             assertEquals(menu, vm.state.value.menu)
             assertTrue(vm.state.value.controls)
             vm.onKey()
             vm.back()
             if (menu == PlayerMenu.Speed || menu == PlayerMenu.Quality) {
                 assertEquals(PlayerMenu.Options, vm.state.value.menu)
-                run(5.seconds)
+                run(10.seconds)
                 assertEquals(PlayerMenu.Options, vm.state.value.menu)
                 vm.onKey()
                 vm.back()
             }
             assertNull("Back closes the menu only", vm.state.value.menu)
             assertTrue(vm.state.value.controls)
-            run(2.9.seconds)
+            run(4.9.seconds)
             assertTrue(vm.state.value.controls)
             run(100.milliseconds)
             assertFalse(vm.state.value.controls)
@@ -190,8 +190,8 @@ class PlayerViewModelTest {
         val vm = playing()
         vm.showControls()
         vm.openMenu(PlayerMenu.Subtitles)
-        run(2.9.seconds)
-        assertTrue("the menu hides after 3 s without a key", vm.state.value.controls)
+        run(PlayerViewModel.CONTROLS_TIME - 100.milliseconds)
+        assertTrue("the menu stays", vm.state.value.controls)
         vm.openMenu(PlayerMenu.SubtitleDelay)
         run(2.seconds)
         vm.onKey()
@@ -208,10 +208,30 @@ class PlayerViewModelTest {
         assertEquals(50.milliseconds, engine.subtitleDelay)
         assertTrue(exits.isEmpty())
         vm.showControls()
-        run(2.9.seconds)
+        run(PlayerViewModel.CONTROLS_TIME - 100.milliseconds)
         assertTrue(vm.state.value.controls)
         run(100.milliseconds)
         assertFalse("the timer works again", vm.state.value.controls)
+    }
+
+    @Test
+    fun theControlsStayWhileTheRowsUnderThemShowUntilBack() {
+        val vm = playing()
+        vm.showControls()
+        vm.rowsShown(true)
+        vm.onKey()
+        run(1.minutes)
+        assertTrue("the rows show", vm.state.value.controls)
+        vm.rowsShown(false)
+        run(PlayerViewModel.CONTROLS_TIME - 100.milliseconds)
+        assertTrue(vm.state.value.controls)
+        run(100.milliseconds)
+        assertFalse("the rows have gone: the timer works again", vm.state.value.controls)
+        vm.showControls()
+        vm.rowsShown(true)
+        vm.back()
+        assertFalse("one Back hides everything", vm.state.value.controls)
+        assertTrue(exits.isEmpty())
     }
 
     @Test

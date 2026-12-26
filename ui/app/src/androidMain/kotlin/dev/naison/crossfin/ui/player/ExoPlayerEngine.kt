@@ -23,6 +23,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlaybackException
 import androidx.media3.exoplayer.ExoPlayer
@@ -95,6 +96,20 @@ internal class ExoPlayerEngine(
                 WaitingRenderersFactory(context)
                     .setEnableDecoderFallback(true)
                     .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON),
+            )
+            // Media3 keeps up to 144 MB of video and sound ahead, in the app's memory: more than a
+            // phone or a tablet gives an app (192 MB in all on the emulators), and a film with a
+            // high bitrate then ends the app. A quarter of the memory at most.
+            .setLoadControl(
+                DefaultLoadControl.Builder()
+                    .setTargetBufferBytes(
+                        minOf(
+                                DefaultLoadControl.DEFAULT_MUXED_BUFFER_SIZE.toLong(),
+                                Runtime.getRuntime().maxMemory() / 4,
+                            )
+                            .toInt(),
+                    )
+                    .build(),
             )
             .setAudioAttributes(
                 AudioAttributes.Builder()

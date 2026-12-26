@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -23,12 +24,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -38,13 +41,15 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 /**
  * Category of the Settings list (boards SetLay2, SetNav). [selected]: the category shown on the
- * right. Focused: ring and white fill, not enlarged.
+ * right. Focused: ring and white fill, not enlarged. On a phone or a tablet: its name alone on a 52
+ * dp line, the selected one outlined (TbLSettings).
  */
 @Composable
 fun SettingsCategory(
@@ -54,6 +59,7 @@ fun SettingsCategory(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    if (LocalTouch.current) return TouchSettingsCategory(text, selected, onClick, modifier)
     var focused by remember { mutableStateOf(false) }
     val color =
         when {
@@ -83,13 +89,63 @@ fun SettingsCategory(
     }
 }
 
-/** Group of settings under a grey header ("Signed in", "Sign in"). */
+@Composable
+private fun TouchSettingsCategory(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier,
+) {
+    Box(
+        modifier
+            .tap(onClick = onClick)
+            .semantics {
+                role = Role.Tab
+                this.selected = selected
+            }
+            .fillMaxWidth()
+            .height(52.tdp)
+            .then(
+                if (selected) Modifier.border(2.tdp, Colors.Selected, TouchCorners.Card)
+                else Modifier,
+            )
+            // The board's 16 dp are inside the 2 dp outline.
+            .padding(horizontal = 18.tdp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        val style =
+            if (selected) Type.SettingsCategoryCurrent
+            else Type.SettingsCategory.copy(color = Colors.TextSecondary)
+        BasicText(text, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/**
+ * Group of settings under a grey header ("Signed in", "Sign in"). On a phone or a tablet: the title
+ * over a dark panel (TbLSettings).
+ */
 @Composable
 fun SettingsSection(
     title: String,
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    if (LocalTouch.current) {
+        Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.tdp)) {
+            BasicText(
+                title,
+                Modifier.padding(start = 4.tdp),
+                style = Type.SettingsSection.copy(fontSize = 20.tsp, lineHeight = 26.tsp),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Column(
+                Modifier.fillMaxWidth().clip(TouchCorners.Panel).background(Colors.TouchPanel),
+                content = content,
+            )
+        }
+        return
+    }
     Column(
         modifier
             .fillMaxWidth()
@@ -122,6 +178,9 @@ fun SettingsSection(
  * colour and weight (SetAboutFound). [toggle]: the on/off switch after the value (SetAbout).
  * [enabled] false: dimmed and focus skips it (SetAboutNoAuto). No [description]: a lower line
  * (SetLic).
+ *
+ * On a phone or a tablet (TbLSettings, TbPSettings): a line of 64 dp at least, the description on
+ * as many lines as it needs, a tap in place of OK; a line with a switch shows no "On" or "Off".
  */
 @Composable
 fun SettingRow(
@@ -138,6 +197,22 @@ fun SettingRow(
     toggle: Boolean? = null,
     enabled: Boolean = true,
 ) {
+    if (LocalTouch.current) {
+        TouchSettingRow(
+            name,
+            description,
+            onClick,
+            modifier,
+            value.takeIf { toggle == null },
+            arrow,
+            divider,
+            waiting,
+            strong,
+            toggle,
+            enabled,
+        )
+        return
+    }
     var focused by remember { mutableStateOf(false) }
     val primary =
         when {
@@ -207,12 +282,95 @@ fun SettingRow(
     }
 }
 
+@Composable
+private fun TouchSettingRow(
+    name: String,
+    description: String?,
+    onClick: () -> Unit,
+    modifier: Modifier,
+    value: String?,
+    arrow: Boolean,
+    divider: Boolean,
+    waiting: Boolean,
+    strong: Boolean,
+    toggle: Boolean?,
+    enabled: Boolean,
+) {
+    val primary = if (enabled) Colors.Text else Colors.SettingDimmedName
+    val secondary = if (enabled) Colors.TextSecondary else Colors.SettingDimmed
+    Row(
+        modifier
+            .then(
+                if (enabled) Modifier.tap(Ripple(RectangleShape), onClick = onClick) else Modifier,
+            )
+            .semantics { role = Role.Button }
+            .fillMaxWidth()
+            .heightIn(min = 64.tdp)
+            .then(
+                if (divider)
+                    Modifier.drawBehind {
+                        drawRect(
+                            Colors.SettingDivider,
+                            Offset(0f, size.height),
+                            Size(size.width, 1.tdp.toPx()),
+                        )
+                    }
+                else Modifier,
+            )
+            .padding(start = 16.tdp, top = 12.tdp, end = 12.tdp, bottom = 12.tdp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.tdp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            BasicText(name, style = Type.SettingName.copy(color = primary, lineHeight = 21.tsp))
+            if (description != null) {
+                val style =
+                    Type.SettingDescription.copy(
+                        color = secondary,
+                        fontSize = 14.tsp,
+                        lineHeight = 19.tsp,
+                    )
+                BasicText(description, style = style)
+            }
+        }
+        if (value != null) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.tdp),
+            ) {
+                if (waiting) Icon(Icons.FormWaiting, 16.tdp, secondary, Modifier.spin())
+                val style = Type.SettingValue.copy(color = secondary, fontSize = 15.tsp)
+                BasicText(
+                    value,
+                    style =
+                        if (strong) style.copy(color = primary, fontWeight = FontWeight.SemiBold)
+                        else style,
+                    maxLines = 1,
+                )
+            }
+        }
+        if (toggle != null) {
+            if (enabled) Toggle(toggle, Colors.Text, Colors.TouchToggleOff)
+            else Toggle(toggle, Colors.ToggleDimmed, Colors.ToggleDimmed)
+        }
+        if (arrow) Icon(Icons.ChevronRight, 20.tdp, secondary)
+    }
+}
+
 /**
  * The on/off switch of a setting row: a pill with its knob at the end when on, in [onColor] or
- * [offColor]. At Normal the knob slides and its colour changes with it (AnSwitchNorm).
+ * [offColor]. At Normal the knob slides and its colour changes with it (AnSwitchNorm). On a phone
+ * or a tablet it is 44 × 26 dp with a knob of 16 dp (TbLSettings).
  */
 @Composable
 internal fun Toggle(on: Boolean, onColor: Color, offColor: Color) {
+    val touch = LocalTouch.current
+    val width: Dp = if (touch) 44.tdp else 60.bp
+    val height: Dp = if (touch) 26.tdp else 32.bp
+    val outline: Dp = if (touch) 2.tdp else 2.bp
+    val inset: Dp = if (touch) 5.tdp else 4.bp
+    val knobSize: Dp = if (touch) 16.tdp else 20.bp
+    val travel: Dp = if (touch) 18.tdp else KNOB_TRAVEL
     val motion = LocalMotion.current
     val knob =
         animateFloatAsState(
@@ -222,10 +380,10 @@ internal fun Toggle(on: Boolean, onColor: Color, offColor: Color) {
     // The knob's place and the colour are read when the switch is laid out and drawn: a slide does
     // not compose it again at each frame.
     Box(
-        Modifier.size(60.bp, 32.bp)
+        Modifier.size(width, height)
             .drawWithCache {
                 // The pill's 2 px outline, drawn as Modifier.border draws it.
-                val line = Stroke(ceil(2.bp.toPx()))
+                val line = Stroke(ceil(outline.toPx()))
                 val half = line.width / 2
                 onDrawBehind {
                     drawRoundRect(
@@ -237,12 +395,12 @@ internal fun Toggle(on: Boolean, onColor: Color, offColor: Color) {
                     )
                 }
             }
-            .padding(4.bp),
+            .padding(inset),
         contentAlignment = Alignment.CenterStart,
     ) {
         Box(
-            Modifier.offset { IntOffset((KNOB_TRAVEL.toPx() * knob.value).roundToInt(), 0) }
-                .size(20.bp)
+            Modifier.offset { IntOffset((travel.toPx() * knob.value).roundToInt(), 0) }
+                .size(knobSize)
                 .drawBehind {
                     drawRoundRect(
                         lerp(offColor, onColor, knob.value),

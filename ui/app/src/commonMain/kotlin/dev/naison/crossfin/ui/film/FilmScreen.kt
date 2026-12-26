@@ -46,6 +46,7 @@ import dev.naison.crossfin.ui.design.FocusRows
 import dev.naison.crossfin.ui.design.Icons
 import dev.naison.crossfin.ui.design.LeaveAfter
 import dev.naison.crossfin.ui.design.Loadable
+import dev.naison.crossfin.ui.design.LocalTouch
 import dev.naison.crossfin.ui.design.PersonCardPlaceholder
 import dev.naison.crossfin.ui.design.Placeholder
 import dev.naison.crossfin.ui.design.QualityBadge
@@ -87,7 +88,7 @@ import org.jetbrains.compose.resources.stringResource
  * placeholders. Buttons: in progress, Resume, Start over and Mark as watched; not started, Play and
  * Mark as watched; watched, Play and Mark as unwatched. The focus starts on the first button. With
  * the focus on Cast, the header goes, the title moves beside Back and the row comes under the top
- * bar, as on the show detail (board DetailCast).
+ * bar, as on the show detail (board DetailCast). On a phone or a tablet: [TouchFilm].
  */
 @Composable
 fun FilmScreen(
@@ -95,12 +96,15 @@ fun FilmScreen(
     actions: FilmActions,
     focus: FocusMemory = rememberFocusMemory(),
 ) {
+    val touch = LocalTouch.current
     Box(Modifier.fillMaxSize()) {
         val film = state.film
         val arrival =
             rememberArrival(film != null, film?.complete == true, film?.watchKnown == true)
         if (state.unreachable) {
             ServerError(actions::retry, actions::back)
+        } else if (touch) {
+            TouchFilm(film, arrival, actions)
         } else {
             Loadable(arrival, film != null, Modifier.fillMaxSize(), placeholder = { Loading() }) {
                 if (film != null) Loaded(film, arrival, actions, focus)
@@ -114,7 +118,7 @@ fun FilmScreen(
     // had the focus (Back included, if the user moved there while the film loaded), else the first
     // button.
     LaunchedEffect(film != null, film?.watchKnown, film?.watched, film?.inProgress) {
-        if (film != null && !focus.focus()) focus.focus(FIRST)
+        if (film != null && !touch && !focus.focus()) focus.focus(FIRST)
     }
 }
 
@@ -149,7 +153,7 @@ private fun Loaded(film: FilmDetail, arrival: Arrival, actions: FilmActions, foc
  * from the buttons.
  */
 @Composable
-private fun castRows(
+internal fun castRows(
     film: FilmDetail,
     arrival: Arrival,
     actions: FilmActions,
@@ -206,21 +210,10 @@ private fun BoxScope.Header(
         film.complete,
         placeholder = { Placeholder(300.bp, 16.bp, Modifier.offset(x = ScreenMargin, y = 627.bp)) },
     ) {
-        if (film.directors.isNotEmpty()) {
-            val label = stringResource(Res.string.detail_directed_by)
-            BasicText(
-                buildAnnotatedString {
-                    append("$label ")
-                    withStyle(SpanStyle(color = Colors.Text)) {
-                        append(film.directors.joinToString(", "))
-                    }
-                },
-                Modifier.offset(x = ScreenMargin, y = 620.bp).width(760.bp).arrive(arrival),
-                style = Type.DetailMeta,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        Director(
+            film,
+            Modifier.offset(x = ScreenMargin, y = 620.bp).width(760.bp).arrive(arrival),
+        )
     }
     Loadable(
         arrival,
@@ -260,87 +253,137 @@ private fun Buttons(
             .focusGroup(),
         horizontalArrangement = Arrangement.spacedBy(12.bp),
     ) {
-        val first = moves.padding(end = 5.bp).focusMemory(focus, FIRST)
-        if (film.inProgress) {
-            Button(
-                stringResource(Res.string.resume_at, positionText(film.position)),
-                actions::resume,
-                first,
-                Icons.Play,
-                ButtonSize.Detail,
-            )
-            Button(
-                stringResource(Res.string.start_over),
-                actions::startOver,
-                moves.focusMemory(focus, START_OVER),
-                Icons.StartOver,
-                ButtonSize.DetailSecondary,
-            )
-        } else {
-            Button(
-                stringResource(Res.string.play),
-                actions::play,
-                first,
-                Icons.Play,
-                ButtonSize.Detail,
-            )
-        }
-        key(MARK) {
-            Button(
-                stringResource(
-                    if (film.marksWatched) Res.string.mark_watched else Res.string.mark_unwatched,
-                ),
-                actions::toggleWatched,
-                moves.focusMemory(focus, MARK),
-                Icons.CheckButton,
-                ButtonSize.DetailSecondary,
-            )
+        FilmButtons(film, actions) {
+            if (it == FIRST) moves.padding(end = 5.bp).focusMemory(focus, FIRST)
+            else moves.focusMemory(focus, it)
         }
     }
+}
+
+/**
+ * The buttons of a film: Resume and Start over when it is in progress, else Play; then Mark as
+ * (un)watched. [modifier]: added to each, by its focus key. On a phone or a tablet (TbLFilm) the
+ * first one has the white fill.
+ */
+@Composable
+internal fun FilmButtons(
+    film: FilmDetail,
+    actions: FilmActions,
+    modifier: @Composable (String) -> Modifier,
+) {
+    val touch = LocalTouch.current
+    val main = if (touch) ButtonSize.TouchDetail else ButtonSize.Detail
+    val second = if (touch) ButtonSize.TouchDetail else ButtonSize.DetailSecondary
+    if (film.inProgress) {
+        Button(
+            stringResource(Res.string.resume_at, positionText(film.position)),
+            actions::resume,
+            modifier(FIRST),
+            Icons.Play,
+            main,
+            primary = true,
+        )
+        Button(
+            stringResource(Res.string.start_over),
+            actions::startOver,
+            modifier(START_OVER),
+            Icons.StartOver,
+            second,
+        )
+    } else {
+        Button(
+            stringResource(Res.string.play),
+            actions::play,
+            modifier(FIRST),
+            Icons.Play,
+            main,
+            primary = true,
+        )
+    }
+    key(MARK) {
+        val mark = stringResource(Res.string.mark_watched)
+        val unmark = stringResource(Res.string.mark_unwatched)
+        Button(
+            if (film.marksWatched) mark else unmark,
+            actions::toggleWatched,
+            modifier(MARK),
+            Icons.CheckButton,
+            second,
+            otherText = if (film.marksWatched) unmark else mark,
+        )
+    }
+}
+
+/** "Directed by ..."; nothing when the server gives no director. */
+@Composable
+internal fun Director(film: FilmDetail, modifier: Modifier) {
+    if (film.directors.isEmpty()) return
+    val label = stringResource(Res.string.detail_directed_by)
+    BasicText(
+        buildAnnotatedString {
+            append("$label ")
+            withStyle(SpanStyle(color = Colors.Text)) { append(film.directors.joinToString(", ")) }
+        },
+        modifier,
+        style = Type.DetailMeta,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
 
 /**
  * "2026 · [12] · 2 h 52 min · Ends at 23:45", then the badges, on a line 30 px high (board Film).
  */
 @Composable
-private fun Facts(film: FilmDetail, arrival: Arrival, modifier: Modifier) {
-    val runtime = film.runtime
-    val after =
-        listOfNotNull(
-                runtime?.let { durationText(it) },
-                runtime?.let {
-                    val left = if (film.inProgress) it - film.position else it
-                    stringResource(
-                        Res.string.detail_ends_at,
-                        timeAfter(left.coerceAtLeast(Duration.ZERO)),
-                    )
-                },
-            )
-            .joinToString(" · ")
+internal fun Facts(film: FilmDetail, arrival: Arrival, modifier: Modifier) {
+    val after = lengthAndEnd(film)
     Row(
         modifier.height(30.bp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.bp),
     ) {
-        Row(Modifier.padding(end = 8.bp), verticalAlignment = Alignment.CenterVertically) {
-            val year = film.year?.toString()
-            when {
-                film.rating != null -> {
-                    if (year != null) BasicText("$year · ", style = Type.DetailMeta)
-                    RatingBadge(film.rating)
-                    if (after.isNotEmpty()) BasicText(" · $after", style = Type.DetailMeta)
-                }
-                else ->
-                    BasicText(
-                        listOfNotNull(year, after.ifEmpty { null }).joinToString(" · "),
-                        style = Type.DetailMeta,
-                    )
-            }
-        }
+        FactsLine(film, after, Modifier.padding(end = 8.bp))
         Loadable(arrival, film.complete, placeholder = { Placeholder(230.bp, 16.bp) }) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.bp)) {
                 film.badges.forEach { QualityBadge(it, Modifier.arrive(arrival)) }
             }
+        }
+    }
+}
+
+/** "2 h 52 min · Ends at 23:45"; empty without a length. */
+@Composable
+internal fun lengthAndEnd(film: FilmDetail): String {
+    val runtime = film.runtime
+    return listOfNotNull(
+            runtime?.let { durationText(it) },
+            runtime?.let {
+                val left = if (film.inProgress) it - film.position else it
+                stringResource(
+                    Res.string.detail_ends_at,
+                    timeAfter(left.coerceAtLeast(Duration.ZERO)),
+                )
+            },
+        )
+        .joinToString(" · ")
+}
+
+/** "2026 · [12] · [after]": the year, the age rating in its outline, the length and the end. */
+@Composable
+internal fun FactsLine(film: FilmDetail, after: String, modifier: Modifier = Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        val year = film.year?.toString()
+        when {
+            film.rating != null -> {
+                if (year != null) BasicText("$year · ", style = Type.DetailMeta)
+                RatingBadge(film.rating)
+                if (after.isNotEmpty()) BasicText(" · $after", style = Type.DetailMeta)
+            }
+            else ->
+                BasicText(
+                    listOfNotNull(year, after.ifEmpty { null }).joinToString(" · "),
+                    style = Type.DetailMeta,
+                )
         }
     }
 }

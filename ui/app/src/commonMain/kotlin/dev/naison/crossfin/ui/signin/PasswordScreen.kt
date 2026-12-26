@@ -101,7 +101,7 @@ fun PasswordScreen(
                 Button(
                     stringResource(Res.string.cancel),
                     onCancel,
-                    Modifier.focusRequester(cancel),
+                    Modifier.focusRequester(cancel).formButton(),
                     size = ButtonSize.Form,
                 )
             } else {
@@ -113,9 +113,10 @@ fun PasswordScreen(
                         focus.select(PASS_FIELD)
                         onSignIn()
                     },
-                    Modifier.focusMemory(focus, SIGN_IN),
+                    Modifier.focusMemory(focus, SIGN_IN).formButton(),
                     size = ButtonSize.Form,
                     enabled = state.canSignIn,
+                    primary = true,
                 )
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -124,7 +125,7 @@ fun PasswordScreen(
                     Button(
                         stringResource(Res.string.sign_use_quick_connect),
                         onQuickConnect,
-                        Modifier.focusMemory(focus, QUICK_CONNECT),
+                        Modifier.focusMemory(focus, QUICK_CONNECT).formButton(),
                         size = ButtonSize.Form,
                         grey = true,
                         enabled = state.quickConnect,

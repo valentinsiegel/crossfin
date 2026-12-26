@@ -35,11 +35,13 @@ import dev.naison.crossfin.core.TranscodeReason
 import dev.naison.crossfin.core.TranscodeReport
 import dev.naison.crossfin.core.Trickplay
 import dev.naison.crossfin.core.logFailure
+import dev.naison.crossfin.ui.PersonEntry
 import dev.naison.crossfin.ui.Screen
 import dev.naison.crossfin.ui.WatchChanges
 import dev.naison.crossfin.ui.design.ImageSize
 import dev.naison.crossfin.ui.design.url
 import dev.naison.crossfin.ui.signInAgainIfEnded
+import dev.naison.crossfin.ui.toEntry
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
@@ -449,13 +451,14 @@ data class PlayerExit(
 /**
  * [loading]: board PlLoad2, until the video shows. [controls]: the controls are on screen, with
  * [menu] open over them. [previous] and [next] are null when there is none or they are not known.
- * [failedTrack]: a track or quality change failed, until its toast shows (PlToastTrack).
- * [trickplay]: the preview pictures used for scrubbing, null without. [quality]: the bitrate chosen
- * in the Quality menu, null for Auto; [sourceBitrate] and [directPlay] describe the stream.
- * [stats]: the statistics panel, null when off. [delayLine]: whether [subtitleDelay] can move the
- * subtitles shown; [subtitleLoading]: the separate file of a track in the video file is on its way
- * (PlDelayLoad). [clock]: the time at the top right (PlClock). [jump], [fit] and [subtitleLook]:
- * "Jump length", "Picture fit" and the subtitle look of Settings, read when the item starts.
+ * [failedTrack]: a track or quality change failed, until its toast shows (PlToastTrack). [guests]:
+ * of the episode; [cast]: of the show or the film (PlGuests, PlCast). [trickplay]: the preview
+ * pictures used for scrubbing, null without. [quality]: the bitrate chosen in the Quality menu,
+ * null for Auto; [sourceBitrate] and [directPlay] describe the stream. [stats]: the statistics
+ * panel, null when off. [delayLine]: whether [subtitleDelay] can move the subtitles shown;
+ * [subtitleLoading]: the separate file of a track in the video file is on its way (PlDelayLoad).
+ * [clock]: the time at the top right (PlClock). [jump], [fit] and [subtitleLook]: "Jump length",
+ * "Picture fit" and the subtitle look of Settings, read when the item starts.
  */
 data class PlayerUiState(
     val title: PlayerTitle? = null,
@@ -475,6 +478,8 @@ data class PlayerUiState(
     val next: Episode? = null,
     val failedTrack: PlayerMenu? = null,
     val chapters: List<ChapterOption> = emptyList(),
+    val guests: List<PersonEntry> = emptyList(),
+    val cast: List<PersonEntry> = emptyList(),
     val segments: List<MediaSegment> = emptyList(),
     val trickplay: Trickplay? = null,
     val scrub: Scrub? = null,
@@ -498,9 +503,15 @@ data class PlayerUiState(
 interface PlayerActions {
     /**
      * Any key: the controls stay [PlayerViewModel.CONTROLS_TIME] more; while a menu shows they stay
-     * until it closes.
+     * until it closes, as while [rowsShown].
      */
     fun onKey() {}
+
+    /**
+     * The rows under the controls (chapters, guests, cast) come on screen or leave it: with them
+     * the controls stay until Back (owner's rule).
+     */
+    fun rowsShown(shown: Boolean) {}
 
     fun showControls() {}
 
@@ -543,6 +554,15 @@ interface PlayerActions {
 
     /** The held Left or Right key is released. */
     fun scrubReleased() {}
+
+    /**
+     * A finger on the progress bar at [time] (TbPlayerScrub): the preview picture nearest to it
+     * shows, and the controls stay until [scrubDropped].
+     */
+    fun scrubTo(time: Duration) {}
+
+    /** The finger left the progress bar: playback jumps to the picture shown. */
+    fun scrubDropped() {}
 
     fun chooseChapter(start: Duration) {}
 
@@ -748,6 +768,7 @@ class PlayerViewModel(
     private var loading: Job? = null
     private var trackChange: Job? = null
     private var controlsTimer: Job? = null
+    private var rowsShown = false
     private var reporter: Job? = null
     private var backPause: Job? = null
     private var watcher: Job? = null
@@ -872,6 +893,10 @@ class PlayerViewModel(
                                 },
                             )
                         },
+                    guests = loaded.guests.map { person -> person.toEntry(images) },
+                    cast =
+                        if (film) loaded.cast.map { person -> person.toEntry(images) }
+                        else emptyList(),
                     segments = loaded.segments,
                     // Pictures that stop long before the end (a generation the server left
                     // unfinished) are as none: scrubbing would stop at their last one (board
@@ -886,6 +911,9 @@ class PlayerViewModel(
                             },
                 )
             }
+            loaded.item.showId
+                ?.takeIf { loaded.item.kind == ItemKind.Episode }
+                ?.let { showId -> launch { readCast(showId) } }
             // Unknown neighbours (a failure) leave the buttons as with none: playback goes on.
             when (val neighbours = playback.neighbours(loaded.item)) {
                 is Outcome.Success ->
@@ -897,6 +925,17 @@ class PlayerViewModel(
                     }
                 is Outcome.Failure -> Unit
             }
+        }
+    }
+
+    /** The cast of the episode's show. A failure leaves its row out: playback goes on. */
+    private suspend fun readCast(showId: String) {
+        when (val cast = playback.showCast(showId)) {
+            is Outcome.Success ->
+                _state.update {
+                    it.copy(cast = cast.value.map { person -> person.toEntry(images) })
+                }
+            is Outcome.Failure -> Unit
         }
     }
 
@@ -1321,18 +1360,23 @@ class PlayerViewModel(
     }
 
     /**
-     * The controls hide [CONTROLS_TIME] from now, unless a menu shows: a menu stays until Back or a
-     * choice (owner's rule). [setMenu] calls this after each change of menu, so the time starts
-     * again when the menu closes.
+     * The controls hide [CONTROLS_TIME] from now, unless a menu or the rows under the controls
+     * show: they stay until Back or, for a menu, a choice (owner's rule). [setMenu] calls this
+     * after each change of menu, so the time starts again when the menu closes.
      */
     private fun hideLater() {
         controlsTimer?.cancel()
         val state = _state.value
-        if (!state.controls || state.menu != null) return
+        if (!state.controls || state.menu != null || rowsShown) return
         controlsTimer = viewModelScope.launch {
             delay(CONTROLS_TIME)
             hideControls()
         }
+    }
+
+    override fun rowsShown(shown: Boolean) {
+        rowsShown = shown
+        hideLater()
     }
 
     override fun showControls() {
@@ -1478,6 +1522,26 @@ class PlayerViewModel(
     override fun scrubReleased() {
         released()
         _state.update { it.copy(scrub = it.scrub?.copy(step = 1)) }
+    }
+
+    override fun scrubTo(time: Duration) {
+        val state = _state.value
+        val duration = state.duration ?: return
+        if (!state.controls) return
+        val interval = state.trickplay?.interval ?: SCRUB_STEPS.first()
+        val last =
+            state.trickplay?.let { it.count - 1 }
+                ?: ((duration - 1.milliseconds) / interval).toInt()
+        controlsTimer?.cancel()
+        scrubCommit?.cancel()
+        val index = (time / interval).roundToInt().coerceIn(0, last)
+        _state.update { it.copy(menu = null, scrub = Scrub(index, 1)) }
+    }
+
+    override fun scrubDropped() {
+        val state = _state.value
+        val scrub = state.scrub ?: return
+        jumpTo((state.trickplay?.interval ?: SCRUB_STEPS.first()) * scrub.index)
     }
 
     /**
@@ -1887,7 +1951,7 @@ class PlayerViewModel(
     }
 
     internal companion object {
-        val CONTROLS_TIME = 3.seconds
+        val CONTROLS_TIME = 5.seconds
         val BACK_IGNORED = 500.milliseconds
 
         /**

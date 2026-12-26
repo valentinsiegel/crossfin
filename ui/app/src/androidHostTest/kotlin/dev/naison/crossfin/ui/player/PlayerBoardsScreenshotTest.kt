@@ -17,6 +17,7 @@ import dev.naison.crossfin.core.TranscodeReason
 import dev.naison.crossfin.core.TranscodeReport
 import dev.naison.crossfin.core.Trickplay
 import dev.naison.crossfin.core.VideoFacts
+import dev.naison.crossfin.ui.PersonEntry
 import dev.naison.crossfin.ui.TEST_TIMEOUT
 import dev.naison.crossfin.ui.TV_1080P
 import dev.naison.crossfin.ui.design.Board
@@ -50,7 +51,7 @@ open class PlayerBoardsScreenshotTest {
     @Test(timeout = TEST_TIMEOUT) fun playerPaused() = capture(PLAYING.copy(playing = false))
 
     @Test(timeout = TEST_TIMEOUT)
-    fun plFocusSubs() = capture(PLAYING.copy(playing = false), focusMoves = 4)
+    fun plFocusSubs() = capture(PLAYING.copy(playing = false), focusMoves = 5)
 
     @Test(timeout = TEST_TIMEOUT) fun plFilm() = capture(FILM)
 
@@ -139,6 +140,27 @@ open class PlayerBoardsScreenshotTest {
                         if (i == 11 || i == 12) c.copy(image = null) else c
                     },
             ),
+            keys = listOf(DOWN),
+        )
+
+    @Test(timeout = TEST_TIMEOUT) fun plGuests() = capture(PLAYING, keys = List(2) { DOWN })
+
+    @Test(timeout = TEST_TIMEOUT) fun plCast() = capture(PLAYING, keys = List(3) { DOWN })
+
+    /** Not drawn: an item with chapters only, at the place they had before the other rows. */
+    @Test(timeout = TEST_TIMEOUT)
+    fun chaptersAlone() =
+        capture(PLAYING.copy(guests = emptyList(), cast = emptyList()), keys = listOf(DOWN))
+
+    /** Not drawn: an item with no chapters. The controls leave as on PlGuests. */
+    @Test(timeout = TEST_TIMEOUT)
+    fun guestsFirst() = capture(PLAYING.copy(chapters = emptyList()), keys = listOf(DOWN))
+
+    /** Not drawn: nothing under the controls, so no arrow button. */
+    @Test(timeout = TEST_TIMEOUT)
+    fun noRows() =
+        capture(
+            PLAYING.copy(chapters = emptyList(), guests = emptyList(), cast = emptyList()),
             keys = listOf(DOWN),
         )
 
@@ -528,6 +550,26 @@ open class PlayerBoardsScreenshotTest {
                 MediaSegment(SegmentKind.Preview, at(1715), at(1773)),
             ) + SEGMENTS
 
+        /** PlGuests. */
+        val GUESTS =
+            listOf(
+                PersonEntry("p1", "Greta Lee", "Kai", IMAGE),
+                PersonEntry("p2", "Rebecca Reid", "Nadia", IMAGE),
+                PersonEntry("p3", "Jasmyn Rae", "Sister #1", IMAGE),
+                PersonEntry("p4", "LeAire George", "Sister #2", IMAGE),
+            )
+
+        /** PlCast. */
+        val CAST =
+            listOf(
+                PersonEntry("p5", "Zooey Deschanel", "Jessica", IMAGE),
+                PersonEntry("p6", "Jake Johnson", "Nick", IMAGE),
+                PersonEntry("p7", "Max Greenfield", "Schmidt", IMAGE),
+                PersonEntry("p8", "Lamorne Morris", "Winston", IMAGE),
+                PersonEntry("p9", "Hannah Simone", "Cece", IMAGE),
+                PersonEntry("p10", "Damon Wayans, Jr.", "Coach", IMAGE),
+            )
+
         val PLAYING =
             PlayerUiState(
                 title = PlayerTitle("Black Sails", "VI.", 1, 6),
@@ -547,6 +589,8 @@ open class PlayerBoardsScreenshotTest {
                 next = neighbour("e7"),
                 segments = SEGMENTS,
                 chapters = CHAPTERS,
+                guests = GUESTS,
+                cast = CAST,
             )
 
         /** ScrubB: pictures every 10 s, the playing position at 17:20. */

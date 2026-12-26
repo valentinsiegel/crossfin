@@ -47,6 +47,9 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import dev.naison.crossfin.ui.FocusMemory
 import dev.naison.crossfin.ui.ItemCard
 import dev.naison.crossfin.ui.design.AnDown
@@ -62,6 +65,7 @@ import dev.naison.crossfin.ui.design.Loadable
 import dev.naison.crossfin.ui.design.LocalKeys
 import dev.naison.crossfin.ui.design.LocalLoadingBand
 import dev.naison.crossfin.ui.design.LocalMotion
+import dev.naison.crossfin.ui.design.LocalTouch
 import dev.naison.crossfin.ui.design.Message
 import dev.naison.crossfin.ui.design.Motion
 import dev.naison.crossfin.ui.design.NoScrollToFocus
@@ -93,7 +97,8 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * A library (boards LibraryFilms, Library, ShLoad1, ShTabs1, LiScrolled, LiLetter, LiEmpty,
- * ShFocusBack, LiNextErr). The screen opens with the focus on its tab, as after OK on a tab.
+ * ShFocusBack, LiNextErr). The screen opens with the focus on its tab, as after OK on a tab. On a
+ * phone or a tablet: [TouchLibrary].
  */
 @Composable
 fun LibraryScreen(
@@ -101,6 +106,7 @@ fun LibraryScreen(
     actions: LibraryActions,
     focus: FocusMemory = rememberFocusMemory(),
 ) {
+    if (LocalTouch.current) return TouchLibrary(state, actions)
     val toast =
         ToastData(
             stringResource(Res.string.library_cant_load_more),
@@ -193,7 +199,11 @@ fun LibraryScreen(
  * poster; Right from the rail to that poster, or after a jump to the letter's first title; Up from
  * the first row to the library's tab. The focus moving to another letter of the rail (once Up or
  * Down is released), or OK on a letter, moves the grid: the line holding the letter's first title
- * comes first under the top bar (HandNew13, board LiLetter); the focus stays on the letter.
+ * comes first under the top bar (HandNew13, board LiLetter); the focus stays on the letter. While
+ * it is on the rail, the titles of the other letters are dimmed ([LetterVeil]).
+ *
+ * Back from the grid once scrolled, or from the rail then, goes to the library's tab; the grid
+ * stays where it is (owner's rule).
  *
  * Up and Down are handled here, by whole rows: the focus moves only to a loaded poster. Toward a
  * row still loading it stays where it is, and the first press (not the repeats of a held key) asks
@@ -216,6 +226,15 @@ private fun Grid(
     var topRow by rememberSaveable { mutableIntStateOf(0) }
     // Read in a derived state, so that a focus move recomposes only the marked letters.
     val marked by remember(letters) { derivedStateOf { letters?.letterAt(focused.intValue) } }
+    var onRail by remember { mutableStateOf(false) }
+    var inGrid by remember { mutableStateOf(false) }
+    val backToTab by remember { derivedStateOf { topRow > 0 && (inGrid || onRail) } }
+    NavigationBackHandler(
+        rememberNavigationEventState(NavigationEventInfo.None),
+        isBackEnabled = backToTab,
+        onBackCompleted = { tab.requestFocus() },
+    )
+    val veil = rememberLetterVeil(marked.takeIf { onRail && letters != null })
     val scope = rememberCoroutineScope()
     var jump by remember { mutableStateOf<Job?>(null) }
     val rail = remember { LETTERS.associateWith { FocusRequester() } }
@@ -309,6 +328,7 @@ private fun Grid(
             if (posters.getOrNull(poster) != null) focus.requester(posterKey(poster))
             else FocusRequester.Cancel
         },
+        modifier = Modifier.onFocusChanged { onRail = it.hasFocus },
     )
     val visible = {
         val items = gridState.layoutInfo.visibleItemsInfo
@@ -328,6 +348,7 @@ private fun Grid(
                     }
                 }
             }
+            .onFocusChanged { inGrid = it.hasFocus }
             .focusGroup()
             .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
@@ -411,7 +432,8 @@ private fun Grid(
                                         poster = i
                                         scrollTo(i)
                                     }
-                                },
+                                }
+                                .letterVeil(veil) { letters?.letterAt(i) },
                             size = PosterSize.Grid,
                             watched = p.watched,
                             remaining = p.remaining,
@@ -436,10 +458,12 @@ private fun Rail(
     rail: Map<Char, FocusRequester>,
     onLetter: (Char) -> Unit,
     right: () -> FocusRequester,
+    modifier: Modifier = Modifier,
 ) {
     val focused = remember { arrayOfNulls<Char>(1) }
     Column(
-        Modifier.padding(start = ScreenMargin, top = 134.bp)
+        modifier
+            .padding(start = ScreenMargin, top = 134.bp)
             .width(48.bp)
             .focusProperties {
                 onEnter = {
@@ -514,7 +538,7 @@ private fun LoadingPosters(name: String) {
 
 /** Board LiEmpty: no rail, no grid; the focus stays on the tab. */
 @Composable
-private fun Empty(name: String) {
+internal fun Empty(name: String) {
     Message(
         Icons.EmptyLibrary,
         stringResource(Res.string.library_empty_title, name),

@@ -29,6 +29,8 @@
     <string name="resume_at">Reprendre à %1$s</string>
     <string name="start_over">Recommencer</string>
     <string name="play">Lecture</string>
+    <string name="resume_episode">Reprendre %1$s</string>
+    <string name="play_episode">Lecture %1$s</string>
     <string name="mark_watched">Marquer comme vu</string>
     <string name="mark_unwatched">Marquer comme non vu</string>
 
@@ -202,6 +204,7 @@
     <string name="search_searching">Recherche en cours</string>
     <string name="search_none_title">Aucun résultat pour « %1$s »</string>
     <string name="search_none_text">Vérifiez l’orthographe ou essayez un autre mot.</string>
+    <string name="search_clear">Effacer le texte</string>
 
     <!-- Library -->
     <string name="library_jump_to">Aller à %1$s</string>
@@ -253,6 +256,7 @@
     <string name="player_subtitles_off">Désactivés</string>
     <string name="player_subtitle_delay">Décalage des sous-titres</string>
     <string name="player_external">Externe</string>
+    <string name="player_more_below">Chapitres, invités et distribution</string>
     <string name="player_count">%1$d sur %2$d</string>
     <string name="player_buffering">Mise en mémoire tampon</string>
     <string name="toast_cant_play_film">Impossible de lire ce film</string>
@@ -544,4 +548,28 @@
     </plurals>
     <string name="settings_time_24_name">24 heures</string>
     <string name="settings_time_12_name">12 heures</string>
+    <!-- Phone or tablet: the texts that name the TV, the remote or a key on the TV. -->
+    <string name="error_server_text_touch">Vérifiez que le serveur est allumé et que cet appareil est sur le même réseau.</string>
+    <string name="sign_quick_unreachable_touch">Serveur injoignable. Vérifiez qu’il est allumé et que cet appareil est sur le même réseau.</string>
+    <string name="settings_hdr_text_touch">HDR10, HDR10+ et Dolby Vision : utiliser ce que l’appareil indique, ou forcer chacun en activé ou désactivé.</string>
+    <string name="settings_hdr_window_text_touch">L’application utilise ce que l’appareil indique. Ne changez un format que si les vidéos HDR s’affichent mal ou ne se lancent pas.</string>
+    <string name="settings_hdr_choice_text_touch">Auto utilise ce que l’appareil indique. Activé et Désactivé le forcent.</string>
+    <string name="settings_user_text_touch">Le compte utilisé sur cet appareil.</string>
+    <string name="settings_server_text_touch">Le serveur Jellyfin auquel cet appareil est connecté.</string>
+    <string name="settings_sign_out_text_touch">Retire votre compte de cet appareil. Votre bibliothèque n’est pas modifiée.</string>
+    <string name="settings_sign_out_ask_touch">Le compte %1$s sera retiré de cet appareil. Votre bibliothèque n’est pas modifiée.</string>
+    <string name="settings_version_text_touch">La version de Crossfin installée sur cet appareil.</string>
+    <string name="settings_update_found_text_touch">Une nouvelle version de Crossfin est prête. Touchez pour la voir.</string>
+    <string name="settings_update_automatically_impossible_touch">Impossible sur cet appareil : il demande de confirmer chaque mise à jour.</string>
+    <string name="update_permission_text_touch">Votre appareil le demande une seule fois. Dans ses paramètres, activez « Installer des applis inconnues » pour Crossfin, puis revenez.</string>
+    <string name="update_open_tv_settings_touch">Ouvrir les paramètres de l’appareil</string>
+    <string name="settings_still_watching_text_touch">Met en pause après plusieurs épisodes d’affilée si l’écran n’a pas été touché.</string>
+    <string name="settings_jump_text_touch">De combien les boutons −10 et +10, et un double appui, avancent ou reculent dans la vidéo.</string>
+    <string name="settings_rows_window_text_touch">Les flèches montent ou descendent une rangée. L’interrupteur l’affiche ou la masque.</string>
+    <string name="settings_ass_text_touch">Lit les sous-titres ASS stylisés sur cet appareil. Expérimental : peut ne pas fonctionner correctement.</string>
+    <string name="settings_pgs_text_touch">Lit les sous-titres PGS en images sur cet appareil. Désactivé, le serveur convertit la vidéo.</string>
+    <string name="settings_h264_text_touch">Le niveau H.264 le plus élevé demandé à cet appareil. Laissez sur Auto, sauf si des vidéos échouent.</string>
+    <string name="settings_hevc_text_touch">Le niveau HEVC le plus élevé demandé à cet appareil. Laissez sur Auto, sauf si des vidéos échouent.</string>
+    <string name="settings_software_decoding_text_touch">Permet à l’application de décoder elle-même une vidéo quand l’appareil n’a pas de puce pour cela. Peut être lent.</string>
+    <string name="settings_cache_size_text_touch">L’espace maximal que les affiches et les images peuvent occuper sur cet appareil. Quand il est plein, les plus anciennes sont supprimées.</string>
 </resources>

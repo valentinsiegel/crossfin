@@ -44,6 +44,7 @@ import dev.naison.crossfin.ui.design.Colors
 import dev.naison.crossfin.ui.design.Corners
 import dev.naison.crossfin.ui.design.LocalKeys
 import dev.naison.crossfin.ui.design.LocalMotion
+import dev.naison.crossfin.ui.design.LocalTouch
 import dev.naison.crossfin.ui.design.Motion
 import dev.naison.crossfin.ui.design.ScrollingPage
 import dev.naison.crossfin.ui.design.SettingRow
@@ -73,6 +74,7 @@ fun LicencesScreen(
     onBack: () -> Unit,
     focus: FocusMemory = rememberFocusMemory(),
 ) {
+    if (LocalTouch.current) return TouchLicences(projects, onOpen, onBack)
     Box(Modifier.fillMaxSize()) {
         TopBar(onBack = onBack)
         Header(
@@ -120,6 +122,7 @@ fun LicencesScreen(
  */
 @Composable
 fun LicenceScreen(project: LicensedProject, onBack: () -> Unit) {
+    if (LocalTouch.current) return TouchLicence(project, onBack)
     val back = remember { FocusRequester() }
     val list = rememberLazyListState()
     val scroller = rememberTextScroller(list)
@@ -280,4 +283,4 @@ private const val LINE_LENGTH = 105
 private const val SCROLL_LINES = 5
 
 /** Between two paragraphs of a licence. */
-private val PARAGRAPH_SPACE = 24.bp
+internal val PARAGRAPH_SPACE = 24.bp

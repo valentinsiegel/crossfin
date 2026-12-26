@@ -5,6 +5,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -19,6 +20,7 @@ import dev.naison.crossfin.ui.FocusMemory
 import dev.naison.crossfin.ui.design.ChoiceWindow
 import dev.naison.crossfin.ui.design.Colors
 import dev.naison.crossfin.ui.design.ConfirmWindow
+import dev.naison.crossfin.ui.design.LocalTouch
 import dev.naison.crossfin.ui.design.MenuRow
 import dev.naison.crossfin.ui.design.SettingRow
 import dev.naison.crossfin.ui.design.SettingsSection
@@ -26,6 +28,7 @@ import dev.naison.crossfin.ui.design.Type
 import dev.naison.crossfin.ui.design.Window
 import dev.naison.crossfin.ui.design.WindowHost
 import dev.naison.crossfin.ui.design.bp
+import dev.naison.crossfin.ui.design.deviceText
 import dev.naison.crossfin.ui.focusMemory
 import dev.naison.crossfin.ui.resources.Res
 import dev.naison.crossfin.ui.resources.settings_advanced
@@ -137,7 +140,7 @@ internal fun Advanced(state: SettingsUiState, actions: SettingsActions, focus: F
             )
             SettingRow(
                 stringResource(Res.string.settings_hdr),
-                stringResource(Res.string.settings_hdr_text),
+                stringResource(deviceText(Res.string.settings_hdr_text)),
                 actions::openHdr,
                 Modifier.focusMemory(focus, "hdr"),
                 // The boards draw Auto only; "Custom" once a format is forced.
@@ -161,22 +164,24 @@ internal fun Advanced(state: SettingsUiState, actions: SettingsActions, focus: F
                 actions.changeAdvanced { it.copy(softwareDecoding = !it.softwareDecoding) }
             }
         }
-        SettingsSection(stringResource(Res.string.settings_audio_formats)) {
-            Passthrough.entries.forEach { format ->
-                val (name, description) = passthroughTexts(format)
-                ChoiceRow(
-                    name,
-                    description,
-                    choiceText(advanced.passthrough[format] ?: HdrChoice.Auto),
-                    SettingWindow.PassthroughChoice(format),
-                    "passthrough-${format.name}",
-                    state.window,
-                    actions,
-                    focus,
-                    divider = format != Passthrough.entries.last(),
-                )
+        // Passthrough is for an amplifier or a sound bar behind a TV: not on a phone or a tablet.
+        if (!LocalTouch.current)
+            SettingsSection(stringResource(Res.string.settings_audio_formats)) {
+                Passthrough.entries.forEach { format ->
+                    val (name, description) = passthroughTexts(format)
+                    ChoiceRow(
+                        name,
+                        description,
+                        choiceText(advanced.passthrough[format] ?: HdrChoice.Auto),
+                        SettingWindow.PassthroughChoice(format),
+                        "passthrough-${format.name}",
+                        state.window,
+                        actions,
+                        focus,
+                        divider = format != Passthrough.entries.last(),
+                    )
+                }
             }
-        }
         SettingsSection(stringResource(Res.string.settings_storage)) {
             ChoiceRow(
                 Res.string.settings_cache_size,
@@ -314,63 +319,92 @@ private val HEVC_LEVELS = H264_LEVELS - 42
 private val CACHE_SIZES = listOf(100, 250, 500, 1000)
 
 /**
- * The "HDR formats" window (SetAdvHdr) and, over it, the choices of one format (SetAdvHdrPick).
- * Focus starts on HDR10, and comes back to the format's line when its choices close.
+ * The "HDR formats" window (SetAdvHdr) and, over it, the choices of one format (SetAdvHdrPick). On
+ * a phone or a tablet the choices take the place of the formats, which come back once one is chosen
+ * and on Back: one window at a time.
  */
 @Composable
 internal fun HdrWindows(state: SettingsUiState, actions: SettingsActions) {
-    WindowHost(state.hdrWindow) {
-        val lines = remember { HdrSetting.entries.associateWith { FocusRequester() } }
-        var last by remember { mutableStateOf(HdrSetting.Hdr10) }
-        Window(680, covered = state.hdrPick != null) {
-            BasicText(
-                stringResource(Res.string.settings_hdr),
-                Modifier.padding(horizontal = 20.bp),
-                style = Type.WindowTitle,
-            )
-            BasicText(
-                stringResource(Res.string.settings_hdr_window_text),
-                Modifier.padding(start = 20.bp, top = 8.bp, end = 20.bp, bottom = 18.bp),
-                style = Type.WindowText.copy(color = Colors.TextSecondary),
-            )
-            HdrSetting.entries.forEach { format ->
-                MenuRow(
-                    hdrName(format),
-                    { actions.pickHdr(format) },
-                    Modifier.focusRequester(lines.getValue(format)),
-                    detail = choiceText(state.hdr[format] ?: HdrChoice.Auto),
-                    arrow = true,
-                    enlarge = false,
-                    iconSpace = false,
-                    outlined = state.hdrPick == format,
-                    arrowSize = 24,
-                    detailStyle = Type.SettingValue,
-                )
-            }
+    if (LocalTouch.current) {
+        val close = if (state.hdrPick != null) actions::closeHdrPick else actions::closeHdr
+        WindowHost(state.hdrWindow, close) {
+            val format = state.hdrPick
+            if (format == null) HdrFormats(state, actions)
+            else key(format) { HdrChoices(format, state, actions, HDR_WIDTH) }
         }
-        LaunchedEffect(state.hdrPick) {
-            val pick = state.hdrPick
-            if (pick != null) {
-                last = pick
-            } else {
-                // A frame later: the choices window has started closing and lets the focus out.
-                withFrameNanos {}
-                lines.getValue(last).requestFocus()
-            }
-        }
-    }
-    WindowHost(state.hdrPick) { format ->
-        val current = state.hdr[format] ?: HdrChoice.Auto
-        ChoiceWindow(
-            hdrName(format),
-            stringResource(Res.string.settings_hdr_choice_text),
-            HdrChoice.entries.map { choiceText(it) },
-            current.ordinal,
-            { actions.chooseHdr(format, HdrChoice.entries[it]) },
-            width = 560,
-        )
+    } else {
+        WindowHost(state.hdrWindow, actions::closeHdr) { HdrFormats(state, actions) }
+        WindowHost(state.hdrPick, actions::closeHdrPick) { HdrChoices(it, state, actions, 560) }
     }
 }
+
+/**
+ * The formats of "HDR formats" (SetAdvHdr). Focus starts on HDR10, and comes back to the format's
+ * line when its choices close.
+ */
+@Composable
+private fun HdrFormats(state: SettingsUiState, actions: SettingsActions) {
+    val lines = remember { HdrSetting.entries.associateWith { FocusRequester() } }
+    var last by remember { mutableStateOf(HdrSetting.Hdr10) }
+    Window(HDR_WIDTH, covered = state.hdrPick != null) {
+        BasicText(
+            stringResource(Res.string.settings_hdr),
+            Modifier.padding(horizontal = 20.bp),
+            style = Type.WindowTitle,
+        )
+        BasicText(
+            stringResource(deviceText(Res.string.settings_hdr_window_text)),
+            Modifier.padding(start = 20.bp, top = 8.bp, end = 20.bp, bottom = 18.bp),
+            style = Type.WindowText.copy(color = Colors.TextSecondary),
+        )
+        HdrSetting.entries.forEach { format ->
+            MenuRow(
+                hdrName(format),
+                { actions.pickHdr(format) },
+                Modifier.focusRequester(lines.getValue(format)),
+                detail = choiceText(state.hdr[format] ?: HdrChoice.Auto),
+                arrow = true,
+                enlarge = false,
+                iconSpace = false,
+                outlined = state.hdrPick == format,
+                arrowSize = 24,
+                detailStyle = Type.SettingValue,
+            )
+        }
+    }
+    LaunchedEffect(state.hdrPick) {
+        val pick = state.hdrPick
+        if (pick != null) {
+            last = pick
+        } else {
+            // A frame later: the choices window has started closing and lets the focus out.
+            withFrameNanos {}
+            lines.getValue(last).requestFocus()
+        }
+    }
+}
+
+/** The choices of [format] (SetAdvHdrPick), in a window of [width] px. */
+@Composable
+private fun HdrChoices(
+    format: HdrSetting,
+    state: SettingsUiState,
+    actions: SettingsActions,
+    width: Int,
+) {
+    val current = state.hdr[format] ?: HdrChoice.Auto
+    ChoiceWindow(
+        hdrName(format),
+        stringResource(deviceText(Res.string.settings_hdr_choice_text)),
+        HdrChoice.entries.map { choiceText(it) },
+        current.ordinal,
+        { actions.chooseHdr(format, HdrChoice.entries[it]) },
+        width = width,
+    )
+}
+
+/** Width of the "HDR formats" window. */
+private const val HDR_WIDTH = 680
 
 @Composable
 private fun hdrName(format: HdrSetting): String =

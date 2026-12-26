@@ -11,18 +11,18 @@ import dev.naison.crossfin.core.Item
 import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.core.Show
 import dev.naison.crossfin.core.countWithoutSpecials
+import dev.naison.crossfin.ui.PersonEntry
 import dev.naison.crossfin.ui.Screen
 import dev.naison.crossfin.ui.WatchChanges
 import dev.naison.crossfin.ui.design.EpisodeAction
 import dev.naison.crossfin.ui.design.ImageSize
 import dev.naison.crossfin.ui.design.url
 import dev.naison.crossfin.ui.detail.DetailCalls
-import dev.naison.crossfin.ui.detail.PersonEntry
 import dev.naison.crossfin.ui.detail.WatchToast
-import dev.naison.crossfin.ui.detail.toEntry
 import dev.naison.crossfin.ui.player.PlayerOpening
 import dev.naison.crossfin.ui.player.PlayerStops
 import dev.naison.crossfin.ui.player.PlayerTitle
+import dev.naison.crossfin.ui.toEntry
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
@@ -82,7 +82,9 @@ data class EpisodeEntry(
  * [seasons] of the open season, whose [episodes] are null while they load; [seasonFailed]: they did
  * not load (board SdEpisodesErr). [current]: the episode in the header, the focused one or the last
  * focused one (HandNew4). [rowFocus]: the card Down from the pills goes to. [rowStart]: the card
- * the row starts at when a season is shown. [holding]: the episode whose window is open.
+ * the row starts at when a season is shown. [holding]: the episode whose window is open. [next]:
+ * the episode the button of the tablet's header plays (boards TbLShow, TbPShow): the one the screen
+ * opens on, then the show's start episode each time the show is asked again after a playback.
  */
 data class ShowUiState(
     val show: ShowFacts? = null,
@@ -93,6 +95,7 @@ data class ShowUiState(
     val episodes: List<EpisodeEntry>? = null,
     val seasonFailed: Boolean = false,
     val current: EpisodeEntry? = null,
+    val next: EpisodeEntry? = null,
     val rowFocus: String? = null,
     val rowStart: Int = 0,
     val cast: List<PersonEntry> = emptyList(),
@@ -185,6 +188,9 @@ class ShowViewModel(
      * again.
      */
     private var stops = emptyMap<String, Duration>()
+
+    /** Something was played from here: [ShowUiState.next] follows the show's start episode. */
+    private var watchedHere = false
     private val titleKnown = logoKnown && !known?.name.isNullOrBlank()
     private val preview = known?.let {
         ShowFacts(
@@ -205,6 +211,7 @@ class ShowViewModel(
         // position.
         val fromPlayer = playerStops.pending
         if (fromPlayer) stops = playerStops.positions.toMap()
+        watchedHere = fromPlayer
         load()
         if (fromPlayer) reload()
     }
@@ -228,19 +235,24 @@ class ShowViewModel(
             val index = seasonIndex(show)
             val start =
                 show.startEpisode?.takeIf { openEpisodeId == null || it.id == openEpisodeId }
+            // For the tablet's header when the episode to open on is not in its season.
+            val showStart = show.startEpisode?.toEntry()?.let(::withStop)
             _state.update {
                 it.copy(
                     show = show.toFacts(),
                     seasons = show.seasons.map { s -> SeasonPill(s.id, s.name) },
                     season = index ?: 0,
                     current = start?.toEntry()?.let(::withStop),
+                    next = start?.toEntry()?.let(::withStop),
                     rowFocus = openEpisodeId ?: start?.id,
                     cast = show.cast.map { c -> c.toEntry(images) },
                 )
             }
             val seasonId =
                 index?.let { seasonIds[it] }
-                    ?: return@launch _state.update { it.copy(episodes = emptyList()) }
+                    ?: return@launch _state.update {
+                        it.copy(episodes = emptyList(), next = it.next ?: showStart)
+                    }
             val result =
                 if (early != null && seasonId == openSeasonId) early.await()
                 else details.episodes(showId, seasonId)
@@ -256,12 +268,19 @@ class ShowViewModel(
             if (selectedSeasonId() != seasonId) return@launch
             // The screen stays; the pills can still open the other seasons.
             if (list == null)
-                return@launch _state.update { it.copy(episodes = emptyList(), seasonFailed = true) }
+                return@launch _state.update {
+                    it.copy(
+                        episodes = emptyList(),
+                        seasonFailed = true,
+                        next = it.next ?: showStart,
+                    )
+                }
             _state.update { s ->
                 val focus = list.indexOfFirst { it.id == s.rowFocus }
                 s.copy(
                     episodes = list,
                     current = list.getOrNull(focus) ?: s.current,
+                    next = list.getOrNull(focus) ?: s.next ?: showStart,
                     rowFocus = list.getOrNull(focus.coerceAtLeast(0))?.id,
                     // The row starts one card before the episode to open on (boards Detail,
                     // SdOneSeason).
@@ -327,6 +346,7 @@ class ShowViewModel(
                     episodes = list,
                     seasonFailed = false,
                     current = list.firstOrNull { it.id == current?.id } ?: current,
+                    next = list.firstOrNull { it.id == st.next?.id } ?: st.next,
                     rowFocus = (at(st.rowFocus) ?: list.firstOrNull())?.id,
                 )
             }
@@ -341,18 +361,26 @@ class ShowViewModel(
         val open = selectedSeasonId()
         seasonIds = show.seasons.map { it.id }
         val index = seasonIds.indexOf(open).takeIf { it >= 0 } ?: seasonIndex(show)
+        // Opened on a given episode, the tablet's header keeps it until something is played.
+        val start =
+            show.startEpisode
+                ?.takeIf { openEpisodeId == null || watchedHere }
+                ?.let { withMarks(listOf(it.toEntry())).first() }
         _state.update {
             it.copy(
                 show = show.toFacts(),
                 seasons = show.seasons.map { s -> SeasonPill(s.id, s.name) },
                 season = index ?: 0,
+                next = start ?: it.next,
                 cast = show.cast.map { c -> c.toEntry(images) },
             )
         }
         val now = index?.let { seasonIds[it] }
         if (now == open) return true
         if (now == null)
-            _state.update { it.copy(episodes = emptyList(), current = null, rowFocus = null) }
+            _state.update {
+                it.copy(episodes = emptyList(), current = null, next = null, rowFocus = null)
+            }
         else loadSeason(now)
         return false
     }
@@ -419,6 +447,7 @@ class ShowViewModel(
         play(episode, if (episode.inProgress) episode.position else Duration.ZERO)
 
     private fun play(episode: EpisodeEntry, start: Duration) {
+        watchedHere = true
         val show = _state.value.show
         val title = show?.let { PlayerTitle(it.name, episode.name, episode.season, episode.number) }
         calls.play(
@@ -467,7 +496,8 @@ class ShowViewModel(
     private fun withMarks(list: List<EpisodeEntry>): List<EpisodeEntry> {
         if (marked.isEmpty()) return list
         val shown =
-            (loaded.values.flatten() + listOfNotNull(_state.value.current)).associateBy { it.id }
+            (loaded.values.flatten() + listOfNotNull(_state.value.current, _state.value.next))
+                .associateBy { it.id }
         return list.map { e ->
             shown[e.id]
                 ?.takeIf { e.id in marked }
@@ -482,7 +512,11 @@ class ShowViewModel(
         val update = { e: EpisodeEntry -> if (e.id == id) change(e) else e }
         loaded.entries.forEach { entry -> entry.setValue(entry.value.map(update)) }
         _state.update { s ->
-            s.copy(episodes = s.episodes?.map(update), current = s.current?.let(update))
+            s.copy(
+                episodes = s.episodes?.map(update),
+                current = s.current?.let(update),
+                next = s.next?.let(update),
+            )
         }
     }
 

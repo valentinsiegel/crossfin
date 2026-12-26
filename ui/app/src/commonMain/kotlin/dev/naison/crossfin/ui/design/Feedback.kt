@@ -291,7 +291,7 @@ fun ServerError(onRetry: () -> Unit, onBack: () -> Unit, modifier: Modifier = Mo
     Message(
         Icons.ServerUnreachable,
         stringResource(Res.string.error_server_title),
-        stringResource(Res.string.error_server_text),
+        stringResource(deviceText(Res.string.error_server_text)),
         modifier.fillMaxSize().background(Colors.Background),
     ) {
         Row(Modifier.padding(top = 44.bp), horizontalArrangement = Arrangement.spacedBy(22.bp)) {

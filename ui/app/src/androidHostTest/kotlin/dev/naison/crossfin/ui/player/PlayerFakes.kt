@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.test.core.app.ApplicationProvider
 import dev.naison.crossfin.core.AudioTrack
 import dev.naison.crossfin.core.Conversion
+import dev.naison.crossfin.core.Credit
 import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.Episode
 import dev.naison.crossfin.core.Item
@@ -69,6 +70,11 @@ class FakePlayback : PlaybackRepository {
         calls += "neighbours ${item.id}"
         return neighboursAnswer
     }
+
+    /** The cast of any show; not in [calls]. */
+    var castAnswer: Outcome<List<Credit>> = Outcome.Success(emptyList())
+
+    override suspend fun showCast(showId: String) = castAnswer
 
     override suspend fun prepare(
         itemId: String,

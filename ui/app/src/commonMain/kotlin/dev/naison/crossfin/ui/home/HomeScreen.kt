@@ -86,6 +86,7 @@ import dev.naison.crossfin.ui.design.LeaveAfter
 import dev.naison.crossfin.ui.design.Loadable
 import dev.naison.crossfin.ui.design.LocalHoldFocus
 import dev.naison.crossfin.ui.design.LocalMotion
+import dev.naison.crossfin.ui.design.LocalTouch
 import dev.naison.crossfin.ui.design.Motion
 import dev.naison.crossfin.ui.design.Placeholder
 import dev.naison.crossfin.ui.design.PosterCard
@@ -141,7 +142,7 @@ import org.jetbrains.compose.resources.stringResource
  * HoNoCarLoad, ExitAsk, HoTabsMany, HoTabsManyEnd, HoClock12). Back opens "Leave the app?". Without
  * any carousel slide, the rows start under the top bar (board HoNoCar). A part still loading keeps
  * its place with grey blocks (HoLoad, HoNoCarLoad). Holding OK on a "Continue watching" card opens
- * the same action window as on an episode of the show detail.
+ * the same action window as on an episode of the show detail. On a phone or a tablet: [TouchHome].
  */
 @Composable
 fun HomeScreen(
@@ -149,9 +150,11 @@ fun HomeScreen(
     actions: HomeActions,
     focus: FocusMemory = rememberFocusMemory(),
 ) {
+    val touch = LocalTouch.current
     NavigationBackHandler(
         rememberNavigationEventState(NavigationEventInfo.None),
-        onBackCompleted = actions::back,
+        // A phone or a tablet has no "Leave the app?" window (tablet rules).
+        onBackCompleted = if (touch) actions::leave else actions::back,
     )
     // Whether an element of Home, not of its window, has had the focus.
     val chosen = remember { booleanArrayOf(false) }
@@ -193,6 +196,14 @@ fun HomeScreen(
             when {
                 state.unreachable -> ServerError(actions::retry, actions::back)
                 content == null -> Loading(state.carousel, actions)
+                touch ->
+                    TouchHome(
+                        content,
+                        state.slide,
+                        state.carouselMoves,
+                        state.slideShown,
+                        actions,
+                    )
                 else ->
                     Loaded(
                         content,
@@ -207,8 +218,10 @@ fun HomeScreen(
             }
         }
         EventToast(state.toast, { toast }, actions::toastShown)
-        WindowHost(state.askExit, byKey = true) { ExitWindow(actions::leave, actions::back) }
-        WindowHost(state.holding) { entry ->
+        WindowHost(state.askExit, actions::back, byKey = true) {
+            ExitWindow(actions::leave, actions::back)
+        }
+        WindowHost(state.holding, actions::back) { entry ->
             EpisodeActionsWindow(
                 episodeLine(entry.season, entry.episode, entry.episodeName) ?: entry.title,
                 when {
@@ -536,7 +549,7 @@ private fun rowKey(row: LatestRow) = "row:${row.library.id}"
 private fun posterKey(row: LatestRow, entry: ItemCard) = "${rowKey(row)}:${entry.id}"
 
 @Composable
-private fun continueSubtitle(entry: ContinueEntry): String =
+internal fun continueSubtitle(entry: ContinueEntry): String =
     when {
         entry.season != null && entry.episode != null ->
             stringResource(Res.string.season_episode, entry.season, entry.episode)
@@ -616,7 +629,7 @@ private fun Carousel(
 
 /** The picture of one slide, as [layer] draws it now. */
 @Composable
-private fun CarouselImage(layer: CarouselLayer, layered: Boolean) {
+internal fun CarouselImage(layer: CarouselLayer, layered: Boolean) {
     val image = layer.slide.image ?: return
     val fade = rememberLateFade(image)
     AsyncImage(
@@ -640,7 +653,7 @@ private fun CarouselImage(layer: CarouselLayer, layered: Boolean) {
 
 /** The title, the facts and the summary of one slide, as [layer] draws them now. */
 @Composable
-private fun CarouselTexts(layer: CarouselLayer, layered: Boolean) {
+internal fun CarouselTexts(layer: CarouselLayer, layered: Boolean) {
     val slide = layer.slide
     val title =
         if (layered)
@@ -754,7 +767,7 @@ private fun backdropRequest(url: String): ImageRequest {
 
 /** Loads every slide's backdrop and logo into the memory cache. */
 @Composable
-private fun PreloadSlides(slides: List<Slide>) {
+internal fun PreloadSlides(slides: List<Slide>) {
     val context = LocalPlatformContext.current
     val requests = slides.flatMap {
         listOfNotNull(
@@ -972,7 +985,7 @@ private val ROWS_TOP = 150.bp
 private val CONTINUE_LEFT = 92.bp
 
 /** Width of the carousel's texts; the title is measured in it. */
-private val CAROUSEL_TEXT_WIDTH = 780.bp
+internal val CAROUSEL_TEXT_WIDTH = 780.bp
 
 private const val CONTINUE = "continue"
 

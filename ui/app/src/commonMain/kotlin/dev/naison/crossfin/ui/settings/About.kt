@@ -24,6 +24,7 @@ import dev.naison.crossfin.ui.design.ToastData
 import dev.naison.crossfin.ui.design.Type
 import dev.naison.crossfin.ui.design.WindowHost
 import dev.naison.crossfin.ui.design.bp
+import dev.naison.crossfin.ui.design.deviceText
 import dev.naison.crossfin.ui.focusMemory
 import dev.naison.crossfin.ui.resources.Res
 import dev.naison.crossfin.ui.resources.cancel
@@ -82,7 +83,7 @@ internal fun About(state: SettingsUiState, actions: SettingsActions, focus: Focu
         SettingsSection(stringResource(Res.string.settings_this_app)) {
             SettingRow(
                 stringResource(Res.string.settings_version),
-                stringResource(Res.string.settings_version_text),
+                stringResource(deviceText(Res.string.settings_version_text)),
                 {},
                 Modifier.focusMemory(focus, "version"),
                 value = state.version,
@@ -94,7 +95,7 @@ internal fun About(state: SettingsUiState, actions: SettingsActions, focus: Focu
                 SettingRow(
                     stringResource(Res.string.settings_check_updates),
                     stringResource(
-                        if (found != null) Res.string.settings_update_found_text
+                        if (found != null) deviceText(Res.string.settings_update_found_text)
                         else Res.string.settings_check_updates_text,
                     ),
                     actions::checkForUpdates,
@@ -123,7 +124,7 @@ internal fun About(state: SettingsUiState, actions: SettingsActions, focus: Focu
                     stringResource(Res.string.settings_update_automatically),
                     stringResource(
                         if (update.canBeAutomatic) Res.string.settings_update_automatically_text
-                        else Res.string.settings_update_automatically_impossible,
+                        else deviceText(Res.string.settings_update_automatically_impossible),
                     ),
                     actions::toggleAutomaticUpdates,
                     Modifier.focusMemory(focus, "update-automatically"),
@@ -166,7 +167,12 @@ internal fun About(state: SettingsUiState, actions: SettingsActions, focus: Focu
 internal fun AboutWindows(state: SettingsUiState, actions: SettingsActions) {
     val update = state.update
     val release = (update?.check as? UpdateCheck.Available)?.release
-    WindowHost(update?.window) { window ->
+    WindowHost(
+        update?.window,
+        actions::closeUpdateWindow,
+        // A tap beside the window would stop the download.
+        closeOnVeil = update?.window != UpdateWindow.Download,
+    ) { window ->
         val name = release?.versionName.orEmpty()
         val progress = update?.progress ?: 0
         when (window) {
@@ -209,17 +215,17 @@ internal fun AboutWindows(state: SettingsUiState, actions: SettingsActions) {
             UpdateWindow.Permission ->
                 AboutWindow(
                     stringResource(Res.string.update_permission_title),
-                    stringResource(Res.string.update_permission_text),
+                    stringResource(deviceText(Res.string.update_permission_text)),
                     listOf(
                         stringResource(Res.string.update_not_now) to actions::closeUpdateWindow,
-                        stringResource(Res.string.update_open_tv_settings) to
+                        stringResource(deviceText(Res.string.update_open_tv_settings)) to
                             actions::openInstallSettings,
                     ),
                     textBottom = 0,
                 )
         }
     }
-    WindowHost(state.whatsNew) {
+    WindowHost(state.whatsNew, actions::closeWhatsNew) {
         AboutWindow(
             stringResource(Res.string.settings_whats_new),
             stringResource(Res.string.whats_new_version, state.version),

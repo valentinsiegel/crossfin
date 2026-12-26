@@ -45,6 +45,7 @@ import dev.naison.crossfin.ui.player.PlayerBoardsScreenshotTest.Companion.PLAYIN
 import dev.naison.crossfin.ui.screenChange
 import dev.naison.crossfin.ui.settings.FakeSettings
 import dev.naison.crossfin.ui.testCoroutines
+import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -69,9 +70,14 @@ class PlayerFocusTest {
     private val playerStops = PlayerStops(testCoroutines(), watchChanges)
     private val clicks = mutableListOf<String>()
 
+    private var rowsShown = false
     private val actions =
         object : PlayerActions {
             var state by mutableStateOf(PLAYING.copy(controls = false))
+
+            override fun rowsShown(shown: Boolean) {
+                rowsShown = shown
+            }
 
             override fun showControls() {
                 clicks += "controls"
@@ -232,7 +238,7 @@ class PlayerFocusTest {
     fun backFromTheSpeedOrQualityListGoesToItsLineThenToTheGear() =
         player(PLAYING.copy(controls = true)) {
             draw()
-            press(KeyEvent.KEYCODE_DPAD_RIGHT, times = 5)
+            press(KeyEvent.KEYCODE_DPAD_RIGHT, times = 6)
             show(KeyEvent.KEYCODE_DPAD_CENTER)
             show(KeyEvent.KEYCODE_DPAD_CENTER)
             press(KeyEvent.KEYCODE_DPAD_DOWN)
@@ -406,7 +412,7 @@ class PlayerFocusTest {
         press(KeyEvent.KEYCODE_DPAD_CENTER)
         press(KeyEvent.KEYCODE_DPAD_RIGHT, times = 3)
         press(KeyEvent.KEYCODE_DPAD_CENTER)
-        press(KeyEvent.KEYCODE_DPAD_RIGHT, times = 4)
+        press(KeyEvent.KEYCODE_DPAD_RIGHT, times = 5)
         press(KeyEvent.KEYCODE_DPAD_CENTER)
         assertEquals(listOf("controls", "jumpBack", "next", "menu Options"), clicks)
     }
@@ -430,12 +436,12 @@ class PlayerFocusTest {
             ),
         ) {
             show(KeyEvent.KEYCODE_DPAD_DOWN)
-            press(KeyEvent.KEYCODE_DPAD_RIGHT, times = 3)
+            press(KeyEvent.KEYCODE_DPAD_RIGHT, times = 4)
             show(KeyEvent.KEYCODE_DPAD_CENTER)
             show(KeyEvent.KEYCODE_DPAD_CENTER)
             assertEquals(listOf("controls", "menu Audio", "audio 1"), clicks)
             show(KeyEvent.KEYCODE_DPAD_CENTER)
-            press(KeyEvent.KEYCODE_DPAD_RIGHT, times = 3)
+            press(KeyEvent.KEYCODE_DPAD_RIGHT, times = 4)
             show(KeyEvent.KEYCODE_DPAD_CENTER)
             press(KeyEvent.KEYCODE_DPAD_DOWN)
             show(KeyEvent.KEYCODE_DPAD_CENTER)
@@ -449,7 +455,7 @@ class PlayerFocusTest {
     fun theFocusStaysInTheSubtitlesMenuAndSkipsTheDimmedDelay() =
         player(PLAYING.copy(controls = false, subtitleIndex = null)) {
             show(KeyEvent.KEYCODE_DPAD_DOWN)
-            press(KeyEvent.KEYCODE_DPAD_RIGHT, times = 4)
+            press(KeyEvent.KEYCODE_DPAD_RIGHT, times = 5)
             show(KeyEvent.KEYCODE_DPAD_CENTER)
             press(KeyEvent.KEYCODE_DPAD_UP, times = 2)
             press(KeyEvent.KEYCODE_DPAD_LEFT)
@@ -545,6 +551,53 @@ class PlayerFocusTest {
         }
 
     @Test(timeout = TEST_TIMEOUT)
+    fun downGoesRowByRowUnderTheControlsAndUpComesBack() = player {
+        show(KeyEvent.KEYCODE_DPAD_UP)
+        val tops =
+            List(4) {
+                show(KeyEvent.KEYCODE_DPAD_DOWN)
+                focusedBounds()!!.top.roundToInt()
+            }
+        // PlayerChapters, PlGuests, PlCast; then nothing further down. A focused card is larger.
+        assertEquals(listOf(638, 548, 708, 708), tops)
+        assertTrue("the controls stay", rowsShown)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        show(KeyEvent.KEYCODE_DPAD_UP)
+        assertEquals(tops[1], focusedBounds()!!.top.roundToInt())
+        show(KeyEvent.KEYCODE_DPAD_UP)
+        assertEquals(tops[0], focusedBounds()!!.top.roundToInt())
+        assertEquals("OK on a person does nothing", listOf("controls"), clicks)
+        show(KeyEvent.KEYCODE_DPAD_UP)
+        assertTrue("on the buttons", focusedBounds()!!.top in 960f..980f)
+        assertFalse(rowsShown)
+    }
+
+    /** The guests are fewer than the buttons above them are wide. */
+    @Test(timeout = TEST_TIMEOUT)
+    fun downFromTheLastButtonGoesToTheFirstRowWhateverItsLength() =
+        player(PLAYING.copy(controls = true, chapters = emptyList())) {
+            draw()
+            press(KeyEvent.KEYCODE_DPAD_RIGHT, times = 6)
+            show(KeyEvent.KEYCODE_DPAD_DOWN)
+            val guest = focusedBounds()!!
+            assertTrue("$guest", guest.left < 100f)
+            press(KeyEvent.KEYCODE_DPAD_LEFT)
+            assertEquals("Left stops at the end of the row", guest, focusedBounds())
+        }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun okOnTheArrowGoesToTheFirstRow() = player {
+        show(KeyEvent.KEYCODE_DPAD_UP)
+        press(KeyEvent.KEYCODE_DPAD_RIGHT, times = 3)
+        show(KeyEvent.KEYCODE_DPAD_CENTER)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        assertEquals(
+            listOf("controls", "chapter ${PlayerBoardsScreenshotTest.CHAPTERS[10].start}"),
+            clicks,
+        )
+    }
+
+    @Test(timeout = TEST_TIMEOUT)
     fun okOnTheSkipButtonSkipsAndAnArrowOpensTheControls() =
         player(
             PLAYING.copy(
@@ -574,7 +627,7 @@ class PlayerFocusTest {
     fun theGearOpensItsMenuWhoseSpeedLineOpensTheSpeeds() =
         player(PLAYING.copy(controls = true)) {
             draw()
-            press(KeyEvent.KEYCODE_DPAD_RIGHT, times = 5)
+            press(KeyEvent.KEYCODE_DPAD_RIGHT, times = 6)
             show(KeyEvent.KEYCODE_DPAD_CENTER)
             show(KeyEvent.KEYCODE_DPAD_CENTER)
             press(KeyEvent.KEYCODE_DPAD_DOWN)

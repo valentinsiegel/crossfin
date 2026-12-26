@@ -7,6 +7,7 @@ import dev.naison.crossfin.core.AutoSignIn
 import dev.naison.crossfin.ui.FocusMemory
 import dev.naison.crossfin.ui.design.SettingRow
 import dev.naison.crossfin.ui.design.SettingsSection
+import dev.naison.crossfin.ui.design.deviceText
 import dev.naison.crossfin.ui.focusMemory
 import dev.naison.crossfin.ui.resources.Res
 import dev.naison.crossfin.ui.resources.settings_account
@@ -36,7 +37,7 @@ internal fun Account(state: SettingsUiState, actions: SettingsActions, focus: Fo
         SettingsSection(stringResource(Res.string.settings_signed_in)) {
             SettingRow(
                 stringResource(Res.string.settings_user),
-                stringResource(Res.string.settings_user_text),
+                stringResource(deviceText(Res.string.settings_user_text)),
                 {},
                 Modifier.focusMemory(focus, "user"),
                 value = state.userName,
@@ -44,7 +45,7 @@ internal fun Account(state: SettingsUiState, actions: SettingsActions, focus: Fo
             )
             SettingRow(
                 stringResource(Res.string.settings_server),
-                stringResource(Res.string.settings_server_text),
+                stringResource(deviceText(Res.string.settings_server_text)),
                 {},
                 Modifier.focusMemory(focus, "server"),
                 value = state.serverName,
@@ -80,7 +81,7 @@ internal fun Account(state: SettingsUiState, actions: SettingsActions, focus: Fo
             )
             SettingRow(
                 stringResource(Res.string.settings_sign_out),
-                stringResource(Res.string.settings_sign_out_text),
+                stringResource(deviceText(Res.string.settings_sign_out_text)),
                 actions::signOut,
                 Modifier.focusMemory(focus, "sign-out"),
                 selected = state.askSignOut,

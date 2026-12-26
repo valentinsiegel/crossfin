@@ -536,15 +536,13 @@ class PlayerMotionTest {
     fun okAndBackActAtOnceWhileAMenuOpens() {
         val controls =
             still(PLAYING) {
-                press(KeyEvent.KEYCODE_DPAD_RIGHT)
-                press(KeyEvent.KEYCODE_DPAD_RIGHT)
-                press(KeyEvent.KEYCODE_DPAD_RIGHT)
+                repeat(4) { press(KeyEvent.KEYCODE_DPAD_RIGHT) }
             }
         clicks.clear()
         actions.state = PLAYING
         Tv(Motion.Normal) { Player() }
             .use { tv ->
-                repeat(3) { tv.press(KeyEvent.KEYCODE_DPAD_RIGHT) }
+                repeat(4) { tv.press(KeyEvent.KEYCODE_DPAD_RIGHT) }
                 tv.wait(AnWin.NORMAL_OUT)
                 tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
                 tv.wait(OK_DONE)
@@ -559,7 +557,7 @@ class PlayerMotionTest {
                 clicks.clear()
                 tv.press(KeyEvent.KEYCODE_DPAD_UP)
                 tv.wait(AnOsd.NORMAL_IN)
-                repeat(3) { tv.press(KeyEvent.KEYCODE_DPAD_RIGHT) }
+                repeat(4) { tv.press(KeyEvent.KEYCODE_DPAD_RIGHT) }
                 tv.wait(AnWin.NORMAL_OUT)
                 tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
                 tv.wait(OK_DONE)

@@ -3,6 +3,7 @@ package dev.naison.crossfin.ui.settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
@@ -16,9 +17,7 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.navigationevent.NavigationEventInfo
-import androidx.navigationevent.compose.NavigationBackHandler
-import androidx.navigationevent.compose.rememberNavigationEventState
+import androidx.compose.ui.graphics.vector.ImageVector
 import dev.naison.crossfin.core.Animations
 import dev.naison.crossfin.ui.FocusMemory
 import dev.naison.crossfin.ui.design.ChoiceWindow
@@ -28,6 +27,7 @@ import dev.naison.crossfin.ui.design.Crossfade
 import dev.naison.crossfin.ui.design.EventToast
 import dev.naison.crossfin.ui.design.Icons
 import dev.naison.crossfin.ui.design.LocalMotion
+import dev.naison.crossfin.ui.design.LocalTouch
 import dev.naison.crossfin.ui.design.ScrollingPage
 import dev.naison.crossfin.ui.design.SettingRow
 import dev.naison.crossfin.ui.design.SettingsCategory
@@ -36,6 +36,7 @@ import dev.naison.crossfin.ui.design.TopBar
 import dev.naison.crossfin.ui.design.Type
 import dev.naison.crossfin.ui.design.WindowHost
 import dev.naison.crossfin.ui.design.bp
+import dev.naison.crossfin.ui.design.deviceText
 import dev.naison.crossfin.ui.design.tabCrossing
 import dev.naison.crossfin.ui.focusMemory
 import dev.naison.crossfin.ui.rememberFocusMemory
@@ -87,99 +88,18 @@ fun SettingsScreen(
             state.update?.window != null ||
             state.hdrWindow ||
             state.window != null
-    NavigationBackHandler(
-        rememberNavigationEventState(NavigationEventInfo.None),
-        isBackEnabled = window,
-        onBackCompleted = {
-            when {
-                state.hdrPick != null -> actions.closeHdrPick()
-                state.hdrWindow -> actions.closeHdr()
-                state.window != null -> actions.closeWindow()
-                state.pickAnimations -> actions.closeAnimations()
-                state.saverWindow != null -> actions.closeSaverWindow()
-                state.whatsNew -> actions.closeWhatsNew()
-                state.update?.window != null -> actions.closeUpdateWindow()
-                else -> actions.cancelSignOut()
-            }
-        },
-    )
     val toast =
         ToastData(
             stringResource(Res.string.toast_cant_sign_out),
             stringResource(Res.string.toast_server_no_answer),
         )
     Box(Modifier.fillMaxSize()) {
-        TopBar(onBack = actions::back)
-        BasicText(
-            stringResource(Res.string.settings),
-            Modifier.offset(x = 96.bp, y = 134.bp),
-            style = Type.SettingsTitle,
-        )
-        // Left from the page and Down from the top bar go to the category shown, not to the nearest
-        // one (SetNav).
-        val shown = focus.requester(categoryKey(state.page))
-        Column(
-            Modifier.offset(x = 96.bp, y = 238.bp)
-                .width(400.bp)
-                .focusProperties {
-                    onEnter = {
-                        if (
-                            requestedFocusDirection == FocusDirection.Left ||
-                                requestedFocusDirection == FocusDirection.Down
-                        )
-                            shown.requestFocus()
-                    }
-                }
-                .focusGroup(),
-        ) {
-            SettingsPage.entries.forEach { page ->
-                val (name, icon) =
-                    when (page) {
-                        SettingsPage.Playback -> Res.string.settings_playback to Icons.Playback
-                        SettingsPage.Subtitles -> Res.string.settings_subtitles to Icons.Subtitles
-                        SettingsPage.Audio -> Res.string.settings_audio to Icons.Audio
-                        SettingsPage.Home -> Res.string.settings_home to Icons.Home
-                        SettingsPage.Display -> Res.string.settings_display to Icons.Display
-                        SettingsPage.Advanced -> Res.string.settings_advanced to Icons.Advanced
-                        SettingsPage.Account -> Res.string.settings_account to Icons.User
-                        SettingsPage.About -> Res.string.settings_about to Icons.About
-                    }
-                SettingsCategory(
-                    stringResource(name),
-                    icon,
-                    selected = page == state.page,
-                    onClick = { actions.showPage(page) },
-                    Modifier.focusMemory(focus, categoryKey(page)).onFocusChanged {
-                        if (it.isFocused) actions.showPage(page)
-                    },
-                )
-            }
-        }
-        Box(
-            Modifier.offset(x = 548.bp, y = 134.bp)
-                .size(1.bp, 892.bp)
-                .background(Colors.WindowBorder),
-        )
-        // The right side follows the category: the old page and the new one cross (AnTab). The old
-        // page keeps the state it had, so it is not composed again at each category change.
-        Crossfade(state, { it.page }, LocalMotion.current.tabCrossing(), Modifier.fillMaxSize()) {
-            shown ->
-            when (shown.page) {
-                SettingsPage.Playback -> Playback(shown, actions, focus)
-                SettingsPage.Subtitles -> Subtitles(shown, actions, focus)
-                SettingsPage.Audio -> Audio(shown, actions, focus)
-                SettingsPage.Home -> HomeScreenPage(shown, actions, focus)
-                SettingsPage.Display -> Display(shown, actions, focus)
-                SettingsPage.Advanced -> Advanced(shown, actions, focus)
-                SettingsPage.Account -> Account(shown, actions, focus)
-                SettingsPage.About -> About(shown, actions, focus)
-            }
-        }
+        if (LocalTouch.current) TouchSettings(state, actions) else Panes(state, actions, focus)
         EventToast(state.signOutFailed.takeIf { it }, { toast }, actions::toastShown)
         val updateToast = updateFailureToast(state.update)
         EventToast(state.update?.failure, { updateToast }, actions::updateToastShown)
         AboutWindows(state, actions)
-        WindowHost(state.pickAnimations) {
+        WindowHost(state.pickAnimations, actions::closeAnimations) {
             ChoiceWindow(
                 stringResource(Res.string.settings_animations),
                 stringResource(Res.string.settings_animations_window_text),
@@ -195,13 +115,17 @@ fun SettingsScreen(
                 { actions.chooseAnimations(Animations.entries[it]) },
             )
         }
-        WindowHost(state.saverWindow) { window -> SaverChoices(window, state, actions) }
+        WindowHost(state.saverWindow, actions::closeSaverWindow) { window ->
+            SaverChoices(window, state, actions)
+        }
         HdrWindows(state, actions)
-        WindowHost(state.window) { window -> SettingWindows(window, state, actions) }
-        WindowHost(state.askSignOut) {
+        WindowHost(state.window, actions::closeWindow) { window ->
+            SettingWindows(window, state, actions)
+        }
+        WindowHost(state.askSignOut, actions::cancelSignOut) {
             ConfirmWindow(
                 stringResource(Res.string.settings_sign_out_title),
-                stringResource(Res.string.settings_sign_out_ask, state.userName),
+                stringResource(deviceText(Res.string.settings_sign_out_ask), state.userName),
                 stringResource(Res.string.settings_sign_out),
                 onConfirm = actions::confirmSignOut,
                 onCancel = actions::cancelSignOut,
@@ -212,6 +136,84 @@ fun SettingsScreen(
     LaunchedEffect(window) {
         // At first, and when a window closes: the element focused last.
         if (!window && !focus.focus()) focus.focus(categoryKey(state.page))
+    }
+}
+
+/** The two sides on the TV: the title, the categories, and the page of the category shown. */
+@Composable
+private fun BoxScope.Panes(state: SettingsUiState, actions: SettingsActions, focus: FocusMemory) {
+    TopBar(onBack = actions::back)
+    BasicText(
+        stringResource(Res.string.settings),
+        Modifier.offset(x = 96.bp, y = 134.bp),
+        style = Type.SettingsTitle,
+    )
+    // Left from the page and Down from the top bar go to the category shown, not to the nearest
+    // one (SetNav).
+    val shown = focus.requester(categoryKey(state.page))
+    Column(
+        Modifier.offset(x = 96.bp, y = 238.bp)
+            .width(400.bp)
+            .focusProperties {
+                onEnter = {
+                    if (
+                        requestedFocusDirection == FocusDirection.Left ||
+                            requestedFocusDirection == FocusDirection.Down
+                    )
+                        shown.requestFocus()
+                }
+            }
+            .focusGroup(),
+    ) {
+        SettingsPage.entries.forEach { page ->
+            val (name, icon) = categoryLabel(page)
+            SettingsCategory(
+                stringResource(name),
+                icon,
+                selected = page == state.page,
+                onClick = { actions.showPage(page) },
+                Modifier.focusMemory(focus, categoryKey(page)).onFocusChanged {
+                    if (it.isFocused) actions.showPage(page)
+                },
+            )
+        }
+    }
+    Box(
+        Modifier.offset(x = 548.bp, y = 134.bp).size(1.bp, 892.bp).background(Colors.WindowBorder),
+    )
+    // The right side follows the category: the old page and the new one cross (AnTab). The old
+    // page keeps the state it had, so it is not composed again at each category change.
+    Crossfade(state, { it.page }, LocalMotion.current.tabCrossing(), Modifier.fillMaxSize()) { shown
+        ->
+        PageContent(shown, actions, focus)
+    }
+}
+
+/** The name and the icon of a category. */
+internal fun categoryLabel(page: SettingsPage): Pair<StringResource, ImageVector> =
+    when (page) {
+        SettingsPage.Playback -> Res.string.settings_playback to Icons.Playback
+        SettingsPage.Subtitles -> Res.string.settings_subtitles to Icons.Subtitles
+        SettingsPage.Audio -> Res.string.settings_audio to Icons.Audio
+        SettingsPage.Home -> Res.string.settings_home to Icons.Home
+        SettingsPage.Display -> Res.string.settings_display to Icons.Display
+        SettingsPage.Advanced -> Res.string.settings_advanced to Icons.Advanced
+        SettingsPage.Account -> Res.string.settings_account to Icons.User
+        SettingsPage.About -> Res.string.settings_about to Icons.About
+    }
+
+/** The page of the category of [shown]. */
+@Composable
+internal fun PageContent(shown: SettingsUiState, actions: SettingsActions, focus: FocusMemory) {
+    when (shown.page) {
+        SettingsPage.Playback -> Playback(shown, actions, focus)
+        SettingsPage.Subtitles -> Subtitles(shown, actions, focus)
+        SettingsPage.Audio -> Audio(shown, actions, focus)
+        SettingsPage.Home -> HomeScreenPage(shown, actions, focus)
+        SettingsPage.Display -> Display(shown, actions, focus)
+        SettingsPage.Advanced -> Advanced(shown, actions, focus)
+        SettingsPage.Account -> Account(shown, actions, focus)
+        SettingsPage.About -> About(shown, actions, focus)
     }
 }
 
@@ -234,11 +236,13 @@ private fun SettingWindows(
 
 /**
  * The right side: the category's name and its sections. The focused line shows with its section's
- * title (SetPlayEnd).
+ * title (SetPlayEnd). On a phone or a tablet: the sections alone, which scroll under a finger
+ * ([TouchPage]).
  */
 @Composable
 // Include the offsets in the crossfade layer bounds so fading does not clip the page.
-internal fun Page(title: String, sections: @Composable () -> Unit) =
+internal fun Page(title: String, sections: @Composable () -> Unit) {
+    if (LocalTouch.current) return TouchPage(sections)
     Box(Modifier.fillMaxSize()) {
         BasicText(
             title,
@@ -252,6 +256,7 @@ internal fun Page(title: String, sections: @Composable () -> Unit) =
             content = sections,
         )
     }
+}
 
 /**
  * Room kept above a focused line: the page's top space, its section's title and the space under it.
@@ -261,7 +266,10 @@ private val FOCUS_TOP = (16 + 77).bp
 /** Room kept under a focused line: the end of its section and the page's bottom space. */
 private val FOCUS_BOTTOM = (17 + 54).bp
 
-/** An on/off setting: OK switches it on the row, no window (HandSettings). */
+/**
+ * An on/off setting: OK switches it on the row, no window (HandSettings). [description] is shown as
+ * [deviceText] gives it, as in [ChoiceRow] and [Choices].
+ */
 @Composable
 internal fun Switch(
     name: StringResource,
@@ -274,7 +282,7 @@ internal fun Switch(
 ) =
     SettingRow(
         stringResource(name),
-        stringResource(description),
+        stringResource(deviceText(description)),
         onClick,
         Modifier.focusMemory(focus, key),
         value = onOff(on),
@@ -300,7 +308,7 @@ internal fun ChoiceRow(
 ) =
     SettingRow(
         stringResource(name),
-        stringResource(description),
+        stringResource(deviceText(description)),
         { actions.openWindow(window) },
         Modifier.focusMemory(focus, key),
         value = value,
@@ -329,7 +337,7 @@ internal fun <T> Choices(
 ) =
     ChoiceWindow(
         stringResource(title),
-        stringResource(text),
+        stringResource(deviceText(text)),
         values.map { label(it) },
         values.indexOf(current).coerceAtLeast(0),
         { i ->

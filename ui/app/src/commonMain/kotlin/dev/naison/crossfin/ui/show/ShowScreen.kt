@@ -40,11 +40,10 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.navigationevent.NavigationEventInfo
-import androidx.navigationevent.compose.NavigationBackHandler
-import androidx.navigationevent.compose.rememberNavigationEventState
+import androidx.compose.ui.unit.Dp
 import dev.naison.crossfin.ui.FocusGone
 import dev.naison.crossfin.ui.FocusMemory
+import dev.naison.crossfin.ui.PersonEntry
 import dev.naison.crossfin.ui.design.AnHead
 import dev.naison.crossfin.ui.design.AnLoad
 import dev.naison.crossfin.ui.design.AnMark
@@ -66,6 +65,7 @@ import dev.naison.crossfin.ui.design.Loadable
 import dev.naison.crossfin.ui.design.LocalKeys
 import dev.naison.crossfin.ui.design.LocalLeaving
 import dev.naison.crossfin.ui.design.LocalMotion
+import dev.naison.crossfin.ui.design.LocalTouch
 import dev.naison.crossfin.ui.design.NoScrollToFocus
 import dev.naison.crossfin.ui.design.PersonCardPlaceholder
 import dev.naison.crossfin.ui.design.Pill
@@ -92,7 +92,6 @@ import dev.naison.crossfin.ui.design.slideTo
 import dev.naison.crossfin.ui.design.slideY
 import dev.naison.crossfin.ui.design.slidingPage
 import dev.naison.crossfin.ui.design.tabCrossing
-import dev.naison.crossfin.ui.detail.PersonEntry
 import dev.naison.crossfin.ui.detail.WatchToastHost
 import dev.naison.crossfin.ui.detail.peopleRow
 import dev.naison.crossfin.ui.detail.rowKey
@@ -115,7 +114,8 @@ import org.jetbrains.compose.resources.stringResource
  * Show detail (boards Detail, SdEpisode, SdSeason, SdPillFocus, SdPillOpen, SdSeasonsMany,
  * SdHoldProg, SdHoldNew, SdHoldSeen, SdOneSeason, SdNoImg, SdLoad, SdLoadKnown, SdEpisodesErr,
  * DetailCast, DetailGuests). The header shows the focused episode. With the focus on Cast or the
- * guests, the header goes and the title moves beside Back (boards DetailCast, DetailGuests).
+ * guests, the header goes and the title moves beside Back (boards DetailCast, DetailGuests). On a
+ * phone or a tablet: [TouchShow].
  */
 @Composable
 fun ShowScreen(
@@ -123,11 +123,6 @@ fun ShowScreen(
     actions: ShowActions,
     focus: FocusMemory = rememberFocusMemory(),
 ) {
-    NavigationBackHandler(
-        rememberNavigationEventState(NavigationEventInfo.None),
-        isBackEnabled = state.holding != null,
-        onBackCompleted = actions::closeWindow,
-    )
     Box(Modifier.fillMaxSize()) {
         val show = state.show
         val arrival = rememberArrival(show != null, state.episodes != null)
@@ -142,6 +137,8 @@ fun ShowScreen(
         }
         if (state.unreachable) {
             ServerError(actions::retry, actions::back)
+        } else if (LocalTouch.current) {
+            TouchShow(state, arrival, actions)
         } else {
             Loadable(
                 arrival,
@@ -153,7 +150,7 @@ fun ShowScreen(
             }
             if (show == null) TopBar(Modifier.focusMemory(focus, BACK), onBack = actions::back)
         }
-        WindowHost(state.holding) { holding ->
+        WindowHost(state.holding, actions::closeWindow) { holding ->
             EpisodeActionsWindow(
                 episodeLabel(holding),
                 when {
@@ -468,9 +465,14 @@ private fun Episodes(
  * again", in the 180 px of the cards.
  */
 @Composable
-private fun SeasonError(onRetry: () -> Unit, modifier: Modifier, buttonModifier: Modifier) {
+internal fun SeasonError(
+    onRetry: () -> Unit,
+    modifier: Modifier,
+    buttonModifier: Modifier,
+    margin: Dp = ScreenMargin,
+) {
     Column(
-        modifier.padding(start = ScreenMargin).height(180.bp),
+        modifier.padding(start = margin).height(180.bp),
         verticalArrangement = Arrangement.Center,
     ) {
         BasicText(
@@ -601,7 +603,7 @@ private data class SeasonCards(
 )
 
 @Composable
-private fun showFacts(show: ShowFacts): String {
+internal fun showFacts(show: ShowFacts): String {
     val years =
         when {
             show.startYear == null -> null
@@ -617,7 +619,7 @@ private fun showFacts(show: ShowFacts): String {
 
 /** "22 min", or "22 min · 13 min left" for an episode in progress. */
 @Composable
-private fun episodeLength(episode: EpisodeEntry): String {
+internal fun episodeLength(episode: EpisodeEntry): String {
     val runtime = episode.runtime ?: return ""
     val length = minutesText(runtime.roundedMinutes())
     if (!episode.inProgress || runtime <= episode.position) return length
@@ -627,15 +629,15 @@ private fun episodeLength(episode: EpisodeEntry): String {
 
 /** Episode lengths are in minutes only: "64 min", "97 min" (boards SdOneSeason, SdNoImg). */
 @Composable
-private fun minutesText(minutes: Int) = stringResource(Res.string.runtime_minutes, minutes)
+internal fun minutesText(minutes: Int) = stringResource(Res.string.runtime_minutes, minutes)
 
 /** "S4 E10 · Girl Fight"; the name alone without numbers (board SdNoImg). */
 @Composable
-private fun episodeLabel(episode: EpisodeEntry): String =
+internal fun episodeLabel(episode: EpisodeEntry): String =
     episodeLine(episode.season, episode.number, episode.name).orEmpty()
 
 /** "10 · Girl Fight"; the name alone without a number. */
-private fun cardTitle(episode: EpisodeEntry) =
+internal fun cardTitle(episode: EpisodeEntry) =
     episode.number?.let { "$it · ${episode.name}" } ?: episode.name
 
 /**

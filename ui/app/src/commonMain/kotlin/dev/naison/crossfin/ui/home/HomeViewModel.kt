@@ -182,6 +182,9 @@ interface HomeActions {
 
     fun hold(entry: ContinueEntry) {}
 
+    /** A tap on the title of a "Continue watching" card: opens its show or film. */
+    fun openTitle(entry: ContinueEntry) {}
+
     fun apply(entry: ContinueEntry, action: EpisodeAction) {}
 
     fun open(entry: ItemCard) {}
@@ -557,6 +560,10 @@ class HomeViewModel(
     }
 
     override fun hold(entry: ContinueEntry) = showWindow(entry)
+
+    override fun openTitle(entry: ContinueEntry) {
+        entry.open?.let(navigate)
+    }
 
     private fun showWindow(entry: ContinueEntry?) {
         _state.update { it.copy(holding = entry) }

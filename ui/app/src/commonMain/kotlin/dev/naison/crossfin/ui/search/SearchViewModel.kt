@@ -46,6 +46,9 @@ interface SearchActions {
 
     fun delete() {}
 
+    /** The whole text, as the system keyboard of a phone or a tablet leaves it. */
+    fun write(text: String) {}
+
     fun open(card: ItemCard) {}
 
     fun retry() {}
@@ -87,6 +90,8 @@ class SearchViewModel(
     override fun type(text: String) = setQuery(_state.value.query + text)
 
     override fun delete() = setQuery(_state.value.query.dropLast(1))
+
+    override fun write(text: String) = setQuery(text)
 
     override fun retry() = start(_state.value.query.trim())
 

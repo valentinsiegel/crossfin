@@ -54,9 +54,11 @@ import dev.naison.crossfin.ui.design.LocalDisplay
 import dev.naison.crossfin.ui.design.LocalKeys
 import dev.naison.crossfin.ui.design.LocalMotion
 import dev.naison.crossfin.ui.design.LocalScreenShown
+import dev.naison.crossfin.ui.design.LocalTouch
 import dev.naison.crossfin.ui.design.Motion
 import dev.naison.crossfin.ui.design.ProvideMotion
 import dev.naison.crossfin.ui.design.ProvideTextStyles
+import dev.naison.crossfin.ui.design.ProvideTouch
 import dev.naison.crossfin.ui.design.ScreenShown
 import dev.naison.crossfin.ui.design.ServerError
 import dev.naison.crossfin.ui.design.ToastData
@@ -107,10 +109,10 @@ import org.jetbrains.compose.resources.stringResource
  * screen). Screens change with the screen change animation of the level in force (AnNavMin,
  * AnNavNorm). The screensaver starts when someone is signed in, nothing plays and no key was
  * pressed for "Start after" (Settings › Screensaver) with the app in front; a key closes it and
- * goes no further.
+ * goes no further. [touch]: the device is a phone or a tablet, used by touch (see [ProvideTouch]).
  */
 @Composable
-fun App(graph: UiGraph, onExit: () -> Unit) {
+fun App(graph: UiGraph, touch: Boolean = false, onExit: () -> Unit) {
     // Held by a view model of the activity, so that it survives a recreation (TV language change)
     // together with the screens' view models, whose navigation acts on it.
     val stack = viewModel { BackStack() }
@@ -138,10 +140,12 @@ fun App(graph: UiGraph, onExit: () -> Unit) {
         backStack.addAll(screens)
         backStack.removeRange(0, backStack.size - screens.size)
     }
-    ProvideTextStyles {
-        ProvideMotion(animations ?: Animations.Normal) {
-            CompositionLocalProvider(LocalDisplay provides (display ?: DisplaySettings())) {
-                Screens(graph, known, updates, backStack, push, back, replace, exit)
+    ProvideTouch(touch) {
+        ProvideTextStyles {
+            ProvideMotion(animations ?: Animations.Normal) {
+                CompositionLocalProvider(LocalDisplay provides (display ?: DisplaySettings())) {
+                    Screens(graph, known, updates, backStack, push, back, replace, exit)
+                }
             }
         }
     }
@@ -203,6 +207,7 @@ private fun Screens(
     // A flow, not a state: a key press does not compose the app again.
     val pressed = remember { MutableStateFlow(0) }
     val saver = saverSettings
+    val touch = LocalTouch.current
     LaunchedEffect(
         saverShown,
         saver?.inApp,
@@ -214,6 +219,8 @@ private fun Screens(
         if (!inFront) saverShown = false
         if (
             saver == null ||
+                // A phone or a tablet has no screensaver (tablet rules).
+                touch ||
                 !saver.inApp ||
                 signed == null ||
                 playing.value ||

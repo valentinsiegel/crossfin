@@ -156,8 +156,7 @@ internal fun BaseItemDto.toEpisode(): Episode =
         overview = overview,
         watch = userData.toWatchState(),
         image = primaryImage(),
-        guestStars =
-            people.orEmpty().filter { it.type == PersonKind.GUEST_STAR }.map { it.toCredit() },
+        guestStars = guestStars(),
     )
 
 internal fun PersonKind.toCreditType(): CreditType =
@@ -182,6 +181,9 @@ internal fun BaseItemPerson.toCredit(): Credit =
         type = type.toCreditType(),
         image = primaryImageTag?.let { Image(id.toString(), ImageType.Primary, it) },
     )
+
+internal fun BaseItemDto.guestStars(): List<Credit> =
+    people.orEmpty().filter { it.type == PersonKind.GUEST_STAR }.map { it.toCredit() }
 
 internal fun BaseItemDto.cast(): List<Credit> =
     people.orEmpty().filter { it.type == PersonKind.ACTOR }.map { it.toCredit() }
