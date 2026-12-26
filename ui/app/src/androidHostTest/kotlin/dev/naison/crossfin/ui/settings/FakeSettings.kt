@@ -9,7 +9,7 @@ import dev.naison.crossfin.core.HdrSetting
 import dev.naison.crossfin.core.HomeSettings
 import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.core.PlaybackSettings
-import dev.naison.crossfin.core.SaverPicture
+import dev.naison.crossfin.core.SaverImage
 import dev.naison.crossfin.core.ScreensaverRepository
 import dev.naison.crossfin.core.ScreensaverSettings
 import dev.naison.crossfin.core.SettingsRepository
@@ -88,18 +88,18 @@ class FakeSettings(animations: Animations = Animations.Normal) : SettingsReposit
  * request.
  */
 class FakeScreensaver(
-    var picturesAnswer: Outcome<List<SaverPicture>> = Outcome.Success(emptyList()),
+    var imagesAnswer: Outcome<List<SaverImage>> = Outcome.Success(emptyList()),
     var agesAnswer: Outcome<List<Int>> = Outcome.Success(emptyList()),
 ) : ScreensaverRepository {
     val requests = mutableListOf<Pair<List<String>, Int?>>()
 
-    override suspend fun pictures(
+    override suspend fun images(
         libraryIds: List<String>,
         maxAge: Int?,
         count: Int,
-    ): Outcome<List<SaverPicture>> {
+    ): Outcome<List<SaverImage>> {
         requests += libraryIds to maxAge
-        return picturesAnswer
+        return imagesAnswer
     }
 
     override suspend fun ages() = agesAnswer

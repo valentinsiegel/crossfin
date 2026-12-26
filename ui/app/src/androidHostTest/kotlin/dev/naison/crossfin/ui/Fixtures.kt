@@ -95,19 +95,19 @@ class FakeChanges : ChangesRepository {
     override val changes = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 }
 
-val FILMS = Library("films", "Films", LibraryKind.Movies)
+val FILMS = Library("films", "Films", LibraryKind.Films)
 val SHOWS = Library("shows", "Séries", LibraryKind.Shows)
 
 fun item(
     id: String,
-    kind: ItemKind = ItemKind.Movie,
+    kind: ItemKind = ItemKind.Film,
     name: String = id,
     position: Duration = Duration.ZERO,
     runtime: Duration? = 100.minutes,
-    seriesId: String? = null,
+    showId: String? = null,
     season: Int? = null,
     episode: Int? = null,
-    unplayed: Int? = null,
+    unwatched: Int? = null,
     seasonId: String? = null,
 ) =
     Item(
@@ -116,15 +116,15 @@ fun item(
         name = name,
         year = 2026,
         runtime = runtime,
-        seriesId = seriesId,
-        seriesName = seriesId?.let { "Show $it" },
+        showId = showId,
+        showName = showId?.let { "Show $it" },
         seasonNumber = season,
         episodeNumber = episode,
         watch =
             WatchState(
-                played = false,
+                watched = false,
                 position = position,
-                unplayedCount = unplayed,
+                unwatchedCount = unwatched,
                 lastPlayed = null,
             ),
         primaryImage = Image(id, ImageType.Primary, "t"),

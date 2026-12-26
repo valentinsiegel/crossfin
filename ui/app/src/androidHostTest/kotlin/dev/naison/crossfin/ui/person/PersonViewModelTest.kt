@@ -37,7 +37,7 @@ fun testPerson(
     episodes: List<PersonCredit> =
         listOf(
             PersonCredit(
-                item("e1", ItemKind.Episode, seriesId = "show", season = 1, episode = 1),
+                item("e1", ItemKind.Episode, showId = "show", season = 1, episode = 1),
                 "Kevin",
                 listOf(CreditType.GuestStar),
             ),
@@ -104,7 +104,7 @@ class PersonViewModelTest {
                     shows =
                         listOf(
                             PersonCredit(
-                                item("s1", ItemKind.Series),
+                                item("s1", ItemKind.Show),
                                 null,
                                 listOf(CreditType.Actor),
                             ),

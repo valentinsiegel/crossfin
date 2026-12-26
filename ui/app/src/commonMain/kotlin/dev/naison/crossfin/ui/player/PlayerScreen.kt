@@ -106,7 +106,7 @@ import dev.naison.crossfin.ui.resources.player_audio
 import dev.naison.crossfin.ui.resources.player_buffering
 import dev.naison.crossfin.ui.resources.player_count
 import dev.naison.crossfin.ui.resources.player_delay
-import dev.naison.crossfin.ui.resources.player_delay_picture
+import dev.naison.crossfin.ui.resources.player_delay_image
 import dev.naison.crossfin.ui.resources.player_direct_play
 import dev.naison.crossfin.ui.resources.player_external
 import dev.naison.crossfin.ui.resources.player_jump_back
@@ -1032,8 +1032,8 @@ private fun BoxScope.SubtitlesMenu(
         modifier,
     ) {
         MenuDivider()
-        if (delayLine == DelayLine.Picture) {
-            PictureDelayLine()
+        if (delayLine == DelayLine.ImageSize) {
+            ImageDelayLine()
         } else {
             MenuRow(
                 stringResource(Res.string.player_subtitle_delay),
@@ -1051,7 +1051,7 @@ private fun BoxScope.SubtitlesMenu(
  * name.
  */
 @Composable
-private fun PictureDelayLine() {
+private fun ImageDelayLine() {
     Row(
         Modifier.semantics(mergeDescendants = true) { disabled() }
             .fillMaxWidth()
@@ -1069,7 +1069,7 @@ private fun PictureDelayLine() {
                 softWrap = false,
             )
             BasicText(
-                stringResource(Res.string.player_delay_picture),
+                stringResource(Res.string.player_delay_image),
                 style = Type.MenuDetail.copy(color = Colors.MenuDimmed),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

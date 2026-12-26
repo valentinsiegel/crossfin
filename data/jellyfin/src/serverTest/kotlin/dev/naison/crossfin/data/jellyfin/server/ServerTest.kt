@@ -13,7 +13,7 @@ import dev.naison.crossfin.core.PlayerCapabilities
 import dev.naison.crossfin.core.QuickConnectState
 import dev.naison.crossfin.core.SearchKind
 import dev.naison.crossfin.core.Secret
-import dev.naison.crossfin.core.picture
+import dev.naison.crossfin.core.image
 import dev.naison.crossfin.data.jellyfin.JellyfinData
 import dev.naison.crossfin.data.jellyfin.testData
 import dev.naison.crossfin.data.jellyfin.useAndroidLog
@@ -131,7 +131,7 @@ class ServerTest {
         assertSame(dates.sortedDescending(), dates, "entries in progress, latest first")
         assertEquals(
             continueWatching.size,
-            continueWatching.distinctBy { it.seriesId ?: it.id }.size,
+            continueWatching.distinctBy { it.showId ?: it.id }.size,
         )
         libraries.forEach { library ->
             val latest = data.home.latest(library.id).ok("latest")
@@ -144,9 +144,9 @@ class ServerTest {
             }
             if (drawnAsShow.isNotEmpty()) {
                 println(
-                    "  as show: ${drawnAsShow.size}, with episodes left ${drawnAsShow.count { it.watch.unplayedCount != null }}",
+                    "  as show: ${drawnAsShow.size}, with episodes left ${drawnAsShow.count { it.watch.unwatchedCount != null }}",
                 )
-                assertTrue(drawnAsShow.all { it.watch.unplayedCount != null })
+                assertTrue(drawnAsShow.all { it.watch.unwatchedCount != null })
             }
         }
 
@@ -157,13 +157,13 @@ class ServerTest {
             println("search $kind: ${results.items.size} items, total ${results.totalCount}")
         }
 
-        val films = libraries.firstOrNull { it.kind == LibraryKind.Movies }
+        val films = libraries.firstOrNull { it.kind == LibraryKind.Films }
         if (films == null) return println("no film library: the rest is not checked")
         val page = data.library.items(films.id, startIndex = 0, limit = 20).ok("items")
         checkLetterIndex(data, films.id, page.totalCount)
 
         val filmItem =
-            page.items.firstOrNull { it.kind == ItemKind.Movie }
+            page.items.firstOrNull { it.kind == ItemKind.Film }
                 ?: return println("no film: the rest is not checked")
         val film = data.details.film(filmItem.id).ok("film")
         println(
@@ -267,9 +267,9 @@ class ServerTest {
             assertTrue(slide != null, "a ${library.kind} library has no slide")
             val expectedKind =
                 when (library.kind) {
-                    LibraryKind.Movies -> setOf(ItemKind.Movie)
-                    LibraryKind.Shows -> setOf(ItemKind.Series)
-                    LibraryKind.Mixed -> setOf(ItemKind.Movie, ItemKind.Series)
+                    LibraryKind.Films -> setOf(ItemKind.Film)
+                    LibraryKind.Shows -> setOf(ItemKind.Show)
+                    LibraryKind.Mixed -> setOf(ItemKind.Film, ItemKind.Show)
                 }
             assertTrue(slide.item.kind in expectedKind)
             // The server's key (12.4 OrderMapper): the release date, else 1 January of the
@@ -386,17 +386,17 @@ class ServerTest {
                 )
             }
             val trickplay = item.trickplay.first()
-            val last = trickplay.picture(trickplay.count - 1)
+            val last = trickplay.image(trickplay.count - 1)
             val sheet = URI(last.url).toURL().openConnection() as HttpURLConnection
             sheet.setRequestProperty("Authorization", trickplay.authorization.reveal())
-            val picture = javax.imageio.ImageIO.read(sheet.inputStream)
+            val image = javax.imageio.ImageIO.read(sheet.inputStream)
             println(
-                "last sheet: HTTP ${sheet.responseCode}, ${sheet.contentType}, ${picture.width}x${picture.height}, last picture at ${last.x},${last.y}",
+                "last sheet: HTTP ${sheet.responseCode}, ${sheet.contentType}, ${image.width}x${image.height}, last picture at ${last.x},${last.y}",
             )
             assertEquals(200, sheet.responseCode)
             assertTrue(
-                last.x + trickplay.width <= picture.width &&
-                    last.y + trickplay.height <= picture.height,
+                last.x + trickplay.width <= image.width &&
+                    last.y + trickplay.height <= image.height,
             )
             sheet.disconnect()
             val withoutToken = URI(last.url).toURL().openConnection() as HttpURLConnection
@@ -528,7 +528,7 @@ class ServerTest {
                     around.next?.id,
                     "next episode",
                 )
-                assertTrue(item.item.seriesName != null && item.item.episodeNumber != null)
+                assertTrue(item.item.showName != null && item.item.episodeNumber != null)
             }
             val specials = episodes.count { it.parentIndexNumber == 0 }
             println(

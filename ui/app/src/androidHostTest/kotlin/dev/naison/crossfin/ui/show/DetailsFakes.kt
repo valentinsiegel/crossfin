@@ -13,7 +13,6 @@ import dev.naison.crossfin.core.Person
 import dev.naison.crossfin.core.Season
 import dev.naison.crossfin.core.Show
 import dev.naison.crossfin.core.WatchState
-import dev.naison.crossfin.ui.played
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.CompletableDeferred
@@ -66,10 +65,10 @@ class FakeDetailsRepository : DetailsRepository {
     }
 }
 
-fun watch(played: Boolean = false, position: Duration = Duration.ZERO) =
-    WatchState(played, position, null, null)
+fun watch(watched: Boolean = false, position: Duration = Duration.ZERO) =
+    WatchState(watched, position, null, null)
 
-fun ep(season: Int, number: Int, played: Boolean = false, position: Duration = Duration.ZERO) =
+fun ep(season: Int, number: Int, watched: Boolean = false, position: Duration = Duration.ZERO) =
     Episode(
         id = "s${season}e$number",
         name = "Episode $number",
@@ -78,7 +77,7 @@ fun ep(season: Int, number: Int, played: Boolean = false, position: Duration = D
         number = number,
         runtime = 22.minutes,
         overview = "Summary $number",
-        watch = watch(played, position),
+        watch = watch(watched, position),
         image = Image("s${season}e$number", ImageType.Primary, "t"),
         guestStars = listOf(credit("g$season$number", CreditType.GuestStar)),
     )

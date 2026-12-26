@@ -17,8 +17,8 @@ import dev.naison.crossfin.ui.WatchChanges
 import dev.naison.crossfin.ui.design.Arrival
 import dev.naison.crossfin.ui.design.EventToast
 import dev.naison.crossfin.ui.design.FocusRow
+import dev.naison.crossfin.ui.design.ImageSize
 import dev.naison.crossfin.ui.design.PersonCard
-import dev.naison.crossfin.ui.design.Picture
 import dev.naison.crossfin.ui.design.TitledRow
 import dev.naison.crossfin.ui.design.ToastData
 import dev.naison.crossfin.ui.design.url
@@ -45,7 +45,7 @@ data class PersonEntry(
 )
 
 fun Credit.toEntry(images: ImageUrls) =
-    PersonEntry(personId, name, character, images.url(image, Picture.Person))
+    PersonEntry(personId, name, character, images.url(image, ImageSize.Person))
 
 /** The focus key of the row [key] of [peopleRow]. */
 fun rowKey(key: Any) = "row:$key"
@@ -156,13 +156,14 @@ class DetailCalls(
 
     /**
      * [mark]s the item at once, at position zero (the server clears the position either way). If
-     * the server refuses, [mark]s it back, on what the screen holds then, with the [played] mark
-     * and the [position] it had, and gives the toast to [failed]. [sent]: the server has the mark.
+     * the server refuses, [mark]s it back, on what the screen holds then, with the [wasWatched]
+     * mark and the [position] it had, and gives the toast to [failed]. [sent]: the server has the
+     * mark.
      */
     fun setWatched(
         itemId: String,
         watched: Boolean,
-        played: Boolean,
+        wasWatched: Boolean,
         position: Duration,
         mark: (watched: Boolean, position: Duration) -> Unit,
         failed: (WatchToast) -> Unit,
@@ -180,7 +181,7 @@ class DetailCalls(
                 }
             if (result is Outcome.Success) sent()
             if (result is Outcome.Failure && !signInEnded(result.error)) {
-                mark(played, position)
+                mark(wasWatched, position)
                 failed(if (watched) WatchToast.CantMarkWatched else WatchToast.CantMarkUnwatched)
             }
         }

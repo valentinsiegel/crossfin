@@ -92,7 +92,7 @@ fun PosterCard(
         verticalArrangement = Arrangement.spacedBy(CARD_TEXT_GAP),
     ) {
         CardFrame(size.width, size.width * 3 / 2, focused) {
-            ItemImage(image, kind, Modifier.fillMaxSize().padding(3.bp), shape = Corners.Picture)
+            ItemImage(image, kind, Modifier.fillMaxSize().padding(3.bp), shape = Corners.Image)
             val display = LocalDisplay.current
             when {
                 remaining != null ->
@@ -158,13 +158,13 @@ fun ContinueCard(
         verticalArrangement = Arrangement.spacedBy(CONTINUE_TEXT_GAP),
     ) {
         CardFrame(
-            CONTINUE_PICTURE_WIDTH,
-            CONTINUE_PICTURE_HEIGHT,
+            CONTINUE_IMAGE_WIDTH,
+            CONTINUE_IMAGE_HEIGHT,
             focused,
             modifier = Modifier.padding(CONTINUE_RING_ROOM),
             selected = selected,
         ) {
-            ItemImage(image, kind, Modifier.fillMaxSize().padding(3.bp), shape = Corners.Picture)
+            ItemImage(image, kind, Modifier.fillMaxSize().padding(3.bp), shape = Corners.Image)
             if (progress != null) {
                 Box(
                     Modifier.align(Alignment.BottomCenter)
@@ -228,7 +228,7 @@ fun EpisodeCard(
                         mark.playing -> 1f - (1f - WATCHED_ALPHA) * rest
                         else -> WATCHED_ALPHA
                     },
-                shape = Corners.Picture,
+                shape = Corners.Image,
             )
             val bar = progress ?: mark.lastProgress.takeIf { mark.playing }
             if (bar != null) {
@@ -359,7 +359,7 @@ fun PersonCard(
                 image,
                 ImageKind.Person,
                 Modifier.fillMaxSize().padding(3.bp),
-                shape = Corners.Picture,
+                shape = Corners.Image,
             )
         }
         CardTexts(name, role, Type.CardTitle)
@@ -400,7 +400,7 @@ fun ContinueCardPlaceholder(modifier: Modifier = Modifier) {
     ) {
         Box(
             Modifier.padding(CONTINUE_RING_ROOM)
-                .size(CONTINUE_PICTURE_WIDTH.bp, CONTINUE_PICTURE_HEIGHT.bp)
+                .size(CONTINUE_IMAGE_WIDTH.bp, CONTINUE_IMAGE_HEIGHT.bp)
                 .placeholderFill(Corners.Card),
         )
         Column(Modifier.padding(horizontal = 4.bp)) {
@@ -559,8 +559,8 @@ private const val EPISODE_WIDTH = 320
 private const val EPISODE_HEIGHT = 180
 private const val PERSON_WIDTH = 168
 private const val PERSON_HEIGHT = 252
-private const val CONTINUE_PICTURE_WIDTH = 396
-private const val CONTINUE_PICTURE_HEIGHT = 225
+private const val CONTINUE_IMAGE_WIDTH = 396
+private const val CONTINUE_IMAGE_HEIGHT = 225
 
 /** A "Continue watching" card: its picture with 6 px of room for the ring on each side. */
 private val CONTINUE_WIDTH = 408.bp

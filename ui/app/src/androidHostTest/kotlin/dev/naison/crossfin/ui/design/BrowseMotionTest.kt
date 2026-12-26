@@ -33,7 +33,7 @@ import dev.naison.crossfin.ui.film.FilmActions
 import dev.naison.crossfin.ui.film.FilmBoardsScreenshotTest.Companion.ODYSSEY
 import dev.naison.crossfin.ui.film.FilmScreen
 import dev.naison.crossfin.ui.film.FilmUiState
-import dev.naison.crossfin.ui.home.HeroMotion
+import dev.naison.crossfin.ui.home.CarouselMotion
 import dev.naison.crossfin.ui.home.HomeActions
 import dev.naison.crossfin.ui.home.HomeBoardsScreenshotTest.Companion.CONTENT
 import dev.naison.crossfin.ui.home.HomeScreen
@@ -137,7 +137,7 @@ class BrowseMotionTest {
 
     @After
     fun tearDown() {
-        releasePictures()
+        releaseImages()
     }
 
     private fun reset() {
@@ -162,7 +162,7 @@ class BrowseMotionTest {
     /** The settled picture of [content] with no animation, after [change]. */
     private fun still(content: @Composable () -> Unit, change: Tv.() -> Unit = {}): Bitmap {
         reset()
-        return picture(null, content, change)
+        return image(null, content, change)
     }
 
     /**
@@ -191,9 +191,9 @@ class BrowseMotionTest {
             tv.wait(1000)
             tv.change()
             tv.wait(millis / 2)
-            assertBetween(start, end, tv.picture().crop(region))
+            assertBetween(start, end, tv.image().crop(region))
             tv.wait(millis / 2 + 6 * FRAME + settle)
-            assertTrue("Ends as with no animation", end.sameAs(tv.picture().crop(region)))
+            assertTrue("Ends as with no animation", end.sameAs(tv.image().crop(region)))
         }
     }
 
@@ -218,7 +218,7 @@ class BrowseMotionTest {
             tv.wait(1000)
             tv.change()
             tv.wait(4 * FRAME)
-            assertTrue(end.sameAs(tv.picture()))
+            assertTrue(end.sameAs(tv.image()))
         }
     }
 
@@ -305,7 +305,7 @@ class BrowseMotionTest {
                 tv.press(KeyEvent.KEYCODE_DPAD_RIGHT)
                 assertEquals(9, focusedCard)
                 tv.wait(AnRow.NORMAL + 3 * FRAME)
-                assertTrue(end.sameAs(tv.picture()))
+                assertTrue(end.sameAs(tv.image()))
             }
     }
 
@@ -321,7 +321,7 @@ class BrowseMotionTest {
                 }
                 assertEquals(9, focusedCard)
                 tv.wait(2 * FRAME)
-                assertTrue(end.sameAs(tv.picture()))
+                assertTrue(end.sameAs(tv.image()))
                 tv.key(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_RIGHT)
             }
     }
@@ -349,7 +349,7 @@ class BrowseMotionTest {
                 tv.wait(1000)
                 tv.key(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_DOWN, repeat = 1)
                 tv.wait(2 * FRAME)
-                assertTrue(end.sameAs(tv.picture()))
+                assertTrue(end.sameAs(tv.image()))
                 tv.key(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_DOWN)
             }
     }
@@ -382,7 +382,7 @@ class BrowseMotionTest {
                 tv.press(KeyEvent.KEYCODE_DPAD_UP)
                 assertEquals(SettingsPage.Playback, settings.page)
                 tv.wait(AnTab.NORMAL_IN_DELAY + AnTab.NORMAL_IN + 3 * FRAME)
-                assertTrue(end.sameAs(tv.picture()))
+                assertTrue(end.sameAs(tv.image()))
             }
     }
 
@@ -395,9 +395,9 @@ class BrowseMotionTest {
             .use { tv ->
                 started = true
                 tv.wait(200)
-                val one = tv.picture()
+                val one = tv.image()
                 tv.wait(300)
-                assertFalse("The band moves", one.sameAs(tv.picture()))
+                assertFalse("The band moves", one.sameAs(tv.image()))
                 shown = false
                 tv.wait(4 * FRAME)
                 assertTrue("Nothing runs once the placeholders are gone", nothingRuns())
@@ -411,9 +411,9 @@ class BrowseMotionTest {
             .use { tv ->
                 started = true
                 tv.wait(200)
-                val one = tv.picture()
+                val one = tv.image()
                 tv.wait(300)
-                assertTrue(one.sameAs(tv.picture()))
+                assertTrue(one.sameAs(tv.image()))
                 assertTrue(nothingRuns())
             }
     }
@@ -455,7 +455,7 @@ class BrowseMotionTest {
                 tv.wait(4 * FRAME)
                 tv.press(KeyEvent.KEYCODE_DPAD_UP)
                 tv.wait(2 * FRAME)
-                assertTrue(end.sameAs(tv.picture()))
+                assertTrue(end.sameAs(tv.image()))
             }
     }
 
@@ -468,10 +468,10 @@ class BrowseMotionTest {
             .use { tv ->
                 started = true
                 tv.wait(500)
-                val before = tv.picture()
+                val before = tv.image()
                 show = NEW_GIRL
                 tv.wait(3 * FRAME)
-                val during = tv.picture()
+                val during = tv.image()
                 // The title and the facts, at the top left, are where they were.
                 assertTrue(before.crop(TITLE).sameAs(during.crop(TITLE)))
             }
@@ -484,16 +484,16 @@ class BrowseMotionTest {
         reset()
         var fade: LateFade? = null
         var success: AsyncImagePainter.State.Success? = null
-        val content = @Composable { LatePicture({ fade = it }, { success = it }) }
+        val content = @Composable { LateImage({ fade = it }, { success = it }) }
         val end = still(content)
         reset()
         Tv(Motion.Normal, content).use { tv ->
             tv.wait(100)
             fade!!.arrived(success!!)
             tv.wait(AnImg.NORMAL / 2)
-            assertFalse(end.sameAs(tv.picture()))
+            assertFalse(end.sameAs(tv.image()))
             tv.wait(AnImg.NORMAL / 2 + 3 * FRAME)
-            assertTrue(end.sameAs(tv.picture()))
+            assertTrue(end.sameAs(tv.image()))
         }
     }
 
@@ -503,7 +503,7 @@ class BrowseMotionTest {
         var fade: LateFade? = null
         var success: AsyncImagePainter.State.Success? = null
         val content =
-            @Composable { LatePicture({ fade = it }, { success = it }, DataSource.MEMORY_CACHE) }
+            @Composable { LateImage({ fade = it }, { success = it }, DataSource.MEMORY_CACHE) }
         val end = still(content)
         for (motion in listOf(Motion.Normal, Motion.Minimal)) {
             reset()
@@ -511,7 +511,7 @@ class BrowseMotionTest {
                 tv.wait(100)
                 fade!!.arrived(success!!)
                 tv.wait(FRAME)
-                assertTrue(end.sameAs(tv.picture()))
+                assertTrue(end.sameAs(tv.image()))
             }
         }
     }
@@ -522,7 +522,7 @@ class BrowseMotionTest {
     fun theCarouselChangesSlideAtNormal() =
         // Focus on the dots: at Normal the current dot of a carousel that does not move is its
         // timer, stopped.
-        plays(Motion.Normal, AnHero.NORMAL_PICTURE, { Home("dots") }) {
+        plays(Motion.Normal, AnHero.NORMAL_IMAGE, { Home("dots") }) {
             home = home.copy(slide = 1)
         }
 
@@ -545,8 +545,8 @@ class BrowseMotionTest {
                 tv.wait(200)
                 tv.press(KeyEvent.KEYCODE_DPAD_RIGHT)
                 assertEquals(2, home.slide)
-                tv.wait(AnHero.NORMAL_PICTURE + 3 * FRAME)
-                assertTrue(end.sameAs(tv.picture()))
+                tv.wait(AnHero.NORMAL_IMAGE + 3 * FRAME)
+                assertTrue(end.sameAs(tv.image()))
             }
     }
 
@@ -557,9 +557,9 @@ class BrowseMotionTest {
             .use { tv ->
                 home = HomeUiState(CONTENT, carouselMoves = true)
                 tv.wait(500)
-                val one = tv.picture()
+                val one = tv.image()
                 tv.wait(500)
-                assertFalse("The current dot fills", one.sameAs(tv.picture()))
+                assertFalse("The current dot fills", one.sameAs(tv.image()))
                 shown = false
                 tv.wait(4 * FRAME)
                 assertTrue(nothingRuns())
@@ -626,9 +626,9 @@ class BrowseMotionTest {
                 .use { tv ->
                     started = true
                     tv.wait(100)
-                    val one = tv.picture()
+                    val one = tv.image()
                     tv.wait(SPINNER_TURN / 4)
-                    assertEquals("Turns at $motion", motion != null, !one.sameAs(tv.picture()))
+                    assertEquals("Turns at $motion", motion != null, !one.sameAs(tv.image()))
                 }
         }
     }
@@ -656,7 +656,7 @@ class BrowseMotionTest {
                 tv.wait(AnDown.NORMAL / 3)
                 tv.press(KeyEvent.KEYCODE_DPAD_DOWN)
                 tv.wait(AnDown.NORMAL + 6 * FRAME)
-                assertTrue(end.sameAs(tv.picture()))
+                assertTrue(end.sameAs(tv.image()))
             }
     }
 
@@ -675,7 +675,7 @@ class BrowseMotionTest {
                 // Less than a slide (AnDown), the time the pictures of the rows that came in take
                 // to fade in (AnImg).
                 tv.wait(AnImg.NORMAL + 2 * FRAME)
-                assertTrue(end.sameAs(tv.picture()))
+                assertTrue(end.sameAs(tv.image()))
                 tv.key(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_DOWN)
             }
     }
@@ -699,7 +699,7 @@ class BrowseMotionTest {
                 tv.wait(AnDown.NORMAL / 2)
                 library = more
                 tv.wait(AnDown.NORMAL / 2 + 6 * FRAME)
-                assertTrue(end.sameAs(tv.picture()))
+                assertTrue(end.sameAs(tv.image()))
             }
     }
 
@@ -718,13 +718,13 @@ class BrowseMotionTest {
 
     @Test(timeout = TEST_TIMEOUT)
     fun searchResultsSlideAtNormal() =
-        plays(Motion.Normal, AnDown.NORMAL, { Search("Movies:Black Bear") }) {
+        plays(Motion.Normal, AnDown.NORMAL, { Search("Films:Black Bear") }) {
             press(KeyEvent.KEYCODE_DPAD_DOWN)
         }
 
     @Test(timeout = TEST_TIMEOUT)
     fun searchResultsJumpAtMinimal() =
-        atOnce(Motion.Minimal, { Search("Movies:Black Bear") }) {
+        atOnce(Motion.Minimal, { Search("Films:Black Bear") }) {
             press(KeyEvent.KEYCODE_DPAD_DOWN)
         }
 
@@ -762,7 +762,7 @@ class BrowseMotionTest {
             tv.wait(1000)
             tv.change()
             tv.wait(AnDown.NORMAL / 2)
-            val now = tv.picture()
+            val now = tv.image()
             assertBetween(start.crop(STRIP), end.crop(STRIP), now.crop(STRIP))
             assertBlend(start, end, now, STRIP)
             // Under the strip the page moves.
@@ -782,7 +782,7 @@ class BrowseMotionTest {
                 tv.wait(1000)
                 tv.press(KeyEvent.KEYCODE_DPAD_DOWN)
                 tv.wait(AnDown.NORMAL / 3)
-                val now = tv.picture()
+                val now = tv.image()
                 assertBetween(start.crop(HEADER), end.crop(HEADER), now.crop(HEADER))
                 // Not the header left at its place, nor gone: moved up.
                 assertBetween(start.crop(TITLE), end.crop(TITLE), now.crop(TITLE))
@@ -903,13 +903,13 @@ class BrowseMotionTest {
                 }
                 // The cards that came in load their pictures late: they fade in (AnImgNorm).
                 tv.wait(AnRow.NORMAL + AnImg.NORMAL + 6 * FRAME)
-                assertTrue("At the last card", right.sameAs(tv.picture().crop(ROWS_AREA)))
+                assertTrue("At the last card", right.sameAs(tv.image().crop(ROWS_AREA)))
                 repeat(9) {
                     tv.press(KeyEvent.KEYCODE_DPAD_LEFT)
                     tv.wait(AnRow.NORMAL / 3)
                 }
                 tv.wait(AnRow.NORMAL + AnImg.NORMAL + 6 * FRAME)
-                assertTrue("Back at the first card", left.sameAs(tv.picture().crop(ROWS_AREA)))
+                assertTrue("Back at the first card", left.sameAs(tv.image().crop(ROWS_AREA)))
             }
     }
 
@@ -921,16 +921,16 @@ class BrowseMotionTest {
         Tv(Motion.Normal) { Home("dots") }
             .use { tv ->
                 tv.wait(1000)
-                val shown = tv.picture().light(HERO_TEXTS)
+                val shown = tv.image().light(CAROUSEL_TEXTS)
                 tv.press(KeyEvent.KEYCODE_DPAD_RIGHT)
                 tv.wait(AnHero.NORMAL_TEXT_OUT / 3)
-                val fading = tv.picture().light(HERO_TEXTS)
+                val fading = tv.image().light(CAROUSEL_TEXTS)
                 assertTrue("The texts fade out", fading < shown)
                 tv.press(KeyEvent.KEYCODE_DPAD_RIGHT)
                 tv.wait(FRAME)
                 assertTrue(
                     "They do not vanish at the second change",
-                    tv.picture().light(HERO_TEXTS) > fading / 2,
+                    tv.image().light(CAROUSEL_TEXTS) > fading / 2,
                 )
             }
     }
@@ -953,28 +953,28 @@ class BrowseMotionTest {
         two: dev.naison.crossfin.ui.home.Slide,
         three: dev.naison.crossfin.ui.home.Slide,
     ) {
-        val hero =
-            HeroMotion(
+        val carousel =
+            CarouselMotion(
                 one,
                 kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined),
             )
-        hero.show(two, Motion.Normal)
-        hero.pictures.last().alpha = 0.3f
-        hero.show(three, Motion.Normal)
+        carousel.show(two, Motion.Normal)
+        carousel.images.last().alpha = 0.3f
+        carousel.show(three, Motion.Normal)
         assertEquals(
             "Before half-way the picture coming in goes",
             listOf(one.id, three.id),
-            hero.pictures.map { it.slide.id },
+            carousel.images.map { it.slide.id },
         )
-        assertEquals(listOf(1f, 0f), hero.pictures.map { it.alpha })
-        hero.pictures.last().alpha = 0.7f
-        hero.show(one, Motion.Normal)
+        assertEquals(listOf(1f, 0f), carousel.images.map { it.alpha })
+        carousel.images.last().alpha = 0.7f
+        carousel.show(one, Motion.Normal)
         assertEquals(
             "Past half-way it stays, opaque",
             listOf(three.id, one.id),
-            hero.pictures.map { it.slide.id },
+            carousel.images.map { it.slide.id },
         )
-        assertEquals(listOf(1f, 0f), hero.pictures.map { it.alpha })
+        assertEquals(listOf(1f, 0f), carousel.images.map { it.alpha })
     }
 
     @Test(timeout = TEST_TIMEOUT)
@@ -987,7 +987,7 @@ class BrowseMotionTest {
                         Tv(Motion.Normal) { Home() }
                             .use {
                                 it.wait(1000)
-                                it.picture()
+                                it.image()
                             }
                     },
                 )
@@ -997,31 +997,31 @@ class BrowseMotionTest {
                 tv.wait(500)
                 home = home.copy(carouselMoves = true)
                 tv.wait(3000)
-                val moving = tv.picture().white(dot)
+                val moving = tv.image().white(dot)
                 home = home.copy(carouselMoves = false, slideShown = 3.seconds)
                 tv.wait(2 * FRAME)
-                val paused = tv.picture().white(dot)
+                val paused = tv.image().white(dot)
                 assertTrue(moving > 0 && paused >= moving)
                 tv.wait(2000)
-                assertEquals("Paused, the fill stays", paused, tv.picture().white(dot))
+                assertEquals("Paused, the fill stays", paused, tv.image().white(dot))
                 home = home.copy(carouselMoves = true)
                 tv.wait(2 * FRAME)
-                val again = tv.picture().white(dot)
+                val again = tv.image().white(dot)
                 assertTrue(
                     "It goes on from where it was: $paused, $again",
                     again >= paused && again - paused <= paused / 10 + 2,
                 )
                 tv.wait(2000)
-                assertTrue("And fills on", tv.picture().white(dot) > again + paused / 3)
+                assertTrue("And fills on", tv.image().white(dot) > again + paused / 3)
             }
     }
 
     @Test(timeout = TEST_TIMEOUT)
     fun theZoomStopsWhileTheCarouselPausesAndRunsOnRealTime() {
-        var hero: HeroMotion? = null
+        var carousel: CarouselMotion? = null
         var moving by mutableStateOf(true)
         var shown by mutableStateOf(kotlin.time.Duration.ZERO)
-        val span = (SLIDE_TIME.inWholeMilliseconds + AnHero.NORMAL_PICTURE).toFloat()
+        val span = (SLIDE_TIME.inWholeMilliseconds + AnHero.NORMAL_IMAGE).toFloat()
         val zoomAt = { ms: Int -> 1f + (AnHero.NORMAL_ZOOM - 1f) * ms / span }
         val resolver = InstrumentationRegistry.getInstrumentation().targetContext.contentResolver
         // The TV's animation scale at 0.5: other animations run twice as fast, not the slide's
@@ -1035,7 +1035,7 @@ class BrowseMotionTest {
             Tv(Motion.Normal) {
                     val scope = rememberCoroutineScope()
                     val h = remember {
-                        HeroMotion(CONTENT.slides!!.first(), scope).also { hero = it }
+                        CarouselMotion(CONTENT.slides!!.first(), scope).also { carousel = it }
                     }
                     androidx.compose.runtime.LaunchedEffect(started, moving, shown) {
                         if (started) h.zoom(Motion.Normal, moving, shown)
@@ -1044,7 +1044,7 @@ class BrowseMotionTest {
                 .use { tv ->
                     started = true
                     tv.wait(FRAME)
-                    val zoom = { hero!!.pictures.last().zoom }
+                    val zoom = { carousel!!.images.last().zoom }
                     tv.wait(2000)
                     assertEquals(zoomAt(2000), zoom(), 0.002f)
                     moving = false
@@ -1079,7 +1079,7 @@ class BrowseMotionTest {
                 // The caller passes no crossing any more: the fade goes on.
                 tick++
                 tv.wait(FRAME)
-                val now = tv.picture()
+                val now = tv.image()
                 assertTrue(
                     "The old content is fading out",
                     android.graphics.Color.red(now.getPixel(400, 500)) < 250,
@@ -1090,14 +1090,14 @@ class BrowseMotionTest {
                 )
                 assertEquals("The content going away keeps its value", listOf(0), leaving)
                 tv.wait(CROSSING)
-                assertEquals(0, android.graphics.Color.red(tv.picture().getPixel(400, 500)))
+                assertEquals(0, android.graphics.Color.red(tv.image().getPixel(400, 500)))
             }
     }
 
     @Test(timeout = TEST_TIMEOUT)
     fun theHeaderChangesAtOnceForProgress() =
         atOnce(Motion.Normal, { Show() }) {
-            show = show.copy(current = show.current!!.copy(played = false, position = 10.minutes))
+            show = show.copy(current = show.current!!.copy(watched = false, position = 10.minutes))
         }
 
     @Test(timeout = TEST_TIMEOUT)
@@ -1108,13 +1108,13 @@ class BrowseMotionTest {
             { Show() },
             {
                 show =
-                    show.copy(current = show.current!!.copy(played = false, position = 10.minutes))
+                    show.copy(current = show.current!!.copy(watched = false, position = 10.minutes))
             },
         ) {
             show =
                 show.copy(
                     current =
-                        show.current!!.copy(played = true, position = kotlin.time.Duration.ZERO),
+                        show.current!!.copy(watched = true, position = kotlin.time.Duration.ZERO),
                 )
         }
 
@@ -1129,7 +1129,7 @@ class BrowseMotionTest {
                 // The last card starts to fade in at cardDelay(7): its placeholder is still there.
                 tv.wait(AnLoad.cardDelay(CARDS - 1) - FRAME)
                 val grey =
-                    android.graphics.Color.red(tv.picture().getPixel(LAST_CARD[0], LAST_CARD[1]))
+                    android.graphics.Color.red(tv.image().getPixel(LAST_CARD[0], LAST_CARD[1]))
                 assertTrue("The last card's place is grey, not black: $grey", grey >= 0x18)
             }
     }
@@ -1292,7 +1292,7 @@ class BrowseMotionTest {
     }
 
     @Composable
-    private fun LatePicture(
+    private fun LateImage(
         fade: (LateFade) -> Unit,
         success: (AsyncImagePainter.State.Success) -> Unit,
         source: DataSource = DataSource.NETWORK,
@@ -1377,7 +1377,7 @@ class BrowseMotionTest {
         val UNDER_STRIP = intArrayOf(0, 126, 1920, 300)
 
         /** Title, facts and summary of the carousel. */
-        val HERO_TEXTS = intArrayOf(96, 161, 780, 325)
+        val CAROUSEL_TEXTS = intArrayOf(96, 161, 780, 325)
 
         /** The middle of the last card's picture in [Arriving]. */
         val LAST_CARD = intArrayOf(96 + (CARDS - 1) * 228 + 104, 300 + 58 + 156)

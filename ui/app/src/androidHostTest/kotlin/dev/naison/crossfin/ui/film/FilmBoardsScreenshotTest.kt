@@ -11,20 +11,19 @@ import androidx.test.core.app.ActivityScenario
 import dev.naison.crossfin.ui.TEST_TIMEOUT
 import dev.naison.crossfin.ui.TV_1080P
 import dev.naison.crossfin.ui.design.Board
-import dev.naison.crossfin.ui.design.PICTURE
+import dev.naison.crossfin.ui.design.IMAGE
 import dev.naison.crossfin.ui.design.capture
 import dev.naison.crossfin.ui.design.registerActivity
 import dev.naison.crossfin.ui.detail.PersonEntry
-import dev.naison.crossfin.ui.played
 import dev.naison.crossfin.ui.rememberFocusMemory
 import dev.naison.crossfin.ui.show.LOGO
 import dev.naison.crossfin.ui.show.LOGO_HEIGHT
 import dev.naison.crossfin.ui.show.LOGO_WIDTH
-import dev.naison.crossfin.ui.show.WithRealPictures
+import dev.naison.crossfin.ui.show.WithRealImages
 import dev.naison.crossfin.ui.show.pixel
-import dev.naison.crossfin.ui.show.resetPictures
-import dev.naison.crossfin.ui.show.useTestPictures
-import dev.naison.crossfin.ui.show.waitForPictures
+import dev.naison.crossfin.ui.show.resetImages
+import dev.naison.crossfin.ui.show.useTestImages
+import dev.naison.crossfin.ui.show.waitForImages
 import java.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
@@ -60,7 +59,10 @@ open class FilmBoardsScreenshotTest {
 
     @Test(timeout = TEST_TIMEOUT)
     fun fiMain1() = capture {
-        Film(FilmUiState(ODYSSEY.copy(played = true, position = kotlin.time.Duration.ZERO)), "mark")
+        Film(
+            FilmUiState(ODYSSEY.copy(watched = true, position = kotlin.time.Duration.ZERO)),
+            "mark",
+        )
     }
 
     @Test(timeout = TEST_TIMEOUT)
@@ -92,7 +94,7 @@ open class FilmBoardsScreenshotTest {
      */
     @Test(timeout = TEST_TIMEOUT)
     fun filmWithLogo() =
-        captureWithPictures({ Film(FilmUiState(ODYSSEY.copy(logo = LOGO)), "first") }) { scenario ->
+        captureWithImages({ Film(FilmUiState(ODYSSEY.copy(logo = LOGO)), "first") }) { scenario ->
             val top = 110 + (326 - LOGO_HEIGHT) / 2
             assertEquals(Color.WHITE, pixel(scenario, 97, top + 1))
             assertEquals(Color.WHITE, pixel(scenario, 96 + LOGO_WIDTH - 2, top + LOGO_HEIGHT - 2))
@@ -118,21 +120,21 @@ open class FilmBoardsScreenshotTest {
     /**
      * [capture] with Coil's real pipeline, so that the logo is cropped; [check] reads the screen.
      */
-    private fun captureWithPictures(
+    private fun captureWithImages(
         content: @Composable BoxScope.() -> Unit,
         check: (ActivityScenario<ComponentActivity>) -> Unit,
     ) {
         registerActivity()
-        useTestPictures()
+        useTestImages()
         try {
             ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
-                scenario.onActivity { it.setContent { Board { WithRealPictures { content() } } } }
-                waitForPictures(scenario)
+                scenario.onActivity { it.setContent { Board { WithRealImages { content() } } } }
+                waitForImages(scenario)
                 scenario.capture("${javaClass.simpleName}.${test.methodName}")
                 check(scenario)
             }
         } finally {
-            resetPictures()
+            resetImages()
         }
     }
 
@@ -141,12 +143,12 @@ open class FilmBoardsScreenshotTest {
             FilmDetail(
                 id = "film",
                 name = "L'Odyssée",
-                logo = PICTURE,
-                backdrop = PICTURE,
+                logo = IMAGE,
+                backdrop = IMAGE,
                 year = 2026,
                 rating = "12",
                 runtime = 2.hours + 52.minutes,
-                played = false,
+                watched = false,
                 position = 1.hours + 33.seconds,
                 overview =
                     "Ulysse, roi d'Ithaque, entreprend un périple périlleux pour regagner son royaume après la guerre de Troie. " +
@@ -167,7 +169,7 @@ open class FilmBoardsScreenshotTest {
                             "Corey Hawkins" to "Polybus",
                             "Jarreth J. Merz" to "Leodes",
                         )
-                        .mapIndexed { i, (name, role) -> PersonEntry("p$i", name, role, PICTURE) },
+                        .mapIndexed { i, (name, role) -> PersonEntry("p$i", name, role, IMAGE) },
             )
     }
 }

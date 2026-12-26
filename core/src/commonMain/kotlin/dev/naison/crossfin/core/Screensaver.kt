@@ -4,7 +4,7 @@ package dev.naison.crossfin.core
  * A screensaver picture: one backdrop of a film or show, with its size in pixels as the server
  * gives it (null when the server does not know it), and the title's [name] and [logo].
  */
-data class SaverPicture(
+data class SaverImage(
     val itemId: String,
     val name: String,
     val backdrop: Image,
@@ -19,11 +19,11 @@ interface ScreensaverRepository {
      * every backdrop it has. [maxAge]: only titles rated up to this age; null for every title,
      * rated or not.
      */
-    suspend fun pictures(
+    suspend fun images(
         libraryIds: List<String>,
         maxAge: Int?,
         count: Int,
-    ): Outcome<List<SaverPicture>>
+    ): Outcome<List<SaverImage>>
 
     /**
      * The distinct ages of the server's rating list from 0 to 18, in order (HandSettings,

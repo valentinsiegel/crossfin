@@ -33,11 +33,11 @@ internal val EPISODE_FIELDS: List<ItemFields> = listOf(ItemFields.OVERVIEW, Item
 @ContributesBinding(AppScope::class)
 internal class JellyfinDetails(private val connection: Connection) : DetailsRepository {
     override suspend fun show(id: String): Outcome<Show> = connection.withUser {
-        val seriesId = id.toUUID()
+        val showId = id.toUUID()
         coroutineScope {
-            val seasons = async { secondary(emptyList()) { seasons(seriesId) } }
-            val startEpisode = async { secondary(null) { startEpisode(seriesId) } }
-            val item = api.libraryApi.getItem(seriesId, userId).content
+            val seasons = async { secondary(emptyList()) { seasons(showId) } }
+            val startEpisode = async { secondary(null) { startEpisode(showId) } }
+            val item = api.libraryApi.getItem(showId, userId).content
             Show(
                 id = id,
                 name = item.name.orEmpty(),
@@ -62,12 +62,12 @@ internal class JellyfinDetails(private val connection: Connection) : DetailsRepo
      * the last played one first: two requests in a row. After the show's last episode, and for a
      * show without a season 1, one more request each.
      */
-    private suspend fun Connection.Signed.startEpisode(seriesId: UUID): Episode? {
+    private suspend fun Connection.Signed.startEpisode(showId: UUID): Episode? {
         val last =
             api.libraryApi
                 .getItems(
                     userId = userId,
-                    parentId = seriesId,
+                    parentId = showId,
                     recursive = true,
                     includeItemTypes = listOf(BaseItemKind.EPISODE),
                     sortBy = listOf(ItemSortBy.DATE_PLAYED),
@@ -87,14 +87,13 @@ internal class JellyfinDetails(private val connection: Connection) : DetailsRepo
                 last == null || watch.lastPlayed == null -> null
                 // Not watched and without a position: stopped in its first minutes, where the
                 // server keeps none (UserDataManager.UpdatePlayState, 12.4).
-                watch.position > Duration.ZERO || !watch.played -> last
+                watch.position > Duration.ZERO || !watch.watched -> last
                 else ->
-                    episodesInOrder(seriesId, EPISODE_FIELDS, from = last.id, limit = 2)
-                        .getOrNull(1)
+                    episodesInOrder(showId, EPISODE_FIELDS, from = last.id, limit = 2).getOrNull(1)
             }
         return (start
-                ?: episodesInOrder(seriesId, EPISODE_FIELDS, season = 1).firstOrNull()
-                ?: episodesInOrder(seriesId, EPISODE_FIELDS).firstOrNull())
+                ?: episodesInOrder(showId, EPISODE_FIELDS, season = 1).firstOrNull()
+                ?: episodesInOrder(showId, EPISODE_FIELDS).firstOrNull())
             ?.toEpisode()
     }
 
@@ -117,8 +116,8 @@ internal class JellyfinDetails(private val connection: Connection) : DetailsRepo
         seasons(showId.toUUID())
     }
 
-    private suspend fun Connection.Signed.seasons(seriesId: UUID): List<Season> =
-        api.showApi.getSeasons(seriesId, userId, enableUserData = true).content.items.map {
+    private suspend fun Connection.Signed.seasons(showId: UUID): List<Season> =
+        api.showApi.getSeasons(showId, userId, enableUserData = true).content.items.map {
             it.toSeason()
         }
 

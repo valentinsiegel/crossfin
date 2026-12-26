@@ -32,7 +32,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 
 /** Stands for a server picture in screenshots: Coil returns this colour for any request. */
-const val PICTURE = "picture"
+const val IMAGE = "picture"
 
 /**
  * Renders [content] on a [Board], lets it settle for a second (focus scrolling, first frames), then

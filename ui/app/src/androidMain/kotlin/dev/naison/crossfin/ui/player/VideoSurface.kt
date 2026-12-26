@@ -150,8 +150,8 @@ internal fun Subtitles(
         }
     }
     Box(modifier.fillMaxSize()) {
-        val (pictures, texts) = cues.partition { it.bitmap != null }
-        AndroidView({ SubtitleView(it) }, Modifier.fillMaxSize(), update = { it.setCues(pictures) })
+        val (images, texts) = cues.partition { it.bitmap != null }
+        AndroidView({ SubtitleView(it) }, Modifier.fillMaxSize(), update = { it.setCues(images) })
         texts.forEach { TextCue(it, bottom, look) }
     }
 }

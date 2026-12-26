@@ -34,19 +34,19 @@ const val LOGO_HEIGHT = 100
  */
 @OptIn(DelicateCoilApi::class)
 @Composable
-fun WithRealPictures(content: @Composable () -> Unit) {
+fun WithRealImages(content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalInspectionMode provides false, content = content)
 }
 
 @OptIn(DelicateCoilApi::class)
-fun useTestPictures() = SingletonImageLoader.setUnsafe { context ->
+fun useTestImages() = SingletonImageLoader.setUnsafe { context ->
     ImageLoader.Builder(context)
         .components {
             add(
                 Fetcher.Factory<Uri> { data, _, _ ->
                     Fetcher {
                         ImageFetchResult(
-                            picture(data.toString()).asImage(),
+                            image(data.toString()).asImage(),
                             false,
                             DataSource.MEMORY,
                         )
@@ -57,10 +57,10 @@ fun useTestPictures() = SingletonImageLoader.setUnsafe { context ->
         .build()
 }
 
-@OptIn(DelicateCoilApi::class) fun resetPictures() = SingletonImageLoader.reset()
+@OptIn(DelicateCoilApi::class) fun resetImages() = SingletonImageLoader.reset()
 
 /** Lets Coil load on its own threads and the screen show the result. */
-fun waitForPictures(scenario: ActivityScenario<ComponentActivity>) {
+fun waitForImages(scenario: ActivityScenario<ComponentActivity>) {
     repeat(10) {
         Thread.sleep(50)
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(300))
@@ -80,7 +80,7 @@ fun pixel(scenario: ActivityScenario<ComponentActivity>, x: Int, y: Int): Int {
     return color
 }
 
-private fun picture(url: String): Bitmap {
+private fun image(url: String): Bitmap {
     if (url != LOGO)
         return Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888).apply {
             eraseColor(0xFF34404C.toInt())

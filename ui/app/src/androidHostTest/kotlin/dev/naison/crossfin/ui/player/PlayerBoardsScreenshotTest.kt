@@ -20,8 +20,8 @@ import dev.naison.crossfin.core.VideoFacts
 import dev.naison.crossfin.ui.TEST_TIMEOUT
 import dev.naison.crossfin.ui.TV_1080P
 import dev.naison.crossfin.ui.design.Board
+import dev.naison.crossfin.ui.design.IMAGE
 import dev.naison.crossfin.ui.design.LocalDisplay
-import dev.naison.crossfin.ui.design.PICTURE
 import dev.naison.crossfin.ui.design.capture
 import dev.naison.crossfin.ui.design.registerActivity
 import java.time.Duration
@@ -55,7 +55,7 @@ open class PlayerBoardsScreenshotTest {
     @Test(timeout = TEST_TIMEOUT) fun plFilm() = capture(FILM)
 
     @Test(timeout = TEST_TIMEOUT)
-    fun plLoad2() = capture(PlayerUiState(title = PLAYING.title, backdrop = PICTURE))
+    fun plLoad2() = capture(PlayerUiState(title = PLAYING.title, backdrop = IMAGE))
 
     @Test(timeout = TEST_TIMEOUT)
     fun plBuffer() = capture(PLAYING.copy(controls = false, buffering = true))
@@ -289,7 +289,7 @@ open class PlayerBoardsScreenshotTest {
                         TrackOption(6, "French", null, "PGS"),
                     ),
                 subtitleIndex = 6,
-                delayLine = DelayLine.Picture,
+                delayLine = DelayLine.ImageSize,
             ),
         )
 
@@ -346,7 +346,7 @@ open class PlayerBoardsScreenshotTest {
     fun plStill() =
         capture(
             SKIP.copy(
-                stillWatching = StillWatching(UP_NEXT.episode, "Black Sails", PICTURE, 45.seconds),
+                stillWatching = StillWatching(UP_NEXT.episode, "Black Sails", IMAGE, 45.seconds),
             ),
         )
 
@@ -511,7 +511,7 @@ open class PlayerBoardsScreenshotTest {
                             "The tables turn when the slaves become free",
                             "Hamund confronts Rackham about the pearls",
                         )
-                    ChapterOption(names.getOrNull(i - 10) ?: "Chapter ${i + 1}", at(px), PICTURE)
+                    ChapterOption(names.getOrNull(i - 10) ?: "Chapter ${i + 1}", at(px), IMAGE)
                 }
 
         /** Intro and credits as PlControls draws them. */
@@ -560,7 +560,7 @@ open class PlayerBoardsScreenshotTest {
                         10,
                         335,
                         10.seconds,
-                        listOf(PICTURE, PICTURE, PICTURE, PICTURE),
+                        listOf(IMAGE, IMAGE, IMAGE, IMAGE),
                         Secret("a"),
                     ),
             )
@@ -574,7 +574,7 @@ open class PlayerBoardsScreenshotTest {
             UpNext(
                 neighbour("e7").copy(name = "VII."),
                 "Black Sails",
-                PICTURE,
+                IMAGE,
                 full = false,
                 auto = true,
             )

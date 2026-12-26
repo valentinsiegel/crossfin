@@ -37,7 +37,7 @@ import dev.naison.crossfin.core.Trickplay
 import dev.naison.crossfin.core.logFailure
 import dev.naison.crossfin.ui.Screen
 import dev.naison.crossfin.ui.WatchChanges
-import dev.naison.crossfin.ui.design.Picture
+import dev.naison.crossfin.ui.design.ImageSize
 import dev.naison.crossfin.ui.design.url
 import dev.naison.crossfin.ui.signInAgainIfEnded
 import dev.zacsweers.metro.AppScope
@@ -425,7 +425,7 @@ enum class DelayLine {
     /**
      * A picture track (PGS, VobSub, DVB): the reason under it, no value, no arrow (PlSubsNoDelay).
      */
-    Picture,
+    ImageSize,
 }
 
 /** Toast on the screen the player closes to (boards PbErrStart, PbErrStop). */
@@ -855,12 +855,12 @@ class PlayerViewModel(
                         else Unit
                 }
             item = loaded.item
-            film = loaded.item.kind == ItemKind.Movie
+            film = loaded.item.kind == ItemKind.Film
             _state.update {
                 it.copy(
                     title = loaded.item.toTitle(),
                     backdrop =
-                        images.url(loaded.item.backdropImage, Picture.Backdrop) ?: it.backdrop,
+                        images.url(loaded.item.backdropImage, ImageSize.Backdrop) ?: it.backdrop,
                     episode = loaded.item.kind == ItemKind.Episode,
                     chapters =
                         loaded.chapters.map { chapter ->
@@ -878,7 +878,7 @@ class PlayerViewModel(
                     // ScrubBNone).
                     trickplay =
                         loaded.trickplay
-                            .minByOrNull { trickplay -> abs(trickplay.width - SCRUB_PICTURE_WIDTH) }
+                            .minByOrNull { trickplay -> abs(trickplay.width - SCRUB_IMAGE_WIDTH) }
                             ?.takeIf { trickplay ->
                                 loaded.item.runtime.let {
                                     it == null || trickplay.interval * (trickplay.count + 1) >= it
@@ -1220,8 +1220,8 @@ class PlayerViewModel(
         val first = !cardShown
         cardShown = true
         val auto = playbackSettings.playNextByItself
-        val show = item?.seriesName ?: _state.value.title?.title.orEmpty()
-        val image = images.url(next.image, Picture.Backdrop)
+        val show = item?.showName ?: _state.value.title?.title.orEmpty()
+        val image = images.url(next.image, ImageSize.Backdrop)
         val limit = playbackSettings.stillWatchingAfter
         if (auto && first && ++episodesInARow >= (limit ?: Int.MAX_VALUE))
             return askStillWatching(next, show, image)
@@ -1519,7 +1519,7 @@ class PlayerViewModel(
     }
 
     private fun moveTo(episode: Episode) {
-        val series = item?.seriesName ?: _state.value.title?.title ?: return
+        val show = item?.showName ?: _state.value.title?.title ?: return
         hideControls()
         stopReporting()
         engine.pause()
@@ -1528,7 +1528,7 @@ class PlayerViewModel(
         val start = episode.watch.position
         val opening =
             PlayerOpening(
-                PlayerTitle(series, episode.name, episode.seasonNumber, episode.number),
+                PlayerTitle(show, episode.name, episode.seasonNumber, episode.number),
                 film = false,
                 backdrop = null,
                 showId = choiceId,
@@ -1829,7 +1829,7 @@ class PlayerViewModel(
      * (HandPlayer).
      */
     private fun leaveTo(next: Episode) {
-        val show = item?.seriesId ?: return leave(null)
+        val show = item?.showId ?: return leave(null)
         leave(null, Screen.Show(show, next.id, next.seasonId), following = true)
     }
 
@@ -1862,16 +1862,16 @@ class PlayerViewModel(
         reportedSession = null
         val position = engine.position
         engine.stop()
-        val played =
+        val detail =
             show
                 ?: movedTo?.let { episode ->
-                    item?.seriesId?.let { Screen.Show(it, episode.id, episode.seasonId) }
+                    item?.showId?.let { Screen.Show(it, episode.id, episode.seasonId) }
                 }
         if (plan != null)
             playerStops.send(plan.itemId, position) {
                 reports.withLock { playback.reportStop(plan, position, failed) }
             }
-        close(PlayerExit(toast, played, following))
+        close(PlayerExit(toast, detail, following))
     }
 
     override fun onCleared() {
@@ -1880,9 +1880,9 @@ class PlayerViewModel(
     }
 
     private fun Item.toTitle(): PlayerTitle {
-        val series = seriesName
-        return if (kind == ItemKind.Episode && series != null)
-            PlayerTitle(series, name, seasonNumber, episodeNumber)
+        val show = showName
+        return if (kind == ItemKind.Episode && show != null)
+            PlayerTitle(show, name, seasonNumber, episodeNumber)
         else PlayerTitle(name, year = year)
     }
 
@@ -1921,7 +1921,7 @@ class PlayerViewModel(
          * The centre preview picture of ScrubB is 520 px wide: the server's width nearest to it is
          * used.
          */
-        const val SCRUB_PICTURE_WIDTH = 520
+        const val SCRUB_IMAGE_WIDTH = 520
 
         /** Chapter pictures of PlayerChapters: 256 × 144 px. */
         const val CHAPTER_WIDTH = 256
@@ -2137,7 +2137,7 @@ internal fun statsLines(stats: PlaybackStats, units: Units): StatsLines {
 private fun delayLine(plan: PlaybackPlan): DelayLine {
     val track = plan.subtitleTrack ?: return DelayLine.Dimmed
     return when {
-        track.picture -> DelayLine.Picture
+        track.image -> DelayLine.ImageSize
         track.delivery == SubtitleDelivery.External ||
             (track.delivery == SubtitleDelivery.Embedded && track.fileUrl != null) ->
             DelayLine.Usable

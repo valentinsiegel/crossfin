@@ -26,7 +26,7 @@ class PlayerItemTest {
     }
 
     private val itemId = "00000000000000000000000000000002"
-    private val seriesId = "00000000000000000000000000000003"
+    private val showId = "00000000000000000000000000000003"
     private val requests = mutableListOf<String>()
     private var segmentsStatus = 200
     private var episodesStatus = 200
@@ -50,7 +50,7 @@ class PlayerItemTest {
                         else
                             exchange.answer(
                                 200,
-                                """{"Id":"$itemId","Type":"Episode","SeriesId":"$seriesId","Name":"E"}""",
+                                """{"Id":"$itemId","Type":"Episode","SeriesId":"$showId","Name":"E"}""",
                             )
                     }
                     path.startsWith("/MediaSegments/") -> {
@@ -131,10 +131,7 @@ class PlayerItemTest {
     @Test
     fun aFilmHasNoNeighboursWithoutARequest() = runBlocking {
         val film =
-            (playerItem() as Outcome.Success)
-                .value
-                .item
-                .copy(kind = ItemKind.Movie, seriesId = null)
+            (playerItem() as Outcome.Success).value.item.copy(kind = ItemKind.Film, showId = null)
         synchronized(requests) { requests.clear() }
         assertEquals(Outcome.Success(Neighbours(null, null)), data.playback.neighbours(film))
         assertEquals(emptyList(), synchronized(requests) { requests.toList() })

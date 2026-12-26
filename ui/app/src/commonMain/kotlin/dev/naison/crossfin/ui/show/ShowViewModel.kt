@@ -14,7 +14,7 @@ import dev.naison.crossfin.core.countWithoutSpecials
 import dev.naison.crossfin.ui.Screen
 import dev.naison.crossfin.ui.WatchChanges
 import dev.naison.crossfin.ui.design.EpisodeAction
-import dev.naison.crossfin.ui.design.Picture
+import dev.naison.crossfin.ui.design.ImageSize
 import dev.naison.crossfin.ui.design.url
 import dev.naison.crossfin.ui.detail.DetailCalls
 import dev.naison.crossfin.ui.detail.PersonEntry
@@ -62,7 +62,7 @@ data class EpisodeEntry(
     val runtime: Duration?,
     val overview: String?,
     val image: String?,
-    val played: Boolean,
+    val watched: Boolean,
     val position: Duration,
     val guests: List<PersonEntry>,
 ) {
@@ -189,8 +189,8 @@ class ShowViewModel(
     private val preview = known?.let {
         ShowFacts(
             name = it.name,
-            logo = images.url(it.logo, Picture.Logo),
-            backdrop = images.url(it.backdropImage, Picture.Backdrop),
+            logo = images.url(it.logo, ImageSize.Logo),
+            backdrop = images.url(it.backdropImage, ImageSize.Backdrop),
             startYear = it.year,
             endYear = it.endYear,
             seasonCount = 0,
@@ -404,7 +404,7 @@ class ShowViewModel(
     }
 
     private fun showSeason(episodes: List<EpisodeEntry>) {
-        val first = episodes.indexOfFirst { !it.played }.coerceAtLeast(0)
+        val first = episodes.indexOfFirst { !it.watched }.coerceAtLeast(0)
         _state.update {
             it.copy(
                 current = it.current ?: episodes.getOrNull(first),
@@ -443,11 +443,13 @@ class ShowViewModel(
                 calls.setWatched(
                     episode.id,
                     action == EpisodeAction.MarkWatched,
-                    episode.played,
+                    episode.watched,
                     episode.position,
                     { watched, position ->
                         marked += episode.id
-                        changeEpisode(episode.id) { it.copy(played = watched, position = position) }
+                        changeEpisode(episode.id) {
+                            it.copy(watched = watched, position = position)
+                        }
                     },
                     { toast -> _state.update { it.copy(toast = toast) } },
                 )
@@ -469,7 +471,7 @@ class ShowViewModel(
         return list.map { e ->
             shown[e.id]
                 ?.takeIf { e.id in marked }
-                ?.let { e.copy(played = it.played, position = it.position) } ?: e
+                ?.let { e.copy(watched = it.watched, position = it.position) } ?: e
         }
     }
 
@@ -527,8 +529,8 @@ class ShowViewModel(
     private fun Show.toFacts() =
         ShowFacts(
             name = name,
-            logo = images.url(logo, Picture.Logo),
-            backdrop = images.url(backdropImage, Picture.Backdrop),
+            logo = images.url(logo, ImageSize.Logo),
+            backdrop = images.url(backdropImage, ImageSize.Backdrop),
             startYear = startYear,
             endYear = endYear,
             seasonCount = seasons.countWithoutSpecials(),
@@ -545,8 +547,8 @@ class ShowViewModel(
             number = number,
             runtime = runtime,
             overview = overview,
-            image = images.url(image, Picture.Still),
-            played = watch.played,
+            image = images.url(image, ImageSize.Still),
+            watched = watch.watched,
             position = watch.position,
             guests = guestStars.map { it.toEntry(images) },
         )

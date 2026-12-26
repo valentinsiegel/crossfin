@@ -10,8 +10,8 @@ import dev.naison.crossfin.core.WatchState
 import dev.naison.crossfin.ui.design.Arrival
 import dev.naison.crossfin.ui.design.EpisodeCard
 import dev.naison.crossfin.ui.design.ImageKind
+import dev.naison.crossfin.ui.design.ImageSize
 import dev.naison.crossfin.ui.design.PersonCard
-import dev.naison.crossfin.ui.design.Picture
 import dev.naison.crossfin.ui.design.PosterCard
 import dev.naison.crossfin.ui.design.TitledRow
 import dev.naison.crossfin.ui.design.episodeLine
@@ -44,28 +44,28 @@ data class ItemCard(
  */
 fun Item.toCard(images: ImageUrls, knownAt: Int, asShow: Boolean = false): ItemCard =
     when {
-        kind == ItemKind.Movie ->
+        kind == ItemKind.Film ->
             ItemCard(
                 id,
                 name,
-                images.url(primaryImage, Picture.Poster),
+                images.url(primaryImage, ImageSize.Poster),
                 ImageKind.Film,
-                watch.played,
+                watch.watched,
                 open = Screen.Film(id, known = this, knownAt = knownAt),
             )
         kind == ItemKind.Person -> {
-            val image = images.url(primaryImage, Picture.Person)
+            val image = images.url(primaryImage, ImageSize.Person)
             ItemCard(id, name, image, ImageKind.Person, open = Screen.Person(id, name, image))
         }
         kind == ItemKind.Episode && !asShow ->
             ItemCard(
                 id,
                 name,
-                images.url(primaryImage ?: thumbImage, Picture.Still),
+                images.url(primaryImage ?: thumbImage, ImageSize.Still),
                 ImageKind.Episode,
-                watch.played,
+                watch.watched,
                 open =
-                    seriesId?.let {
+                    showId?.let {
                         Screen.Show(
                             it,
                             id,
@@ -77,22 +77,22 @@ fun Item.toCard(images: ImageUrls, knownAt: Int, asShow: Boolean = false): ItemC
                     },
                 season = seasonNumber,
                 episode = episodeNumber,
-                showName = seriesName,
+                showName = showName,
             )
         else -> {
             val ofShow = kind == ItemKind.Season || kind == ItemKind.Episode
             ItemCard(
                 id,
-                if (ofShow) seriesName ?: name else name,
-                images.url(primaryImage, Picture.Poster),
+                if (ofShow) showName ?: name else name,
+                images.url(primaryImage, ImageSize.Poster),
                 ImageKind.Show,
-                watch.played,
-                watch.unplayedCount?.takeIf { it > 0 },
+                watch.watched,
+                watch.unwatchedCount?.takeIf { it > 0 },
                 open =
                     when {
-                        kind == ItemKind.Series -> Screen.Show(id, known = this)
+                        kind == ItemKind.Show -> Screen.Show(id, known = this)
                         ofShow ->
-                            seriesId?.let { Screen.Show(it, known = itsShow(), logoKnown = false) }
+                            showId?.let { Screen.Show(it, known = itsShow(), logoKnown = false) }
                         else -> null
                     },
             )
@@ -102,20 +102,20 @@ fun Item.toCard(images: ImageUrls, knownAt: Int, asShow: Boolean = false): ItemC
 /** What an episode or a season knows of its show: name and backdrop; not whether it has a logo. */
 private fun Item.itsShow() =
     Item(
-        id = seriesId.orEmpty(),
-        kind = ItemKind.Series,
-        name = seriesName.orEmpty(),
+        id = showId.orEmpty(),
+        kind = ItemKind.Show,
+        name = showName.orEmpty(),
         year = null,
         runtime = null,
-        seriesId = null,
-        seriesName = null,
+        showId = null,
+        showName = null,
         seasonNumber = null,
         episodeNumber = null,
         watch =
             WatchState(
-                played = false,
+                watched = false,
                 position = Duration.ZERO,
-                unplayedCount = null,
+                unwatchedCount = null,
                 lastPlayed = null,
             ),
         primaryImage = null,

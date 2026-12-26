@@ -55,14 +55,14 @@ private const val RECENTLY_PLAYED_WINDOW = 100
  * homeNextUpMaxDays; null: every show.
  */
 internal suspend fun Connection.Signed.nextUp(
-    seriesId: UUID?,
+    showId: UUID?,
     fields: List<ItemFields>,
     keepDays: Int? = null,
 ): List<BaseItemDto> =
     api.showApi
         .getNextUp(
             userId = userId,
-            seriesId = seriesId,
+            seriesId = showId,
             fields = fields,
             enableUserData = true,
             nextUpDateCutoff = keepDays?.let { LocalDateTime.now().minusDays(it.toLong()) },
@@ -97,7 +97,7 @@ internal suspend fun Connection.Signed.recentlyPlayedEpisodes(
 
 /** The show's episodes in the server's order, starting at the episode [from] when given. */
 internal suspend fun Connection.Signed.episodesInOrder(
-    seriesId: UUID,
+    showId: UUID,
     fields: List<ItemFields>,
     season: Int? = null,
     from: UUID? = null,
@@ -105,7 +105,7 @@ internal suspend fun Connection.Signed.episodesInOrder(
 ): List<BaseItemDto> =
     api.showApi
         .getEpisodes(
-            seriesId = seriesId,
+            seriesId = showId,
             userId = userId,
             season = season,
             startItemId = from,
@@ -125,7 +125,7 @@ internal suspend fun Connection.Signed.newestRelease(library: Library): BaseItem
             recursive = true,
             includeItemTypes =
                 when (library.kind) {
-                    LibraryKind.Movies -> listOf(BaseItemKind.MOVIE)
+                    LibraryKind.Films -> listOf(BaseItemKind.MOVIE)
                     LibraryKind.Shows -> listOf(BaseItemKind.SERIES)
                     LibraryKind.Mixed -> LIBRARY_ITEM_TYPES
                 },
@@ -150,7 +150,7 @@ internal class JellyfinHome(private val connection: Connection) : HomeRepository
         api.userViewApi.getUserViews(userId = userId).content.items.mapNotNull { view ->
             val kind =
                 when (view.collectionType) {
-                    CollectionType.MOVIES -> LibraryKind.Movies
+                    CollectionType.MOVIES -> LibraryKind.Films
                     CollectionType.TVSHOWS -> LibraryKind.Shows
                     null -> LibraryKind.Mixed
                     else -> return@mapNotNull null
@@ -177,17 +177,17 @@ internal class JellyfinHome(private val connection: Connection) : HomeRepository
                         .map { it.toItem() }
                 }
                 val nextUp = async {
-                    nextUp(seriesId = null, fields = emptyList(), keepDays = keepDays).map {
+                    nextUp(showId = null, fields = emptyList(), keepDays = keepDays).map {
                         it.toItem()
                     }
                 }
-                val played = async {
+                val recentlyPlayed = async {
                     recentlyPlayedEpisodes(parentId = null, limit = RECENTLY_PLAYED_WINDOW)
                 }
                 continueWatching(
                     resume.await(),
                     nextUp.await(),
-                    played.await(),
+                    recentlyPlayed.await(),
                     lastPlayed = { show ->
                         recentlyPlayedEpisodes(parentId = show.toUUID(), limit = 1).firstOrNull()
                     },
@@ -235,13 +235,13 @@ internal class JellyfinHome(private val connection: Connection) : HomeRepository
                         // The row shows posters; an episode's own primary image is a still.
                         val item = dto.toItem()
                         if (dto.type == BaseItemKind.EPISODE)
-                            item.copy(primaryImage = dto.seriesPoster() ?: item.primaryImage)
+                            item.copy(primaryImage = dto.showPoster() ?: item.primaryImage)
                         else item
                     }
             val showIds =
                 latest
                     .filter { it.kind == ItemKind.Episode || it.kind == ItemKind.Season }
-                    .mapNotNull { it.seriesId }
+                    .mapNotNull { it.showId }
                     .distinct()
             // Secondary: without it the entries keep their own watch state.
             val shows =
@@ -269,7 +269,7 @@ internal class JellyfinHome(private val connection: Connection) : HomeRepository
  */
 internal fun withShowWatch(latest: List<Item>, shows: Map<String, WatchState>): List<Item> =
     latest.map { item ->
-        val show = shows[item.seriesId]
+        val show = shows[item.showId]
         if ((item.kind == ItemKind.Episode || item.kind == ItemKind.Season) && show != null)
             item.copy(watch = show)
         else item
@@ -382,7 +382,7 @@ internal class JellyfinSearch(private val connection: Connection) : SearchReposi
                     .content
             val result =
                 when (kind) {
-                    SearchKind.Movies -> items(BaseItemKind.MOVIE)
+                    SearchKind.Films -> items(BaseItemKind.MOVIE)
                     SearchKind.Shows -> items(BaseItemKind.SERIES)
                     SearchKind.Episodes -> items(BaseItemKind.EPISODE)
                     SearchKind.People ->

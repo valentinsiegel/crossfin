@@ -61,11 +61,9 @@ fun BoxScope.Backdrop(model: String?, bottomFade: Int = 300) =
         }
     }
 
-/**
- * [Backdrop] with its [picture] drawn by the caller (the carousel's), inside the backdrop's box.
- */
+/** [Backdrop] with its [image] drawn by the caller (the carousel's), inside the backdrop's box. */
 @Composable
-fun BoxScope.Backdrop(bottomFade: Int, picture: @Composable BoxScope.() -> Unit) {
+fun BoxScope.Backdrop(bottomFade: Int, image: @Composable BoxScope.() -> Unit) {
     Box(
         Modifier.align(Alignment.TopEnd)
             .wrapContentHeight(Alignment.Top, unbounded = true)
@@ -73,7 +71,7 @@ fun BoxScope.Backdrop(bottomFade: Int, picture: @Composable BoxScope.() -> Unit)
             .clipToBounds()
             .background(Colors.Backdrop),
     ) {
-        picture()
+        image()
         Box(
             Modifier.fillMaxSize().background(BACKDROP_LEFT),
         )

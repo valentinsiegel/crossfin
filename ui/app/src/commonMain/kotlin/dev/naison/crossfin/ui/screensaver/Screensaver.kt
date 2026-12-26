@@ -40,7 +40,7 @@ import dev.naison.crossfin.core.DisplaySettings
 import dev.naison.crossfin.core.HomeRepository
 import dev.naison.crossfin.core.ImageUrls
 import dev.naison.crossfin.core.Outcome
-import dev.naison.crossfin.core.SaverPicture
+import dev.naison.crossfin.core.SaverImage
 import dev.naison.crossfin.core.ScreensaverRepository
 import dev.naison.crossfin.core.SettingsRepository
 import dev.naison.crossfin.core.autoSignInAccount
@@ -48,11 +48,11 @@ import dev.naison.crossfin.ui.UiGraph
 import dev.naison.crossfin.ui.design.AnSaver
 import dev.naison.crossfin.ui.design.Colors
 import dev.naison.crossfin.ui.design.Crossfade
+import dev.naison.crossfin.ui.design.ImageSize
 import dev.naison.crossfin.ui.design.LocalDisplay
 import dev.naison.crossfin.ui.design.LocalMotion
 import dev.naison.crossfin.ui.design.Logo
 import dev.naison.crossfin.ui.design.Motion
-import dev.naison.crossfin.ui.design.Picture
 import dev.naison.crossfin.ui.design.ProvideMotion
 import dev.naison.crossfin.ui.design.ProvideTextStyles
 import dev.naison.crossfin.ui.design.Type
@@ -104,7 +104,7 @@ internal fun ClockCorner.next(logo: Boolean): ClockCorner {
  * A picture to show: the backdrop's URL, the logo's, and the title's name, shown when it has no
  * logo.
  */
-internal data class SaverSlide(val picture: String, val logo: String?, val name: String)
+internal data class SaverSlide(val image: String, val logo: String?, val name: String)
 
 /** [logo]: "Show the logo". */
 internal data class ScreensaverUiState(
@@ -118,17 +118,16 @@ internal data class ScreensaverUiState(
  * as large, or every picture when none is ("Only high-resolution pictures"). A picture of unknown
  * size is not large.
  */
-internal fun choosePictures(
-    pictures: List<SaverPicture>,
+internal fun chooseImages(
+    images: List<SaverImage>,
     screen: IntSize?,
     random: Random = Random,
-): List<SaverPicture> {
+): List<SaverImage> {
     val large =
-        if (screen == null) pictures
-        else
-            pictures.filter { (it.width ?: 0) >= screen.width && (it.height ?: 0) >= screen.height }
+        if (screen == null) images
+        else images.filter { (it.width ?: 0) >= screen.width && (it.height ?: 0) >= screen.height }
     return large
-        .ifEmpty { pictures }
+        .ifEmpty { images }
         .groupBy { it.itemId }
         .values
         .map { it.random(random) }
@@ -136,9 +135,9 @@ internal fun choosePictures(
 }
 
 /**
- * What the screensaver shows while [run] runs: a new picture every [PICTURE_TIME] ms, from batches
- * of [BATCH] titles of the libraries chosen; the clock changes corner every [CLOCK_TIME] ms when
- * "Move the clock" is on. The settings are read when it starts.
+ * What the screensaver shows while [run] runs: a new picture every [IMAGE_TIME] ms, from batches of
+ * [BATCH] titles of the libraries chosen; the clock changes corner every [CLOCK_TIME] ms when "Move
+ * the clock" is on. The settings are read when it starts.
  */
 @Inject
 internal class ScreensaverModel(
@@ -169,36 +168,35 @@ internal class ScreensaverModel(
                         all.value.map { it.id }.filter { it !in saver.excludedLibraries }
                     is Outcome.Failure -> emptyList()
                 }
-            val pictures =
+            val batch =
                 if (libraries.isEmpty()) {
                     emptyList()
                 } else {
                     val perLibrary = (BATCH + libraries.size - 1) / libraries.size
-                    when (val answer = screensaver.pictures(libraries, saver.maxAge, perLibrary)) {
+                    when (val answer = screensaver.images(libraries, saver.maxAge, perLibrary)) {
                         is Outcome.Success -> answer.value
                         is Outcome.Failure -> emptyList()
                     }
                 }
             var shown = 0
-            for (picture in choosePictures(pictures, screen.takeIf { saver.highResolution })) {
-                val url = images.url(picture.backdrop, Picture.Backdrop) ?: continue
+            for (image in chooseImages(batch, screen.takeIf { saver.highResolution })) {
+                val url = images.url(image.backdrop, ImageSize.Backdrop) ?: continue
                 _state.update {
                     it.copy(
-                        slide =
-                            SaverSlide(url, images.url(picture.logo, Picture.Logo), picture.name),
+                        slide = SaverSlide(url, images.url(image.logo, ImageSize.Logo), image.name),
                     )
                 }
                 shown++
-                mainDelay(PICTURE_TIME)
+                mainDelay(IMAGE_TIME)
             }
             // Nothing to show (no answer, no title): the current picture stays and the next batch
             // comes later.
-            if (shown == 0) mainDelay(PICTURE_TIME)
+            if (shown == 0) mainDelay(IMAGE_TIME)
         }
     }
 
     companion object {
-        const val PICTURE_TIME = 30_000L
+        const val IMAGE_TIME = 30_000L
         const val CLOCK_TIME = 5 * 60_000L
 
         /** About 30 minutes of pictures. */
@@ -315,16 +313,16 @@ internal fun ScreensaverScreen(state: ScreensaverUiState) {
     Box(Modifier.fillMaxSize().background(Colors.Background)) {
         listOfNotNull(shown, next.takeIf { it != shown }).forEach { slide ->
             key(slide) {
-                var picture by remember { mutableStateOf(false) }
+                var image by remember { mutableStateOf(false) }
                 var logo by remember { mutableStateOf(!state.logo || slide.logo == null) }
-                if (slide == next && slide != shown && picture && logo) SideEffect { shown = slide }
+                if (slide == next && slide != shown && image && logo) SideEffect { shown = slide }
                 val seen = Modifier.alpha(if (slide == shown) 1f else 0f)
                 AsyncImage(
-                    slide.picture,
+                    slide.image,
                     null,
                     Modifier.fillMaxSize().then(seen),
                     contentScale = ContentScale.Crop,
-                    onSuccess = { picture = true },
+                    onSuccess = { image = true },
                 )
                 // Above the shades and the clock. A slide comes whole: its logo does not fade in
                 // late.

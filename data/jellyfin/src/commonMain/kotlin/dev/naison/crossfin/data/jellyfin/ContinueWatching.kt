@@ -14,8 +14,8 @@ import kotlinx.coroutines.coroutineScope
  *
  * [resume]: items in progress, each with its own last played date. [nextUp]: the server's next
  * episodes, normal and rewatch ones, so up to two per show, without dates; they say which shows
- * have an entry. [played]: recently played episodes, which give each show's last played episode and
- * date; [lastPlayed] asks it for a show they do not cover.
+ * have an entry. [recentlyPlayed]: recently played episodes, which give each show's last played
+ * episode and date; [lastPlayed] asks it for a show they do not cover.
  *
  * A show goes on with the episode right after its last played one in episode order, watched or not.
  * The server's rewatch candidate is the next watched one, so it skips an episode not watched
@@ -26,38 +26,38 @@ import kotlinx.coroutines.coroutineScope
 internal suspend fun continueWatching(
     resume: List<Item>,
     nextUp: List<Item>,
-    played: List<Item>,
-    lastPlayed: suspend (seriesId: String) -> Item?,
-    episodesFrom: suspend (seriesId: String, episodeId: String, limit: Int) -> List<Item>,
+    recentlyPlayed: List<Item>,
+    lastPlayed: suspend (showId: String) -> Item?,
+    episodesFrom: suspend (showId: String, episodeId: String, limit: Int) -> List<Item>,
 ): List<Item> = coroutineScope {
     val known =
-        played
-            .filter { it.seriesId != null && it.watch.lastPlayed != null }
-            .groupBy { it.seriesId }
+        recentlyPlayed
+            .filter { it.showId != null && it.watch.lastPlayed != null }
+            .groupBy { it.showId }
             .mapValues { (_, episodes) -> episodes.maxWith(compareBy { it.watch.lastPlayed }) }
 
     val next =
         nextUp
-            .groupBy { it.seriesId }
-            .map { (seriesId, candidates) ->
+            .groupBy { it.showId }
+            .map { (showId, candidates) ->
                 async {
                     val last =
-                        known[seriesId]
-                            ?: seriesId
+                        known[showId]
+                            ?: showId
                                 ?.let { lastPlayed(it) }
                                 ?.takeIf { it.watch.lastPlayed != null }
                     val number = last?.episodeNumber
                     val episode =
                         when {
                             // No play date for the show: the server's first candidate, undated.
-                            seriesId == null || last == null -> candidates.first()
+                            showId == null || last == null -> candidates.first()
                             // In progress: it is in [resume].
                             last.watch.position > Duration.ZERO -> null
                             // Stopped in its first minutes, where the server keeps no position
                             // (UserDataManager.UpdatePlayState, 12.4): the same episode again.
-                            !last.watch.played ->
+                            !last.watch.watched ->
                                 candidates.find { it.id == last.id }
-                                    ?: episodesFrom(seriesId, last.id, 1).firstOrNull()
+                                    ?: episodesFrom(showId, last.id, 1).firstOrNull()
                             else ->
                                 candidates.find {
                                     number != null &&
@@ -65,7 +65,7 @@ internal suspend fun continueWatching(
                                         it.episodeNumber == number + 1
                                 }
                                     // Nothing after the show's last episode.
-                                    ?: episodesFrom(seriesId, last.id, 2).getOrNull(1)
+                                    ?: episodesFrom(showId, last.id, 2).getOrNull(1)
                         }
                     episode?.let { it to last?.watch?.lastPlayed }
                 }
@@ -78,13 +78,13 @@ internal suspend fun continueWatching(
     val perShow = mutableMapOf<String, Pair<Item, Instant?>>()
     val result = mutableListOf<Pair<Item, Instant?>>()
     for (entry in entries) {
-        val seriesId = entry.first.seriesId
-        if (seriesId == null) {
+        val showId = entry.first.showId
+        if (showId == null) {
             result += entry
             continue
         }
-        val kept = perShow[seriesId]
-        if (kept == null || newer(entry.second, kept.second)) perShow[seriesId] = entry
+        val kept = perShow[showId]
+        if (kept == null || newer(entry.second, kept.second)) perShow[showId] = entry
     }
     result += perShow.values
     result.sortedWith(compareByDescending(nullsFirst()) { it.second }).map { it.first }

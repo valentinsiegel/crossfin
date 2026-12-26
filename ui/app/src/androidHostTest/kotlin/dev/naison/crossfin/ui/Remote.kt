@@ -134,6 +134,6 @@ const val TEST_TIMEOUT = 60_000L
 const val LONG_TEST_TIMEOUT = 300_000L
 
 /** The item and start of each player opened, without what the opener showed while it loads. */
-fun List<Screen>.played() = map {
+fun List<Screen>.starts() = map {
     (it as Screen.Player).let { player -> player.itemId to player.start }
 }

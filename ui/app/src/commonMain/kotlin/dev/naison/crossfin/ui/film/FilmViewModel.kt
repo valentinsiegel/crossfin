@@ -12,7 +12,7 @@ import dev.naison.crossfin.core.MediaFacts
 import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.ui.Screen
 import dev.naison.crossfin.ui.WatchChanges
-import dev.naison.crossfin.ui.design.Picture
+import dev.naison.crossfin.ui.design.ImageSize
 import dev.naison.crossfin.ui.design.url
 import dev.naison.crossfin.ui.detail.DetailCalls
 import dev.naison.crossfin.ui.detail.PersonEntry
@@ -41,7 +41,7 @@ data class FilmDetail(
     val year: Int?,
     val rating: String?,
     val runtime: Duration?,
-    val played: Boolean,
+    val watched: Boolean,
     val position: Duration,
     val overview: String?,
     val badges: List<String>,
@@ -51,7 +51,7 @@ data class FilmDetail(
      * False: what the card that opened the screen knows, while the film loads (board FiLoadKnown).
      */
     val complete: Boolean = true,
-    /** False: [played] and [position] may be old; the buttons wait for the film. */
+    /** False: [watched] and [position] may be old; the buttons wait for the film. */
     val watchKnown: Boolean = true,
 ) {
     /** A resume position, played or not: the server keeps it on a film marked watched. */
@@ -60,7 +60,7 @@ data class FilmDetail(
 
     /** What the mark button does: true marks as watched, which also clears the position. */
     val marksWatched: Boolean
-        get() = inProgress || !played
+        get() = inProgress || !watched
 }
 
 /**
@@ -142,12 +142,12 @@ class FilmViewModel(
         FilmDetail(
             id = filmId,
             name = it.name,
-            logo = images.url(it.logo, Picture.Logo),
-            backdrop = images.url(it.backdropImage, Picture.Backdrop),
+            logo = images.url(it.logo, ImageSize.Logo),
+            backdrop = images.url(it.backdropImage, ImageSize.Backdrop),
             year = it.year,
             rating = it.officialRating,
             runtime = it.runtime,
-            played = it.watch.played,
+            watched = it.watch.watched,
             position = it.watch.position,
             overview = overview,
             badges = emptyList(),
@@ -217,7 +217,7 @@ class FilmViewModel(
                     s.copy(
                         film =
                             if (shown == null) film
-                            else film.copy(played = shown.played, position = shown.position),
+                            else film.copy(watched = shown.watched, position = shown.position),
                     )
                 }
             is Outcome.Failure ->
@@ -247,11 +247,11 @@ class FilmViewModel(
         calls.setWatched(
             film.id,
             film.marksWatched,
-            film.played,
+            film.watched,
             film.position,
             { watched, position ->
                 _state.update { s ->
-                    s.copy(film = s.film?.copy(played = watched, position = position))
+                    s.copy(film = s.film?.copy(watched = watched, position = position))
                 }
             },
             { toast -> _state.update { it.copy(toast = toast) } },
@@ -271,12 +271,12 @@ class FilmViewModel(
         FilmDetail(
             id = id,
             name = name,
-            logo = images.url(logo, Picture.Logo),
-            backdrop = images.url(backdropImage, Picture.Backdrop),
+            logo = images.url(logo, ImageSize.Logo),
+            backdrop = images.url(backdropImage, ImageSize.Backdrop),
             year = year,
             rating = officialRating,
             runtime = runtime,
-            played = watch.played,
+            watched = watch.watched,
             position = watch.position,
             overview = overview,
             badges = qualityBadges(media),

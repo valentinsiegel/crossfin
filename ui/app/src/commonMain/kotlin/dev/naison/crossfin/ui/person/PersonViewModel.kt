@@ -13,7 +13,7 @@ import dev.naison.crossfin.core.PersonCredit
 import dev.naison.crossfin.ui.ItemCard
 import dev.naison.crossfin.ui.Screen
 import dev.naison.crossfin.ui.WatchChanges
-import dev.naison.crossfin.ui.design.Picture
+import dev.naison.crossfin.ui.design.ImageSize
 import dev.naison.crossfin.ui.design.url
 import dev.naison.crossfin.ui.signInAgainIfEnded
 import dev.naison.crossfin.ui.toCard
@@ -147,7 +147,7 @@ class PersonViewModel(
             born = birthDate,
             birthPlace = birthPlace,
             overview = overview,
-            image = images.url(image, Picture.Person),
+            image = images.url(image, ImageSize.Person),
             rows =
                 listOf(
                         CreditRow.Films to films.map { it.toCard() },

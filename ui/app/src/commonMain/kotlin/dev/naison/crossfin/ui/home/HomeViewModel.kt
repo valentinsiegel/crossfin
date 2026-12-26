@@ -23,7 +23,7 @@ import dev.naison.crossfin.ui.Screen
 import dev.naison.crossfin.ui.WatchChanges
 import dev.naison.crossfin.ui.design.EpisodeAction
 import dev.naison.crossfin.ui.design.ImageKind
-import dev.naison.crossfin.ui.design.Picture
+import dev.naison.crossfin.ui.design.ImageSize
 import dev.naison.crossfin.ui.design.url
 import dev.naison.crossfin.ui.detail.DetailCalls
 import dev.naison.crossfin.ui.detail.WatchToast
@@ -90,8 +90,8 @@ data class ShowSlideFacts(
 /**
  * A "Continue watching" card: an episode ("S1 E2") or a film (its year). [progress]: null for a
  * next episode. [open]: its detail screen, which OK opens when "Play “Continue watching” titles
- * directly" is off. [episodeName]: for the title of its action window. [played]: marked watched, as
- * an episode of a rewatch is. [showId]: an episode's show.
+ * directly" is off. [episodeName]: for the title of its action window. [watched]: marked watched,
+ * as an episode of a rewatch is. [showId]: an episode's show.
  */
 data class ContinueEntry(
     val id: String,
@@ -105,7 +105,7 @@ data class ContinueEntry(
     val start: Duration,
     val open: Screen? = null,
     val episodeName: String? = null,
-    val played: Boolean = false,
+    val watched: Boolean = false,
     val showId: String? = null,
 )
 
@@ -174,9 +174,9 @@ interface HomeActions {
 
     fun nextSlide() {}
 
-    fun onHeroFocus(focused: Boolean) {}
+    fun onCarouselFocus(focused: Boolean) {}
 
-    fun onHeroOnScreen(onScreen: Boolean) {}
+    fun onCarouselOnScreen(onScreen: Boolean) {}
 
     fun play(entry: ContinueEntry) {}
 
@@ -248,8 +248,8 @@ class HomeViewModel(
     private var slideShown = Duration.ZERO
     private var movingSince: TimeMark? = null
     private var visible = false
-    private var heroFocused = false
-    private var heroOnScreen = true
+    private var carouselFocused = false
+    private var carouselOnScreen = true
 
     /** [watchChanges.count] when the parts were last asked. */
     private var watchAsked = 0
@@ -439,7 +439,7 @@ class HomeViewModel(
                         updateTimer()
                         featured
                             .orEmpty()
-                            .filter { it.item.kind == ItemKind.Series }
+                            .filter { it.item.kind == ItemKind.Show }
                             .forEach { title -> launch { countSeasons(title.item.id) } }
                     }
                 }
@@ -579,12 +579,12 @@ class HomeViewModel(
                 calls.setWatched(
                     entry.id,
                     action == EpisodeAction.MarkWatched,
-                    entry.played,
+                    entry.watched,
                     entry.start,
                     { watched, position ->
                         val progress = entry.progress.takeIf { position > Duration.ZERO }
                         changeEntry(entry.id) {
-                            it.copy(played = watched, start = position, progress = progress)
+                            it.copy(watched = watched, start = position, progress = progress)
                         }
                     },
                     { toast -> _state.update { it.copy(toast = HomeToast.Watch(toast)) } },
@@ -614,11 +614,11 @@ class HomeViewModel(
      * [dev.naison.crossfin.core.Show.startEpisode]).
      */
     override fun play(slide: Slide) {
-        if (slide.kind != ItemKind.Series) {
+        if (slide.kind != ItemKind.Show) {
             val opening =
                 PlayerOpening(
                     PlayerTitle(slide.title, year = slide.film?.year),
-                    film = slide.kind == ItemKind.Movie,
+                    film = slide.kind == ItemKind.Film,
                     backdrop = slide.image,
                 )
             return navigate(Screen.Player(slide.id, slide.start, opening))
@@ -658,13 +658,13 @@ class HomeViewModel(
 
     override fun nextSlide() = moveSlide(1)
 
-    override fun onHeroFocus(focused: Boolean) {
-        heroFocused = focused
+    override fun onCarouselFocus(focused: Boolean) {
+        carouselFocused = focused
         updateTimer()
     }
 
-    override fun onHeroOnScreen(onScreen: Boolean) {
-        heroOnScreen = onScreen
+    override fun onCarouselOnScreen(onScreen: Boolean) {
+        carouselOnScreen = onScreen
         updateTimer()
     }
 
@@ -702,8 +702,8 @@ class HomeViewModel(
     private fun updateTimer() {
         val run =
             visible &&
-                heroOnScreen &&
-                !heroFocused &&
+                carouselOnScreen &&
+                !carouselFocused &&
                 !_state.value.askExit &&
                 _state.value.holding == null &&
                 (_state.value.content?.slides?.size ?: 0) > 1
@@ -734,19 +734,19 @@ class HomeViewModel(
             id = item.id,
             title = item.name,
             film =
-                if (item.kind == ItemKind.Series) null
+                if (item.kind == ItemKind.Show) null
                 else FilmFacts(item.year, item.runtime, genres.firstOrNull()),
             show =
-                if (item.kind == ItemKind.Series)
+                if (item.kind == ItemKind.Show)
                     ShowSlideFacts(item.year, item.endYear, running, null, genres.firstOrNull())
                 else null,
             overview = overview,
-            image = images.url(item.backdropImage, Picture.Backdrop),
-            logo = images.url(logo, Picture.Logo),
+            image = images.url(item.backdropImage, ImageSize.Backdrop),
+            logo = images.url(logo, ImageSize.Logo),
             kind = item.kind,
             start = item.watch.position,
             open =
-                if (item.kind == ItemKind.Series) Screen.Show(item.id, known = item)
+                if (item.kind == ItemKind.Show) Screen.Show(item.id, known = item)
                 else Screen.Film(item.id, item, overview, watchChanges.count),
         )
 
@@ -756,7 +756,7 @@ class HomeViewModel(
         val length = runtime
         return ContinueEntry(
             id = id,
-            title = if (episode) seriesName ?: name else name,
+            title = if (episode) showName ?: name else name,
             season = if (episode) seasonNumber else null,
             episode = if (episode) episodeNumber else null,
             year = if (episode) null else year,
@@ -765,7 +765,7 @@ class HomeViewModel(
             image =
                 images.url(
                     if (episode) primaryImage ?: thumbImage else backdropImage ?: thumbImage,
-                    Picture.Still,
+                    ImageSize.Still,
                 ),
             kind = if (episode) ImageKind.Episode else ImageKind.Film,
             // Without a runtime the share played is unknown: no bar.
@@ -776,8 +776,8 @@ class HomeViewModel(
             start = position,
             open = toCard(images, watchChanges.count).open,
             episodeName = if (episode) name else null,
-            played = watch.played,
-            showId = if (episode) seriesId else null,
+            watched = watch.watched,
+            showId = if (episode) showId else null,
         )
     }
 }

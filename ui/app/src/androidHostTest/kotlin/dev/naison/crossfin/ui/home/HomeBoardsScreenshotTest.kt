@@ -22,9 +22,9 @@ import dev.naison.crossfin.ui.Screen
 import dev.naison.crossfin.ui.TEST_TIMEOUT
 import dev.naison.crossfin.ui.TV_1080P
 import dev.naison.crossfin.ui.design.Board
+import dev.naison.crossfin.ui.design.IMAGE
 import dev.naison.crossfin.ui.design.ImageKind
 import dev.naison.crossfin.ui.design.LocalClockMinute
-import dev.naison.crossfin.ui.design.PICTURE
 import dev.naison.crossfin.ui.design.capture
 import dev.naison.crossfin.ui.design.registerActivity
 import dev.naison.crossfin.ui.rememberFocusMemory
@@ -217,8 +217,7 @@ open class HomeBoardsScreenshotTest {
         val summary =
             "Après une rupture difficile, Jess emménage en colocation avec trois célibataires."
         val newGirl =
-            slide("New Girl", 0, "", summary)
-                .copy(film = null, show = facts, kind = ItemKind.Series)
+            slide("New Girl", 0, "", summary).copy(film = null, show = facts, kind = ItemKind.Show)
         Home(oneSlide(newGirl))
     }
 
@@ -304,7 +303,7 @@ open class HomeBoardsScreenshotTest {
     @OptIn(ExperimentalCoilApi::class)
     private fun capture(minute: Int = 21 * 60 + 47, content: @Composable BoxScope.() -> Unit) {
         registerActivity()
-        val pictures = AsyncImagePreviewHandler { request ->
+        val images = AsyncImagePreviewHandler { request ->
             val data = request.data.toString()
             when {
                 data.startsWith("logo:") -> {
@@ -326,7 +325,7 @@ open class HomeBoardsScreenshotTest {
                 it.setContent {
                     Board {
                         CompositionLocalProvider(
-                            LocalAsyncImagePreviewHandler provides pictures,
+                            LocalAsyncImagePreviewHandler provides images,
                             LocalClockMinute provides minute,
                         ) {
                             content()
@@ -342,7 +341,7 @@ open class HomeBoardsScreenshotTest {
     companion object {
         val LIBRARIES =
             listOf(
-                Library("films", "Films", LibraryKind.Movies),
+                Library("films", "Films", LibraryKind.Films),
                 Library("series", "Séries", LibraryKind.Shows),
                 Library("anime", "Animés", LibraryKind.Shows),
                 Library("crime", "True crime", LibraryKind.Mixed),
@@ -362,7 +361,7 @@ open class HomeBoardsScreenshotTest {
                     "Classiques",
                     "Films 4K",
                 )
-                .mapIndexed { i, name -> Library("l$i", name, LibraryKind.Movies) }
+                .mapIndexed { i, name -> Library("l$i", name, LibraryKind.Films) }
 
         fun slide(
             title: String,
@@ -371,7 +370,7 @@ open class HomeBoardsScreenshotTest {
             summary: String,
             logo: String? = LOGO,
             year: Int = 2026,
-            image: String = PICTURE,
+            image: String = IMAGE,
         ) =
             Slide(
                 title,
@@ -381,7 +380,7 @@ open class HomeBoardsScreenshotTest {
                 summary,
                 image,
                 logo,
-                ItemKind.Movie,
+                ItemKind.Film,
                 kotlin.time.Duration.ZERO,
                 Screen.Film(title, knownAt = 0),
             )
@@ -427,7 +426,7 @@ open class HomeBoardsScreenshotTest {
                 season,
                 episode,
                 year,
-                PICTURE,
+                IMAGE,
                 if (year == null) ImageKind.Episode else ImageKind.Film,
                 progress,
                 kotlin.time.Duration.ZERO,
@@ -450,7 +449,7 @@ open class HomeBoardsScreenshotTest {
                 ItemCard(
                     title,
                     title,
-                    PICTURE,
+                    IMAGE,
                     kind,
                     watched = left == 0,
                     remaining = left?.takeIf { it > 0 },

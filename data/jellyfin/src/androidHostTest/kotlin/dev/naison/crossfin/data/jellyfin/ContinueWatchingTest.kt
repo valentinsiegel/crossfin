@@ -13,11 +13,11 @@ import kotlinx.coroutines.runBlocking
 class ContinueWatchingTest {
     private fun at(day: Int) = Instant.parse("2026-12-${day.toString().padStart(2, '0')}T20:00:00Z")
 
-    private fun film(id: String, playedOn: Int) =
-        item(id, ItemKind.Movie, null, null, null, 10.minutes, at(playedOn), played = false)
+    private fun film(id: String, lastPlayedOn: Int) =
+        item(id, ItemKind.Film, null, null, null, 10.minutes, at(lastPlayedOn), watched = false)
 
     /**
-     * [playedOn] without a [position] is an episode finished that day, unless [played] says
+     * [lastPlayedOn] without a [position] is an episode finished that day, unless [watched] says
      * otherwise.
      */
     private fun episode(
@@ -26,9 +26,9 @@ class ContinueWatchingTest {
         season: Int,
         number: Int,
         position: Duration = Duration.ZERO,
-        playedOn: Int? = null,
-        played: Boolean = playedOn != null && position == Duration.ZERO,
-    ) = item(id, ItemKind.Episode, show, season, number, position, playedOn?.let(::at), played)
+        lastPlayedOn: Int? = null,
+        watched: Boolean = lastPlayedOn != null && position == Duration.ZERO,
+    ) = item(id, ItemKind.Episode, show, season, number, position, lastPlayedOn?.let(::at), watched)
 
     private fun item(
         id: String,
@@ -38,7 +38,7 @@ class ContinueWatchingTest {
         number: Int?,
         position: Duration,
         lastPlayed: Instant?,
-        played: Boolean,
+        watched: Boolean,
     ) =
         Item(
             id = id,
@@ -46,15 +46,15 @@ class ContinueWatchingTest {
             name = id,
             year = null,
             runtime = null,
-            seriesId = show,
-            seriesName = show,
+            showId = show,
+            showName = show,
             seasonNumber = season,
             episodeNumber = number,
             watch =
                 WatchState(
-                    played = played,
+                    watched = watched,
                     position = position,
-                    unplayedCount = null,
+                    unwatchedCount = null,
                     lastPlayed = lastPlayed,
                 ),
             primaryImage = null,
@@ -67,26 +67,26 @@ class ContinueWatchingTest {
 
     /**
      * [order]: each show's episodes in order, for the requests. [outside]: last played episodes
-     * [played] lacks.
+     * [recentlyPlayed] lacks.
      */
     private fun row(
         resume: List<Item> = emptyList(),
         nextUp: List<Item>,
-        played: List<Item>,
+        recentlyPlayed: List<Item>,
         order: List<Item> = emptyList(),
         outside: List<Item> = emptyList(),
     ) = runBlocking {
         continueWatching(
                 resume,
                 nextUp,
-                played,
+                recentlyPlayed,
                 lastPlayed = { show ->
                     asked += "last $show"
-                    outside.firstOrNull { it.seriesId == show }
+                    outside.firstOrNull { it.showId == show }
                 },
                 episodesFrom = { show, episode, limit ->
                     asked += "from $episode"
-                    order.filter { it.seriesId == show }.dropWhile { it.id != episode }.take(limit)
+                    order.filter { it.showId == show }.dropWhile { it.id != episode }.take(limit)
                 },
             )
             .map { it.id }
@@ -98,14 +98,14 @@ class ContinueWatchingTest {
             row(
                 resume =
                     listOf(
-                        film("film", playedOn = 10),
-                        episode("a5", "A", 1, 5, 3.minutes, playedOn = 12),
+                        film("film", lastPlayedOn = 10),
+                        episode("a5", "A", 1, 5, 3.minutes, lastPlayedOn = 12),
                     ),
                 nextUp = listOf(episode("a6", "A", 1, 6), episode("b3", "B", 2, 3)),
-                played =
+                recentlyPlayed =
                     listOf(
-                        episode("a5", "A", 1, 5, 3.minutes, playedOn = 12),
-                        episode("b2", "B", 2, 2, playedOn = 11),
+                        episode("a5", "A", 1, 5, 3.minutes, lastPlayedOn = 12),
+                        episode("b2", "B", 2, 2, lastPlayedOn = 11),
                     ),
             )
         assertEquals(listOf("a5", "b3", "film"), result)
@@ -119,10 +119,10 @@ class ContinueWatchingTest {
         val result =
             row(
                 nextUp = listOf(episode("s3e1", "A", 3, 1), episode("s2e13", "A", 2, 13)),
-                played =
+                recentlyPlayed =
                     listOf(
-                        episode("s2e12", "A", 2, 12, playedOn = 15),
-                        episode("s2e24", "A", 2, 24, playedOn = 1),
+                        episode("s2e12", "A", 2, 12, lastPlayedOn = 15),
+                        episode("s2e24", "A", 2, 24, lastPlayedOn = 1),
                     ),
             )
         assertEquals(listOf("s2e13"), result)
@@ -136,7 +136,7 @@ class ContinueWatchingTest {
         val result =
             row(
                 nextUp = listOf(episode("e5", "A", 1, 5), episode("e6", "A", 1, 6)),
-                played = listOf(episode("e3", "A", 1, 3, playedOn = 15)),
+                recentlyPlayed = listOf(episode("e3", "A", 1, 3, lastPlayedOn = 15)),
                 order =
                     listOf(
                         episode("e3", "A", 1, 3),
@@ -153,7 +153,7 @@ class ContinueWatchingTest {
         val result =
             row(
                 nextUp = listOf(episode("s2e1", "A", 2, 1)),
-                played = listOf(episode("s1e13", "A", 1, 13, playedOn = 15)),
+                recentlyPlayed = listOf(episode("s1e13", "A", 1, 13, lastPlayedOn = 15)),
                 order = listOf(episode("s1e13", "A", 1, 13), episode("s2e1", "A", 2, 1)),
             )
         assertEquals(listOf("s2e1"), result)
@@ -167,14 +167,16 @@ class ContinueWatchingTest {
         val candidate =
             row(
                 nextUp = listOf(episode("e4", "A", 1, 4)),
-                played = listOf(episode("e4", "A", 1, 4, playedOn = 15, played = false)),
+                recentlyPlayed =
+                    listOf(episode("e4", "A", 1, 4, lastPlayedOn = 15, watched = false)),
             )
         assertEquals(listOf("e4"), candidate)
         assertEquals(emptyList(), asked)
         val fromTheOrder =
             row(
                 nextUp = listOf(episode("e6", "A", 1, 6)),
-                played = listOf(episode("e4", "A", 1, 4, playedOn = 15, played = false)),
+                recentlyPlayed =
+                    listOf(episode("e4", "A", 1, 4, lastPlayedOn = 15, watched = false)),
                 order = listOf(episode("e4", "A", 1, 4), episode("e5", "A", 1, 5)),
             )
         assertEquals(listOf("e4"), fromTheOrder)
@@ -186,21 +188,21 @@ class ContinueWatchingTest {
         // S1E4 was left in progress, then S1E6 was finished later: S1E7 wins.
         val later =
             row(
-                resume = listOf(episode("e4", "A", 1, 4, 5.minutes, playedOn = 2)),
+                resume = listOf(episode("e4", "A", 1, 4, 5.minutes, lastPlayedOn = 2)),
                 nextUp = listOf(episode("e7", "A", 1, 7)),
-                played = listOf(episode("e6", "A", 1, 6, playedOn = 3)),
+                recentlyPlayed = listOf(episode("e6", "A", 1, 6, lastPlayedOn = 3)),
             )
         assertEquals(listOf("e7"), later)
 
         // The episode in progress is the last played one: it wins over the next episode.
         val inProgress =
             row(
-                resume = listOf(episode("e5", "A", 1, 5, 5.minutes, playedOn = 4)),
+                resume = listOf(episode("e5", "A", 1, 5, 5.minutes, lastPlayedOn = 4)),
                 nextUp = listOf(episode("e7", "A", 1, 7)),
-                played =
+                recentlyPlayed =
                     listOf(
-                        episode("e5", "A", 1, 5, 5.minutes, playedOn = 4),
-                        episode("e6", "A", 1, 6, playedOn = 3),
+                        episode("e5", "A", 1, 5, 5.minutes, lastPlayedOn = 4),
+                        episode("e6", "A", 1, 6, lastPlayedOn = 3),
                     ),
             )
         assertEquals(listOf("e5"), inProgress)
@@ -211,11 +213,12 @@ class ContinueWatchingTest {
     fun aShowOutsideTheRecentlyPlayedIsAsked() {
         val result =
             row(
-                resume = listOf(film("film", playedOn = 10)),
-                // C: last played on day 1, before what [played] covers. B: played on day 12.
+                resume = listOf(film("film", lastPlayedOn = 10)),
+                // C: last played on day 1, before what [recentlyPlayed] covers. B: played on day
+                // 12.
                 nextUp = listOf(episode("b3", "B", 2, 3), episode("c9", "C", 1, 9)),
-                played = listOf(episode("b2", "B", 2, 2, playedOn = 12)),
-                outside = listOf(episode("c2", "C", 1, 2, playedOn = 1)),
+                recentlyPlayed = listOf(episode("b2", "B", 2, 2, lastPlayedOn = 12)),
+                outside = listOf(episode("c2", "C", 1, 2, lastPlayedOn = 1)),
                 order = listOf(episode("c2", "C", 1, 2), episode("c3", "C", 1, 3)),
             )
         assertEquals(listOf("b3", "film", "c3"), result)
@@ -226,10 +229,10 @@ class ContinueWatchingTest {
     fun showsWithoutPlayDateComeLastAndNothingAfterTheFinale() {
         val result =
             row(
-                resume = listOf(film("film", playedOn = 1)),
+                resume = listOf(film("film", lastPlayedOn = 1)),
                 // C: no play date on the server; D: the last played episode is the finale.
                 nextUp = listOf(episode("c2", "C", 1, 2), episode("d1", "D", 1, 1)),
-                played = listOf(episode("d10", "D", 1, 10, playedOn = 5)),
+                recentlyPlayed = listOf(episode("d10", "D", 1, 10, lastPlayedOn = 5)),
                 order = listOf(episode("d10", "D", 1, 10)),
             )
         assertEquals(listOf("film", "c2"), result)
@@ -244,15 +247,15 @@ class LatestWatchTest {
             name = id,
             year = null,
             runtime = null,
-            seriesId = show,
-            seriesName = show,
+            showId = show,
+            showName = show,
             seasonNumber = null,
             episodeNumber = null,
             watch =
                 WatchState(
-                    played = false,
+                    watched = false,
                     position = Duration.ZERO,
-                    unplayedCount = null,
+                    unwatchedCount = null,
                     lastPlayed = null,
                 ),
             primaryImage = null,
@@ -264,24 +267,24 @@ class LatestWatchTest {
     fun episodeAndSeasonEntriesTakeTheirShowsWatchState() {
         val showA =
             WatchState(
-                played = false,
+                watched = false,
                 position = Duration.ZERO,
-                unplayedCount = 6,
+                unwatchedCount = 6,
                 lastPlayed = null,
             )
         val showB =
             WatchState(
-                played = true,
+                watched = true,
                 position = Duration.ZERO,
-                unplayedCount = 0,
+                unwatchedCount = 0,
                 lastPlayed = null,
             )
         val latest =
             listOf(
                 item("ep", ItemKind.Episode, "A"),
                 item("season", ItemKind.Season, "B"),
-                item("series", ItemKind.Series, null),
-                item("film", ItemKind.Movie, null),
+                item("series", ItemKind.Show, null),
+                item("film", ItemKind.Film, null),
             )
         val result = withShowWatch(latest, mapOf("A" to showA, "B" to showB))
         assertEquals(

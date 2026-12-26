@@ -22,9 +22,9 @@ import dev.naison.crossfin.core.SubtitleDelivery
 import dev.naison.crossfin.core.TrackChoice
 import dev.naison.crossfin.core.TrackOverride
 import dev.naison.crossfin.core.TranscodeReason
-import dev.naison.crossfin.core.TrickplayPicture
+import dev.naison.crossfin.core.TrickplayImage
 import dev.naison.crossfin.core.VideoDecoder
-import dev.naison.crossfin.core.picture
+import dev.naison.crossfin.core.image
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -115,7 +115,7 @@ class MappingTest {
                 )
                 .toFeaturedTitle()
         assertEquals(Image(id.toString(), ImageType.Logo, "logo"), title.logo)
-        assertEquals(ItemKind.Movie, title.item.kind)
+        assertEquals(ItemKind.Film, title.item.kind)
         assertEquals(2026, title.item.year)
         assertEquals(60.seconds, title.item.runtime)
         assertEquals("Summary", title.overview)
@@ -531,7 +531,7 @@ class MappingTest {
 
     @Test
     fun chapters() {
-        val withPicture =
+        val withImage =
             ChapterInfo(
                 startPositionTicks = 900_000_000L,
                 name = "Opening",
@@ -540,9 +540,9 @@ class MappingTest {
             )
         assertEquals(
             Chapter("Opening", 90.seconds, Image("item", ImageType.Chapter, "tag", index = 2)),
-            withPicture.toChapter("item", 2),
+            withImage.toChapter("item", 2),
         )
-        val bare = withPicture.copy(name = null, imageTag = null).toChapter("item", 0)
+        val bare = withImage.copy(name = null, imageTag = null).toChapter("item", 0)
         assertNull(bare.name)
         assertNull(bare.image)
     }
@@ -620,8 +620,8 @@ class MappingTest {
         val trickplay = info.toTrickplay(Secret("a")) { "sheet$it" }
         assertEquals(10.seconds, trickplay.interval)
         assertEquals(listOf("sheet0", "sheet1", "sheet2"), trickplay.sheetUrls)
-        assertEquals(TrickplayPicture("sheet2", 0, 0), trickplay.picture(200))
-        assertEquals(TrickplayPicture("sheet0", 9 * 320, 9 * 180), trickplay.picture(99))
+        assertEquals(TrickplayImage("sheet2", 0, 0), trickplay.image(200))
+        assertEquals(TrickplayImage("sheet0", 9 * 320, 9 * 180), trickplay.image(99))
         assertEquals(
             listOf("sheet0"),
             info.copy(thumbnailCount = 100).toTrickplay(Secret("a")) { "sheet$it" }.sheetUrls,

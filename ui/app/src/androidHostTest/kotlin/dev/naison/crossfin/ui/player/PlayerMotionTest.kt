@@ -41,9 +41,9 @@ import dev.naison.crossfin.ui.design.Tv
 import dev.naison.crossfin.ui.design.assertBetween
 import dev.naison.crossfin.ui.design.bp
 import dev.naison.crossfin.ui.design.crop
-import dev.naison.crossfin.ui.design.picture
+import dev.naison.crossfin.ui.design.image
 import dev.naison.crossfin.ui.design.registerActivity
-import dev.naison.crossfin.ui.design.releasePictures
+import dev.naison.crossfin.ui.design.releaseImages
 import dev.naison.crossfin.ui.newViewModel
 import dev.naison.crossfin.ui.player.PlayerBoardsScreenshotTest.Companion.PLAYING
 import dev.naison.crossfin.ui.player.PlayerBoardsScreenshotTest.Companion.PLAYING_POSITION
@@ -149,7 +149,7 @@ class PlayerMotionTest {
 
     @After
     fun tearDown() {
-        releasePictures()
+        releaseImages()
     }
 
     @Composable
@@ -180,7 +180,7 @@ class PlayerMotionTest {
      * is enough.
      */
     private fun Tv.subtitleBottom(): Int {
-        val column = picture(intArrayOf(10, 0, 1, 1080))
+        val column = image(intArrayOf(10, 0, 1, 1080))
         val bottom =
             (column.height - 1 downTo 0).first { y ->
                 val c = column.getPixel(0, y)
@@ -202,7 +202,7 @@ class PlayerMotionTest {
     /** The settled picture with no animation of [state], after [keys]. */
     private fun still(state: PlayerUiState, keys: Tv.() -> Unit = {}): Bitmap {
         actions.state = state
-        return picture(null, { Player() }, keys)
+        return image(null, { Player() }, keys)
     }
 
     /**
@@ -230,9 +230,9 @@ class PlayerMotionTest {
                 tv.wait(1000)
                 tv.change()
                 tv.wait(millis / 2)
-                assertBetween(start, end, tv.picture())
+                assertBetween(start, end, tv.image())
                 tv.wait(millis / 2 + 6 * FRAME)
-                assertTrue("Ends as with no animation", end.sameAs(tv.picture()))
+                assertTrue("Ends as with no animation", end.sameAs(tv.image()))
             }
     }
 
@@ -256,7 +256,7 @@ class PlayerMotionTest {
                 tv.wait(1000)
                 tv.change()
                 tv.wait(3 * FRAME)
-                assertTrue(end.sameAs(tv.picture()))
+                assertTrue(end.sameAs(tv.image()))
             }
     }
 
@@ -301,7 +301,7 @@ class PlayerMotionTest {
                     tv.wait(AnOsd.NORMAL_IN + 6 * FRAME)
                     assertTrue(
                         "Back where they were, focus on Play/Pause",
-                        shown.sameAs(tv.picture()),
+                        shown.sameAs(tv.image()),
                     )
                     tv.press(KeyEvent.KEYCODE_BACK)
                     tv.wait(AnOsd.NORMAL_OUT / 3)
@@ -566,7 +566,7 @@ class PlayerMotionTest {
                 tv.press(KeyEvent.KEYCODE_BACK)
                 assertEquals(null, actions.state.menu)
                 tv.wait(AnWin.NORMAL_OUT + 6 * FRAME)
-                assertTrue("Closed, focus back on its button", controls.sameAs(tv.picture()))
+                assertTrue("Closed, focus back on its button", controls.sameAs(tv.image()))
                 tv.press(KeyEvent.KEYCODE_DPAD_CENTER)
                 tv.wait(OK_DONE)
                 assertEquals(listOf("controls", "menu Audio", "back", "menu Audio"), clicks)
@@ -611,11 +611,11 @@ class PlayerMotionTest {
                     tv.wait(1000)
                     actions.openMenu(PlayerMenu.SubtitleDelay)
                     tv.wait(millis / 2)
-                    assertBetween(start, end, tv.picture().topPart())
+                    assertBetween(start, end, tv.image().topPart())
                     tv.wait(millis / 2 + 6 * FRAME)
                     assertTrue(
                         "$motion: ends as with no animation",
-                        end.sameAs(tv.picture().topPart()),
+                        end.sameAs(tv.image().topPart()),
                     )
                 }
         }
@@ -743,9 +743,9 @@ class PlayerMotionTest {
                 tv.wait(500)
                 actions.state = actions.state.copy(loading = false)
                 tv.wait(AnPlay.NORMAL / 2)
-                assertFalse(start.sameAs(tv.picture()) || end.sameAs(tv.picture()))
+                assertFalse(start.sameAs(tv.image()) || end.sameAs(tv.image()))
                 tv.wait(AnPlay.NORMAL / 2 + 6 * FRAME)
-                assertTrue(end.sameAs(tv.picture()))
+                assertTrue(end.sameAs(tv.image()))
             }
     }
 
@@ -767,7 +767,7 @@ class PlayerMotionTest {
                 tv.wait(500)
                 actions.state = actions.state.copy(loading = false)
                 tv.wait(3 * FRAME)
-                assertTrue(end.sameAs(tv.picture()))
+                assertTrue(end.sameAs(tv.image()))
             }
     }
 
@@ -779,7 +779,7 @@ class PlayerMotionTest {
             Tv(motion) { Player() }
                 .use { tv ->
                     fun arcPixels(): Int {
-                        val arc = tv.picture(intArrayOf(924, 504, 72, 72))
+                        val arc = tv.image(intArrayOf(924, 504, 72, 72))
                         val pixels = IntArray(72 * 72)
                         arc.getPixels(pixels, 0, 72, 0, 0, 72, 72)
                         arc.recycle()
@@ -844,7 +844,7 @@ class PlayerMotionTest {
                 tv.wait(1000)
                 actions.state = actions.state.copy(scrub = Scrub(130, 1))
                 tv.wait(AnScrub.NORMAL / 2)
-                assertBetween(start, end, tv.picture().scrubTimes())
+                assertBetween(start, end, tv.image().scrubTimes())
             }
     }
 
@@ -878,11 +878,11 @@ class PlayerMotionTest {
                 tv.press(KeyEvent.KEYCODE_DPAD_RIGHT)
                 assertEquals(Scrub(135, 1), actions.state.scrub)
                 tv.wait(FRAME)
-                assertFalse("No jump to the end first", end.sameAs(tv.picture()))
+                assertFalse("No jump to the end first", end.sameAs(tv.image()))
                 tv.wait(AnStep.NORMAL / 2 - FRAME)
-                assertBetween(start, end, tv.picture())
+                assertBetween(start, end, tv.image())
                 tv.wait(AnStep.NORMAL / 2 + 4 * FRAME)
-                assertTrue(end.sameAs(tv.picture()))
+                assertTrue(end.sameAs(tv.image()))
             }
     }
 
@@ -896,11 +896,11 @@ class PlayerMotionTest {
             .use { tv ->
                 actions.state = actions.state.copy(scrub = Scrub(131, 1))
                 tv.wait(FRAME)
-                assertFalse("No jump to the end first", end.sameAs(tv.picture()))
+                assertFalse("No jump to the end first", end.sameAs(tv.image()))
                 tv.wait(AnStep.NORMAL / 2 - FRAME)
-                assertBetween(start, end, tv.picture())
+                assertBetween(start, end, tv.image())
                 tv.wait(AnStep.NORMAL / 2 + 4 * FRAME)
-                assertTrue(end.sameAs(tv.picture()))
+                assertTrue(end.sameAs(tv.image()))
             }
     }
 
@@ -926,7 +926,7 @@ class PlayerMotionTest {
                 tv.press(KeyEvent.KEYCODE_DPAD_RIGHT)
                 assertEquals(132, actions.state.scrub?.index)
                 tv.wait(AnStep.NORMAL + 4 * FRAME)
-                assertTrue(twice.sameAs(tv.picture()))
+                assertTrue(twice.sameAs(tv.image()))
                 actions.state = actions.state.copy(scrub = Scrub(131, 1))
                 tv.wait(AnStep.NORMAL + 4 * FRAME)
                 tv.key(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT)
@@ -934,7 +934,7 @@ class PlayerMotionTest {
                 assertEquals(Scrub(135, 3), actions.state.scrub)
                 actions.state = actions.state.copy(scrub = Scrub(134, 3))
                 tv.wait(2 * FRAME)
-                assertTrue("A held key: no slide", held.sameAs(tv.picture()))
+                assertTrue("A held key: no slide", held.sameAs(tv.image()))
                 tv.key(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_RIGHT)
             }
     }
@@ -948,21 +948,21 @@ class PlayerMotionTest {
             .use { tv ->
                 tv.press(KeyEvent.KEYCODE_DPAD_UP)
                 tv.wait(AnOsd.NORMAL_IN + 6 * FRAME)
-                val start = tv.picture()
+                val start = tv.image()
                 tv.wait(AnTitle.NORMAL_DELAY - AnOsd.NORMAL_IN - 7 * FRAME)
-                assertTrue("It waits", start.sameAs(tv.picture()))
+                assertTrue("It waits", start.sameAs(tv.image()))
                 tv.wait(AnTitle.NORMAL_SCROLL / 2)
-                val middle = tv.picture()
+                val middle = tv.image()
                 tv.wait(AnTitle.NORMAL_SCROLL / 2 + 4 * FRAME)
-                val end = tv.picture()
+                val end = tv.image()
                 assertBetween(start, end, middle)
                 tv.wait(1000)
-                assertTrue("It stays at its end", end.sameAs(tv.picture()))
+                assertTrue("It stays at its end", end.sameAs(tv.image()))
                 tv.press(KeyEvent.KEYCODE_BACK)
                 tv.wait(AnOsd.NORMAL_OUT + FRAME)
                 tv.press(KeyEvent.KEYCODE_DPAD_UP)
                 tv.wait(AnOsd.NORMAL_IN + 6 * FRAME)
-                assertTrue("From its start again", start.sameAs(tv.picture()))
+                assertTrue("From its start again", start.sameAs(tv.image()))
             }
     }
 

@@ -13,8 +13,8 @@ import dev.naison.crossfin.ui.ItemCard
 import dev.naison.crossfin.ui.TEST_TIMEOUT
 import dev.naison.crossfin.ui.TV_1080P
 import dev.naison.crossfin.ui.design.Board
+import dev.naison.crossfin.ui.design.IMAGE
 import dev.naison.crossfin.ui.design.ImageKind
-import dev.naison.crossfin.ui.design.PICTURE
 import dev.naison.crossfin.ui.design.capture
 import dev.naison.crossfin.ui.design.registerActivity
 import dev.naison.crossfin.ui.rememberFocusMemory
@@ -58,7 +58,7 @@ open class PersonBoardsScreenshotTest {
     /** Opened from a card that knows the name and the photo. */
     @Test(timeout = TEST_TIMEOUT)
     fun caLoadKnown() = capture {
-        Person(PersonUiState(name = "John Leguizamo", image = PICTURE), "")
+        Person(PersonUiState(name = "John Leguizamo", image = IMAGE), "")
     }
 
     @Test(timeout = TEST_TIMEOUT)
@@ -84,7 +84,7 @@ open class PersonBoardsScreenshotTest {
             vararg films: Triple<String, String?, Boolean>,
             roles: List<CreditType> = emptyList(),
         ) = films.mapIndexed { i, (title, character, watched) ->
-            CreditCard(ItemCard("f$i", title, PICTURE, ImageKind.Film, watched), character, roles)
+            CreditCard(ItemCard("f$i", title, IMAGE, ImageKind.Film, watched), character, roles)
         }
 
         private fun episodes(vararg episodes: Triple<Int, Int, String>, show: String) =
@@ -93,7 +93,7 @@ open class PersonBoardsScreenshotTest {
                     ItemCard(
                         "e$i",
                         title,
-                        PICTURE,
+                        IMAGE,
                         ImageKind.Episode,
                         season = season,
                         episode = number,
@@ -113,7 +113,7 @@ open class PersonBoardsScreenshotTest {
                     "John Leguizamo est un acteur, producteur, scénariste et réalisateur américano-colombien, né le 22 juillet 1964 à " +
                         "Bogota (Colombie). Sa famille émigre aux États-Unis alors qu'il n'a que quatre ans et il est alors élevé à New York. " +
                         "Il a étudié le théâtre chez Lee Strasberg et à l'université de New York avec Wynn Handman.",
-                image = PICTURE,
+                image = IMAGE,
                 rows =
                     listOf(
                         CreditRow.Films to
@@ -130,7 +130,7 @@ open class PersonBoardsScreenshotTest {
                                     ItemCard(
                                         "s0",
                                         "When They See Us",
-                                        PICTURE,
+                                        IMAGE,
                                         ImageKind.Show,
                                         true,
                                     ),
@@ -166,7 +166,7 @@ open class PersonBoardsScreenshotTest {
                         "que Memento (2000), The Prestige (2006), The Dark Knight Trilogy (2005-12), Inception (2010), Interstellar (2014) et " +
                         "Dunkerque (2017). Nolan est le fondateur de la société de production Syncopy Films. Il collabore souvent avec sa femme, " +
                         "la productrice Emma Thomas, et son frère, le scénariste Jonathan Nolan.",
-                image = PICTURE,
+                image = IMAGE,
                 rows =
                     listOf(
                         CreditRow.Films to
@@ -192,7 +192,7 @@ open class PersonBoardsScreenshotTest {
                                                 "Le Prestige",
                                             )
                                     CreditCard(
-                                        ItemCard("f$i", title, PICTURE, ImageKind.Film, watched),
+                                        ItemCard("f$i", title, IMAGE, ImageKind.Film, watched),
                                         null,
                                         if (writer) listOf(CreditType.Director, CreditType.Writer)
                                         else listOf(CreditType.Director),

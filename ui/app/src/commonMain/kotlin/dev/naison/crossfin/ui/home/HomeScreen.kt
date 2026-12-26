@@ -213,7 +213,7 @@ fun HomeScreen(
                 episodeLine(entry.season, entry.episode, entry.episodeName) ?: entry.title,
                 when {
                     entry.start > Duration.ZERO -> EpisodeState.InProgress
-                    entry.played -> EpisodeState.Watched
+                    entry.watched -> EpisodeState.Watched
                     else -> EpisodeState.NotWatched
                 },
                 { actions.apply(entry, it) },
@@ -291,7 +291,7 @@ private fun Loaded(
 ) {
     val slide = content.slides?.getOrNull(slideIndex)
     // The carousel's place is kept while it loads.
-    val hero = content.slides?.isNotEmpty() ?: true
+    val carousel = content.slides?.isNotEmpty() ?: true
     val rows = homeRows(content, holding, arrival)
     val loadedRows = rows.filter { it.loaded }
     // How far the page is scrolled, in px.
@@ -330,11 +330,11 @@ private fun Loaded(
         val end = (pageHeight[0] - (viewport[0]?.size?.height ?: 0)).coerceAtLeast(0)
         if (top != null) {
             pageTop = top.roundToInt().coerceIn(0, end)
-            actions.onHeroOnScreen(pageTop == 0)
+            actions.onCarouselOnScreen(pageTop == 0)
         }
     }
     // The page starts at its top, the carousel on screen, also when Home comes back.
-    LaunchedEffect(Unit) { actions.onHeroOnScreen(true) }
+    LaunchedEffect(Unit) { actions.onCarouselOnScreen(true) }
     PreloadSlides(content.slides.orEmpty())
     Box(
         Modifier.fillMaxSize()
@@ -356,10 +356,10 @@ private fun Loaded(
                     if (i >= 0 && rowY(key).let { it != null && it != movedAt[0] }) scrollTo(i)
                 },
         ) {
-            if (hero) {
-                Loadable(arrival, slide != null, placeholder = { HeroPlaceholder() }) {
+            if (carousel) {
+                Loadable(arrival, slide != null, placeholder = { CarouselPlaceholder() }) {
                     if (slide != null) {
-                        Hero(
+                        Carousel(
                             slide,
                             content.slides.size,
                             slideIndex,
@@ -546,12 +546,12 @@ private fun continueSubtitle(entry: ContinueEntry): String =
 /**
  * The carousel: picture at the top right, title, film facts, summary, Play, More and the dots. Each
  * part has a fixed box, kept when the slide has nothing for it, so nothing moves between slides
- * (HandNew5, board HoBoxes). A slide change crossfades ([HeroMotion]); [moving]: the carousel moves
- * on by itself, the current dot fills as its timer and the picture grows (AnHeroNorm); paused, they
- * stay where they are. [shown]: the time the slide has shown already.
+ * (HandNew5, board HoBoxes). A slide change crossfades ([CarouselMotion]); [moving]: the carousel
+ * moves on by itself, the current dot fills as its timer and the picture grows (AnHeroNorm);
+ * paused, they stay where they are. [shown]: the time the slide has shown already.
  */
 @Composable
-private fun Hero(
+private fun Carousel(
     slide: Slide,
     count: Int,
     index: Int,
@@ -563,22 +563,22 @@ private fun Hero(
 ) {
     val motion = LocalMotion.current
     val scope = rememberCoroutineScope()
-    val hero = remember(scope) { HeroMotion(slide, scope) }
-    val changes = hero.show(slide, motion)
-    LaunchedEffect(changes) { hero.play() }
-    LaunchedEffect(changes, motion, moving, shown) { hero.zoom(motion, moving, shown) }
+    val carousel = remember(scope) { CarouselMotion(slide, scope) }
+    val changes = carousel.show(slide, motion)
+    LaunchedEffect(changes) { carousel.play() }
+    LaunchedEffect(changes, motion, moving, shown) { carousel.zoom(motion, moving, shown) }
     val layered = motion != Motion.None
     Box(
-        modifier.fillMaxWidth().height(ROWS_TOP_WITH_HERO).onFocusChanged {
-            actions.onHeroFocus(it.hasFocus)
+        modifier.fillMaxWidth().height(ROWS_TOP_WITH_CAROUSEL).onFocusChanged {
+            actions.onCarouselFocus(it.hasFocus)
         },
     ) {
-        Backdrop(HERO_FADE) {
-            hero.pictures.forEach { layer -> key(layer) { HeroPicture(layer, layered) } }
+        Backdrop(CAROUSEL_FADE) {
+            carousel.images.forEach { layer -> key(layer) { CarouselImage(layer, layered) } }
         }
-        Column(Modifier.padding(start = ScreenMargin, top = 161.bp).width(HERO_TEXT_WIDTH)) {
+        Column(Modifier.padding(start = ScreenMargin, top = 161.bp).width(CAROUSEL_TEXT_WIDTH)) {
             Box {
-                hero.texts.forEach { layer -> key(layer) { HeroTexts(layer, layered) } }
+                carousel.texts.forEach { layer -> key(layer) { CarouselTexts(layer, layered) } }
             }
             Row(
                 Modifier.padding(top = 28.bp).focusProperties { down = focus.requester(DOTS) },
@@ -592,14 +592,14 @@ private fun Hero(
                     Modifier.focusProperties { left = FocusRequester.Cancel }
                         .focusMemory(focus, PLAY),
                     icon = Icons.Play,
-                    size = ButtonSize.Hero,
+                    size = ButtonSize.Carousel,
                 )
                 Button(
                     stringResource(Res.string.home_more),
                     { actions.more(slide) },
                     Modifier.focusProperties { right = FocusRequester.Cancel }
                         .focusMemory(focus, MORE),
-                    size = ButtonSize.Hero,
+                    size = ButtonSize.Carousel,
                 )
             }
             Dots(
@@ -616,7 +616,7 @@ private fun Hero(
 
 /** The picture of one slide, as [layer] draws it now. */
 @Composable
-private fun HeroPicture(layer: HeroLayer, layered: Boolean) {
+private fun CarouselImage(layer: CarouselLayer, layered: Boolean) {
     val image = layer.slide.image ?: return
     val fade = rememberLateFade(image)
     AsyncImage(
@@ -640,7 +640,7 @@ private fun HeroPicture(layer: HeroLayer, layered: Boolean) {
 
 /** The title, the facts and the summary of one slide, as [layer] draws them now. */
 @Composable
-private fun HeroTexts(layer: HeroLayer, layered: Boolean) {
+private fun CarouselTexts(layer: CarouselLayer, layered: Boolean) {
     val slide = layer.slide
     val title =
         if (layered)
@@ -657,13 +657,13 @@ private fun HeroTexts(layer: HeroLayer, layered: Boolean) {
             }
         else Modifier
     Column {
-        Box(title.height(176.bp), contentAlignment = Alignment.BottomStart) { HeroTitle(slide) }
+        Box(title.height(176.bp), contentAlignment = Alignment.BottomStart) { CarouselTitle(slide) }
         Box(Modifier.padding(top = 16.bp).then(meta).height(36.bp)) {
             val facts =
                 slide.film?.let { filmFacts(it) } ?: slide.show?.let { showFacts(it) }.orEmpty()
             BasicText(
                 facts,
-                style = Type.HeroMeta,
+                style = Type.CarouselMeta,
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis,
@@ -679,7 +679,7 @@ private fun HeroTexts(layer: HeroLayer, layered: Boolean) {
             if (slide.overview != null)
                 BasicText(
                     slide.overview,
-                    style = Type.HeroSummary,
+                    style = Type.CarouselSummary,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -692,7 +692,7 @@ private fun HeroTexts(layer: HeroLayer, layered: Boolean) {
  * the title in text: 88 px on one line, else 64 px on two, else 52 px on three then "…" (HandNew5).
  */
 @Composable
-private fun HeroTitle(slide: Slide) {
+private fun CarouselTitle(slide: Slide) {
     var logoFailed by remember(slide.logo) { mutableStateOf(false) }
     if (slide.logo != null && !logoFailed) {
         // Sized as the boards' <img>: one board px per picture px, fitted into the box.
@@ -719,9 +719,9 @@ private fun HeroTitle(slide: Slide) {
         return
     }
     val measurer = rememberTextMeasurer()
-    val width = with(LocalDensity.current) { HERO_TEXT_WIDTH.roundToPx() }
-    val styles = listOf(Type.HeroTitle to 1, Type.HeroTitleMedium to 2)
-    val small = Type.HeroTitleSmall
+    val width = with(LocalDensity.current) { CAROUSEL_TEXT_WIDTH.roundToPx() }
+    val styles = listOf(Type.CarouselTitle to 1, Type.CarouselTitleMedium to 2)
+    val small = Type.CarouselTitleSmall
     val (style, lines) =
         remember(slide.title, measurer, width, small) {
             styles.firstOrNull { (style, lines) ->
@@ -886,9 +886,12 @@ private fun Dots(
 @Composable
 private fun Loading(carousel: Boolean, actions: HomeActions) {
     Box(Modifier.fillMaxSize()) {
-        if (carousel) HeroPlaceholder()
+        if (carousel) CarouselPlaceholder()
         ContinueRowPlaceholder(
-            Modifier.offset(x = CONTINUE_LEFT, y = if (carousel) ROWS_TOP_WITH_HERO else ROWS_TOP),
+            Modifier.offset(
+                x = CONTINUE_LEFT,
+                y = if (carousel) ROWS_TOP_WITH_CAROUSEL else ROWS_TOP,
+            ),
         )
         TopBar(
             tabsLoading = true,
@@ -900,9 +903,9 @@ private fun Loading(carousel: Boolean, actions: HomeActions) {
 
 /** The carousel while it loads (board HoLoad). */
 @Composable
-private fun HeroPlaceholder() {
-    Box(Modifier.fillMaxWidth().height(ROWS_TOP_WITH_HERO)) {
-        Backdrop(null, HERO_FADE)
+private fun CarouselPlaceholder() {
+    Box(Modifier.fillMaxWidth().height(ROWS_TOP_WITH_CAROUSEL)) {
+        Backdrop(null, CAROUSEL_FADE)
         Column(Modifier.offset(x = ScreenMargin, y = 240.bp)) {
             Placeholder(560.bp, 72.bp, Modifier.padding(top = 12.bp))
             Placeholder(360.bp, 18.bp, Modifier.padding(top = 34.bp))
@@ -962,14 +965,14 @@ private class RowTop(val key: String, val onScreen: Float)
  * Top of the first row: under the hero (board Main), or under the top bar (boards HoNoCar,
  * HomeRows).
  */
-private val ROWS_TOP_WITH_HERO = 700.bp
+private val ROWS_TOP_WITH_CAROUSEL = 700.bp
 private val ROWS_TOP = 150.bp
 
 /** Left edge of the "Continue watching" placeholders (boards HoLoad, HoNoCarLoad). */
 private val CONTINUE_LEFT = 92.bp
 
 /** Width of the carousel's texts; the title is measured in it. */
-private val HERO_TEXT_WIDTH = 780.bp
+private val CAROUSEL_TEXT_WIDTH = 780.bp
 
 private const val CONTINUE = "continue"
 
@@ -982,7 +985,7 @@ private const val SEARCH = "search"
 private const val SETTINGS = "settings"
 
 /** Height of the fade at the bottom of the carousel picture (board Main). */
-private const val HERO_FADE = 260
+private const val CAROUSEL_FADE = 260
 
 /** Box of the carousel logo, in board px (HandNew5). */
 private const val LOGO_BOX_WIDTH = 720f

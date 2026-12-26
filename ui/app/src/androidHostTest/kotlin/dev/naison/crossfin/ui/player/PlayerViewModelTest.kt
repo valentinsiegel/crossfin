@@ -613,7 +613,7 @@ class PlayerViewModelTest {
     @Test
     fun aFilmThatFailsInThePlayerSaysFilm() {
         playback.plan().complete(Outcome.Success(plan("p1")))
-        playback.item("e6").complete(Outcome.Success(playerItem("e6", ItemKind.Movie)))
+        playback.item("e6").complete(Outcome.Success(playerItem("e6", ItemKind.Film)))
         player()
         run()
         engine.listener?.onError(null)
@@ -654,7 +654,7 @@ class PlayerViewModelTest {
     fun nextStopsThisEpisodeAndPlaysTheNextWhereItStopped() {
         // Watched, it still plays where it stopped (issue #42).
         playback.neighboursAnswer =
-            Outcome.Success(Neighbours(null, neighbour("e7", 3.minutes, played = true)))
+            Outcome.Success(Neighbours(null, neighbour("e7", 3.minutes, watched = true)))
         val vm = playing()
         assertEquals("e7", vm.state.value.next?.id)
         engine.position = 50.minutes

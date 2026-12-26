@@ -40,7 +40,7 @@ enum class ButtonSize(
     internal val ring: Int = 5,
 ) {
     /** Home carousel: Play, More. */
-    Hero(68, 38, 26, 1.06f),
+    Carousel(68, 38, 26, 1.06f),
 
     /** Full-screen error, most screens. */
     Regular(68, 30, 24, 1.06f),

@@ -4,8 +4,8 @@ import kotlin.time.Duration
 import kotlin.time.Instant
 
 enum class ItemKind {
-    Movie,
-    Series,
+    Film,
+    Show,
     Season,
     Episode,
     Person,
@@ -27,10 +27,10 @@ enum class ImageType {
 data class Image(val itemId: String, val type: ImageType, val tag: String, val index: Int = 0)
 
 data class WatchState(
-    val played: Boolean,
+    val watched: Boolean,
     val position: Duration,
     /** Episodes not watched yet, for a show or a season. */
-    val unplayedCount: Int?,
+    val unwatchedCount: Int?,
     val lastPlayed: Instant?,
 )
 
@@ -41,8 +41,8 @@ data class Item(
     val name: String,
     val year: Int?,
     val runtime: Duration?,
-    val seriesId: String?,
-    val seriesName: String?,
+    val showId: String?,
+    val showName: String?,
     val seasonNumber: Int?,
     val episodeNumber: Int?,
     val watch: WatchState,
@@ -71,7 +71,7 @@ data class Page<out T>(val items: List<T>, val startIndex: Int, val totalCount: 
  * library.
  */
 enum class LibraryKind {
-    Movies,
+    Films,
     Shows,
     Mixed,
 }
