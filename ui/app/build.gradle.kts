@@ -24,6 +24,13 @@ kotlin {
         withHostTest { isIncludeAndroidResources = true }
     }
 
+    // Compiled only: the compiler refuses the JVM and Android APIs in the common code. No test and
+    // no app runs on it.
+    wasmJs {
+        // `LocalBringIntoViewSpec` is stable in the Android library, still experimental here.
+        compilerOptions { optIn.add("androidx.compose.foundation.ExperimentalFoundationApi") }
+    }
+
     sourceSets {
         commonMain.dependencies {
             implementation(project(":core"))
@@ -63,3 +70,5 @@ metro {
 compose.resources {
     packageOfResClass = "dev.naison.crossfin.ui.resources"
 }
+
+tasks.check { dependsOn("compileKotlinWasmJs") }

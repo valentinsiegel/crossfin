@@ -17,6 +17,10 @@ kotlin {
         withHostTest {}
     }
 
+    // Compiled only: the compiler refuses the JVM and Android APIs in the common code. No test and
+    // no app runs on it.
+    wasmJs()
+
     sourceSets {
         commonMain.dependencies {
             api(libs.kotlinx.coroutines.core)
@@ -27,3 +31,5 @@ kotlin {
         }
     }
 }
+
+tasks.check { dependsOn("compileKotlinWasmJs") }
