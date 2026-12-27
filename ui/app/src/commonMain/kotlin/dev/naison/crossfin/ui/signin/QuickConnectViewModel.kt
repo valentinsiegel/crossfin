@@ -2,6 +2,7 @@ package dev.naison.crossfin.ui.signin
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dev.naison.crossfin.core.Account
 import dev.naison.crossfin.core.AccountRepository
 import dev.naison.crossfin.core.QuickConnectState
 import dev.naison.crossfin.core.Server
@@ -23,11 +24,11 @@ import kotlinx.coroutines.launch
 class QuickConnectViewModel(
     private val accounts: AccountRepository,
     @Assisted private val server: Server,
-    @Assisted private val onSignedIn: () -> Unit,
+    @Assisted private val onSignedIn: (Account) -> Unit,
 ) : ViewModel() {
     @AssistedFactory
     fun interface Factory {
-        fun create(server: Server, onSignedIn: () -> Unit): QuickConnectViewModel
+        fun create(server: Server, onSignedIn: (Account) -> Unit): QuickConnectViewModel
     }
 
     private val _state = MutableStateFlow<QuickConnectState?>(null)
@@ -40,7 +41,7 @@ class QuickConnectViewModel(
         _state.value = null
         session = viewModelScope.launch {
             accounts.quickConnect(server).collect {
-                if (it is QuickConnectState.SignedIn) onSignedIn() else _state.value = it
+                if (it is QuickConnectState.SignedIn) onSignedIn(it.account) else _state.value = it
             }
         }
     }

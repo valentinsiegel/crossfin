@@ -87,6 +87,23 @@ open class SignInBoardsScreenshotTest {
         )
     }
 
+    /** "Who's watching?" opened from Home or Settings: "Signed in" under the current user. */
+    @Test(timeout = TEST_TIMEOUT)
+    fun swB1() = capture {
+        UsersScreen(
+            "Home",
+            UsersUiState.Loaded(
+                listOf("Alex", "Sam", "Charlie").mapIndexed { i, name ->
+                    UserTile(User("$i", name), current = i == 0)
+                },
+            ),
+            {},
+            {},
+            {},
+            {},
+        )
+    }
+
     @Test(timeout = TEST_TIMEOUT)
     fun signUsersNone() = capture {
         UsersScreen("Home", UsersUiState.Loaded(emptyList()), {}, {}, {}, {})

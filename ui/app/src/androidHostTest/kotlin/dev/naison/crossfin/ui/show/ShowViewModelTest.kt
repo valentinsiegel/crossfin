@@ -69,7 +69,7 @@ class ShowViewModelTest {
                 true,
                 { opened += it },
                 { replaced = it },
-                { opened += Screen.Home },
+                { opened += Screen.Home(ACCOUNT) },
             )
         }
 

@@ -72,6 +72,7 @@ class FakeAccounts : AccountRepository {
 
     override suspend fun open(account: Account): Outcome<Unit> {
         opened += account
+        if (openAnswer is Outcome.Success) currentAccount.value = account
         return openAnswer
     }
 

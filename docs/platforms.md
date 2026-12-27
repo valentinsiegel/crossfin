@@ -12,3 +12,4 @@ Only the features that differ from one platform to another. Everything else is o
 | “Leave the app?” | ✓ | – |
 | Setting “Play Continue watching titles directly” | ✓ | – (the picture plays, the title opens the detail) |
 | Settings “Sound output” and passthrough | ✓ | – (default values) |
+| Switch user | “Who’s watching?”, full screen | “Switch user” window |

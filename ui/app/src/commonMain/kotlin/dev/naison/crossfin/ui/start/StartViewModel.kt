@@ -63,7 +63,7 @@ class StartViewModel(
                 autoSignInAccount(accounts, settings, last)
                     ?: return@launch moveOn(listOf(Screen.Servers, Screen.Users(last.server)))
             when (val opened = accounts.open(account)) {
-                is Outcome.Success -> moveOn(listOf(Screen.Home))
+                is Outcome.Success -> moveOn(listOf(Screen.Home(account)))
                 is Outcome.Failure ->
                     if (opened.error == DataError.Unauthorized) {
                         val password =

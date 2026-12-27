@@ -378,7 +378,7 @@ fun TextWindow(
 
 /** The title of a window and the grey text under it, with [bottom] px under the text. */
 @Composable
-private fun WindowHeading(title: String, text: String, bottom: Int = 18) {
+internal fun WindowHeading(title: String, text: String, bottom: Int = 18) {
     BasicText(title, Modifier.padding(horizontal = 20.bp), style = Type.WindowTitle)
     BasicText(
         text,
@@ -514,7 +514,8 @@ fun MenuPanel(
  * [iconSpace] false: no icon space, the text starts at the edge (SetAdvHdr). [outlined]: the line
  * whose window is open over this one, in semibold (SetAdvHdrPick). [arrowSize], [detailStyle]: 24
  * px and the Settings value size in the windows of Settings (SetAdvHdr). [swatch]: a colour dot
- * before the text (SetSubsColour). 52 dp high on a phone or a tablet (TbPlayerMenu).
+ * before the text (SetSubsColour). [semibold]: the user signed in (SwTbL2). 52 dp high on a phone
+ * or a tablet (TbPlayerMenu).
  */
 @Composable
 fun MenuRow(
@@ -532,6 +533,7 @@ fun MenuRow(
     arrowSize: Int = 22,
     detailStyle: TextStyle = Type.MenuDetail,
     swatch: Color? = null,
+    semibold: Boolean = false,
 ) {
     var focused by remember { mutableStateOf(false) }
     val content =
@@ -577,7 +579,7 @@ fun MenuRow(
             text,
             Modifier.weight(1f),
             style =
-                (if (focused || outlined) Type.MenuRowFocused else Type.MenuRow).copy(
+                (if (focused || outlined || semibold) Type.MenuRowFocused else Type.MenuRow).copy(
                     color = content,
                 ),
             maxLines = 1,

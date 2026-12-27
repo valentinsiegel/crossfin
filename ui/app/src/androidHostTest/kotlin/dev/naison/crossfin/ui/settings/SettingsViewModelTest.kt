@@ -86,16 +86,6 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun switchUserKeepsTheAccount() {
-        val vm = create {
-            settingsViewModel(replace = { navigated = it })
-        }
-        vm.switchUser()
-        assertEquals(0, accounts.signOuts)
-        assertEquals(listOf(Screen.Servers, Screen.Users(SERVER)), navigated)
-    }
-
-    @Test
     fun aScreensaverChangeIsSavedAndTheServerListsArrive() {
         val vm = create { settingsViewModel() }
         runQueued()
@@ -161,6 +151,7 @@ class SettingsViewModelTest {
             replace,
             {},
             updates,
+            {},
             {},
         )
 

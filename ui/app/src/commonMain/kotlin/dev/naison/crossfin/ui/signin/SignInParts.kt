@@ -53,6 +53,7 @@ import dev.naison.crossfin.ui.design.bp
 import dev.naison.crossfin.ui.design.enlarge
 import dev.naison.crossfin.ui.design.focusClick
 import dev.naison.crossfin.ui.design.focusRing
+import dev.naison.crossfin.ui.design.initial
 import dev.naison.crossfin.ui.design.normalCrossing
 import dev.naison.crossfin.ui.design.pressedImage
 import dev.naison.crossfin.ui.design.rememberPresses
@@ -251,8 +252,9 @@ internal sealed interface TileContent {
 }
 
 /**
- * Round tile with its [name] under it, and an optional grey [detail] line (the server address). On
- * a phone or a tablet: a circle of 140 dp in a cell of 156 dp (TbLSignUsers).
+ * Round tile with its [name] under it, and an optional grey [detail] line (the server address) or
+ * [status] line ("Signed in", board SwB1). On a phone or a tablet: a circle of 140 dp in a cell of
+ * 156 dp (TbLSignUsers).
  */
 @Composable
 internal fun Tile(
@@ -261,6 +263,7 @@ internal fun Tile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     detail: String? = null,
+    status: String? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
     val touch = LocalTouch.current
@@ -328,6 +331,14 @@ internal fun Tile(
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
+        if (status != null) {
+            BasicText(
+                status,
+                Modifier.padding(top = 4.bp),
+                style = Type.MenuDetail.copy(color = Colors.TextSecondary),
+                maxLines = 1,
+            )
+        }
         if (detail != null) {
             BasicText(
                 detail,
@@ -354,6 +365,3 @@ internal fun WaitFocus(waiting: Boolean, cancel: FocusRequester, restore: suspen
         }
     }
 }
-
-/** Upper-case first letter of a name, for the avatars. */
-internal fun initial(name: String): String = name.trim().take(1).uppercase()

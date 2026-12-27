@@ -1,5 +1,6 @@
 package dev.naison.crossfin.ui
 
+import dev.naison.crossfin.core.Account
 import dev.naison.crossfin.core.Item
 import dev.naison.crossfin.core.Library as LibraryTab
 import dev.naison.crossfin.core.Server
@@ -32,8 +33,11 @@ sealed interface Screen {
     /** Boards SignQuick… */
     data class QuickConnect(val server: Server) : Screen
 
-    /** Boards Main, HomeRows, Ho… */
-    data object Home : Screen
+    /**
+     * Boards Main, HomeRows, Ho… of [account]: another account is another screen, which loads
+     * again.
+     */
+    data class Home(val account: Account) : Screen
 
     /** A library, opened from its tab. [libraries]: the tabs, known by the screen that opens it. */
     data class Library(val libraryId: String, val libraries: List<LibraryTab>) : Screen
