@@ -282,6 +282,21 @@ class SignInViewModelTest {
     }
 
     @Test
+    fun usersStartsWithTheUserSignedIn() {
+        val sam = Account(SERVER, User("2", "Sam"))
+        accounts.saved = listOf(sam, ACCOUNT)
+        accounts.currentAccount.value = ACCOUNT
+        val vm = users()
+        runQueued()
+        assertEquals(
+            UsersUiState.Loaded(
+                listOf(UserTile(ACCOUNT.user, ACCOUNT, current = true), UserTile(sam.user, sam)),
+            ),
+            vm.state.value,
+        )
+    }
+
+    @Test
     fun usersKeepsTheSavedAccountsWhenTheServersListFails() {
         accounts.saved = listOf(ACCOUNT)
         accounts.usersAnswer = Outcome.Failure(DataError.Unreachable)
@@ -300,12 +315,12 @@ class SignInViewModelTest {
 
     @Test
     fun aSavedAccountOpensWithoutPassword() {
-        var signedIn = false
-        val vm = users(onSignedIn = { signedIn = true })
+        var signedIn: Account? = null
+        val vm = users(onSignedIn = { signedIn = it })
         vm.open(ACCOUNT)
         runQueued()
         assertEquals(listOf(ACCOUNT), accounts.opened)
-        assertTrue(signedIn)
+        assertEquals(ACCOUNT, signedIn)
     }
 
     @Test
@@ -463,7 +478,7 @@ class SignInViewModelTest {
     @Test
     fun startWithAValidAccountOpensHome() {
         accounts.last = ACCOUNT
-        assertStart(listOf(Screen.Home))
+        assertStart(listOf(Screen.Home(ACCOUNT)))
     }
 
     @Test
@@ -501,7 +516,7 @@ class SignInViewModelTest {
         accounts.last = ACCOUNT
         accounts.saved = listOf(ACCOUNT, sam)
         settings.signIn.value = SignInSettings(autoSignIn = AutoSignIn.Account("other", "s"))
-        assertStart(listOf(Screen.Home))
+        assertStart(listOf(Screen.Home(sam)))
         assertEquals(listOf(sam), accounts.opened)
     }
 
@@ -526,11 +541,11 @@ class SignInViewModelTest {
         vm.restore()
         runQueued()
         assertFalse(vm.unreachable.value)
-        assertEquals(listOf(Screen.Home), screens)
+        assertEquals(listOf(Screen.Home(ACCOUNT)), screens)
     }
 
     private fun users(
-        onSignedIn: () -> Unit = {},
+        onSignedIn: (Account) -> Unit = {},
         onPassword: (User) -> Unit = {},
         onExpired: (User) -> Unit = {},
     ) = create { UsersViewModel(accounts, settings, SERVER, onSignedIn, onPassword, onExpired) }

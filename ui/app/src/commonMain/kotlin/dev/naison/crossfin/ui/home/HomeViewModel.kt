@@ -144,7 +144,7 @@ sealed interface HomeToast {
  * it moves (the dot timer of AnHeroNorm); [slideShown]: the time it has shown so far, when it last
  * started to move or stopped. [askExit]: the "Leave the app?" window (board ExitAsk). [holding]:
  * the "Continue watching" entry whose action window is open. [carousel]: the setting "Carousel",
- * for the loading state.
+ * for the loading state. [userName]: the user signed in, for the user button (board SwA1).
  */
 data class HomeUiState(
     val content: HomeContent? = null,
@@ -156,6 +156,7 @@ data class HomeUiState(
     val askExit: Boolean = false,
     val holding: ContinueEntry? = null,
     val toast: HomeToast? = null,
+    val userName: String? = null,
 )
 
 /** What the user can do on Home. Default bodies do nothing, for screenshots. */
@@ -165,6 +166,8 @@ interface HomeActions {
     fun openSearch() {}
 
     fun openSettings() {}
+
+    fun switchUser() {}
 
     fun play(slide: Slide) {}
 
@@ -223,6 +226,7 @@ class HomeViewModel(
     @Assisted private val navigate: (Screen) -> Unit,
     @Assisted private val replace: (List<Screen>) -> Unit,
     @Assisted private val exit: () -> Unit,
+    @Assisted private val chooseUser: () -> Unit,
     @OptionalBinding private val clock: TimeSource = TimeSource.Monotonic,
     @Assisted private val updates: Updates?,
     @Assisted known: HomeSettings?,
@@ -233,12 +237,19 @@ class HomeViewModel(
             navigate: (Screen) -> Unit,
             replace: (List<Screen>) -> Unit,
             exit: () -> Unit,
+            chooseUser: () -> Unit,
             updates: Updates?,
             known: HomeSettings?,
         ): HomeViewModel
     }
 
-    private val _state = MutableStateFlow(HomeUiState(carousel = known?.carousel ?: true))
+    private val _state =
+        MutableStateFlow(
+            HomeUiState(
+                carousel = known?.carousel ?: true,
+                userName = accounts.currentAccount.value?.user?.name,
+            ),
+        )
     val state: StateFlow<HomeUiState> = _state.asStateFlow()
 
     private val calls =
@@ -528,6 +539,8 @@ class HomeViewModel(
     override fun openSearch() = navigate(Screen.Search)
 
     override fun openSettings() = navigate(Screen.Settings)
+
+    override fun switchUser() = chooseUser()
 
     override fun more(slide: Slide) = navigate(slide.open)
 

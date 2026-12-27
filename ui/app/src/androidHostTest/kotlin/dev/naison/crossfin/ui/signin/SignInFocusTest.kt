@@ -94,7 +94,7 @@ class SignInFocusTest {
         afterSignOut(UsersUiState.Loaded(listOf(UserTile(ACCOUNT.user))), "Alex")
 
     /**
-     * "Switch user" (no window): the list still loads when Settings has gone. The focus is not
+     * "User" of Settings (no window): the list still loads when Settings has gone. The focus is not
      * given to Back meanwhile; the first tile takes it once the list is there.
      */
     @Test(timeout = TEST_TIMEOUT)
@@ -126,10 +126,7 @@ class SignInFocusTest {
             assertEquals(listOf("back"), clicks)
         }
 
-    /**
-     * Settings with the focus on "Switch user", then OK: "Who's watching?" opens and Settings
-     * leaves.
-     */
+    /** Settings with the focus on "User", then OK: "Who's watching?" opens and Settings leaves. */
     private fun switchUser(users: @Composable () -> Unit, test: (Tv) -> Unit) {
         var switched by mutableStateOf(false)
         val settings =
@@ -147,7 +144,7 @@ class SignInFocusTest {
                     ScreenShown(out == switched) {
                         FocusRingArea {
                             if (out) users()
-                            else SettingsScreen(state, settings, rememberFocusMemory("switch-user"))
+                            else SettingsScreen(state, settings, rememberFocusMemory("user"))
                         }
                     }
                 }

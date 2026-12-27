@@ -273,8 +273,8 @@ interface SettingsActions {
  * languages and libraries, the saved accounts and the [imageCache] used fill in when they arrive.
  * Screensaver (boards SetSaverStart, SetDisplayLibs, SetSaverAge): a library is turned on or off in
  * its window, the last one used stays on. Account (boards SetAccount, SetSignOutAsk, HandNew2):
- * "Switch user" and "Sign out" open "Who's watching?" on the same server, through [replace]; after
- * "Switch user" the account stays saved on this TV. About shows the installed [version] and
+ * "User" opens the choice of another account through [chooseUser]; "Sign out" opens "Who's
+ * watching?" on the same server, through [replace]. About shows the installed [version] and
  * [updates] (boards SetAbout…), and opens the licences through [push].
  */
 @AssistedInject
@@ -289,6 +289,7 @@ class SettingsViewModel(
     @Assisted private val leave: () -> Unit,
     @Assisted private val updates: Updates?,
     @Assisted private val push: (Screen) -> Unit,
+    @Assisted private val chooseUser: () -> Unit,
 ) : ViewModel(), SettingsActions {
     @AssistedFactory
     fun interface Factory {
@@ -297,6 +298,7 @@ class SettingsViewModel(
             leave: () -> Unit,
             updates: Updates?,
             push: (Screen) -> Unit,
+            chooseUser: () -> Unit,
         ): SettingsViewModel
     }
 
@@ -375,7 +377,7 @@ class SettingsViewModel(
         else saver.copy(excludedLibraries = excluded)
     }
 
-    override fun switchUser() = whoIsWatching()
+    override fun switchUser() = chooseUser()
 
     override fun signOut() = _state.update { it.copy(askSignOut = true) }
 

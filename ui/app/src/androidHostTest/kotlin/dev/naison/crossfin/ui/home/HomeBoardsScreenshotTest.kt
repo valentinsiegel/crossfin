@@ -233,13 +233,18 @@ open class HomeBoardsScreenshotTest {
         }
     }
 
-    /** The board's focused row ("Sign in automatically") is not built: focus on "Switch user". */
+    @Test(timeout = TEST_TIMEOUT)
+    fun swA1() = capture { Home(HomeUiState(CONTENT, userName = "Alex"), "user") }
+
+    /**
+     * The board's focused row ("Sign in automatically") is not built: focus on "User", as on SwC1.
+     */
     @Test(timeout = TEST_TIMEOUT)
     fun setAccount() = capture {
         SettingsScreen(
             ACCOUNT_PAGE,
             object : SettingsActions {},
-            rememberFocusMemory("switch-user"),
+            rememberFocusMemory("user"),
         )
     }
 

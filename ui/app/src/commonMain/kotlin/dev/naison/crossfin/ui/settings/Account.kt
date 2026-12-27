@@ -24,13 +24,11 @@ import dev.naison.crossfin.ui.resources.settings_sign_in
 import dev.naison.crossfin.ui.resources.settings_sign_out
 import dev.naison.crossfin.ui.resources.settings_sign_out_text
 import dev.naison.crossfin.ui.resources.settings_signed_in
-import dev.naison.crossfin.ui.resources.settings_switch_user
-import dev.naison.crossfin.ui.resources.settings_switch_user_text
 import dev.naison.crossfin.ui.resources.settings_user
 import dev.naison.crossfin.ui.resources.settings_user_text
 import org.jetbrains.compose.resources.stringResource
 
-/** Settings › Account (boards SetAccount, SetAutoSign, SetSignOutAsk). */
+/** Settings › Account (boards SwC1, SwC2, SetAccount, SetAutoSign, SetSignOutAsk). */
 @Composable
 internal fun Account(state: SettingsUiState, actions: SettingsActions, focus: FocusMemory) =
     Page(stringResource(Res.string.settings_account)) {
@@ -38,9 +36,10 @@ internal fun Account(state: SettingsUiState, actions: SettingsActions, focus: Fo
             SettingRow(
                 stringResource(Res.string.settings_user),
                 stringResource(deviceText(Res.string.settings_user_text)),
-                {},
+                actions::switchUser,
                 Modifier.focusMemory(focus, "user"),
                 value = state.userName,
+                arrow = true,
                 divider = true,
             )
             SettingRow(
@@ -71,14 +70,6 @@ internal fun Account(state: SettingsUiState, actions: SettingsActions, focus: Fo
             ) {
                 actions.changeSignIn { it.copy(alwaysAskPassword = !it.alwaysAskPassword) }
             }
-            SettingRow(
-                stringResource(Res.string.settings_switch_user),
-                stringResource(Res.string.settings_switch_user_text),
-                actions::switchUser,
-                Modifier.focusMemory(focus, "switch-user"),
-                arrow = true,
-                divider = true,
-            )
             SettingRow(
                 stringResource(Res.string.settings_sign_out),
                 stringResource(deviceText(Res.string.settings_sign_out_text)),

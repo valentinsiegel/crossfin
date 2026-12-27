@@ -39,21 +39,23 @@ import dev.naison.crossfin.ui.resources.Res
 import dev.naison.crossfin.ui.resources.back
 import dev.naison.crossfin.ui.resources.search
 import dev.naison.crossfin.ui.resources.settings
+import dev.naison.crossfin.ui.resources.user_button
 import org.jetbrains.compose.resources.stringResource
 
 /**
  * Top bar of Home, libraries, detail screens and Search: Back at the left, library tabs in the
- * centre, Search, Settings and the clock at the right. Each part shows only when given; the clock
- * as the setting "Clock" says. [tabsLoading]: grey blocks in place of the tabs. [selectedTab]: the
- * library on screen, if any. [tabFocus] is attached to the selected tab, or the first one, so that
- * a screen can put the focus there. [tabModifier], [searchModifier] and [settingsModifier] are
- * added to those elements, to follow their focus.
+ * centre, Search, Settings, the button of the user [userName] and the clock at the right. Each part
+ * shows only when given; the clock as the setting "Clock" says. [tabsLoading]: grey blocks in place
+ * of the tabs. [selectedTab]: the library on screen, if any. [tabFocus] is attached to the selected
+ * tab, or the first one, so that a screen can put the focus there. [tabModifier], [searchModifier],
+ * [settingsModifier] and [userModifier] are added to those elements, to follow their focus.
  *
  * Dark pills behind the tabs and the clock, and a dark fill on the buttons, keep them readable on a
  * light picture (board HoLight). The tabs are centred; when there are more than fit, their strip
  * starts [TAB_STRIP_START] from the margin and takes the room up to the buttons (HandNew6).
  *
- * On a phone or a tablet (TbLHome): no clock, 48 dp high, under the status bar.
+ * On a phone or a tablet (TbLHome): no clock, 48 dp high, under the status bar; without a Back
+ * button, tabs that do not fit start at the margin.
  */
 @Composable
 fun TopBar(
@@ -67,8 +69,11 @@ fun TopBar(
     tabsLoading: Boolean = false,
     onSearch: (() -> Unit)? = null,
     onSettings: (() -> Unit)? = null,
+    userName: String? = null,
+    onUser: () -> Unit = {},
     searchModifier: Modifier = Modifier,
     settingsModifier: Modifier = Modifier,
+    userModifier: Modifier = Modifier,
 ) {
     val touch = LocalTouch.current
     val margin = screenMargin()
@@ -124,8 +129,17 @@ fun TopBar(
                         NO_UP.then(settingsModifier),
                         Colors.TopBarButton,
                     )
+                if (userName != null)
+                    LetterButton(
+                        initial(userName),
+                        stringResource(Res.string.user_button, userName),
+                        onUser,
+                        NO_UP.then(userModifier),
+                        Colors.TopBarButton,
+                    )
                 if (!touch && LocalDisplay.current.clock.whileBrowsing) {
-                    if (onSearch != null || onSettings != null) Box(Modifier.width(8.bp))
+                    if (onSearch != null || onSettings != null || userName != null)
+                        Box(Modifier.width(8.bp))
                     // A fixed width, so that the bar does not move when the digits change
                     // (HandNew14).
                     val width = if (uses24Hour()) CLOCK_24H else CLOCK_12H
@@ -147,7 +161,7 @@ fun TopBar(
         val loose = Constraints(maxWidth = constraints.maxWidth, maxHeight = constraints.maxHeight)
         val backPlaced = back.measure(loose)
         val rightPlaced = right.measure(loose)
-        val stripStart = TAB_STRIP_START.roundToPx()
+        val stripStart = if (touch && onBack == null) 0 else TAB_STRIP_START.roundToPx()
         val stripEnd = constraints.maxWidth - rightPlaced.width
         val strip =
             tabStrip.measure(Constraints(maxWidth = (stripEnd - stripStart).coerceAtLeast(0)))
@@ -298,3 +312,6 @@ private val TAB_STRIP_START = 244.bp
 
 /** Share of a strip that fades at a hidden edge: 9 % (boards HoTabsMany, SdSeasonsMany). */
 private const val EDGE_FADE = 0.09f
+
+/** Upper-case first letter of a name, for the avatars and the user button. */
+internal fun initial(name: String): String = name.trim().take(1).uppercase()

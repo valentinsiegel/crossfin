@@ -191,6 +191,41 @@ fun IconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     fill: Color = Colors.IconButton,
+) =
+    RoundButton(label, onClick, modifier, fill) { color ->
+        Icon(icon, if (LocalTouch.current) 33.bp else 26.bp, color)
+    }
+
+/**
+ * User button of the top bar (boards SwA1, SwTbL1): the [letter] of the user in the circle of an
+ * [IconButton].
+ */
+@Composable
+fun LetterButton(
+    letter: String,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    fill: Color = Colors.IconButton,
+) =
+    RoundButton(label, onClick, modifier, fill) { color ->
+        val size = if (LocalTouch.current) 33.bsp else 26.bsp
+        // The label says it: the letter alone is not read aloud.
+        BasicText(
+            letter,
+            Modifier.clearAndSetSemantics {},
+            style = Type.TileLetter.copy(color = color, fontSize = size),
+        )
+    }
+
+/** The circle of [IconButton] and [LetterButton]; [content] is drawn in the colour it is given. */
+@Composable
+private fun RoundButton(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier,
+    fill: Color,
+    content: @Composable (Color) -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
     val touch = LocalTouch.current
@@ -206,7 +241,7 @@ fun IconButton(
             .background(if (focused) Colors.Text else fill, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, if (touch) 33.bp else 26.bp, if (focused) Color.Black else Colors.Text)
+        content(if (focused) Color.Black else Colors.Text)
     }
 }
 

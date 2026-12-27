@@ -7,9 +7,11 @@ import androidx.compose.ui.Modifier
 import dev.naison.crossfin.ui.FocusMemory
 import dev.naison.crossfin.ui.design.Icons
 import dev.naison.crossfin.ui.design.ServerError
+import dev.naison.crossfin.ui.design.initial
 import dev.naison.crossfin.ui.focusMemory
 import dev.naison.crossfin.ui.rememberFocusMemory
 import dev.naison.crossfin.ui.resources.Res
+import dev.naison.crossfin.ui.resources.settings_signed_in
 import dev.naison.crossfin.ui.resources.sign_another_account
 import dev.naison.crossfin.ui.resources.sign_in
 import dev.naison.crossfin.ui.resources.sign_users_none
@@ -20,7 +22,8 @@ import org.jetbrains.compose.resources.stringResource
 /**
  * "Who's watching?" (boards SignUsers, SignUsersNone). A user opens the password form, or a saved
  * account at once; "Another account" and "Sign in" open the username and password form. While the
- * list loads, only the title shows.
+ * list loads, only the title shows. Opened from the app (board SwB1), the user signed in has
+ * "Signed in" under the name and the first focus.
  */
 @Composable
 fun UsersScreen(
@@ -49,6 +52,7 @@ fun UsersScreen(
                 name,
                 { onUser(tile) },
                 Modifier.focusMemory(focus, tile.user.id),
+                status = if (tile.current) stringResource(Res.string.settings_signed_in) else null,
             )
         }
         item(key = ANOTHER_ACCOUNT) {
@@ -64,7 +68,7 @@ fun UsersScreen(
     }
     LaunchedEffect(users) {
         if (users == null) return@LaunchedEffect
-        // First the user focused last, else the first tile.
+        // First the user focused last, else the first tile, which is the user signed in.
         if (!focus.focus()) focus.focus(users.firstOrNull()?.user?.id ?: ANOTHER_ACCOUNT)
     }
 }

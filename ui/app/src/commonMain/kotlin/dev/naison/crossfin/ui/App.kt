@@ -34,6 +34,8 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavEntry
@@ -43,6 +45,7 @@ import androidx.navigation3.ui.NavDisplay
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import dev.naison.crossfin.core.Account
 import dev.naison.crossfin.core.AccountRepository
 import dev.naison.crossfin.core.Animations
 import dev.naison.crossfin.core.DisplaySettings
@@ -64,6 +67,7 @@ import dev.naison.crossfin.ui.design.ServerError
 import dev.naison.crossfin.ui.design.ToastData
 import dev.naison.crossfin.ui.design.ToastHost
 import dev.naison.crossfin.ui.design.ToastState
+import dev.naison.crossfin.ui.design.WindowHost
 import dev.naison.crossfin.ui.design.ease
 import dev.naison.crossfin.ui.design.mainDelay
 import dev.naison.crossfin.ui.film.FilmScreen
@@ -78,9 +82,11 @@ import dev.naison.crossfin.ui.player.PlayerToast
 import dev.naison.crossfin.ui.resources.Res
 import dev.naison.crossfin.ui.resources.toast_cant_play_episode
 import dev.naison.crossfin.ui.resources.toast_cant_play_film
+import dev.naison.crossfin.ui.resources.toast_cant_switch_user
 import dev.naison.crossfin.ui.resources.toast_connection_lost
 import dev.naison.crossfin.ui.resources.toast_playback_not_started
 import dev.naison.crossfin.ui.resources.toast_playback_stopped
+import dev.naison.crossfin.ui.resources.toast_server_no_answer
 import dev.naison.crossfin.ui.screensaver.Screensaver
 import dev.naison.crossfin.ui.screensaver.ScreensaverHost
 import dev.naison.crossfin.ui.search.SearchScreen
@@ -90,7 +96,10 @@ import dev.naison.crossfin.ui.signin.AddressScreen
 import dev.naison.crossfin.ui.signin.PasswordScreen
 import dev.naison.crossfin.ui.signin.QuickConnectScreen
 import dev.naison.crossfin.ui.signin.ServersScreen
+import dev.naison.crossfin.ui.signin.SwitchUserWindow
+import dev.naison.crossfin.ui.signin.UserTile
 import dev.naison.crossfin.ui.signin.UsersScreen
+import dev.naison.crossfin.ui.signin.UsersUiState
 import dev.naison.crossfin.ui.start.StartScreen
 import dev.naison.crossfin.ui.update.Updates
 import dev.zacsweers.metro.Inject
@@ -144,7 +153,7 @@ fun App(graph: UiGraph, touch: Boolean = false, onExit: () -> Unit) {
         ProvideTextStyles {
             ProvideMotion(animations ?: Animations.Normal) {
                 CompositionLocalProvider(LocalDisplay provides (display ?: DisplaySettings())) {
-                    Screens(graph, known, updates, backStack, push, back, replace, exit)
+                    Screens(graph, known, updates, stack, push, back, replace, exit)
                 }
             }
         }
@@ -156,13 +165,14 @@ private fun Screens(
     graph: UiGraph,
     known: KnownSettings,
     updates: Updates?,
-    backStack: List<Screen>,
+    stack: BackStack,
     push: (Screen) -> Unit,
     back: () -> Unit,
     replace: (List<Screen>) -> Unit,
     onExit: () -> Unit,
 ) {
-    val signedIn = { replace(listOf(Screen.Home)) }
+    val backStack = stack.screens
+    val signedIn: (Account) -> Unit = { replace(listOf(Screen.Home(it))) }
     val playerToasts = remember { ToastState() }
     val toastTexts = playerToastTexts()
     // Back to the screen playback started from, with the toast of a failure (HandBehave); the show
@@ -208,6 +218,12 @@ private fun Screens(
     val pressed = remember { MutableStateFlow(0) }
     val saver = saverSettings
     val touch = LocalTouch.current
+    // The user button of Home and the line "User" of Settings: a window by touch (SwTbL2), "Who's
+    // watching?" over the screen on the TV (SwB1).
+    val switchUser: () -> Unit = {
+        val server = known.account.value?.server
+        if (touch) stack.switchingUser = true else if (server != null) push(Screen.Users(server))
+    }
     LaunchedEffect(
         saverShown,
         saver?.inApp,
@@ -271,7 +287,7 @@ private fun Screens(
                                 val vm = viewModel {
                                     graph.start.create(
                                         { screens ->
-                                            if (screens != listOf(Screen.Home))
+                                            if (screens.singleOrNull() !is Screen.Home)
                                                 backOnStart[0] = false
                                             replace(screens)
                                         },
@@ -332,8 +348,12 @@ private fun Screens(
                                     key.server.name,
                                     state,
                                     onUser = { tile ->
-                                        tile.saved?.let(vm::open)
-                                            ?: push(Screen.Password(key.server, tile.user.name))
+                                        if (tile.current) back()
+                                        else
+                                            tile.saved?.let(vm::open)
+                                                ?: push(
+                                                    Screen.Password(key.server, tile.user.name),
+                                                )
                                     },
                                     onAnotherAccount = { push(Screen.Password(key.server, null)) },
                                     onRetry = vm::load,
@@ -372,20 +392,23 @@ private fun Screens(
                                 }
                                 QuickConnectScreen(state, vm::start, back)
                             }
-                            Screen.Home -> {
+                            is Screen.Home -> {
                                 val vm = viewModel {
                                     graph.home.create(
                                         push,
                                         replace,
                                         onExit,
+                                        switchUser,
                                         updates,
                                         known.home.value,
                                     )
                                 }
                                 val state by vm.state.collectAsState()
-                                // Under the screensaver Home is hidden: its carousel stops.
-                                LifecycleStartEffect(vm, saverShown) {
-                                    if (!saverShown) vm.onShown()
+                                // Under the screensaver or the "Switch user" window its carousel
+                                // stops.
+                                val covered = saverShown || stack.switchingUser
+                                LifecycleStartEffect(vm, covered) {
+                                    if (!covered) vm.onShown()
                                     onStopOrDispose { vm.onHidden() }
                                 }
                                 OnServerChange(changes, vm::refresh)
@@ -398,7 +421,7 @@ private fun Screens(
                             }
                             Screen.Settings -> {
                                 val vm = viewModel {
-                                    graph.settings.create(replace, back, updates, push)
+                                    graph.settings.create(replace, back, updates, push, switchUser)
                                 }
                                 val state by vm.state.collectAsState()
                                 SettingsScreen(state, vm)
@@ -521,8 +544,75 @@ private fun Screens(
                 }
             },
         )
+        SwitchUser(graph, stack, signed, push, signedIn, playerToasts)
         ToastHost(playerToasts)
         ScreensaverHost(saverShown) { Screensaver { graph.screensaver } }
+    }
+}
+
+/**
+ * The "Switch user" window over Home or Settings, on a phone or a tablet, while
+ * [BackStack.switchingUser]. It closes before another screen opens. When the server does not
+ * answer, it closes with a toast in [toasts] and the user stays the same.
+ */
+@Composable
+private fun SwitchUser(
+    graph: UiGraph,
+    stack: BackStack,
+    account: Account?,
+    push: (Screen) -> Unit,
+    signedIn: (Account) -> Unit,
+    toasts: ToastState,
+) {
+    val close = { stack.switchingUser = false }
+    val failed =
+        ToastData(
+            stringResource(Res.string.toast_cant_switch_user),
+            stringResource(Res.string.toast_server_no_answer),
+        )
+    WindowHost(account?.server.takeIf { stack.switchingUser }, close) { server ->
+        val open: (Screen) -> Unit = {
+            close()
+            push(it)
+        }
+        // A view model for each opening: the list and the user signed in are read again.
+        CompositionLocalProvider(
+            LocalViewModelStoreOwner provides rememberViewModelStoreOwner(),
+        ) {
+            val vm = viewModel {
+                graph.users.create(
+                    server,
+                    onSignedIn = {
+                        close()
+                        signedIn(it)
+                    },
+                    onPassword = { open(Screen.Password(server, it.name)) },
+                    onExpired = { open(Screen.Password(server, it.name, expired = true)) },
+                )
+            }
+            val state by vm.state.collectAsState()
+            // The last list stays while the window closes.
+            var users by remember { mutableStateOf(emptyList<UserTile>()) }
+            LaunchedEffect(state) {
+                when (val now = state) {
+                    is UsersUiState.Loaded -> users = now.users
+                    UsersUiState.Loading -> Unit
+                    UsersUiState.Unreachable -> {
+                        close()
+                        toasts.show(failed)
+                    }
+                }
+            }
+            SwitchUserWindow(
+                server.name,
+                users,
+                onUser = { tile ->
+                    if (tile.current) close()
+                    else tile.saved?.let(vm::open) ?: open(Screen.Password(server, tile.user.name))
+                },
+                onAnotherAccount = { open(Screen.Password(server, null)) },
+            )
+        }
     }
 }
 
@@ -628,8 +718,10 @@ internal class KnownSettings(settings: SettingsRepository, accounts: AccountRepo
 /**
  * The app's back stack, and [exit], which leaves the app through the activity that shows it now:
  * the screens' view models outlive the activity that created them (TV language change).
+ * [switchingUser]: the "Switch user" window is open (touch).
  */
 internal class BackStack : ViewModel() {
     val screens = mutableStateListOf<Screen>(Screen.Start)
     var exit: () -> Unit = {}
+    var switchingUser by mutableStateOf(false)
 }

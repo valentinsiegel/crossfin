@@ -2,6 +2,7 @@ package dev.naison.crossfin.ui.signin
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dev.naison.crossfin.core.Account
 import dev.naison.crossfin.core.AccountRepository
 import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.Outcome
@@ -55,7 +56,7 @@ class PasswordViewModel(
     @Assisted private val server: Server,
     @Assisted userName: String?,
     @Assisted expired: Boolean,
-    @Assisted private val onSignedIn: () -> Unit,
+    @Assisted private val onSignedIn: (Account) -> Unit,
 ) : ViewModel() {
     @AssistedFactory
     fun interface Factory {
@@ -63,7 +64,7 @@ class PasswordViewModel(
             server: Server,
             userName: String?,
             expired: Boolean,
-            onSignedIn: () -> Unit,
+            onSignedIn: (Account) -> Unit,
         ): PasswordViewModel
     }
 
@@ -99,7 +100,7 @@ class PasswordViewModel(
             ensureActive() // Cancel came first: the result is dropped.
             _state.update { it.copy(signingIn = false) }
             when (result) {
-                is Outcome.Success -> onSignedIn()
+                is Outcome.Success -> onSignedIn(result.value)
                 is Outcome.Failure ->
                     _state.update {
                         when (result.error) {

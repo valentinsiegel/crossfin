@@ -78,6 +78,7 @@ internal fun TouchHome(
     slideIndex: Int,
     moving: Boolean,
     shown: Duration,
+    userName: String?,
     actions: HomeActions,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -112,6 +113,8 @@ internal fun TouchHome(
             onTab = { actions.openLibrary(content.libraries[it]) },
             onSearch = actions::openSearch,
             onSettings = actions::openSettings,
+            userName = userName,
+            onUser = actions::switchUser,
         )
     }
 }

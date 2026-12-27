@@ -21,9 +21,9 @@ import kotlinx.coroutines.launch
 
 /**
  * A tile of "Who's watching?". [saved]: the account is saved on this TV and opens without a
- * password.
+ * password. [current]: the user signed in now.
  */
-data class UserTile(val user: User, val saved: Account? = null)
+data class UserTile(val user: User, val saved: Account? = null, val current: Boolean = false)
 
 sealed interface UsersUiState {
     data object Loading : UsersUiState
@@ -39,18 +39,19 @@ sealed interface UsersUiState {
 }
 
 /**
- * Boards SignUsers, SignUsersNone: the accounts saved on this TV for this server, shown at once,
- * then after them the accounts the server shows, one tile per user. Without the server's list, the
- * saved accounts stay; with none saved, the full-screen error. A saved account opens at once, or
- * with "Always ask for the password" on, [onPassword] opens its password form; [onExpired] opens it
- * when the server ended its sign in (board SignExpired).
+ * Boards SignUsers, SignUsersNone, SwB1, SwTbL2: the user signed in, if any, then the accounts
+ * saved on this TV for this server, shown at once, then after them the accounts the server shows,
+ * one tile per user. Without the server's list, the saved accounts stay; with none saved, the
+ * full-screen error. A saved account opens at once, or with "Always ask for the password" on,
+ * [onPassword] opens its password form; [onExpired] opens it when the server ended its sign in
+ * (board SignExpired).
  */
 @AssistedInject
 class UsersViewModel(
     private val accounts: AccountRepository,
     private val settings: SettingsRepository,
     @Assisted private val server: Server,
-    @Assisted private val onSignedIn: () -> Unit,
+    @Assisted private val onSignedIn: (Account) -> Unit,
     @Assisted private val onPassword: (User) -> Unit,
     @Assisted private val onExpired: (User) -> Unit,
 ) : ViewModel() {
@@ -58,7 +59,7 @@ class UsersViewModel(
     fun interface Factory {
         fun create(
             server: Server,
-            onSignedIn: () -> Unit,
+            onSignedIn: (Account) -> Unit,
             onPassword: (User) -> Unit,
             onExpired: (User) -> Unit,
         ): UsersViewModel
@@ -75,11 +76,17 @@ class UsersViewModel(
     fun load() {
         _state.value = UsersUiState.Loading
         viewModelScope.launch {
+            val current = accounts.currentAccount.value
             val saved =
                 accounts.savedAccounts
                     .first()
                     .filter { it.server.id == server.id }
-                    .map { UserTile(it.user, it) }
+                    .map {
+                        val signedIn =
+                            it.server.id == current?.server?.id && it.user.id == current.user.id
+                        UserTile(it.user, it, signedIn)
+                    }
+                    .sortedByDescending { it.current }
             if (saved.isNotEmpty()) _state.value = UsersUiState.Loaded(saved)
             when (val public = accounts.publicUsers(server)) {
                 is Outcome.Success -> {
@@ -101,7 +108,7 @@ class UsersViewModel(
         opening = viewModelScope.launch {
             if (settings.signIn.first().alwaysAskPassword) return@launch onPassword(account.user)
             when (val opened = accounts.open(account)) {
-                is Outcome.Success -> onSignedIn()
+                is Outcome.Success -> onSignedIn(account)
                 is Outcome.Failure ->
                     if (opened.error == DataError.Unauthorized) onExpired(account.user)
                     else _state.value = UsersUiState.Unreachable

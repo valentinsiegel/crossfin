@@ -87,7 +87,7 @@ class ServerChangesTest {
             remote.draw()
             lateinit var stack: SnapshotStateList<Screen>
             scenario.onActivity { stack = backStackOf(it) }
-            assertEquals(Screen.Home, stack.last())
+            assertEquals(Screen.Home(ACCOUNT), stack.last())
             remote.test(scenario, stack)
         }
     }

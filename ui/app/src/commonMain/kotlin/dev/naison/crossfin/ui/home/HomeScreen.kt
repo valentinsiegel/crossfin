@@ -195,13 +195,14 @@ fun HomeScreen(
         Box(Modifier.fillMaxSize().onFocusChanged { if (it.hasFocus) chosen[0] = true }) {
             when {
                 state.unreachable -> ServerError(actions::retry, actions::back)
-                content == null -> Loading(state.carousel, actions)
+                content == null -> Loading(state.carousel, state.userName, actions)
                 touch ->
                     TouchHome(
                         content,
                         state.slide,
                         state.carouselMoves,
                         state.slideShown,
+                        state.userName,
                         actions,
                     )
                 else ->
@@ -210,6 +211,7 @@ fun HomeScreen(
                         state.slide,
                         state.carouselMoves,
                         state.slideShown,
+                        state.userName,
                         state.holding?.id,
                         arrival,
                         actions,
@@ -297,6 +299,7 @@ private fun Loaded(
     slideIndex: Int,
     moving: Boolean,
     shown: Duration,
+    userName: String?,
     holding: String?,
     arrival: Arrival,
     actions: HomeActions,
@@ -442,8 +445,11 @@ private fun Loaded(
         },
         onSearch = actions::openSearch,
         onSettings = actions::openSettings,
+        userName = userName,
+        onUser = actions::switchUser,
         searchModifier = down.focusMemory(focus, SEARCH),
         settingsModifier = down.focusMemory(focus, SETTINGS),
+        userModifier = down.focusMemory(focus, USER),
     )
 }
 
@@ -893,11 +899,11 @@ private fun Dots(
 }
 
 /**
- * Board HoLoad: grey blocks for the tabs, the hero and the first row. Search and Settings work.
- * Without the [carousel], the row starts under the top bar, as in HoNoCarLoad.
+ * Board HoLoad: grey blocks for the tabs, the hero and the first row. Search, Settings and the user
+ * button work. Without the [carousel], the row starts under the top bar, as in HoNoCarLoad.
  */
 @Composable
-private fun Loading(carousel: Boolean, actions: HomeActions) {
+private fun Loading(carousel: Boolean, userName: String?, actions: HomeActions) {
     Box(Modifier.fillMaxSize()) {
         if (carousel) CarouselPlaceholder()
         ContinueRowPlaceholder(
@@ -910,6 +916,8 @@ private fun Loading(carousel: Boolean, actions: HomeActions) {
             tabsLoading = true,
             onSearch = actions::openSearch,
             onSettings = actions::openSettings,
+            userName = userName,
+            onUser = actions::switchUser,
         )
     }
 }
@@ -996,6 +1004,7 @@ private const val MORE = "more"
 private const val DOTS = "dots"
 private const val SEARCH = "search"
 private const val SETTINGS = "settings"
+private const val USER = "user"
 
 /** Height of the fade at the bottom of the carousel picture (board Main). */
 private const val CAROUSEL_FADE = 260
