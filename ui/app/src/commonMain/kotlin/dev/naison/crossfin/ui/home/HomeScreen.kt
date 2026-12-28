@@ -86,6 +86,7 @@ import dev.naison.crossfin.ui.design.LeaveAfter
 import dev.naison.crossfin.ui.design.Loadable
 import dev.naison.crossfin.ui.design.LocalHoldFocus
 import dev.naison.crossfin.ui.design.LocalMotion
+import dev.naison.crossfin.ui.design.LocalPhone
 import dev.naison.crossfin.ui.design.LocalTouch
 import dev.naison.crossfin.ui.design.Motion
 import dev.naison.crossfin.ui.design.Placeholder
@@ -110,9 +111,12 @@ import dev.naison.crossfin.ui.design.positionText
 import dev.naison.crossfin.ui.design.rememberArrival
 import dev.naison.crossfin.ui.design.rememberLateFade
 import dev.naison.crossfin.ui.design.rememberSlide
+import dev.naison.crossfin.ui.design.sized
 import dev.naison.crossfin.ui.design.slideTo
 import dev.naison.crossfin.ui.design.slidingPage
 import dev.naison.crossfin.ui.design.spec
+import dev.naison.crossfin.ui.design.tdp
+import dev.naison.crossfin.ui.detail.PhoneTitle
 import dev.naison.crossfin.ui.detail.watchToastData
 import dev.naison.crossfin.ui.focusMemory
 import dev.naison.crossfin.ui.rememberFocusMemory
@@ -195,6 +199,7 @@ fun HomeScreen(
         Box(Modifier.fillMaxSize().onFocusChanged { if (it.hasFocus) chosen[0] = true }) {
             when {
                 state.unreachable -> ServerError(actions::retry, actions::back)
+                content == null && LocalPhone.current -> PhoneHomeLoading(state.carousel, actions)
                 content == null -> Loading(state.carousel, state.userName, actions)
                 touch ->
                     TouchHome(
@@ -657,7 +662,10 @@ internal fun CarouselImage(layer: CarouselLayer, layered: Boolean) {
     )
 }
 
-/** The title, the facts and the summary of one slide, as [layer] draws them now. */
+/**
+ * The title, the facts and the summary of one slide, as [layer] draws them now; smaller on a phone
+ * (PhNavA).
+ */
 @Composable
 internal fun CarouselTexts(layer: CarouselLayer, layered: Boolean) {
     val slide = layer.slide
@@ -675,14 +683,24 @@ internal fun CarouselTexts(layer: CarouselLayer, layered: Boolean) {
                 translationY = layer.metaRise * 1.bp.toPx()
             }
         else Modifier
+    val phone = LocalPhone.current
     Column {
-        Box(title.height(176.bp), contentAlignment = Alignment.BottomStart) { CarouselTitle(slide) }
-        Box(Modifier.padding(top = 16.bp).then(meta).height(36.bp)) {
+        Box(
+            title.height(if (phone) 68.tdp else 176.bp),
+            contentAlignment = Alignment.BottomStart,
+        ) {
+            CarouselTitle(slide)
+        }
+        Box(
+            Modifier.padding(top = if (phone) 8.tdp else 16.bp)
+                .then(meta)
+                .height(if (phone) 20.tdp else 36.bp),
+        ) {
             val facts =
                 slide.film?.let { filmFacts(it) } ?: slide.show?.let { showFacts(it) }.orEmpty()
             BasicText(
                 facts,
-                style = Type.CarouselMeta,
+                style = if (phone) Type.CarouselMeta.sized(13, 20) else Type.CarouselMeta,
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis,
@@ -690,15 +708,15 @@ internal fun CarouselTexts(layer: CarouselLayer, layered: Boolean) {
         }
         // Two lines take 81.2 px: the box is 81 px, as on the board.
         Box(
-            Modifier.padding(top = 16.bp)
+            Modifier.padding(top = if (phone) 6.tdp else 16.bp)
                 .then(meta)
-                .height(81.bp)
+                .height(if (phone) 40.tdp else 81.bp)
                 .wrapContentHeight(Alignment.Top, unbounded = true),
         ) {
             if (slide.overview != null)
                 BasicText(
                     slide.overview,
-                    style = Type.CarouselSummary,
+                    style = if (phone) Type.CarouselSummary.sized(14, 20) else Type.CarouselSummary,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -709,18 +727,22 @@ internal fun CarouselTexts(layer: CarouselLayer, layered: Boolean) {
 /**
  * The slide's logo, 720 × 160 px at most, 32 px above the facts; else, or when it does not load,
  * the title in text: 88 px on one line, else 64 px on two, else 52 px on three then "…" (HandNew5).
+ * On a phone: 220 × 60 dp at most (PhNavA), or the text on two lines.
  */
 @Composable
 private fun CarouselTitle(slide: Slide) {
     var logoFailed by remember(slide.logo) { mutableStateOf(false) }
+    val phone = LocalPhone.current
     if (slide.logo != null && !logoFailed) {
+        val boxWidth = if (phone) PHONE_LOGO_WIDTH else LOGO_BOX_WIDTH
+        val boxHeight = if (phone) PHONE_LOGO_HEIGHT else LOGO_BOX_HEIGHT
         // Sized as the boards' <img>: one board px per picture px, fitted into the box.
         var size by remember(slide.logo) { mutableStateOf(DpSize.Zero) }
         val fade = rememberLateFade(slide.logo)
         AsyncImage(
             logoRequest(slide.logo),
             slide.title,
-            Modifier.padding(bottom = 16.bp).size(size).then(fade.modifier),
+            Modifier.padding(bottom = if (phone) 0.bp else 16.bp).size(size).then(fade.modifier),
             onSuccess = {
                 fade.arrived(it)
                 val w = it.painter.intrinsicSize.width
@@ -729,7 +751,7 @@ private fun CarouselTitle(slide: Slide) {
                     logoFailed = true
                     return@AsyncImage
                 }
-                val scale = minOf(1f, LOGO_BOX_WIDTH / w, LOGO_BOX_HEIGHT / h)
+                val scale = minOf(1f, boxWidth / w, boxHeight / h)
                 size = DpSize((w * scale).roundToInt().bp, (h * scale).roundToInt().bp)
             },
             onError = { logoFailed = true },
@@ -737,6 +759,7 @@ private fun CarouselTitle(slide: Slide) {
         )
         return
     }
+    if (phone) return PhoneTitle(slide.title)
     val measurer = rememberTextMeasurer()
     val width = with(LocalDensity.current) { CAROUSEL_TEXT_WIDTH.roundToPx() }
     val styles = listOf(Type.CarouselTitle to 1, Type.CarouselTitleMedium to 2)
@@ -1012,3 +1035,7 @@ private const val CAROUSEL_FADE = 260
 /** Box of the carousel logo, in board px (HandNew5). */
 private const val LOGO_BOX_WIDTH = 720f
 private const val LOGO_BOX_HEIGHT = 160f
+
+/** The same on a phone: 220 × 60 dp, in board px. */
+private const val PHONE_LOGO_WIDTH = 330f
+private const val PHONE_LOGO_HEIGHT = 90f

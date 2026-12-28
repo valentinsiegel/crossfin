@@ -1,7 +1,9 @@
 package dev.naison.crossfin
 
 import android.Manifest
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
@@ -11,6 +13,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import dev.naison.crossfin.ui.App
+import dev.naison.crossfin.ui.design.PHONE_LIMIT_DP
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -20,6 +23,7 @@ class MainActivity : ComponentActivity() {
         val bars = SystemBarStyle.dark(Color.TRANSPARENT)
         enableEdgeToEdge(bars, bars)
         super.onCreate(savedInstanceState)
+        holdPhoneUpright()
         val app = application as CrossfinApp
         // Test switch: "am start ... --ez silent true" plays without sound until the process ends.
         // BuildConfig.DEBUG is a constant: the release build does not hold this code.
@@ -30,6 +34,23 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null && !reachesLocalNetwork())
             localNetwork.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
         else show()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // The player holds the screen in landscape itself.
+        if (requestedOrientation != ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE)
+            holdPhoneUpright()
+    }
+
+    /** A phone shows the app in portrait only, but the player; a tablet, both ways. */
+    private fun holdPhoneUpright() {
+        val phone =
+            (application as CrossfinApp).touch &&
+                resources.configuration.smallestScreenWidthDp < PHONE_LIMIT_DP
+        requestedOrientation =
+            if (phone) ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
     }
 
     private val localNetwork =

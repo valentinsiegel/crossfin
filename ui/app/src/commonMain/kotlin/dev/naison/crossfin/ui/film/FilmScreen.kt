@@ -46,6 +46,7 @@ import dev.naison.crossfin.ui.design.FocusRows
 import dev.naison.crossfin.ui.design.Icons
 import dev.naison.crossfin.ui.design.LeaveAfter
 import dev.naison.crossfin.ui.design.Loadable
+import dev.naison.crossfin.ui.design.LocalPhone
 import dev.naison.crossfin.ui.design.LocalTouch
 import dev.naison.crossfin.ui.design.PersonCardPlaceholder
 import dev.naison.crossfin.ui.design.Placeholder
@@ -61,6 +62,7 @@ import dev.naison.crossfin.ui.design.durationText
 import dev.naison.crossfin.ui.design.positionText
 import dev.naison.crossfin.ui.design.rememberArrival
 import dev.naison.crossfin.ui.design.rememberSlide
+import dev.naison.crossfin.ui.design.sized
 import dev.naison.crossfin.ui.design.slideTo
 import dev.naison.crossfin.ui.design.slidingPage
 import dev.naison.crossfin.ui.design.timeAfter
@@ -263,7 +265,7 @@ private fun Buttons(
 /**
  * The buttons of a film: Resume and Start over when it is in progress, else Play; then Mark as
  * (un)watched. [modifier]: added to each, by its focus key. On a phone or a tablet (TbLFilm) the
- * first one has the white fill.
+ * first one has the white fill; on a phone ([PhoneFilmButtons]) the others are icons.
  */
 @Composable
 internal fun FilmButtons(
@@ -325,7 +327,7 @@ internal fun Director(film: FilmDetail, modifier: Modifier) {
             withStyle(SpanStyle(color = Colors.Text)) { append(film.directors.joinToString(", ")) }
         },
         modifier,
-        style = Type.DetailMeta,
+        style = if (LocalPhone.current) Type.DetailMeta.sized(13, 20) else Type.DetailMeta,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
     )
@@ -371,18 +373,19 @@ internal fun lengthAndEnd(film: FilmDetail): String {
 /** "2026 · [12] · [after]": the year, the age rating in its outline, the length and the end. */
 @Composable
 internal fun FactsLine(film: FilmDetail, after: String, modifier: Modifier = Modifier) {
+    val style = if (LocalPhone.current) Type.DetailMeta.sized(13) else Type.DetailMeta
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         val year = film.year?.toString()
         when {
             film.rating != null -> {
-                if (year != null) BasicText("$year · ", style = Type.DetailMeta)
+                if (year != null) BasicText("$year · ", style = style)
                 RatingBadge(film.rating)
-                if (after.isNotEmpty()) BasicText(" · $after", style = Type.DetailMeta)
+                if (after.isNotEmpty()) BasicText(" · $after", style = style)
             }
             else ->
                 BasicText(
                     listOfNotNull(year, after.ifEmpty { null }).joinToString(" · "),
-                    style = Type.DetailMeta,
+                    style = style,
                 )
         }
     }

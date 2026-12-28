@@ -36,7 +36,8 @@ import kotlinx.coroutines.withContext
  * Animations (HandNew8 to HandNew12). Rules every animation follows (HandNew10):
  * - only position, scale and opacity move, set in graphicsLayer { } (or a draw transform): no new
  *   layout. One exception: rows, the library grid and the Search results slide by animating their
- *   scroll position, which lays them out at every frame of the slide ([RowScroller]);
+ *   scroll position, which lays them out at every frame of the slide ([RowScroller]). Another: the
+ *   island of a phone, small, grows and shrinks around its library picker ([AnPick]);
  * - two full-screen layers at most at the same time;
  * - 100 to 300 ms for the answer to a key;
  * - a key never waits: the running animation is cut and the new one starts from where things are;
@@ -317,6 +318,26 @@ object AnTouch {
 
     /** It fades when the finger leaves, at both levels. */
     const val FADE = 150
+}
+
+/**
+ * Library picker of a phone's island (PhPickUpAnim). Minimal has no board: the island takes its new
+ * size at once, the rest fades as a window ([AnWin.MINIMAL]).
+ */
+object AnPick {
+    /** The island widens and rises, and the page behind dims. */
+    const val NORMAL_OPEN = 400
+    const val NORMAL_CLOSE = 300
+
+    /** The list fades in once the island has room for it, and out first. */
+    const val NORMAL_LIST_DELAY = 180
+    const val NORMAL_LIST_IN = 300
+    const val NORMAL_LIST_OUT = 120
+
+    /** The island's own row changes: the old one fades out, the other in. */
+    const val NORMAL_ROW_OUT = 120
+    const val NORMAL_ROW_DELAY = 60
+    const val NORMAL_ROW_IN = 240
 }
 
 /** Letter bubble of the tablet's letter rail (TbAnRailL, TbAnRailP), at both levels. */

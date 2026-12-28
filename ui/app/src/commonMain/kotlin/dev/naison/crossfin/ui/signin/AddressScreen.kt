@@ -27,10 +27,10 @@ import dev.naison.crossfin.ui.design.FormWaiting
 import dev.naison.crossfin.ui.design.Icons
 import dev.naison.crossfin.ui.design.LocalMotion
 import dev.naison.crossfin.ui.design.LocalTouch
-import dev.naison.crossfin.ui.design.TOUCH_FORM_WIDTH
 import dev.naison.crossfin.ui.design.TextField
 import dev.naison.crossfin.ui.design.Type
 import dev.naison.crossfin.ui.design.bp
+import dev.naison.crossfin.ui.design.formWidth
 import dev.naison.crossfin.ui.design.normalCrossing
 import dev.naison.crossfin.ui.focusMemory
 import dev.naison.crossfin.ui.rememberFocusMemory
@@ -153,7 +153,7 @@ private fun Form(
 @Composable
 private fun AddressesTried(addresses: List<String>) {
     Column(
-        Modifier.width(if (LocalTouch.current) TOUCH_FORM_WIDTH else 640.bp)
+        (if (LocalTouch.current) Modifier.formWidth() else Modifier.width(640.bp))
             .background(Colors.TriedAddresses, Corners.Card)
             .padding(start = 22.bp, top = 16.bp, end = 22.bp, bottom = 14.bp),
     ) {

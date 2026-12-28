@@ -119,7 +119,7 @@ class TouchSettingsScreenshotTest {
             object : SettingsActions {},
         )
 
-    private companion object {
+    internal companion object {
         val LIBRARIES =
             listOf(
                 Library("films", "Films", LibraryKind.Films),

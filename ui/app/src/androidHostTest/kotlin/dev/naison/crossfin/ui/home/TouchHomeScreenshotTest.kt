@@ -34,11 +34,6 @@ class TouchHomeScreenshotTest {
     @Config(qualifiers = TABLET_PORTRAIT)
     fun swTbP2() = captureTouchBoard { SwitchUser() }
 
-    /** No board: the library tabs keep a place beside the three buttons of a phone. */
-    @Test(timeout = TEST_TIMEOUT)
-    @Config(qualifiers = "w360dp-h740dp-xhdpi")
-    fun phonePortrait() = captureTouchBoard { Home() }
-
     @Composable
     private fun Home() =
         HomeScreen(

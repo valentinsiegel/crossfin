@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,6 +14,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
@@ -36,16 +39,21 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import dev.naison.crossfin.core.HomeRow
+import dev.naison.crossfin.core.Library
 import dev.naison.crossfin.ui.design.Button
 import dev.naison.crossfin.ui.design.ButtonSize
 import dev.naison.crossfin.ui.design.CardProgress
 import dev.naison.crossfin.ui.design.Colors
 import dev.naison.crossfin.ui.design.Corners
 import dev.naison.crossfin.ui.design.Icons
+import dev.naison.crossfin.ui.design.Island
+import dev.naison.crossfin.ui.design.IslandTab
 import dev.naison.crossfin.ui.design.ItemImage
 import dev.naison.crossfin.ui.design.LocalMotion
+import dev.naison.crossfin.ui.design.LocalPhone
 import dev.naison.crossfin.ui.design.Motion
 import dev.naison.crossfin.ui.design.PROGRESS_SHADE
+import dev.naison.crossfin.ui.design.Placeholder
 import dev.naison.crossfin.ui.design.PosterCard
 import dev.naison.crossfin.ui.design.Ripple
 import dev.naison.crossfin.ui.design.TitledRow
@@ -53,10 +61,15 @@ import dev.naison.crossfin.ui.design.TopBar
 import dev.naison.crossfin.ui.design.TouchCorners
 import dev.naison.crossfin.ui.design.Type
 import dev.naison.crossfin.ui.design.bp
+import dev.naison.crossfin.ui.design.islandRoom
+import dev.naison.crossfin.ui.design.placeholderFill
+import dev.naison.crossfin.ui.design.sized
 import dev.naison.crossfin.ui.design.tap
 import dev.naison.crossfin.ui.design.tdp
 import dev.naison.crossfin.ui.design.touchMargin
 import dev.naison.crossfin.ui.design.touchTop
+import dev.naison.crossfin.ui.detail.PORTRAIT_SHADE
+import dev.naison.crossfin.ui.detail.PhoneImageShades
 import dev.naison.crossfin.ui.resources.Res
 import dev.naison.crossfin.ui.resources.home_continue_watching
 import dev.naison.crossfin.ui.resources.home_more
@@ -70,7 +83,8 @@ import org.jetbrains.compose.resources.stringResource
  * sideways, a swipe on the carousel changes the slide. The carousel picture spans the width. On
  * "Continue watching" a tap on the picture plays, a tap on the title opens the show or the film,
  * touch and hold opens the action window; the title of a "Recently added" row opens its library. A
- * part that still loads is not drawn.
+ * part that still loads is not drawn. On a phone (PhNavA) the [Island] takes the place of the tabs
+ * and of Search, Settings is alone at the top, and the user is switched from Settings › Account.
  */
 @Composable
 internal fun TouchHome(
@@ -82,7 +96,8 @@ internal fun TouchHome(
     actions: HomeActions,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val portrait = maxHeight > maxWidth
+        val phone = LocalPhone.current
+        val portrait = phone || maxHeight > maxWidth
         val width = maxWidth
         val slide = content.slides?.getOrNull(slideIndex)
         val scroll = rememberScrollState()
@@ -91,7 +106,11 @@ internal fun TouchHome(
             snapshotFlow { scroll.value == 0 }.collect { actions.onCarouselOnScreen(it) }
         }
         PreloadSlides(content.slides.orEmpty())
-        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = 24.tdp)) {
+        Column(
+            Modifier.fillMaxSize()
+                .verticalScroll(scroll)
+                .padding(bottom = if (phone) islandRoom() else 24.tdp),
+        ) {
             if (slide != null)
                 TouchCarousel(
                     slide,
@@ -103,10 +122,15 @@ internal fun TouchHome(
                     portrait,
                     width,
                 )
-            else Box(Modifier.height(touchTop(portrait) + 72.tdp))
-            Column(verticalArrangement = Arrangement.spacedBy(22.tdp)) {
+            else Box(Modifier.height(touchTop(portrait) + if (phone) 64.tdp else 72.tdp))
+            Column(verticalArrangement = Arrangement.spacedBy(if (phone) 20.tdp else 22.tdp)) {
                 content.order.forEach { id -> key(id) { TouchHomeRow(id, content, actions) } }
             }
+        }
+        if (phone) {
+            TopBar(onSettings = actions::openSettings)
+            HomeIsland(content.libraries, actions)
+            return@BoxWithConstraints
         }
         TopBar(
             tabs = content.libraries.map { it.name },
@@ -116,6 +140,84 @@ internal fun TouchHome(
             userName = userName,
             onUser = actions::switchUser,
         )
+    }
+}
+
+@Composable
+private fun BoxScope.HomeIsland(libraries: List<Library>, actions: HomeActions) =
+    Island(
+        IslandTab.Home,
+        libraries,
+        onHome = {},
+        onLibrary = actions::openLibrary,
+        onSearch = actions::openSearch,
+    )
+
+/**
+ * Home of a phone while it loads: grey blocks at the places of PhNavA, as board HoLoad on the TV.
+ * Settings and Search work.
+ */
+@Composable
+internal fun PhoneHomeLoading(carousel: Boolean, actions: HomeActions) {
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().clipToBounds()) {
+            if (carousel) {
+                Box(Modifier.fillMaxWidth().height(PHONE_IMAGE + PHONE_DOTS)) {
+                    Box(
+                        Modifier.fillMaxWidth()
+                            .height(PHONE_IMAGE)
+                            .background(Colors.Backdrop)
+                            .background(PORTRAIT_SHADE),
+                    )
+                    Column(
+                        Modifier.fillMaxWidth()
+                            .height(PHONE_IMAGE)
+                            .padding(horizontal = touchMargin(portrait = true)),
+                        verticalArrangement = Arrangement.Bottom,
+                    ) {
+                        Placeholder(200.tdp, 32.tdp)
+                        Placeholder(180.tdp, 12.tdp, Modifier.padding(top = 12.tdp))
+                        Placeholder(310.tdp, 12.tdp, Modifier.padding(top = 14.tdp))
+                        Placeholder(240.tdp, 12.tdp, Modifier.padding(top = 8.tdp))
+                        Row(
+                            Modifier.padding(top = 18.tdp),
+                            horizontalArrangement = Arrangement.spacedBy(10.tdp),
+                        ) {
+                            repeat(2) {
+                                Box(
+                                    Modifier.weight(1f)
+                                        .height(48.tdp)
+                                        .placeholderFill(Corners.Full),
+                                )
+                            }
+                        }
+                    }
+                }
+            } else Box(Modifier.height(touchTop() + 64.tdp))
+            Placeholder(
+                180.tdp,
+                16.tdp,
+                Modifier.padding(
+                    start = touchMargin(portrait = true),
+                    top = 5.tdp,
+                    bottom = 15.tdp,
+                ),
+            )
+            Row(
+                Modifier.wrapContentWidth(Alignment.Start, unbounded = true)
+                    .padding(start = touchMargin(portrait = true)),
+                horizontalArrangement = Arrangement.spacedBy(12.tdp),
+            ) {
+                repeat(3) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.tdp)) {
+                        Box(Modifier.size(240.tdp, 135.tdp).placeholderFill(TouchCorners.Image))
+                        Placeholder(150.tdp, 10.tdp)
+                    }
+                }
+            }
+        }
+        TopBar(onSettings = actions::openSettings)
+        HomeIsland(emptyList(), actions)
     }
 }
 
@@ -150,17 +252,20 @@ private fun TouchHomeRow(id: String, content: HomeContent, actions: HomeActions)
 
 /**
  * "Continue watching" card of the tablet: 300 × 169 dp picture with the progress bar, then the
- * title and its line. A tap on the picture plays, on the title opens the detail screen.
+ * title and its line. A tap on the picture plays, on the title opens the detail screen. On a phone
+ * the picture is 240 × 135 dp (PhNavA).
  */
 @Composable
 private fun TouchContinueCard(entry: ContinueEntry, actions: HomeActions) {
-    Column(Modifier.width(300.tdp), verticalArrangement = Arrangement.spacedBy(6.tdp)) {
+    val phone = LocalPhone.current
+    val width = if (phone) 240.tdp else 300.tdp
+    Column(Modifier.width(width), verticalArrangement = Arrangement.spacedBy(6.tdp)) {
         Box(
             Modifier.tap(Ripple(TouchCorners.Image), onLongClick = { actions.hold(entry) }) {
                     actions.play(entry)
                 }
                 .semantics { role = Role.Button }
-                .size(300.tdp, 169.tdp)
+                .size(width, if (phone) 135.tdp else 169.tdp)
                 .clip(TouchCorners.Image)
                 .background(Colors.ImageBox),
         ) {
@@ -184,13 +289,16 @@ private fun TouchContinueCard(entry: ContinueEntry, actions: HomeActions) {
         Column(Modifier.fillMaxWidth().tap { actions.openTitle(entry) }) {
             BasicText(
                 entry.title,
-                style = Type.CardTitleLarge,
+                style = if (phone) Type.CardTitleLarge.sized(15, 20) else Type.CardTitleLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             BasicText(
                 continueSubtitle(entry),
-                style = Type.CardLine.copy(color = Colors.TextSecondary),
+                style =
+                    (if (phone) Type.CardLine.sized(13, 18) else Type.CardLine).copy(
+                        color = Colors.TextSecondary,
+                    ),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -202,7 +310,8 @@ private fun TouchContinueCard(entry: ContinueEntry, actions: HomeActions) {
  * The carousel of the tablet: the picture over the whole [width] (440 dp high in landscape, 16:9 in
  * [portrait]), the texts of the TV carousel on it, Play and More, and the dots in the centre under
  * them. A swipe to the left or the right shows the next or the previous slide. Its height is where
- * the first row starts.
+ * the first row starts. On a phone (PhNavA) the picture is 420 dp high, the texts end at its bottom
+ * and the two buttons share the width.
  */
 @Composable
 private fun TouchCarousel(
@@ -222,29 +331,44 @@ private fun TouchCarousel(
     LaunchedEffect(changes) { carousel.play() }
     LaunchedEffect(changes, motion, moving, shown) { carousel.zoom(motion, moving, shown) }
     val layered = motion != Motion.None
-    val imageHeight = if (portrait) width * 9 / 16 else 440.tdp
+    val phone = LocalPhone.current
+    val imageHeight =
+        when {
+            phone -> PHONE_IMAGE
+            portrait -> width * 9 / 16
+            else -> 440.tdp
+        }
     val textTop = if (portrait) imageHeight - 160.tdp else 130.tdp
-    val dotsTop = if (portrait) imageHeight + 150.tdp else 412.tdp
+    val dotsTop =
+        when {
+            phone -> imageHeight + 12.tdp
+            portrait -> imageHeight + 150.tdp
+            else -> 412.tdp
+        }
     val swipe = rememberUpdatedState(actions)
     Box(
-        Modifier.fillMaxWidth().height(dotsTop + 40.tdp).pointerInput(Unit) {
-            var moved = 0f
-            detectHorizontalDragGestures(
-                onDragStart = { moved = 0f },
-                onDragEnd = {
-                    if (moved <= -SWIPE.toPx()) swipe.value.nextSlide()
-                    else if (moved >= SWIPE.toPx()) swipe.value.previousSlide()
-                },
-            ) { _, amount ->
-                moved += amount
-            }
-        },
+        Modifier.fillMaxWidth()
+            .height(if (phone) imageHeight + PHONE_DOTS else dotsTop + 40.tdp)
+            .pointerInput(Unit) {
+                var moved = 0f
+                detectHorizontalDragGestures(
+                    onDragStart = { moved = 0f },
+                    onDragEnd = {
+                        if (moved <= -SWIPE.toPx()) swipe.value.nextSlide()
+                        else if (moved >= SWIPE.toPx()) swipe.value.previousSlide()
+                    },
+                ) { _, amount ->
+                    moved += amount
+                }
+            },
     ) {
         Box(
             Modifier.fillMaxWidth().height(imageHeight).background(Colors.Backdrop).clipToBounds(),
         ) {
             carousel.images.forEach { layer -> key(layer) { CarouselImage(layer, layered) } }
-            Box(Modifier.fillMaxSize().background(if (portrait) SHADE_PORTRAIT else SHADE_SIDE))
+            if (phone) PhoneImageShades(top = 110, topShade = Colors.PhoneTopShade, bottom = 300)
+            else
+                Box(Modifier.fillMaxSize().background(if (portrait) SHADE_PORTRAIT else SHADE_SIDE))
             if (!portrait)
                 Box(
                     Modifier.align(Alignment.BottomCenter)
@@ -253,17 +377,27 @@ private fun TouchCarousel(
                         .background(SHADE_BOTTOM),
                 )
         }
-        Column(Modifier.padding(start = touchMargin(portrait), top = textTop)) {
-            Box(Modifier.width(CAROUSEL_TEXT_WIDTH)) {
+        val margin = touchMargin(portrait)
+        Column(
+            if (phone)
+                Modifier.fillMaxWidth()
+                    .height(imageHeight)
+                    .padding(horizontal = margin)
+                    .wrapContentHeight(Alignment.Bottom)
+            else Modifier.padding(start = margin, top = textTop),
+        ) {
+            Box(if (phone) Modifier.fillMaxWidth() else Modifier.width(CAROUSEL_TEXT_WIDTH)) {
                 carousel.texts.forEach { layer -> key(layer) { CarouselTexts(layer, layered) } }
             }
             Row(
-                Modifier.padding(top = 16.bp),
-                horizontalArrangement = Arrangement.spacedBy(12.tdp),
+                Modifier.padding(top = if (phone) 14.tdp else 16.bp),
+                horizontalArrangement = Arrangement.spacedBy(if (phone) 10.tdp else 12.tdp),
             ) {
+                val half = if (phone) Modifier.weight(1f) else Modifier
                 Button(
                     stringResource(Res.string.play),
                     { actions.play(slide) },
+                    half,
                     icon = Icons.Play,
                     size = ButtonSize.Carousel,
                     primary = true,
@@ -271,6 +405,7 @@ private fun TouchCarousel(
                 Button(
                     stringResource(Res.string.home_more),
                     { actions.more(slide) },
+                    half,
                     size = ButtonSize.Carousel,
                 )
             }
@@ -291,6 +426,10 @@ private fun TouchCarousel(
         }
     }
 }
+
+/** Height of the carousel picture of a phone, and of the dots down to the first row (PhNavA). */
+private val PHONE_IMAGE = 420.tdp
+private val PHONE_DOTS = 36.tdp
 
 /** How far a finger moves sideways on the carousel to change the slide. */
 private val SWIPE = 48.tdp

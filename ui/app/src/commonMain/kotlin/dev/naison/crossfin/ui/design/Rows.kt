@@ -35,7 +35,7 @@ val FocusRoom = 60.bp
 
 /**
  * Row title and an optional [count] in grey ("Films 11"). [small]: the smaller titles of the show
- * detail ("Cast", "Guests in this episode").
+ * detail ("Cast", "Guests in this episode"). On a phone every row title has one size (PhNavA).
  */
 @Composable
 fun RowTitle(
@@ -44,7 +44,13 @@ fun RowTitle(
     count: Int? = null,
     small: Boolean = false,
 ) {
-    val style = if (small) Type.RowTitleSmall else Type.RowTitle
+    val phone = LocalPhone.current
+    val style =
+        when {
+            phone -> Type.RowTitle.sized(20, 26)
+            small -> Type.RowTitleSmall
+            else -> Type.RowTitle
+        }
     // The boards write "Films <span margin-left 8px>8</span>": a space of the title's font, then 8
     // px.
     val measurer = rememberTextMeasurer()
@@ -62,11 +68,11 @@ fun RowTitle(
         if (count != null) {
             BasicText(
                 count.toString(),
-                Modifier.padding(start = space + 8.bp).alignByBaseline(),
+                Modifier.padding(start = if (phone) 6.tdp else space + 8.bp).alignByBaseline(),
                 // The count's line has the title's height, as in the boards' CSS, which makes the
                 // row a little taller than the title alone.
                 style =
-                    Type.RowCount.copy(
+                    (if (phone) Type.RowCount.sized(15) else Type.RowCount).copy(
                         color = Colors.TextSecondary,
                         lineHeight = style.lineHeight,
                         lineHeightStyle =
@@ -104,7 +110,7 @@ fun TitledRowPlaceholder(
                 Placeholder(titleWidth.bp, if (small) 22.bp else 24.bp)
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(CARD_GAP)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(cardGap())) {
             repeat(count) { LeaveAfter(delay(it), card) }
         }
     }
@@ -142,8 +148,16 @@ fun <T> TitledRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             RowTitle(title, count = count, small = small)
-            if (onTitle != null)
-                Icon(Icons.ChevronRight, 30.bp, Colors.Text, Modifier.padding(start = 9.bp))
+            if (onTitle != null) {
+                if (LocalPhone.current)
+                    Icon(
+                        Icons.ChevronRight,
+                        18.tdp,
+                        Colors.TextSecondary,
+                        Modifier.padding(start = 6.tdp),
+                    )
+                else Icon(Icons.ChevronRight, 30.bp, Colors.Text, Modifier.padding(start = 9.bp))
+            }
         }
         val scroller = rememberRowScroller(state)
         // The key of the card that has the focus: when the items change under it (the card played
@@ -165,7 +179,7 @@ fun <T> TitledRow(
                 Modifier.focusRestorer(),
                 state = state,
                 contentPadding = PaddingValues(horizontal = margin),
-                horizontalArrangement = Arrangement.spacedBy(CARD_GAP),
+                horizontalArrangement = Arrangement.spacedBy(cardGap()),
             ) {
                 itemsIndexed(items, { _, it -> key(it) }) { i, it ->
                     val stacking = remember { Stacking() }
@@ -190,7 +204,13 @@ fun <T> TitledRow(
 }
 
 /** Space between the title of a row and its cards, in a row and in its placeholder. */
-private fun titleGap(small: Boolean) = if (small) 12.bp else 16.bp
+@Composable
+private fun titleGap(small: Boolean) =
+    when {
+        LocalPhone.current -> 10.tdp
+        small -> 12.bp
+        else -> 16.bp
+    }
 
 /** Space between two cards of a row, in a row and in its placeholder. */
-private val CARD_GAP = 20.bp
+@Composable private fun cardGap() = if (LocalPhone.current) 12.tdp else 20.bp

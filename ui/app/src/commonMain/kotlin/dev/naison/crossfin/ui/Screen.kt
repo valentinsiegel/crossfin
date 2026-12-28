@@ -42,7 +42,8 @@ sealed interface Screen {
     /** A library, opened from its tab. [libraries]: the tabs, known by the screen that opens it. */
     data class Library(val libraryId: String, val libraries: List<LibraryTab>) : Screen
 
-    data object Search : Screen
+    /** [libraries]: the ones the island of a phone lists, known by the screen that opens it. */
+    data class Search(val libraries: List<LibraryTab>) : Screen
 
     data object Settings : Screen
 

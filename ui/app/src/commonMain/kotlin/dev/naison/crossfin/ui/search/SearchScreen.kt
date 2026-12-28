@@ -48,6 +48,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import dev.naison.crossfin.core.SearchKind
 import dev.naison.crossfin.ui.FocusGone
@@ -68,6 +69,7 @@ import dev.naison.crossfin.ui.design.Key
 import dev.naison.crossfin.ui.design.Loadable
 import dev.naison.crossfin.ui.design.LocalKeys
 import dev.naison.crossfin.ui.design.LocalMotion
+import dev.naison.crossfin.ui.design.LocalPhone
 import dev.naison.crossfin.ui.design.LocalTouch
 import dev.naison.crossfin.ui.design.Message
 import dev.naison.crossfin.ui.design.Motion
@@ -83,6 +85,7 @@ import dev.naison.crossfin.ui.design.bp
 import dev.naison.crossfin.ui.design.ease
 import dev.naison.crossfin.ui.design.normalCrossing
 import dev.naison.crossfin.ui.design.rememberArrival
+import dev.naison.crossfin.ui.design.sized
 import dev.naison.crossfin.ui.focusMemory
 import dev.naison.crossfin.ui.rememberFocusMemory
 import dev.naison.crossfin.ui.resources.Res
@@ -295,8 +298,12 @@ internal fun Hint(modifier: Modifier) {
         Icon(Icons.Search, 72.bp, Colors.NoImageIcon)
         BasicText(
             stringResource(Res.string.search_hint),
-            style = Type.CarouselSummary.copy(color = Colors.TextSecondary),
-            maxLines = 1,
+            style =
+                if (LocalPhone.current)
+                    Type.Body.sized(16, 24)
+                        .copy(color = Colors.TextSecondary, textAlign = TextAlign.Center)
+                else Type.CarouselSummary.copy(color = Colors.TextSecondary),
+            maxLines = if (LocalPhone.current) 3 else 1,
         )
     }
 }

@@ -146,7 +146,7 @@ class LibraryViewModel(
         load()
     }
 
-    override fun openSearch() = navigate(Screen.Search)
+    override fun openSearch() = navigate(Screen.Search(_state.value.libraries))
 
     override fun openSettings() = navigate(Screen.Settings)
 

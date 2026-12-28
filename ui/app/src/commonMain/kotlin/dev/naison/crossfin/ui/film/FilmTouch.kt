@@ -5,7 +5,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,31 +27,50 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import dev.naison.crossfin.ui.design.Arrival
+import dev.naison.crossfin.ui.design.Button
+import dev.naison.crossfin.ui.design.ButtonSize
 import dev.naison.crossfin.ui.design.Colors
+import dev.naison.crossfin.ui.design.Corners
 import dev.naison.crossfin.ui.design.FILM_TITLE_HEIGHT
 import dev.naison.crossfin.ui.design.FILM_TITLE_TOP
 import dev.naison.crossfin.ui.design.FilmTitle
+import dev.naison.crossfin.ui.design.Icons
 import dev.naison.crossfin.ui.design.Loadable
+import dev.naison.crossfin.ui.design.LocalPhone
+import dev.naison.crossfin.ui.design.OutlinedIconButton
 import dev.naison.crossfin.ui.design.Placeholder
 import dev.naison.crossfin.ui.design.QualityBadge
 import dev.naison.crossfin.ui.design.TopBar
 import dev.naison.crossfin.ui.design.Type
 import dev.naison.crossfin.ui.design.arrive
 import dev.naison.crossfin.ui.design.bp
+import dev.naison.crossfin.ui.design.placeholderFill
+import dev.naison.crossfin.ui.design.positionText
+import dev.naison.crossfin.ui.design.sized
 import dev.naison.crossfin.ui.design.statusBar
 import dev.naison.crossfin.ui.design.tdp
 import dev.naison.crossfin.ui.design.touchMargin
+import dev.naison.crossfin.ui.detail.PHONE_HEADER_TOP
+import dev.naison.crossfin.ui.detail.PhoneBackdrop
 import dev.naison.crossfin.ui.detail.TouchBackdrop
 import dev.naison.crossfin.ui.detail.TouchHeaderLoading
 import dev.naison.crossfin.ui.detail.TouchPortraitBackdrop
 import dev.naison.crossfin.ui.detail.TouchTitle
 import dev.naison.crossfin.ui.rememberFocusMemory
+import dev.naison.crossfin.ui.resources.Res
+import dev.naison.crossfin.ui.resources.mark_unwatched
+import dev.naison.crossfin.ui.resources.mark_watched
+import dev.naison.crossfin.ui.resources.play
+import dev.naison.crossfin.ui.resources.resume_at
+import dev.naison.crossfin.ui.resources.start_over
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Film detail on a phone or a tablet (boards TbLFilm, TbPFilm): the header of the TV on the
  * picture, which spans the width, then Cast; the page scrolls. The buttons are those of the TV: the
  * first one, Resume or Play, has the white fill. While the film loads, the parts the opener did not
- * know are grey blocks or are left out.
+ * know are grey blocks or are left out. On a phone (PhFilm1): one column, smaller, the second and
+ * third buttons as icons.
  */
 @Composable
 internal fun TouchFilm(film: FilmDetail?, arrival: Arrival, actions: FilmActions) {
@@ -116,7 +137,21 @@ private fun HeaderFrame(
     content: @Composable () -> Unit,
 ) {
     val margin = touchMargin(portrait)
-    if (portrait) {
+    if (LocalPhone.current) {
+        Box(Modifier.fillMaxWidth()) {
+            PhoneBackdrop(backdrop)
+            Box(
+                Modifier.padding(
+                    start = margin,
+                    top = PHONE_HEADER_TOP,
+                    end = margin,
+                    bottom = 26.tdp,
+                ),
+            ) {
+                content()
+            }
+        }
+    } else if (portrait) {
         val height = width * 660 / 800
         Box(Modifier.fillMaxWidth()) {
             TouchPortraitBackdrop(backdrop, width, height, shade = height * 380 / 660)
@@ -171,6 +206,7 @@ private fun Header(
     arrival: Arrival,
     actions: FilmActions,
 ) {
+    if (LocalPhone.current) return PhoneHeader(film, arrival, actions)
     Column {
         if (portrait) {
             TouchTitle(film.name, film.logo, portrait = true)
@@ -216,6 +252,73 @@ private fun Header(
             }
         }
     }
+}
+
+/** The header of a phone (PhFilm1). */
+@Composable
+private fun PhoneHeader(film: FilmDetail, arrival: Arrival, actions: FilmActions) {
+    Column {
+        TouchTitle(film.name, film.logo, portrait = true)
+        FactsLine(film, lengthAndEnd(film), Modifier.padding(top = 10.tdp).height(22.tdp))
+        if (film.badges.isNotEmpty())
+            FlowRow(
+                Modifier.padding(top = 8.tdp).arrive(arrival),
+                horizontalArrangement = Arrangement.spacedBy(6.tdp),
+                verticalArrangement = Arrangement.spacedBy(6.tdp),
+            ) {
+                film.badges.forEach { QualityBadge(it) }
+            }
+        if (film.overview != null)
+            BasicText(
+                film.overview,
+                Modifier.padding(top = 14.tdp),
+                style = Type.DetailSummary.sized(14, 20),
+                maxLines = 4,
+                overflow = TextOverflow.Ellipsis,
+            )
+        Director(film, Modifier.padding(top = 10.tdp).arrive(arrival))
+        Row(
+            Modifier.padding(top = 18.tdp),
+            horizontalArrangement = Arrangement.spacedBy(10.tdp),
+        ) {
+            if (film.watchKnown) PhoneFilmButtons(film, actions, Modifier.arrive(arrival))
+            else {
+                Box(Modifier.weight(1f).height(48.tdp).placeholderFill(Corners.Full))
+                Placeholder(48.tdp, 48.tdp)
+            }
+        }
+    }
+}
+
+/** Resume or Play over the width left by the round buttons "Start over" and "Mark as watched". */
+@Composable
+private fun RowScope.PhoneFilmButtons(film: FilmDetail, actions: FilmActions, modifier: Modifier) {
+    Button(
+        if (film.inProgress) stringResource(Res.string.resume_at, positionText(film.position))
+        else stringResource(Res.string.play),
+        if (film.inProgress) actions::resume else actions::play,
+        Modifier.weight(1f).then(modifier),
+        Icons.Play,
+        ButtonSize.TouchDetail,
+        primary = true,
+    )
+    if (film.inProgress)
+        OutlinedIconButton(
+            Icons.StartOver,
+            stringResource(Res.string.start_over),
+            actions::startOver,
+            modifier,
+        )
+    // Watched: the round button is filled, for a tap that takes the mark away.
+    OutlinedIconButton(
+        Icons.CheckButton,
+        stringResource(
+            if (film.marksWatched) Res.string.mark_watched else Res.string.mark_unwatched,
+        ),
+        actions::toggleWatched,
+        modifier,
+        filled = !film.marksWatched,
+    )
 }
 
 /** Top of the Cast row in landscape under the status bar, 24 dp high on board TbLFilm: 676 dp. */

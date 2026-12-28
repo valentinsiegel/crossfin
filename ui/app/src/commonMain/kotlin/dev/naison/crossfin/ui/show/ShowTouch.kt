@@ -43,6 +43,8 @@ import dev.naison.crossfin.ui.design.ImageKind
 import dev.naison.crossfin.ui.design.ItemImage
 import dev.naison.crossfin.ui.design.Loadable
 import dev.naison.crossfin.ui.design.LocalDisplay
+import dev.naison.crossfin.ui.design.LocalPhone
+import dev.naison.crossfin.ui.design.OutlinedIconButton
 import dev.naison.crossfin.ui.design.Pill
 import dev.naison.crossfin.ui.design.Placeholder
 import dev.naison.crossfin.ui.design.TopBar
@@ -57,10 +59,13 @@ import dev.naison.crossfin.ui.design.pressedImage
 import dev.naison.crossfin.ui.design.rememberPresses
 import dev.naison.crossfin.ui.design.roundedMinutes
 import dev.naison.crossfin.ui.design.selectedOutline
+import dev.naison.crossfin.ui.design.sized
 import dev.naison.crossfin.ui.design.tap
 import dev.naison.crossfin.ui.design.tdp
 import dev.naison.crossfin.ui.design.touchHeaderTop
 import dev.naison.crossfin.ui.design.touchMargin
+import dev.naison.crossfin.ui.detail.PHONE_HEADER_TOP
+import dev.naison.crossfin.ui.detail.PhoneBackdrop
 import dev.naison.crossfin.ui.detail.TouchHeaderLoading
 import dev.naison.crossfin.ui.detail.TouchPortraitBackdrop
 import dev.naison.crossfin.ui.detail.TouchTitle
@@ -86,7 +91,8 @@ import org.jetbrains.compose.resources.stringResource
  * episode; touch and hold opens its action window. A tap on a pill opens its season.
  *
  * Left out, as they follow the focus of the TV: the header of the focused episode, the guests of
- * the focused episode, the row that starts one card before the episode to open on.
+ * the focused episode, the row that starts one card before the episode to open on. On a phone
+ * (PhShow1): the same in one column, smaller, "Start over" as an icon.
  */
 @Composable
 internal fun TouchShow(state: ShowUiState, arrival: Arrival, actions: ShowActions) {
@@ -187,7 +193,21 @@ private fun HeaderFrame(
     content: @Composable () -> Unit,
 ) {
     val margin = touchMargin(portrait)
-    if (portrait) {
+    if (LocalPhone.current) {
+        Box(Modifier.fillMaxWidth()) {
+            PhoneBackdrop(backdrop)
+            Box(
+                Modifier.padding(
+                    start = margin,
+                    top = PHONE_HEADER_TOP,
+                    end = margin,
+                    bottom = 18.tdp,
+                ),
+            ) {
+                content()
+            }
+        }
+    } else if (portrait) {
         Box(Modifier.fillMaxWidth()) {
             TouchPortraitBackdrop(backdrop, width)
             Box(
@@ -229,19 +249,22 @@ private fun Header(
     portrait: Boolean,
     actions: ShowActions,
 ) {
+    val phone = LocalPhone.current
+    val meta = if (phone) Type.DetailMeta.sized(13, 20) else Type.DetailMeta
     Column {
         TouchTitle(show.name, show.logo, portrait)
         BasicText(
             showFacts(show),
             Modifier.padding(top = 10.tdp),
-            style = Type.DetailMeta,
+            style = meta,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
         if (show.overview != null)
             BasicText(
                 show.overview,
-                Modifier.padding(top = 12.tdp),
-                style = Type.DetailSummary,
+                Modifier.padding(top = if (phone) 10.tdp else 12.tdp),
+                style = if (phone) Type.DetailSummary.sized(14, 20) else Type.DetailSummary,
                 maxLines = if (portrait) 3 else 2,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -255,8 +278,8 @@ private fun Header(
                 }
                 if (after.isNotEmpty()) append(" · $after")
             },
-            Modifier.padding(top = 14.tdp),
-            style = Type.DetailMeta,
+            Modifier.padding(top = if (phone) 12.tdp else 14.tdp),
+            style = meta,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -265,7 +288,10 @@ private fun Header(
             if (next.season != null && next.number != null)
                 stringResource(Res.string.season_episode, next.season, next.number)
             else null
-        Row(Modifier.padding(top = 16.tdp), horizontalArrangement = Arrangement.spacedBy(12.tdp)) {
+        Row(
+            Modifier.padding(top = if (phone) 12.tdp else 16.tdp),
+            horizontalArrangement = Arrangement.spacedBy(if (phone) 10.tdp else 12.tdp),
+        ) {
             Button(
                 when {
                     next.inProgress && code != null ->
@@ -276,14 +302,22 @@ private fun Header(
                     else -> stringResource(Res.string.play)
                 },
                 { actions.play(next) },
+                if (phone) Modifier.weight(1f) else Modifier,
                 icon = Icons.Play,
                 size = ButtonSize.TouchDetail,
                 primary = true,
             )
-            if (next.inProgress)
+            val startOver = { actions.apply(next, EpisodeAction.StartOver) }
+            if (next.inProgress && phone)
+                OutlinedIconButton(
+                    Icons.StartOver,
+                    stringResource(Res.string.start_over),
+                    startOver,
+                )
+            else if (next.inProgress)
                 Button(
                     stringResource(Res.string.start_over),
-                    { actions.apply(next, EpisodeAction.StartOver) },
+                    startOver,
                     icon = Icons.StartOver,
                     size = ButtonSize.TouchDetail,
                 )
@@ -309,12 +343,13 @@ private fun nextLine(episode: EpisodeEntry): String {
  */
 @Composable
 private fun Pills(seasons: List<SeasonPill>, open: Int, margin: Dp, actions: ShowActions) {
+    val phone = LocalPhone.current
     LazyRow(
-        Modifier.fillMaxWidth().padding(bottom = 14.tdp),
+        Modifier.fillMaxWidth().padding(bottom = if (phone) 10.tdp else 14.tdp),
         // When they do not all fit, the row starts at the open one.
         state = rememberLazyListState(open),
         contentPadding = PaddingValues(horizontal = margin - 4.tdp),
-        horizontalArrangement = Arrangement.spacedBy(4.tdp),
+        horizontalArrangement = Arrangement.spacedBy(if (phone) 2.tdp else 4.tdp),
     ) {
         itemsIndexed(seasons, { _, it -> it.id }) { i, season ->
             Pill(season.name, i == open, { actions.openSeason(i) })
@@ -326,6 +361,7 @@ private fun Pills(seasons: List<SeasonPill>, open: Int, margin: Dp, actions: Sho
  * One episode of the list: its picture of 160 × 90 dp (dimmed with the check mark when watched,
  * with its bar when in progress), then "10 · Girl Fight", "22 min · 13 min left" and its summary on
  * 2 lines. [held]: its action window is open; the picture has the selected outline, as on the TV.
+ * On a phone the picture is 128 × 72 dp and the texts start at its top.
  */
 @Composable
 private fun EpisodeLine(
@@ -335,6 +371,7 @@ private fun EpisodeLine(
     actions: ShowActions,
 ) {
     val presses = rememberPresses()
+    val phone = LocalPhone.current
     Row(
         // The line starts at its picture, which shows the ripple.
         Modifier.padding(horizontal = margin)
@@ -343,12 +380,12 @@ private fun EpisodeLine(
             }
             .semantics(mergeDescendants = true) { role = Role.Button }
             .fillMaxWidth()
-            .padding(bottom = 18.tdp),
-        horizontalArrangement = Arrangement.spacedBy(16.tdp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(bottom = if (phone) 14.tdp else 18.tdp),
+        horizontalArrangement = Arrangement.spacedBy(if (phone) 12.tdp else 16.tdp),
+        verticalAlignment = if (phone) Alignment.Top else Alignment.CenterVertically,
     ) {
         Box(
-            Modifier.size(160.tdp, 90.tdp)
+            Modifier.lineImage()
                 .pressedImage(presses, TouchCorners.Card)
                 .selectedOutline(held, TouchCorners.Card),
         ) {
@@ -370,26 +407,32 @@ private fun EpisodeLine(
             if (episode.watched && LocalDisplay.current.watchedBadges)
                 WatchedBadge(Modifier.align(Alignment.TopEnd))
         }
+        val meta = if (phone) Type.DetailMeta.sized(13, 18) else Type.DetailMeta
         Column(Modifier.weight(1f)) {
             BasicText(
                 cardTitle(episode),
-                style = Type.CardTitleLarge,
+                style = if (phone) Type.CardTitleLarge.sized(15, 20) else Type.CardTitleLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             val length = episodeLength(episode)
-            if (length.isNotEmpty()) BasicText(length, style = Type.DetailMeta, maxLines = 1)
+            if (length.isNotEmpty()) BasicText(length, style = meta, maxLines = 1)
             if (episode.overview != null)
                 BasicText(
                     episode.overview,
-                    Modifier.padding(top = 4.tdp),
-                    style = Type.DetailMeta,
+                    Modifier.padding(top = if (phone) 0.tdp else 4.tdp),
+                    style = meta,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
         }
     }
 }
+
+/** The box of the picture of an episode line. */
+@Composable
+private fun Modifier.lineImage() =
+    if (LocalPhone.current) size(128.tdp, 72.tdp) else size(160.tdp, 90.tdp)
 
 /** Grey blocks in place of an episode line while its season loads. */
 @Composable
@@ -399,9 +442,9 @@ private fun LinePlaceholder(margin: Dp) {
         horizontalArrangement = Arrangement.spacedBy(16.tdp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(160.tdp, 90.tdp).placeholderFill(TouchCorners.Card))
-        Column(verticalArrangement = Arrangement.spacedBy(10.tdp)) {
-            Placeholder(200.tdp, 12.tdp)
+        Box(Modifier.lineImage().placeholderFill(TouchCorners.Card))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.tdp)) {
+            Placeholder(if (LocalPhone.current) 140.tdp else 200.tdp, 12.tdp)
             Placeholder(60.tdp, 10.tdp)
             Placeholder(420.tdp, 10.tdp)
         }

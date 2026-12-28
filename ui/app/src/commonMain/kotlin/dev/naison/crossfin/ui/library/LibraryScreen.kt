@@ -65,6 +65,7 @@ import dev.naison.crossfin.ui.design.Loadable
 import dev.naison.crossfin.ui.design.LocalKeys
 import dev.naison.crossfin.ui.design.LocalLoadingBand
 import dev.naison.crossfin.ui.design.LocalMotion
+import dev.naison.crossfin.ui.design.LocalPhone
 import dev.naison.crossfin.ui.design.LocalTouch
 import dev.naison.crossfin.ui.design.Message
 import dev.naison.crossfin.ui.design.Motion
@@ -543,7 +544,7 @@ internal fun Empty(name: String) {
         Icons.EmptyLibrary,
         stringResource(Res.string.library_empty_title, name),
         stringResource(Res.string.library_empty_text),
-        Modifier.fillMaxSize().padding(top = 134.bp),
+        Modifier.fillMaxSize().padding(top = if (LocalPhone.current) 0.bp else 134.bp),
     )
 }
 

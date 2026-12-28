@@ -46,6 +46,7 @@ class SearchViewModelTest {
                 accounts,
                 FakeImages,
                 watchChanges,
+                emptyList(),
                 { opened += it },
                 { replaced = it },
                 {},

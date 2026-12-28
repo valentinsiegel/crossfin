@@ -1,6 +1,5 @@
 package dev.naison.crossfin.ui.signin
 
-import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
@@ -43,29 +42,38 @@ fun UsersScreen(
             users.isEmpty() -> stringResource(Res.string.sign_users_none, serverName)
             else -> stringResource(Res.string.sign_users_text, serverName)
         }
-    TileScreen(stringResource(Res.string.sign_users_title), text, onBack) {
-        if (users == null) return@TileScreen
-        items(users, key = { it.user.id }) { tile ->
-            val name = tile.user.name
-            Tile(
-                TileContent.Item(letter = initial(name)),
-                name,
-                { onUser(tile) },
-                Modifier.focusMemory(focus, tile.user.id),
-                status = if (tile.current) stringResource(Res.string.settings_signed_in) else null,
-            )
+    val tiles =
+        users.orEmpty().map { tile ->
+            TileSlot(tile.user.id) {
+                val name = tile.user.name
+                Tile(
+                    TileContent.Item(letter = initial(name)),
+                    name,
+                    { onUser(tile) },
+                    Modifier.focusMemory(focus, tile.user.id),
+                    status =
+                        if (tile.current) stringResource(Res.string.settings_signed_in) else null,
+                )
+            }
         }
-        item(key = ANOTHER_ACCOUNT) {
+    val anotherAccount =
+        TileSlot(ANOTHER_ACCOUNT) {
+            val none = users.isNullOrEmpty()
             val content =
-                if (users.isEmpty()) TileContent.Action(Icons.Plus, 64, whiteWhenFocused = true)
+                if (none) TileContent.Action(Icons.Plus, 64, whiteWhenFocused = true)
                 else TileContent.Action(Icons.Plus, 72)
             val name =
                 stringResource(
-                    if (users.isEmpty()) Res.string.sign_in else Res.string.sign_another_account,
+                    if (none) Res.string.sign_in else Res.string.sign_another_account,
                 )
             Tile(content, name, onAnotherAccount, Modifier.focusMemory(focus, ANOTHER_ACCOUNT))
         }
-    }
+    TileScreen(
+        stringResource(Res.string.sign_users_title),
+        text,
+        onBack,
+        tiles = if (users == null) emptyList() else tiles + anotherAccount,
+    )
     LaunchedEffect(users) {
         if (users == null) return@LaunchedEffect
         // First the user focused last, else the first tile, which is the user signed in.

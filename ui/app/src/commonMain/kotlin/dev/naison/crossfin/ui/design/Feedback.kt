@@ -202,7 +202,10 @@ fun BoxScope.ToastHost(state: ToastState, position: ToastPosition = ToastPositio
     }
     val place =
         when (position) {
-            ToastPosition.Bottom -> Modifier.align(Alignment.BottomCenter).padding(bottom = 56.bp)
+            ToastPosition.Bottom ->
+                // Above the island of a phone.
+                Modifier.align(Alignment.BottomCenter)
+                    .padding(bottom = if (LocalPhone.current) islandRoom() else 56.bp)
             ToastPosition.Top -> Modifier.align(Alignment.TopCenter).padding(top = 54.bp)
         }
     if (motion == Motion.None) {
@@ -251,8 +254,9 @@ fun <T : Any> BoxScope.EventToast(
 /** The toast itself (boards ErrToast, ToastErrors, ToastOk). */
 @Composable
 fun Toast(toast: ToastData, modifier: Modifier = Modifier) {
+    val phone = LocalPhone.current
     Row(
-        modifier
+        (if (phone) modifier.padding(horizontal = 16.tdp) else modifier)
             .windowSurface()
             // Boards: failures are role="alert", confirmations role="status".
             .semantics {
@@ -272,11 +276,19 @@ fun Toast(toast: ToastData, modifier: Modifier = Modifier) {
             }
         Icon(icon, 36.bp, Colors.Text)
         Column {
-            BasicText(toast.title, style = Type.ToastTitle, maxLines = 1)
+            val lines = if (phone) 3 else 1
+            BasicText(
+                toast.title,
+                style = if (phone) Type.ToastTitle.sized(15, 20) else Type.ToastTitle,
+                maxLines = lines,
+            )
             BasicText(
                 toast.message,
-                style = Type.ToastText.copy(color = Colors.TextSecondary),
-                maxLines = 1,
+                style =
+                    (if (phone) Type.ToastText.sized(13, 18) else Type.ToastText).copy(
+                        color = Colors.TextSecondary,
+                    ),
+                maxLines = lines,
             )
         }
     }
@@ -306,7 +318,7 @@ fun ServerError(onRetry: () -> Unit, onBack: () -> Unit, modifier: Modifier = Mo
  * A message in the middle of [modifier]'s box: grey icon, title and grey text, then [content]
  * (boards ShErr1, LiEmpty, SearchNoneMsg). [boxed]: in a box narrower than the screen
  * (SearchNoneMsg), the title wraps centred and the text stays on one line; else the text wraps
- * centred.
+ * centred. On a phone both wrap centred, smaller, between the margins of the screen.
  */
 @Composable
 fun Message(
@@ -317,27 +329,33 @@ fun Message(
     boxed: Boolean = false,
     content: @Composable () -> Unit = {},
 ) {
+    val phone = LocalPhone.current
+    val wrap = !boxed || phone
     Column(
-        modifier,
+        if (phone) modifier.padding(horizontal = 32.tdp) else modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Icon(icon, 96.bp, Colors.TextSecondary)
+        Icon(icon, if (phone) 56.tdp else 96.bp, Colors.TextSecondary)
         BasicText(
             title,
             Modifier.padding(top = 28.bp),
             style =
-                if (boxed) Type.ErrorTitle.copy(textAlign = TextAlign.Center) else Type.ErrorTitle,
+                when {
+                    phone -> Type.ErrorTitle.sized(24, 30).copy(textAlign = TextAlign.Center)
+                    boxed -> Type.ErrorTitle.copy(textAlign = TextAlign.Center)
+                    else -> Type.ErrorTitle
+                },
         )
         BasicText(
             text,
             Modifier.padding(top = 14.bp),
             style =
-                Type.Body.copy(
+                (if (phone) Type.Body.sized(15, 22) else Type.Body).copy(
                     color = Colors.TextSecondary,
-                    textAlign = if (boxed) TextAlign.Unspecified else TextAlign.Center,
+                    textAlign = if (wrap) TextAlign.Center else TextAlign.Unspecified,
                 ),
-            maxLines = if (boxed) 1 else Int.MAX_VALUE,
+            maxLines = if (wrap) Int.MAX_VALUE else 1,
         )
         content()
     }

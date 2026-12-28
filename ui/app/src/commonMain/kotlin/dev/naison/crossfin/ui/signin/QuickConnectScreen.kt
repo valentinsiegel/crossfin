@@ -11,8 +11,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -31,9 +33,13 @@ import dev.naison.crossfin.ui.design.ButtonSize
 import dev.naison.crossfin.ui.design.Colors
 import dev.naison.crossfin.ui.design.Icon
 import dev.naison.crossfin.ui.design.Icons
+import dev.naison.crossfin.ui.design.LocalPhone
 import dev.naison.crossfin.ui.design.Type
 import dev.naison.crossfin.ui.design.bp
 import dev.naison.crossfin.ui.design.deviceText
+import dev.naison.crossfin.ui.design.sized
+import dev.naison.crossfin.ui.design.tdp
+import dev.naison.crossfin.ui.design.tsp
 import dev.naison.crossfin.ui.resources.Res
 import dev.naison.crossfin.ui.resources.cancel
 import dev.naison.crossfin.ui.resources.sign_quick_accepted
@@ -58,13 +64,23 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun QuickConnectScreen(state: QuickConnectState?, onNewCode: () -> Unit, onBack: () -> Unit) {
     val first = remember { FocusRequester() }
+    val phone = LocalPhone.current
     Box(Modifier.fillMaxSize()) {
-        SignInBack(onBack)
         Column(
-            Modifier.fillMaxWidth().padding(top = 150.bp),
+            if (phone)
+                Modifier.fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.tdp)
+                    .padding(top = 120.tdp, bottom = 32.tdp)
+            else Modifier.fillMaxWidth().padding(top = 150.bp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            BasicText(stringResource(Res.string.sign_quick_title), style = Type.ErrorTitle)
+            BasicText(
+                stringResource(Res.string.sign_quick_title),
+                style =
+                    if (phone) Type.ErrorTitle.sized(28, 36).copy(textAlign = TextAlign.Center)
+                    else Type.ErrorTitle,
+            )
             Column(
                 Modifier.padding(top = 56.bp),
                 verticalArrangement = Arrangement.spacedBy(14.bp),
@@ -91,20 +107,19 @@ fun QuickConnectScreen(state: QuickConnectState?, onNewCode: () -> Unit, onBack:
                     // CSS line-height 150 px, smaller than the font's own height: centred,
                     // overflowing.
                     Modifier.padding(top = 40.bp)
-                        .height(150.bp)
+                        .height(if (phone) 72.tdp else 150.bp)
                         .wrapContentHeight(unbounded = true)
                         .semantics { contentDescription = label },
                     style =
-                        Type.QuickConnectCode.copy(
-                            color = if (ended) Colors.CodeStale else Colors.Text,
-                        ),
+                        (if (phone) Type.QuickConnectCode.copy(fontSize = 56.tsp)
+                            else Type.QuickConnectCode)
+                            .copy(
+                                color = if (ended) Colors.CodeStale else Colors.Text,
+                            ),
                 )
             }
             Box(Modifier.padding(top = 8.bp)) { Line(state) }
-            Row(
-                Modifier.padding(top = 56.bp),
-                horizontalArrangement = Arrangement.spacedBy(28.bp),
-            ) {
+            Buttons {
                 val focusFirst = Modifier.focusRequester(first)
                 when (state) {
                     is QuickConnectState.Accepted ->
@@ -138,11 +153,32 @@ fun QuickConnectScreen(state: QuickConnectState?, onNewCode: () -> Unit, onBack:
                 }
             }
         }
+        SignInBack(onBack)
     }
     LaunchedEffect(state?.let { it::class }) {
         withFrameNanos {}
         first.requestFocus()
     }
+}
+
+/** The buttons, side by side; on a phone one under the other. */
+@Composable
+private fun Buttons(buttons: @Composable () -> Unit) {
+    if (LocalPhone.current)
+        Column(
+            Modifier.padding(top = 32.tdp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.tdp),
+        ) {
+            buttons()
+        }
+    else
+        Row(
+            Modifier.padding(top = 56.bp),
+            horizontalArrangement = Arrangement.spacedBy(28.bp),
+        ) {
+            buttons()
+        }
 }
 
 @Composable
@@ -154,7 +190,12 @@ private fun Step(number: Int, text: String) {
         ) {
             BasicText(number.toString(), style = Type.Letter)
         }
-        BasicText(text, style = Type.QuickConnectStep)
+        BasicText(
+            text,
+            style =
+                if (LocalPhone.current) Type.QuickConnectStep.sized(16, 24)
+                else Type.QuickConnectStep,
+        )
     }
 }
 

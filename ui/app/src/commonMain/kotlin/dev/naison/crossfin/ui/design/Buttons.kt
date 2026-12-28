@@ -95,6 +95,7 @@ fun Button(
 ) {
     var focused by remember { mutableStateOf(false) }
     val touch = LocalTouch.current
+    val phone = LocalPhone.current
     // By touch nothing has the focus: the white fill marks the main action of the screen.
     val white = focused || (touch && primary)
     val content = if (white) Color.Black else Colors.Text
@@ -124,7 +125,10 @@ fun Button(
                 if (white || grey) Modifier
                 else Modifier.border(2.bp, Colors.ButtonOutline, Corners.Full),
             )
-            .padding(horizontal = size.padding.bp),
+            // Two buttons share the width of a phone.
+            .padding(
+                horizontal = minOf(size.padding, if (phone) PHONE_PADDING else size.padding).bp,
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -140,8 +144,23 @@ fun Button(
                 Icon(icon, iconSize.bp, content)
                 Box(Modifier.width((if (touch) 12 else 36 - iconSize).bp))
             }
-            val style = Type.Button.copy(color = content, fontSize = size.text.bsp)
-            if (otherText == null) BasicText(text, style = style, maxLines = 1)
+            val style =
+                Type.Button.copy(
+                    color = content,
+                    fontSize =
+                        when {
+                            !phone -> size.text.bsp
+                            size == ButtonSize.Form -> 16.tsp
+                            else -> 15.tsp
+                        },
+                )
+            if (otherText == null)
+                BasicText(
+                    text,
+                    style = style,
+                    maxLines = 1,
+                    overflow = if (phone) TextOverflow.Ellipsis else TextOverflow.Clip,
+                )
             else ChangingText(text, otherText, style)
         }
     }
@@ -195,6 +214,37 @@ fun IconButton(
     RoundButton(label, onClick, modifier, fill) { color ->
         Icon(icon, if (LocalTouch.current) 33.bp else 26.bp, color)
     }
+
+/**
+ * Round button of a phone's detail screens, outlined as a [Button], with its [icon] alone: "Start
+ * over", "Mark as watched" (PhShow1, PhFilm1). [label] is read by accessibility services. [filled]:
+ * white with a black icon, what the button sets is on.
+ */
+@Composable
+fun OutlinedIconButton(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    filled: Boolean = false,
+) {
+    Box(
+        modifier
+            .tap(Ripple(Corners.Full, onWhite = filled), onClick = onClick)
+            .semantics {
+                role = Role.Button
+                contentDescription = label
+            }
+            .size(48.tdp)
+            .background(if (filled) Colors.Text else Colors.ButtonFill, CircleShape)
+            .then(
+                if (filled) Modifier else Modifier.border(2.tdp, Colors.ButtonOutline, CircleShape),
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, 20.tdp, if (filled) Color.Black else Colors.Text)
+    }
+}
 
 /**
  * User button of the top bar (boards SwA1, SwTbL1): the [letter] of the user in the circle of an
@@ -300,7 +350,14 @@ fun Pill(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifie
             .focusRing(focused, Corners.Full, ring = 4.bp)
             .background(if (focused) Colors.Text else Color.Transparent, Corners.Full)
             .selectedOutline(selected && !focused, Corners.Full)
-            .padding(horizontal = if (LocalTouch.current) 27.bp else 20.bp),
+            .padding(
+                horizontal =
+                    when {
+                        LocalPhone.current -> 14.tdp
+                        LocalTouch.current -> 27.bp
+                        else -> 20.bp
+                    },
+            ),
         contentAlignment = Alignment.Center,
     ) {
         val color =
@@ -309,7 +366,8 @@ fun Pill(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifie
                 selected -> Colors.Text
                 else -> Colors.TextSecondary
             }
-        BasicText(text, style = Type.Pill.copy(color = color), maxLines = 1, softWrap = false)
+        val style = if (LocalPhone.current) Type.Pill.sized(14) else Type.Pill
+        BasicText(text, style = style.copy(color = color), maxLines = 1, softWrap = false)
     }
 }
 
@@ -380,3 +438,6 @@ fun Key(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, wide: 
 
 /** Least height of a button used by touch, in board px: 48 dp. */
 private const val TOUCH_BUTTON_HEIGHT = 72
+
+/** Side padding of a button on a phone, in board px: 18 dp at most. */
+private const val PHONE_PADDING = 27

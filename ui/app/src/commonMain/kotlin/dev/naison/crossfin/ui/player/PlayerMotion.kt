@@ -48,6 +48,7 @@ import dev.naison.crossfin.ui.design.AnTitle
 import dev.naison.crossfin.ui.design.FocusRingNode
 import dev.naison.crossfin.ui.design.LocalLeaving
 import dev.naison.crossfin.ui.design.LocalMotion
+import dev.naison.crossfin.ui.design.LocalPhone
 import dev.naison.crossfin.ui.design.LocalRingTrail
 import dev.naison.crossfin.ui.design.Motion
 import dev.naison.crossfin.ui.design.WindowAnimation
@@ -189,6 +190,7 @@ internal fun MenuHost(
         return
     }
     val trail = LocalRingTrail.current
+    val phone = LocalPhone.current
     val entries = remember { mutableStateListOf<MenuEntry>() }
     // Written in composition, so that a menu shows in the frame its state says so, and a key then
     // acts on it. Safe: these are snapshot states, written in the composition's snapshot, which is
@@ -228,6 +230,9 @@ internal fun MenuHost(
                             }
                             .graphicsLayer {
                                 alpha = entry.animation.alpha.value
+                                // The panel of a phone stays on the edge of the screen.
+                                if (phone && entry.menu != PlayerMenu.SubtitleDelay)
+                                    return@graphicsLayer
                                 scaleX = entry.animation.scale.value
                                 scaleY = entry.animation.scale.value
                                 transformOrigin = entry.origin

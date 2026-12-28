@@ -40,15 +40,19 @@ import dev.naison.crossfin.ui.design.Colors
 import dev.naison.crossfin.ui.design.Corners
 import dev.naison.crossfin.ui.design.Icon
 import dev.naison.crossfin.ui.design.Icons
+import dev.naison.crossfin.ui.design.LocalPhone
 import dev.naison.crossfin.ui.design.LocalTouch
 import dev.naison.crossfin.ui.design.SettingsSection
 import dev.naison.crossfin.ui.design.Toggle
 import dev.naison.crossfin.ui.design.Type
 import dev.naison.crossfin.ui.design.Window
+import dev.naison.crossfin.ui.design.WindowHeading
 import dev.naison.crossfin.ui.design.bp
 import dev.naison.crossfin.ui.design.deviceText
 import dev.naison.crossfin.ui.design.focusClick
 import dev.naison.crossfin.ui.design.focusRing
+import dev.naison.crossfin.ui.design.sized
+import dev.naison.crossfin.ui.design.tdp
 import dev.naison.crossfin.ui.design.toggleColor
 import dev.naison.crossfin.ui.resources.Res
 import dev.naison.crossfin.ui.resources.home_continue_watching
@@ -207,15 +211,9 @@ private fun RowsWindow(rows: List<HomeRow>, libraries: List<Library>, actions: S
     // The row first when the window opens takes the focus once, wherever it moves after.
     val start = remember { rows.firstOrNull()?.id }
     Window(900) {
-        BasicText(
+        WindowHeading(
             stringResource(Res.string.settings_rows),
-            Modifier.padding(horizontal = 20.bp),
-            style = Type.WindowTitle,
-        )
-        BasicText(
             stringResource(deviceText(Res.string.settings_rows_window_text)),
-            Modifier.padding(start = 20.bp, top = 8.bp, end = 20.bp, bottom = 18.bp),
-            style = Type.WindowText.copy(color = Colors.TextSecondary),
         )
         rows.forEachIndexed { i, row ->
             key(row.id) {
@@ -268,14 +266,15 @@ private fun RowLine(
     if (first) {
         LaunchedEffect(Unit) { (if (down) downArrow else switch).requestFocus() }
     }
+    val phone = LocalPhone.current
     Row(
         Modifier.fillMaxWidth()
-            .height(72.bp)
+            .height(if (phone) 52.tdp else 72.bp)
             .background(if (current) Colors.RowCurrent else Color.Transparent, Corners.Card)
             .onFocusChanged { onFocus(it.hasFocus) }
             .padding(start = 20.bp, end = 14.bp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.bp),
+        horizontalArrangement = Arrangement.spacedBy(if (phone) 8.tdp else 16.bp),
     ) {
         BasicText(
             "$place",
@@ -290,8 +289,11 @@ private fun RowLine(
         BasicText(
             name,
             Modifier.weight(1f),
-            style = (if (current) Type.MenuRowFocused else Type.MenuRow).copy(color = Colors.Text),
-            maxLines = 1,
+            style =
+                (if (phone) Type.MenuRow.sized(14, 18)
+                    else if (current) Type.MenuRowFocused else Type.MenuRow)
+                    .copy(color = Colors.Text),
+            maxLines = if (phone) 2 else 1,
             overflow = TextOverflow.Ellipsis,
         )
         RoundButton(Icons.ArrowUp, stringResource(Res.string.settings_move_up), up, upArrow) {
@@ -307,17 +309,21 @@ private fun RowLine(
             actions.moveRow(row.id, 1)
             if (place == count - 1) refocus = upArrow
         }
-        BasicText(
-            stringResource(
-                if (row.shown) Res.string.settings_shown else Res.string.settings_hidden,
-            ),
-            // The board's 96 px box; a longer word ("Masquée") stays on one line, past the start of
-            // the box.
-            Modifier.width(96.bp).wrapContentWidth(Alignment.End, unbounded = true),
-            style = Type.SettingValue.copy(color = Colors.TextSecondary, textAlign = TextAlign.End),
-            softWrap = false,
-            maxLines = 1,
-        )
+        // A phone has no room for it beside the name: the switch says it.
+        if (!phone)
+            BasicText(
+                stringResource(
+                    if (row.shown) Res.string.settings_shown else Res.string.settings_hidden,
+                ),
+                // The board's 96 px box; a longer word ("Masquée") stays on one line, past the
+                // start of
+                // the box.
+                Modifier.width(96.bp).wrapContentWidth(Alignment.End, unbounded = true),
+                style =
+                    Type.SettingValue.copy(color = Colors.TextSecondary, textAlign = TextAlign.End),
+                softWrap = false,
+                maxLines = 1,
+            )
         RowSwitch(row.shown, switch) { actions.toggleRow(row.id) }
     }
 }

@@ -120,6 +120,42 @@ private fun TouchSettingsCategory(
     }
 }
 
+/** A category of Settings on a phone: its name on a line of a panel, which opens it (PhSet1). */
+@Composable
+fun PhoneSettingsCategory(text: String, divider: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.tap(Ripple(RectangleShape), onClick = onClick)
+            .semantics { role = Role.Button }
+            .fillMaxWidth()
+            .height(56.tdp)
+            .settingDivider(divider)
+            .padding(start = 16.tdp, end = 12.tdp),
+        horizontalArrangement = Arrangement.spacedBy(12.tdp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BasicText(
+            text,
+            Modifier.weight(1f),
+            style = Type.SettingsCategoryCurrent.sized(16),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Icon(Icons.ChevronRight, 20.tdp, Colors.TextSecondary)
+    }
+}
+
+/** The line under a setting by touch, 1 dp, if there is one. */
+private fun Modifier.settingDivider(shown: Boolean) =
+    if (!shown) this
+    else
+        drawBehind {
+            drawRect(
+                Colors.SettingDivider,
+                Offset(0f, size.height),
+                Size(size.width, 1.tdp.toPx()),
+            )
+        }
+
 /**
  * Group of settings under a grey header ("Signed in", "Sign in"). On a phone or a tablet: the title
  * over a dark panel (TbLSettings).
@@ -135,7 +171,9 @@ fun SettingsSection(
             BasicText(
                 title,
                 Modifier.padding(start = 4.tdp),
-                style = Type.SettingsSection.copy(fontSize = 20.tsp, lineHeight = 26.tsp),
+                style =
+                    if (LocalPhone.current) Type.SettingsSection.sized(18, 24)
+                    else Type.SettingsSection.sized(20, 26),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -180,7 +218,8 @@ fun SettingsSection(
  * (SetLic).
  *
  * On a phone or a tablet (TbLSettings, TbPSettings): a line of 64 dp at least, the description on
- * as many lines as it needs, a tap in place of OK; a line with a switch shows no "On" or "Off".
+ * as many lines as it needs, a tap in place of OK; a line with a switch shows no "On" or "Off". On
+ * a phone the value is under the description (PhSet1Cat).
  */
 @Composable
 fun SettingRow(
@@ -306,34 +345,37 @@ private fun TouchSettingRow(
             .semantics { role = Role.Button }
             .fillMaxWidth()
             .heightIn(min = 64.tdp)
-            .then(
-                if (divider)
-                    Modifier.drawBehind {
-                        drawRect(
-                            Colors.SettingDivider,
-                            Offset(0f, size.height),
-                            Size(size.width, 1.tdp.toPx()),
-                        )
-                    }
-                else Modifier,
-            )
+            .settingDivider(divider)
             .padding(start = 16.tdp, top = 12.tdp, end = 12.tdp, bottom = 12.tdp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.tdp),
     ) {
+        val phone = LocalPhone.current
         Column(Modifier.weight(1f)) {
-            BasicText(name, style = Type.SettingName.copy(color = primary, lineHeight = 21.tsp))
+            val nameStyle =
+                if (phone) Type.SettingName.sized(15, 20)
+                else Type.SettingName.copy(lineHeight = 21.tsp)
+            BasicText(name, style = nameStyle.copy(color = primary))
             if (description != null) {
                 val style =
-                    Type.SettingDescription.copy(
-                        color = secondary,
-                        fontSize = 14.tsp,
-                        lineHeight = 19.tsp,
-                    )
-                BasicText(description, style = style)
+                    if (phone) Type.SettingDescription.sized(13, 18)
+                    else Type.SettingDescription.sized(14, 19)
+                BasicText(description, style = style.copy(color = secondary))
             }
+            if (phone && value != null)
+                Row(
+                    Modifier.padding(top = 2.tdp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.tdp),
+                ) {
+                    if (waiting) Icon(Icons.FormWaiting, 14.tdp, secondary, Modifier.spin())
+                    val style =
+                        Type.SettingValue.sized(13, 18)
+                            .copy(color = primary, fontWeight = FontWeight.SemiBold)
+                    BasicText(value, style = style)
+                }
         }
-        if (value != null) {
+        if (value != null && !phone) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.tdp),

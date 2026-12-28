@@ -61,13 +61,17 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * Poster widths, as drawn: rows on Home; rows of Search and Cast detail; the library grid. Height
- * is 1.5 × width. [touchWidth]: on a phone or a tablet, 150 dp and 126 dp; null: the width its
- * place gives (a column of the grid).
+ * is 1.5 × width. [touchWidth]: on a tablet, 150 dp and 126 dp; [phoneWidth]: on a phone, 112 dp
+ * (PhNavA, PhSearch2); null: the width its place gives (a column of the grid).
  */
-enum class PosterSize(internal val width: Int, internal val touchWidth: Int?) {
-    Row(208, 225),
-    Result(208, 189),
-    Grid(188, null),
+enum class PosterSize(
+    internal val width: Int,
+    internal val touchWidth: Int?,
+    internal val phoneWidth: Int?,
+) {
+    Row(208, 225, 168),
+    Result(208, 189, 168),
+    Grid(188, null, null),
 }
 
 /**
@@ -96,7 +100,7 @@ fun PosterCard(
             .focusClick(onClick, { focused = it }, enlarge = 1.06f, presses = presses)
             .semantics(mergeDescendants = true) { role = Role.Button }
             .cardWidth(size.here()),
-        verticalArrangement = Arrangement.spacedBy(CARD_TEXT_GAP),
+        verticalArrangement = Arrangement.spacedBy(textGap()),
     ) {
         CardFrame(size.here(), 2f / 3, focused, presses = presses) {
             CardImage(image, kind)
@@ -229,7 +233,7 @@ fun EpisodeCard(
             )
             .semantics(mergeDescendants = true) { role = Role.Button }
             .cardWidth(episodeWidth()),
-        verticalArrangement = Arrangement.spacedBy(CARD_TEXT_GAP),
+        verticalArrangement = Arrangement.spacedBy(textGap()),
     ) {
         CardFrame(episodeWidth(), 16f / 9, focused, selected = selected, presses = presses) {
             CardImage(
@@ -378,10 +382,10 @@ fun PersonCard(
                     ),
             )
             .semantics(mergeDescendants = true) { if (onClick != null) this.role = Role.Button }
-            .width(PERSON_WIDTH.bp),
-        verticalArrangement = Arrangement.spacedBy(CARD_TEXT_GAP),
+            .width(personWidth().bp),
+        verticalArrangement = Arrangement.spacedBy(textGap()),
     ) {
-        CardFrame(PERSON_WIDTH, 2f / 3, focused, presses = presses) {
+        CardFrame(personWidth(), 2f / 3, focused, presses = presses) {
             CardImage(image, ImageKind.Person)
         }
         CardTexts(name, role, Type.CardTitle)
@@ -412,7 +416,7 @@ fun EpisodeCardPlaceholder(modifier: Modifier = Modifier) =
 /** Loading placeholder of a person card. */
 @Composable
 fun PersonCardPlaceholder(modifier: Modifier = Modifier) =
-    CardPlaceholder(PERSON_WIDTH, 2f / 3, listOf(117, 70), modifier)
+    CardPlaceholder(personWidth(), 2f / 3, listOf(117, 70), modifier)
 
 /** Loading placeholder of a "Continue watching" card. */
 @Composable
@@ -437,7 +441,10 @@ fun ContinueCardPlaceholder(modifier: Modifier = Modifier) {
 @Composable
 fun QualityBadge(text: String, modifier: Modifier = Modifier) {
     Box(
-        modifier.height(30.bp).border(2.bp, Colors.QualityBadge, BADGE).padding(horizontal = 9.bp),
+        modifier
+            .height(if (LocalPhone.current) 22.tdp else 30.bp)
+            .border(2.bp, Colors.QualityBadge, BADGE)
+            .padding(horizontal = 9.bp),
         contentAlignment = Alignment.Center,
     ) {
         BasicText(text, style = Type.BadgeLabel, maxLines = 1)
@@ -447,10 +454,11 @@ fun QualityBadge(text: String, modifier: Modifier = Modifier) {
 /** Film detail: age rating in a grey outline, inside the grey info line ("12"). */
 @Composable
 fun RatingBadge(text: String, modifier: Modifier = Modifier) {
+    val style = if (LocalPhone.current) Type.Rating.sized(12, 16) else Type.Rating
     Box(
         modifier.border(2.bp, Colors.TextSecondary, BADGE).padding(horizontal = 7.bp),
     ) {
-        BasicText(text, style = Type.Rating.copy(color = Colors.TextSecondary), maxLines = 1)
+        BasicText(text, style = style.copy(color = Colors.TextSecondary), maxLines = 1)
     }
 }
 
@@ -477,11 +485,28 @@ private fun Modifier.cardImage(width: Int?, ratio: Float) =
     if (width != null) size(width.bp, (width / ratio).roundToInt().bp)
     else fillMaxWidth().aspectRatio(ratio)
 
-@Composable private fun PosterSize.here(): Int? = if (LocalTouch.current) touchWidth else width
-
-/** Width of an episode card: 320 px; on a phone or a tablet 240 dp (TbLSearch). */
 @Composable
-private fun episodeWidth() = if (LocalTouch.current) EPISODE_TOUCH_WIDTH else EPISODE_WIDTH
+private fun PosterSize.here(): Int? =
+    when {
+        LocalPhone.current -> phoneWidth
+        LocalTouch.current -> touchWidth
+        else -> width
+    }
+
+/** Width of an episode card: 320 px; on a tablet 240 dp (TbLSearch), on a phone 200 dp. */
+@Composable
+private fun episodeWidth() =
+    when {
+        LocalPhone.current -> EPISODE_PHONE_WIDTH
+        LocalTouch.current -> EPISODE_TOUCH_WIDTH
+        else -> EPISODE_WIDTH
+    }
+
+/** Width of a cast or guest card: 168 px; on a phone 96 dp (PhFilm1). */
+@Composable private fun personWidth() = if (LocalPhone.current) PERSON_PHONE_WIDTH else PERSON_WIDTH
+
+/** Space between the picture of a card and its texts. */
+@Composable private fun textGap() = if (LocalPhone.current) 6.tdp else CARD_TEXT_GAP
 
 /**
  * The picture of a card, 3 px inside its frame; by touch, where the frame draws no ring, over the
@@ -531,6 +556,24 @@ private fun CardTexts(
     titleStyle: TextStyle,
     padded: Boolean = true,
 ) {
+    if (LocalPhone.current) {
+        Column {
+            BasicText(
+                title,
+                style = titleStyle.sized(13, 18),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (subtitle != null)
+                BasicText(
+                    subtitle,
+                    style = Type.CardLine.sized(12, 17).copy(color = Colors.TextSecondary),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+        }
+        return
+    }
     Column(
         Modifier.padding(horizontal = if (padded) 4.bp else 0.bp),
         verticalArrangement = Arrangement.spacedBy(2.bp),
@@ -555,7 +598,7 @@ private fun CardPlaceholder(
     modifier: Modifier,
     padded: Boolean = lines.size > 1,
 ) {
-    Column(modifier.cardWidth(width), verticalArrangement = Arrangement.spacedBy(CARD_TEXT_GAP)) {
+    Column(modifier.cardWidth(width), verticalArrangement = Arrangement.spacedBy(textGap())) {
         Box(Modifier.cardImage(width, ratio).placeholderFill(Corners.Card))
         Column(Modifier.padding(horizontal = if (padded) 4.bp else 0.bp)) {
             lines.forEachIndexed { i, w -> PlaceholderLine(w, if (i == 0) 30 else 26) }
@@ -574,16 +617,17 @@ private fun PlaceholderLine(width: Int, lineHeight: Int) {
 @Composable
 internal fun WatchedBadge(modifier: Modifier) {
     val label = stringResource(Res.string.badge_watched)
+    val phone = LocalPhone.current
     Box(
         modifier
-            .padding(13.bp)
-            .size(38.bp)
+            .padding(if (phone) 6.tdp else 13.bp)
+            .size(if (phone) 22.tdp else 38.bp)
             .badgeShadow()
             .background(Colors.Text, CircleShape)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(Icons.CheckBadge, 22.bp, Color.Black)
+        Icon(Icons.CheckBadge, if (phone) 14.tdp else 22.bp, Color.Black)
     }
 }
 
@@ -591,18 +635,21 @@ internal fun WatchedBadge(modifier: Modifier) {
 @Composable
 private fun CountBadge(count: Int, modifier: Modifier) {
     val label = pluralStringResource(Res.plurals.badge_episodes_left, count, count)
+    val phone = LocalPhone.current
+    val height = if (phone) 22.tdp else 38.bp
     Box(
         modifier
-            .padding(13.bp)
-            .height(38.bp)
-            .widthIn(min = 38.bp)
+            .padding(if (phone) 6.tdp else 13.bp)
+            .height(height)
+            .widthIn(min = height)
             .badgeShadow()
             .background(Colors.Text, Corners.Full)
-            .padding(horizontal = 11.bp)
+            .padding(horizontal = if (phone) 6.tdp else 11.bp)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        BasicText(count.toString(), style = Type.BadgeCount.copy(color = Color.Black))
+        val style = if (phone) Type.BadgeCount.sized(12) else Type.BadgeCount
+        BasicText(count.toString(), style = style.copy(color = Color.Black))
     }
 }
 
@@ -618,7 +665,9 @@ internal const val WATCHED_ALPHA = 0.55f
 /** Sizes that a card and its loading placeholder share, in board px. */
 private const val EPISODE_WIDTH = 320
 private const val EPISODE_TOUCH_WIDTH = 360
+private const val EPISODE_PHONE_WIDTH = 300
 private const val PERSON_WIDTH = 168
+private const val PERSON_PHONE_WIDTH = 144
 private const val CONTINUE_IMAGE_WIDTH = 396
 private const val CONTINUE_IMAGE_HEIGHT = 225
 
