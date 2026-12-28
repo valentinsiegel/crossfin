@@ -62,7 +62,10 @@ import dev.naison.crossfin.ui.design.Colors
 import dev.naison.crossfin.ui.design.Corners
 import dev.naison.crossfin.ui.design.Crossfade
 import dev.naison.crossfin.ui.design.EventToast
+import dev.naison.crossfin.ui.design.Island
+import dev.naison.crossfin.ui.design.IslandTab
 import dev.naison.crossfin.ui.design.LocalMotion
+import dev.naison.crossfin.ui.design.LocalPhone
 import dev.naison.crossfin.ui.design.PosterCard
 import dev.naison.crossfin.ui.design.PosterCardPlaceholder
 import dev.naison.crossfin.ui.design.PosterSize
@@ -72,7 +75,9 @@ import dev.naison.crossfin.ui.design.TopBar
 import dev.naison.crossfin.ui.design.Type
 import dev.naison.crossfin.ui.design.ease
 import dev.naison.crossfin.ui.design.isPortrait
+import dev.naison.crossfin.ui.design.islandRoom
 import dev.naison.crossfin.ui.design.spec
+import dev.naison.crossfin.ui.design.statusBar
 import dev.naison.crossfin.ui.design.tabCrossing
 import dev.naison.crossfin.ui.design.tap
 import dev.naison.crossfin.ui.design.tdp
@@ -93,7 +98,8 @@ import org.jetbrains.compose.resources.stringResource
  * grid of 8 posters a line (5 in portrait) that scrolls under a finger, and the letter rail at the
  * right, under the Settings button. The states that are not drawn follow the TV: grey posters while
  * loading (ShLoad1), the message of an empty library (LiEmpty), the full-screen error (ShErr1) and
- * the toast of a page that failed (LiNextErr).
+ * the toast of a page that failed (LiNextErr). On a phone (PhLib2): 3 posters a line, no top bar;
+ * the [Island] names the library and opens the others.
  */
 @Composable
 internal fun TouchLibrary(state: LibraryUiState, actions: LibraryActions) {
@@ -123,15 +129,27 @@ internal fun TouchLibrary(state: LibraryUiState, actions: LibraryActions) {
                     else -> TouchGrid(cards, shown.letters, shown.lettersFailed, actions, portrait)
                 }
             }
-            TopBar(
-                onBack = actions::back,
-                tabs = state.libraries.map { it.name },
-                selectedTab =
-                    state.libraries.indexOfFirst { it.id == state.libraryId }.takeIf { it >= 0 },
-                onTab = { actions.openLibrary(state.libraries[it]) },
-                onSearch = actions::openSearch,
-                onSettings = actions::openSettings,
-            )
+            if (LocalPhone.current)
+                Island(
+                    IslandTab.Libraries,
+                    state.libraries,
+                    onHome = actions::back,
+                    onLibrary = actions::openLibrary,
+                    onSearch = actions::openSearch,
+                    libraryId = state.libraryId,
+                )
+            else
+                TopBar(
+                    onBack = actions::back,
+                    tabs = state.libraries.map { it.name },
+                    selectedTab =
+                        state.libraries
+                            .indexOfFirst { it.id == state.libraryId }
+                            .takeIf { it >= 0 },
+                    onTab = { actions.openLibrary(state.libraries[it]) },
+                    onSearch = actions::openSearch,
+                    onSettings = actions::openSettings,
+                )
         }
         EventToast(state.nextPageFailed.takeIf { it }, { toast }, actions::toastShown)
     }
@@ -231,21 +249,32 @@ private fun TouchPosters(
     scrolls: Boolean = true,
     poster: @Composable (Int) -> Unit,
 ) {
+    val phone = LocalPhone.current
     val margin = touchMargin(portrait)
     LazyVerticalGrid(
         columns = GridCells.Fixed(columns(portrait)),
-        modifier = modifier.fillMaxSize().padding(top = touchTop(portrait) + 72.tdp - ROW_GAP),
+        modifier =
+            modifier
+                .fillMaxSize()
+                .padding(
+                    top = if (phone) statusBar() else touchTop(portrait) + 72.tdp - ROW_GAP,
+                ),
         state = gridState,
         contentPadding =
             PaddingValues(
                 start = margin,
-                top = ROW_GAP,
+                top = if (phone) PHONE_TOP else ROW_GAP,
                 // The rail and the 2 dp left between it and the last column.
-                end = margin + if (portrait) 45.tdp else 46.tdp,
-                bottom = touchBottom(portrait),
+                end =
+                    when {
+                        phone -> PHONE_RAIL_END + PHONE_RAIL + 2.tdp
+                        portrait -> margin + 45.tdp
+                        else -> margin + 46.tdp
+                    },
+                bottom = if (phone) islandRoom() else touchBottom(portrait),
             ),
-        horizontalArrangement = Arrangement.spacedBy(14.tdp),
-        verticalArrangement = Arrangement.spacedBy(ROW_GAP),
+        horizontalArrangement = Arrangement.spacedBy(if (phone) 10.tdp else 14.tdp),
+        verticalArrangement = Arrangement.spacedBy(if (phone) 14.tdp else ROW_GAP),
         userScrollEnabled = scrolls,
     ) {
         items(count, key = { it }) { poster(it) }
@@ -259,7 +288,7 @@ private fun TouchPosters(
  * dimmed. [letters] null but usable (rail failed): every letter can be picked. A tap picks the
  * letter under the finger; a finger dragged along the rail picks each letter it reaches, which a
  * bubble shows beside the finger (TbAnRailL, TbAnRailP). [onFinger]: the letter under the finger,
- * null once it leaves.
+ * null once it leaves. On a phone the rail is at the screen's edge, down to the island (PhLib2).
  */
 @Composable
 private fun TouchRail(
@@ -273,18 +302,20 @@ private fun TouchRail(
     val pick by rememberUpdatedState(onLetter)
     val hold by rememberUpdatedState(onFinger)
     val bubble = remember { Bubble() }
+    val phone = LocalPhone.current
+    val width = if (phone) PHONE_RAIL else 48.tdp
     Box(
         Modifier.fillMaxSize()
             .padding(
-                top = touchTop(portrait) + 60.tdp,
-                end = touchMargin(portrait),
-                bottom = touchBottom(portrait),
+                top = if (phone) statusBar() + PHONE_TOP else touchTop(portrait) + 60.tdp,
+                end = if (phone) PHONE_RAIL_END else touchMargin(portrait),
+                bottom = if (phone) islandRoom() - 8.tdp else touchBottom(portrait),
             ),
         contentAlignment = Alignment.TopEnd,
     ) {
-        LetterBubble(bubble)
+        LetterBubble(bubble, width)
         Column(
-            Modifier.width(48.tdp).fillMaxHeight().pointerInput(letters, usable) {
+            Modifier.width(width).fillMaxHeight().pointerInput(letters, usable) {
                 if (!usable) return@pointerInput
                 awaitEachGesture {
                     var last: Char? = null
@@ -334,11 +365,10 @@ private fun TouchRail(
                     contentAlignment = Alignment.Center,
                 ) {
                     Box(
-                        Modifier.size(24.tdp, 25.tdp)
-                            .then(
-                                if (selected) Modifier.border(2.tdp, Colors.Selected, Corners.Full)
-                                else Modifier,
-                            ),
+                        (if (phone) Modifier.size(22.tdp) else Modifier.size(24.tdp, 25.tdp)).then(
+                            if (selected) Modifier.border(2.tdp, Colors.Selected, Corners.Full)
+                            else Modifier,
+                        ),
                         contentAlignment = Alignment.Center,
                     ) {
                         val color =
@@ -349,7 +379,8 @@ private fun TouchRail(
                             }
                         BasicText(
                             letter.toString(),
-                            style = Type.Letter.copy(color = color, fontSize = 12.tsp),
+                            style =
+                                Type.Letter.copy(color, fontSize = if (phone) 11.tsp else 12.tsp),
                             maxLines = 1,
                         )
                     }
@@ -367,9 +398,12 @@ private class Bubble {
     var shown by mutableStateOf(false)
 }
 
-/** The bubble, 20 dp left of the rail: it fades in under the finger and out when it leaves. */
+/**
+ * The bubble, 20 dp left of the rail, [rail] wide: it fades in under the finger and out when it
+ * leaves.
+ */
 @Composable
-private fun LetterBubble(bubble: Bubble) {
+private fun LetterBubble(bubble: Bubble, rail: Dp) {
     val millis = if (bubble.shown) AnRail.IN else AnRail.OUT
     val opacity by
         animateFloatAsState(
@@ -379,7 +413,7 @@ private fun LetterBubble(bubble: Bubble) {
     val letter = bubble.letter ?: return
     Box(
         Modifier.graphicsLayer {
-                translationX = -(48 + 20).tdp.toPx()
+                translationX = -(rail + 20.tdp).toPx()
                 translationY = bubble.y - size.height / 2
                 alpha = opacity
             }
@@ -431,7 +465,18 @@ private fun touchBottom(portrait: Boolean): Dp =
         .calculateBottomPadding()
         .coerceAtLeast(if (portrait) 28.tdp else 24.tdp)
 
-/** Posters a line: 8 in landscape, 5 in portrait (tablet rules). */
-private fun columns(portrait: Boolean) = if (portrait) 5 else 8
+/** Posters a line: 8 in landscape, 5 in portrait (tablet rules); 3 on a phone (PhLib2). */
+@Composable
+private fun columns(portrait: Boolean) =
+    when {
+        LocalPhone.current -> 3
+        portrait -> 5
+        else -> 8
+    }
+
+/** On a phone: the first line under the status bar, the rail and its space to the edge (PhLib2). */
+private val PHONE_TOP = 12.tdp
+private val PHONE_RAIL = 32.tdp
+private val PHONE_RAIL_END = 2.tdp
 
 private val ROW_GAP = 16.tdp

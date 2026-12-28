@@ -54,6 +54,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.coerceAtMost
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
@@ -77,7 +78,8 @@ import org.jetbrains.compose.resources.stringResource
  * through [WindowHost], it closes on Back, and opens and closes with the window animation of the
  * level in force. Touches do not go through it to the screen behind; on a phone or a tablet a tap
  * on the veil closes it. On a phone or a tablet a window taller than the screen scrolls under a
- * finger, 24 dp from the top and the bottom of the screen.
+ * finger, 24 dp from the top and the bottom of the screen. On a phone every window is 312 dp wide
+ * at most (PhSetWin), whatever its [width].
  */
 @Composable
 fun Window(
@@ -93,6 +95,8 @@ fun Window(
     var origin by remember { mutableStateOf(TransformOrigin.Center) }
     val shown = LocalScreenShown.current
     val touch = LocalTouch.current
+    val phone = LocalPhone.current
+    val panel = if (phone) width.bp.coerceAtMost(PHONE_WINDOW) else width.bp
     val close by rememberUpdatedState(LocalWindowClose.current.takeIf { touch })
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         // The veil takes the touches, which otherwise reach the screen behind; the panel takes its
@@ -138,12 +142,17 @@ fun Window(
                                 }
                         },
                     )
-                    .width(width.bp)
+                    .width(panel)
                     .pointerInput(Unit) {}
                     .windowSurface()
                     .then(if (touch) Modifier.verticalScroll(rememberScrollState()) else Modifier)
-                    .padding(start = 16.bp, top = 28.bp, end = 16.bp, bottom = 16.bp),
-                verticalArrangement = Arrangement.spacedBy(4.bp),
+                    .padding(
+                        start = if (phone) 8.tdp else 16.bp,
+                        top = if (phone) 18.tdp else 28.bp,
+                        end = if (phone) 8.tdp else 16.bp,
+                        bottom = if (phone) 8.tdp else 16.bp,
+                    ),
+                verticalArrangement = Arrangement.spacedBy(if (phone) 0.bp else 4.bp),
                 content = content,
             )
         }
@@ -360,13 +369,17 @@ fun TextWindow(
         content()
         Row(
             Modifier.fillMaxWidth().padding(top = buttonsTop.bp, end = 8.bp, bottom = 4.bp),
-            horizontalArrangement = Arrangement.spacedBy(20.bp, Alignment.End),
+            horizontalArrangement =
+                Arrangement.spacedBy(if (LocalPhone.current) 10.tdp else 20.bp, Alignment.End),
         ) {
             buttons.forEachIndexed { i, (label, onClick) ->
                 Button(
                     label,
                     onClick,
-                    if (i == buttons.lastIndex) Modifier.focusRequester(focus) else Modifier,
+                    (if (i == buttons.lastIndex) Modifier.focusRequester(focus) else Modifier).then(
+                        // A long word leaves room for the other button.
+                        if (LocalPhone.current) Modifier.weight(1f, fill = false) else Modifier,
+                    ),
                     size = ButtonSize.Window,
                     grey = true,
                 )
@@ -379,13 +392,28 @@ fun TextWindow(
 /** The title of a window and the grey text under it, with [bottom] px under the text. */
 @Composable
 internal fun WindowHeading(title: String, text: String, bottom: Int = 18) {
-    BasicText(title, Modifier.padding(horizontal = 20.bp), style = Type.WindowTitle)
+    val phone = LocalPhone.current
+    val side = if (phone) 16.tdp else 20.bp
+    BasicText(title, Modifier.padding(horizontal = side), style = windowTitle())
     BasicText(
         text,
-        Modifier.padding(start = 20.bp, top = 8.bp, end = 20.bp, bottom = bottom.bp),
-        style = Type.WindowText.copy(color = Colors.TextSecondary),
+        Modifier.padding(
+            start = side,
+            top = if (phone) 4.tdp else 8.bp,
+            end = side,
+            bottom = if (phone) 10.tdp else bottom.bp,
+        ),
+        style =
+            (if (phone) Type.WindowText.sized(13, 18) else Type.WindowText).copy(
+                color = Colors.TextSecondary,
+            ),
     )
 }
+
+/** The style of a window's title; 20 dp on a phone (PhSetWin). */
+@Composable
+internal fun windowTitle() =
+    if (LocalPhone.current) Type.WindowTitle.sized(20, 26) else Type.WindowTitle
 
 /** State of an episode, which decides the lines of its action window. */
 enum class EpisodeState {
@@ -427,7 +455,7 @@ fun EpisodeActionsWindow(
         BasicText(
             title,
             Modifier.padding(start = 20.bp, end = 20.bp, bottom = 14.bp),
-            style = Type.WindowTitle,
+            style = windowTitle(),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -535,6 +563,7 @@ fun MenuRow(
     swatch: Color? = null,
     semibold: Boolean = false,
 ) {
+    val phone = LocalPhone.current
     var focused by remember { mutableStateOf(false) }
     val content =
         when {
@@ -560,13 +589,14 @@ fun MenuRow(
             .focusRing(focused, Corners.Card, ring = 4.bp)
             .background(if (focused) Colors.Text else Color.Transparent, Corners.Card)
             .selectedOutline(outlined && !focused, Corners.Card)
-            .padding(horizontal = 20.bp),
+            .padding(horizontal = if (phone) 16.tdp else 20.bp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.bp),
+        horizontalArrangement = Arrangement.spacedBy(if (phone) 12.tdp else 14.bp),
     ) {
         if (iconSpace) {
-            Box(Modifier.width(24.bp)) {
-                if (icon != null) Icon(icon, 24.bp, content)
+            val iconSize = if (phone) 20.tdp else 24.bp
+            Box(Modifier.width(iconSize)) {
+                if (icon != null) Icon(icon, iconSize, content)
             }
         }
         if (swatch != null)
@@ -608,6 +638,9 @@ fun MenuDivider() {
             .background(Colors.MenuDivider),
     )
 }
+
+/** Width of a window on a phone. */
+private val PHONE_WINDOW = 312.tdp
 
 private const val MENU_NORMAL = 500
 private const val MENU_WIDE = 820

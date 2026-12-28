@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -85,22 +86,38 @@ import org.jetbrains.compose.resources.stringResource
 val LocalTouch = staticCompositionLocalOf { false }
 
 /**
+ * True on a phone: [LocalTouch] with the layouts of the phone boards (Ph…), whose sizes are the
+ * device's dp ([tdp]). It has the island at the bottom of its main screens in place of the top bar
+ * ([Island]).
+ */
+val LocalPhone = staticCompositionLocalOf { false }
+
+/**
  * Gives [content] the device kind. On a tablet the TV layout is drawn at two thirds of its size (TV
  * px × 2/3 = dp, tablet rules): a board pixel ([bp]) is 0.5 dp on the TV, so the density is 4/3 of
- * the device's.
+ * the device's. A window whose shorter side is under [PHONE_LIMIT_DP] is a phone's.
  */
 @Composable
 fun ProvideTouch(touch: Boolean, content: @Composable () -> Unit) {
     if (!touch) return content()
     val density = LocalDensity.current
+    val window = LocalWindowInfo.current.containerSize
+    val shorter = with(density) { minOf(window.width, window.height).toDp() }
     CompositionLocalProvider(
         LocalTouch provides true,
+        LocalPhone provides (shorter < PHONE_LIMIT_DP.dp),
         LocalDensity provides Density(density.density * TOUCH_SCALE, density.fontScale),
         content = content,
     )
 }
 
 private const val TOUCH_SCALE = 4f / 3f
+
+/**
+ * Android's limit between a phone and a tablet (resource qualifier sw600dp): a phone's shorter side
+ * is under it.
+ */
+const val PHONE_LIMIT_DP = 600
 
 /** A size of a tablet board, in the device's dp: 1.5 board px of the TV (see [ProvideTouch]). */
 val Int.tdp: Dp
@@ -110,12 +127,25 @@ val Int.tdp: Dp
 val Int.tsp: TextUnit
     get() = (this * 0.75f).sp
 
+/** This style at a text size of a tablet or phone board, dp, with its [line] height if given. */
+internal fun TextStyle.sized(size: Int, line: Int? = null) =
+    copy(fontSize = size.tsp, lineHeight = line?.tsp ?: lineHeight)
+
 /** Whether the window is higher than wide. */
 @Composable
 fun isPortrait(): Boolean = LocalWindowInfo.current.containerSize.let { it.height > it.width }
 
-/** Side margin of a tablet screen: 64 dp in landscape, 32 dp in portrait (TbLHome, TbPHome). */
-fun touchMargin(portrait: Boolean): Dp = if (portrait) 32.tdp else 64.tdp
+/**
+ * Side margin of a tablet screen: 64 dp in landscape, 32 dp in portrait (TbLHome, TbPHome); 16 dp
+ * on a phone (PhNavA).
+ */
+@Composable
+fun touchMargin(portrait: Boolean): Dp =
+    when {
+        LocalPhone.current -> 16.tdp
+        portrait -> 32.tdp
+        else -> 64.tdp
+    }
 
 /** Side margin of the screens on this device: [ScreenMargin] on the TV, else [touchMargin]. */
 @Composable
@@ -138,12 +168,25 @@ fun Modifier.tap(
         onClick = onClick,
     )
 
-/** Top of the top bar of a tablet screen: 24 dp under the status bar, 28 dp in portrait. */
+/**
+ * Top of the top bar of a tablet screen: 24 dp under the status bar, 28 dp in portrait; 8 dp on a
+ * phone.
+ */
 @Composable
-fun touchTop(portrait: Boolean = isPortrait()): Dp = statusBar() + if (portrait) 28.tdp else 24.tdp
+fun touchTop(portrait: Boolean = isPortrait()): Dp =
+    statusBar() +
+        when {
+            LocalPhone.current -> 8.tdp
+            portrait -> 28.tdp
+            else -> 24.tdp
+        }
 
 /** Height of the system's status bar; 0 while it is hidden, unless a camera is there. */
 @Composable fun statusBar(): Dp = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
+
+/** Height of the system's navigation bar or gesture handle. */
+@Composable
+fun navigationBar(): Dp = WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding()
 
 /** Top of the header of a detail screen in landscape: 24 dp under the Back button (TbLFilm). */
 @Composable fun touchHeaderTop(portrait: Boolean): Dp = touchTop(portrait) + 72.tdp
@@ -197,7 +240,7 @@ private val TOUCH_TEXTS by lazy {
 
 /**
  * Top of a tablet screen with a title (TbLSettings, TbPSettings): Back, then the [title], 80 dp
- * over the content.
+ * over the content. On a phone (PhSet1) both are smaller, 68 dp over the content.
  */
 @Composable
 fun TouchTitleBar(
@@ -206,12 +249,13 @@ fun TouchTitleBar(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val phone = LocalPhone.current
     Row(
         modifier
             .padding(horizontal = touchMargin(portrait))
             .padding(top = touchTop(portrait))
             .height(48.tdp),
-        horizontalArrangement = Arrangement.spacedBy(16.tdp),
+        horizontalArrangement = Arrangement.spacedBy(if (phone) 12.tdp else 16.tdp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(
@@ -222,7 +266,8 @@ fun TouchTitleBar(
         )
         BasicText(
             title,
-            style = Type.SettingsTitle.copy(fontSize = 32.tsp, lineHeight = 40.tsp),
+            style =
+                if (phone) Type.SettingsTitle.sized(26, 32) else Type.SettingsTitle.sized(32, 40),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

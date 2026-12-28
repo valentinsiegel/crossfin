@@ -1,5 +1,6 @@
 package dev.naison.crossfin.ui
 
+import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -41,6 +42,7 @@ import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDe
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavEntryDecorator
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.navigation3.scene.Scene
 import androidx.navigation3.ui.NavDisplay
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
@@ -56,6 +58,7 @@ import dev.naison.crossfin.ui.design.FocusRingArea
 import dev.naison.crossfin.ui.design.LocalDisplay
 import dev.naison.crossfin.ui.design.LocalKeys
 import dev.naison.crossfin.ui.design.LocalMotion
+import dev.naison.crossfin.ui.design.LocalPhone
 import dev.naison.crossfin.ui.design.LocalScreenShown
 import dev.naison.crossfin.ui.design.LocalTouch
 import dev.naison.crossfin.ui.design.Motion
@@ -141,7 +144,7 @@ fun App(graph: UiGraph, touch: Boolean = false, onExit: () -> Unit) {
     val known = viewModel { graph.knownSettings }
     val animations by known.animations.collectAsState()
     val display by known.display.collectAsState()
-    val push: (Screen) -> Unit = { backStack.add(it) }
+    val push: (Screen) -> Unit = stack::open
     val back: () -> Unit = {
         if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) else exit()
     }
@@ -172,6 +175,8 @@ private fun Screens(
     onExit: () -> Unit,
 ) {
     val backStack = stack.screens
+    val phone = LocalPhone.current
+    SideEffect { stack.phone = phone }
     val signedIn: (Account) -> Unit = { replace(listOf(Screen.Home(it))) }
     val playerToasts = remember { ToastState() }
     val toastTexts = playerToastTexts()
@@ -274,11 +279,14 @@ private fun Screens(
                     rememberViewModelStoreNavEntryDecorator(),
                     OPAQUE,
                 ),
-            transitionSpec = { screenChange(motion, back = false) },
-            popTransitionSpec = { screenChange(motion, back = true) },
+            transitionSpec = {
+                screenChange(motion, back = false, islandStays = islandStays())
+            },
+            popTransitionSpec = { screenChange(motion, back = true, islandStays = islandStays()) },
             predictivePopTransitionSpec = { screenChange(motion, back = true) },
             entryProvider = { key ->
-                NavEntry(key) {
+                val island = phone && (key is Screen.Home || key.besideHome)
+                NavEntry(key, metadata = if (island) mapOf(ISLAND to true) else emptyMap()) {
                     // The screen that leaves stays drawn during the screen change: it lets the
                     // focus go.
                     ScreenShown(backStack.lastOrNull() == key) {
@@ -432,8 +440,10 @@ private fun Screens(
                                 LicencesScreen(projects, { push(Screen.Licence(it)) }, back)
                             }
                             is Screen.Licence -> LicenceScreen(key.project, back)
-                            Screen.Search -> {
-                                val vm = viewModel { graph.search.create(push, replace, back) }
+                            is Screen.Search -> {
+                                val vm = viewModel {
+                                    graph.search.create(key.libraries, push, replace, back)
+                                }
                                 val state by vm.state.collectAsState()
                                 OnServerChange(changes, vm::refresh)
                                 SearchScreen(state, vm)
@@ -634,10 +644,15 @@ private fun playerToastTexts(): Map<PlayerToast, ToastData> {
 
 /**
  * The screen change of [motion] (AnNavMin, AnNavNorm), opening a screen or going [back]. The screen
- * on top is the new one when opening and the one left on Back.
+ * on top is the new one when opening and the one left on Back. [islandStays]: between two screens
+ * with the island of a phone, always the crossfade: the island, at the same place in both, stays.
  */
-internal fun screenChange(motion: Motion, back: Boolean): ContentTransform =
-    when (motion) {
+internal fun screenChange(
+    motion: Motion,
+    back: Boolean,
+    islandStays: Boolean = false,
+): ContentTransform =
+    when (if (islandStays && motion == Motion.Normal) Motion.Minimal else motion) {
         Motion.None -> CUT
         // Crossfade: the screen on top fades over the other, which stays as it is
         // (ExitTransition.None keeps it drawn while the transition lasts).
@@ -715,13 +730,32 @@ internal class KnownSettings(settings: SettingsRepository, accounts: AccountRepo
     }
 }
 
+/** The screens that have the island on a phone, beside Home: one at a time over Home. */
+private val Screen.besideHome
+    get() = this is Screen.Library || this is Screen.Search
+
+/** Marks the entries of the screens with the island of a phone, for the change between them. */
+private const val ISLAND = "island"
+
+/** True when both screens of the change have the island of a phone. */
+private fun AnimatedContentTransitionScope<Scene<Screen>>.islandStays() =
+    listOf(initialState, targetState).all { ISLAND in it.entries.last().metadata }
+
 /**
  * The app's back stack, and [exit], which leaves the app through the activity that shows it now:
  * the screens' view models outlive the activity that created them (TV language change).
- * [switchingUser]: the "Switch user" window is open (touch).
+ * [switchingUser]: the "Switch user" window is open (touch). [phone]: a screen opened from the
+ * island takes the place of the one shown, so that Back returns to Home.
  */
 internal class BackStack : ViewModel() {
     val screens = mutableStateListOf<Screen>(Screen.Start)
     var exit: () -> Unit = {}
     var switchingUser by mutableStateOf(false)
+    var phone = false
+
+    fun open(screen: Screen) {
+        val top = screens.last()
+        if (phone && screen.besideHome && top.besideHome) screens[screens.lastIndex] = screen
+        else screens.add(screen)
+    }
 }

@@ -106,6 +106,11 @@ object Icons {
     val Playback = stroke(2f, circle(12f, 12f, 9f), "M10 8.5l5.5 3.5-5.5 3.5z")
     val Home = stroke(2f, "M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z")
 
+    /** The island of a phone: Home, the sail of the app's icon, and Libraries (PhNavA). */
+    val Sail =
+        stroke(2f, "M4.2 17.6C8.2 13.6 10.9 7.6 16.4 3.6C15.8 9 17 13.6 20 17.6Z", "M3 21h18")
+    val Libraries = stroke(2f, rect(9f, 3.5f, 11.5f, 17f, 2.5f), "M5.5 7v10.5a3 3 0 0 0 1 2.2")
+
     /** Move a row up or down in "Rows and their order" (SetRows1). */
     val ArrowUp = stroke(2f, "M6 15l6-6 6 6")
     val ArrowDown = stroke(2f, "M6 9l6 6 6-6")

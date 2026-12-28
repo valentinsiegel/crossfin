@@ -58,9 +58,29 @@ object Colors {
     val TouchShade = Color(0xCC000000)
     val TouchShadeMiddle = Color(0x59000000)
 
+    /** The menus of the player on a phone, and what is beside them (PhPlayMenu). */
+    val PhoneMenu = Color(0xF50C0C0C)
+    val PhoneMenuShade = Color(0x80000000)
+    /** Shades under the status bar over an image of a phone: Home, details (PhNavA, PhShow1). */
+    val PhoneTopShade = Color(0x99000000)
+    val PhoneDetailTopShade = Color(0x8C000000)
+
     /** Settings of the tablet: panel of a section, switch turned off (board TbLSettings). */
     val TouchPanel = Color(0xFF141414)
     val TouchToggleOff = Color(0xFF8A8A8A)
+
+    /**
+     * The island of a phone: its fill, closed and with the library picker open, its outline, its
+     * shadow, the line under the list, the veil over the page behind the picker, and the dark end
+     * of the shade behind it (PhNavA, PhPickUp3).
+     */
+    val Island = Color(0xF0161616)
+    val IslandOpen = Color(0xFF171717)
+    val IslandBorder = Color(0x24FFFFFF)
+    val IslandShadow = Color(0x99000000)
+    val IslandLine = Color(0x1FFFFFFF)
+    val IslandVeil = Color(0x8C000000)
+    val IslandShade = Color(0xE6000000)
 
     /** What a finger shows on the element it touches: on a white button, elsewhere (TbAnTouch…). */
     val TouchOnWhite = Color(0x29000000)

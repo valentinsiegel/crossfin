@@ -5,6 +5,8 @@
     <string name="back">Retour</string>
     <string name="search">Rechercher</string>
     <string name="settings">Paramètres</string>
+    <string name="nav_home">Accueil</string>
+    <string name="nav_libraries">Bibliothèques</string>
     <string name="clock_am">%1$s AM</string>
     <string name="clock_pm">%1$s PM</string>
 

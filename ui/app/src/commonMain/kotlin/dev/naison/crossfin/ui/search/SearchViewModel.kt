@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dev.naison.crossfin.core.AccountRepository
 import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.ImageUrls
+import dev.naison.crossfin.core.Library
 import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.core.SearchKind
 import dev.naison.crossfin.core.SearchRepository
@@ -31,13 +32,15 @@ data class ResultRow(val kind: SearchKind, val count: Int, val cards: List<ItemC
 /**
  * [query]: the text typed; blank, the hint shows (board SearchEmptyHint). [rows]: null while
  * searching (board SeLoad), empty when nothing was found (board SearchNoneMsg). [failed]: every
- * kind failed, not for the network (board SeErr). [unreachable]: board ShErr1.
+ * kind failed, not for the network (board SeErr). [unreachable]: board ShErr1. [libraries]: for the
+ * island of a phone.
  */
 data class SearchUiState(
     val query: String = "",
     val rows: List<ResultRow>? = emptyList(),
     val failed: Boolean = false,
     val unreachable: Boolean = false,
+    val libraries: List<Library> = emptyList(),
 )
 
 /** What the user can do on Search. Default bodies do nothing, for screenshots. */
@@ -50,6 +53,9 @@ interface SearchActions {
     fun write(text: String) {}
 
     fun open(card: ItemCard) {}
+
+    /** From the island of a phone. */
+    fun openLibrary(library: Library) {}
 
     fun retry() {}
 
@@ -69,6 +75,7 @@ class SearchViewModel(
     private val accounts: AccountRepository,
     private val images: ImageUrls,
     private val watchChanges: WatchChanges,
+    @Assisted libraries: List<Library>,
     @Assisted private val navigate: (Screen) -> Unit,
     @Assisted private val replace: (List<Screen>) -> Unit,
     @Assisted private val leave: () -> Unit,
@@ -76,13 +83,14 @@ class SearchViewModel(
     @AssistedFactory
     fun interface Factory {
         fun create(
+            libraries: List<Library>,
             navigate: (Screen) -> Unit,
             replace: (List<Screen>) -> Unit,
             leave: () -> Unit,
         ): SearchViewModel
     }
 
-    private val _state = MutableStateFlow(SearchUiState())
+    private val _state = MutableStateFlow(SearchUiState(libraries = libraries))
     val state: StateFlow<SearchUiState> = _state.asStateFlow()
 
     private var searching: Job? = null
@@ -100,6 +108,9 @@ class SearchViewModel(
     override fun open(card: ItemCard) {
         card.open?.let(navigate)
     }
+
+    override fun openLibrary(library: Library) =
+        navigate(Screen.Library(library.id, _state.value.libraries))
 
     private fun setQuery(query: String) {
         val searched = _state.value.query.trim()

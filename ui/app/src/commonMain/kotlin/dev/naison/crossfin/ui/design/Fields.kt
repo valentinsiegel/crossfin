@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -73,8 +75,8 @@ import org.jetbrains.compose.resources.stringResource
  * [onKeyboardClosed]: called when the keyboard opened from this field closes (board SignAddr checks
  * the address then).
  *
- * On a phone or a tablet (TbLSignCred): 420 × 52 dp with no icon; a tap opens the system keyboard,
- * and the field being typed in has the gradient ring.
+ * On a phone or a tablet (TbLSignCred, PhSignForm): no icon; a tap opens the system keyboard, and
+ * the field being typed in has the gradient ring.
  */
 @Suppress("DEPRECATION")
 @Composable
@@ -177,17 +179,19 @@ private fun FieldLayout(
     field: @Composable () -> Unit,
 ) {
     val touch = LocalTouch.current
+    val phone = LocalPhone.current
     Column(
         modifier
-            .width(if (touch) TOUCH_FORM_WIDTH else FORM_WIDTH)
+            .then(if (touch) Modifier.formWidth() else Modifier.width(FORM_WIDTH))
             .alpha(if (enabled) 1f else WAITING_ALPHA),
-        verticalArrangement = Arrangement.spacedBy(if (touch) 4.tdp else 8.bp),
+        verticalArrangement =
+            Arrangement.spacedBy(if (phone) 2.tdp else if (touch) 4.tdp else 8.bp),
     ) {
         if (touch) {
             val style =
                 Type.FieldLabel.copy(
                     color = Colors.TextSecondary,
-                    fontSize = 14.tsp,
+                    fontSize = if (phone) 13.tsp else 14.tsp,
                     lineHeight = 20.tsp,
                     fontWeight = FontWeight.Normal,
                 )
@@ -246,9 +250,13 @@ private fun Field(
     val touchValue = Type.FieldValue.copy(fontSize = 16.tsp, fontWeight = FontWeight.Normal)
     val box =
         if (touch)
-            Modifier.size(TOUCH_FORM_WIDTH, 56.tdp)
+            Modifier.formWidth()
+                .height(if (LocalPhone.current) 52.tdp else 56.tdp)
                 .touchField(focused, if (focused) Colors.FieldFocused else Colors.Field)
-                .padding(start = 16.tdp, end = 6.tdp)
+                .padding(
+                    start = if (LocalPhone.current) 14.tdp else 16.tdp,
+                    end = if (LocalPhone.current) 2.tdp else 6.tdp,
+                )
         else
             Modifier.size(FORM_WIDTH, 72.bp)
                 .focusRing(focused, Corners.Card, ring = 5.bp)
@@ -418,6 +426,11 @@ private const val WAITING_ALPHA = 0.4f
 /** Width of the fields and of the buttons of a form. */
 internal val FORM_WIDTH = 640.bp
 
-/** The same on a phone or a tablet (TbLSignCred). */
-val TOUCH_FORM_WIDTH = 420.tdp
+/**
+ * The same by touch: 420 dp on a tablet (TbLSignCred); on a phone, the width of the column it is in
+ * (PhSignForm).
+ */
+@Composable
+fun Modifier.formWidth(): Modifier = if (LocalPhone.current) fillMaxWidth() else width(420.tdp)
+
 private val TOUCH_RING = RoundedCornerShape(12.tdp)

@@ -61,7 +61,7 @@ class TouchShowScreenshotTest {
 
     @Composable private fun Show(state: ShowUiState) = ShowScreen(state, object : ShowActions {})
 
-    private companion object {
+    internal companion object {
         /** The boards' texts: the show's summary, and the list from episode 9. */
         val NEW_GIRL =
             ShowBoardsScreenshotTest.NEW_GIRL.let { state ->

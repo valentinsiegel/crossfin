@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -31,20 +32,26 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
@@ -60,16 +67,21 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import dev.naison.crossfin.core.Trickplay
 import dev.naison.crossfin.ui.design.AnDown
 import dev.naison.crossfin.ui.design.AnScrub
+import dev.naison.crossfin.ui.design.AnStep
+import dev.naison.crossfin.ui.design.AnWin
 import dev.naison.crossfin.ui.design.Colors
 import dev.naison.crossfin.ui.design.Corners
 import dev.naison.crossfin.ui.design.Icon
 import dev.naison.crossfin.ui.design.Icons
 import dev.naison.crossfin.ui.design.LocalMotion
+import dev.naison.crossfin.ui.design.LocalPhone
 import dev.naison.crossfin.ui.design.MenuRow
 import dev.naison.crossfin.ui.design.Motion
 import dev.naison.crossfin.ui.design.TouchCorners
@@ -77,10 +89,10 @@ import dev.naison.crossfin.ui.design.Type
 import dev.naison.crossfin.ui.design.bp
 import dev.naison.crossfin.ui.design.ease
 import dev.naison.crossfin.ui.design.positionText
+import dev.naison.crossfin.ui.design.sized
 import dev.naison.crossfin.ui.design.statusBar
 import dev.naison.crossfin.ui.design.tap
 import dev.naison.crossfin.ui.design.tdp
-import dev.naison.crossfin.ui.design.tsp
 import dev.naison.crossfin.ui.design.unavailable
 import dev.naison.crossfin.ui.resources.Res
 import dev.naison.crossfin.ui.resources.back
@@ -187,15 +199,58 @@ internal fun Modifier.delayDrag(onDelay: (Duration) -> Unit) =
         }
     }
 
-/** Subtitles' bottom while the controls show, board px of the TV: 148 dp (TbPlayer). */
-internal const val TOUCH_SUBTITLE_BOTTOM = 222
+/**
+ * The places of the player's controls: on a tablet (TbPlayer, TbPlayerScrub) and on a phone
+ * (PhPlay1, PhPlayScrub). [subtitles]: bottom of the subtitles while the controls show, board px of
+ * the TV. [times], [bar] (its middle) and [buttons]: above the bottom of the screen, at the top of
+ * each; [scrubTimes] and [scrubBar]: the same under a finger. [bottomPart]: height of the part they
+ * are in, with the pictures. [rows]: top of the rows once up.
+ */
+@Immutable
+internal class PlayerPlaces(
+    val margin: Dp,
+    val topShade: Dp,
+    val bottomShade: Dp,
+    val subtitles: Int,
+    val times: Dp,
+    val bar: Dp,
+    val buttons: Dp,
+    val scrubTimes: Dp = times,
+    val scrubBar: Dp = bar,
+    val bottomPart: Dp,
+    val rows: Dp,
+)
 
-/** Heights of the top and bottom shades of the controls (TbPlayer). */
-internal val TouchTopShade = 240.tdp
-internal val TouchBottomShade = 480.tdp
+private val TABLET =
+    PlayerPlaces(
+        margin = 48.tdp,
+        topShade = 240.tdp,
+        bottomShade = 480.tdp,
+        subtitles = 222,
+        times = 134.tdp,
+        bar = 101.tdp,
+        buttons = 72.tdp,
+        bottomPart = 400.tdp,
+        rows = 116.tdp,
+    )
 
-/** Side margin of the player (TbPlayer). */
-private val Margin = 48.tdp
+private val PHONE =
+    PlayerPlaces(
+        margin = 32.tdp,
+        topShade = 110.tdp,
+        bottomShade = 220.tdp,
+        subtitles = 186,
+        times = 116.tdp,
+        bar = 85.tdp,
+        buttons = 64.tdp,
+        scrubTimes = 98.tdp,
+        scrubBar = 67.tdp,
+        bottomPart = 302.tdp,
+        rows = 88.tdp,
+    )
+
+internal val playerPlaces: PlayerPlaces
+    @Composable @ReadOnlyComposable get() = if (LocalPhone.current) PHONE else TABLET
 
 /** Back, top left (TbPlayer): leaves the player. */
 @Composable
@@ -203,7 +258,7 @@ internal fun TouchPlayerBack(actions: PlayerActions) {
     RoundButton(
         stringResource(Res.string.back),
         actions::leavePlayer,
-        Modifier.offset(Margin, statusBar() + 16.tdp),
+        Modifier.offset(playerPlaces.margin, statusBar() + 16.tdp),
     ) {
         Icon(Icons.Back, 22.tdp, it)
     }
@@ -266,7 +321,9 @@ internal fun BoxScope.TouchControls(
     val scope = rememberCoroutineScope()
     val motion = LocalMotion.current
     val bar = statusBar()
-    val firstTop = bar + 116.tdp
+    val places = playerPlaces
+    val phone = LocalPhone.current
+    val firstTop = bar + places.rows
     if (scroll.open)
         Box(
             Modifier.fillMaxSize()
@@ -288,7 +345,7 @@ internal fun BoxScope.TouchControls(
                     }
                 else Modifier,
             )
-            .fadedUnderTitles(bar + 92.tdp, 24.tdp) { scroll.open },
+            .fadedUnderTitles(firstTop - 24.tdp, 24.tdp) { scroll.open },
     ) {
         Box(Modifier.fillMaxSize().graphicsLayer { translationY = -scroll.offset }) {
             BottomPart(state, actions, position, presence) {
@@ -302,20 +359,29 @@ internal fun BoxScope.TouchControls(
                         .padding(bottom = 32.tdp),
                     verticalArrangement = Arrangement.spacedBy(32.tdp),
                 ) {
-                    rows.forEach { RowOf(it, state, position, actions, Margin) }
+                    rows.forEach { RowOf(it, state, position, actions, places.margin) }
                 }
         }
     }
-    Box(Modifier.fillMaxWidth().height(TouchTopShade).controlsLayer(presence, top = true)) {
+    Box(Modifier.fillMaxWidth().height(places.topShade).controlsLayer(presence, top = true)) {
         TouchPlayerBack(actions)
         val title = state.title
         if (title != null) {
-            Column(Modifier.offset(108.tdp, bar + 14.tdp)) {
-                PlayerTitleText(title.title, Type.PlayerTitle.sized(22, 26), show)
+            Column(
+                if (phone) Modifier.offset(92.tdp, bar + 18.tdp)
+                else Modifier.offset(108.tdp, bar + 14.tdp),
+            ) {
+                PlayerTitleText(
+                    title.title,
+                    if (phone) Type.PlayerTitle.sized(18, 22) else Type.PlayerTitle.sized(22, 26),
+                    show,
+                )
                 titleLine(title)?.let {
                     BasicText(
                         it,
-                        style = Type.PlayerLine.sized(15, 20),
+                        style =
+                            if (phone) Type.PlayerLine.sized(13, 18)
+                            else Type.PlayerLine.sized(15, 20),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -348,11 +414,13 @@ private fun BoxScope.BottomPart(
     presence: Presence<*>,
     onMore: () -> Unit,
 ) {
+    val places = playerPlaces
+    val phone = LocalPhone.current
     // Its top is above the chapter name of the preview pictures.
     Box(
         Modifier.align(Alignment.BottomStart)
             .fillMaxWidth()
-            .height((800 - BOTTOM_TOP).tdp)
+            .height(places.bottomPart)
             .controlsLayer(presence, top = false),
     ) {
         val scrub = state.scrub
@@ -369,22 +437,35 @@ private fun BoxScope.BottomPart(
         val buttons = rememberPresence(Unit.takeIf { scrub == null }, spec, spec)
         val picturesScrub = pictures.value
         if (picturesScrub != null && trickplay != null) {
-            TvBoard(27.tdp, Modifier.graphicsLayer { alpha = pictures.progress }) {
-                ScrubRow(
-                    trickplay,
-                    picturesScrub,
-                    chapterAt(state.chapters, interval * picturesScrub.index),
-                )
-            }
+            val chapter = chapterAt(state.chapters, interval * picturesScrub.index)
+            val fade = Modifier.graphicsLayer { alpha = pictures.progress }
+            if (phone) PhoneScrubRow(trickplay, picturesScrub, chapter, fade)
+            else TvBoard(27.tdp, fade) { ScrubRow(trickplay, picturesScrub, chapter) }
         }
-        if (scrubTime != null && trickplay == null)
-            TvBoard(57.tdp) { ScrubTexts(scrubTime, chapterAt(state.chapters, scrubTime)) }
+        if (scrubTime != null && trickplay == null) {
+            val chapter = chapterAt(state.chapters, scrubTime)
+            if (phone)
+                Column(
+                    Modifier.align(Alignment.BottomCenter).padding(bottom = PHONE_SCRUB_TIME),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.tdp),
+                ) {
+                    if (chapter != null) PhoneChapter(chapter)
+                    PhoneScrubTime(scrubTime)
+                }
+            else TvBoard(57.tdp) { ScrubTexts(scrubTime, chapter) }
+        }
         Times(scrubTime, position, duration)
         val chapters = state.chapters.map { it.start }
         // 44 dp high around the 6 dp bar, for the finger.
         Box(
-            Modifier.offset(y = (699 - 22 - BOTTOM_TOP).tdp)
-                .padding(horizontal = Margin)
+            Modifier.offset(
+                    y =
+                        places.bottomPart -
+                            (if (scrub != null) places.scrubBar else places.bar) -
+                            22.tdp,
+                )
+                .padding(horizontal = places.margin)
                 .fillMaxWidth()
                 .height(44.tdp)
                 .then(
@@ -434,8 +515,67 @@ private fun BoxScope.TvBoard(
     )
 }
 
-/** Top of the bottom part of the controls, dp from the top of the 800 dp board. */
-private const val BOTTOM_TOP = 400
+/**
+ * The preview pictures on a phone (PhPlayScrub): the one under the finger in the middle, two on
+ * each side of it, smaller; the chapter name above, the time below.
+ */
+@Composable
+private fun BoxScope.PhoneScrubRow(
+    trickplay: Trickplay,
+    scrub: Scrub,
+    chapter: String?,
+    modifier: Modifier,
+) {
+    Box(modifier.matchParentSize()) {
+        for (place in -2..2) {
+            val index = scrub.index + place * scrub.step
+            if (index !in 0 until trickplay.count) continue
+            key(place) {
+                val centre = place == 0
+                val side = if (place < 0) -1 else 1
+                // 224 dp in the middle, then 180 dp every 190 dp, 10 dp from it.
+                val x = if (centre) 0.tdp else (212 * side + 190 * (place - side)).tdp
+                Box(
+                    Modifier.align(Alignment.TopCenter)
+                        .offset(x, if (centre) 26.tdp else 38.tdp)
+                        .size(if (centre) 224.tdp else 180.tdp, if (centre) 126.tdp else 101.tdp)
+                        .then(if (centre) Modifier else Modifier.alpha(AnStep.NORMAL_DIM))
+                        .clip(TouchCorners.Card)
+                        .background(Colors.PreviewBox)
+                        .then(
+                            if (centre) Modifier.border(2.tdp, Color.White, TouchCorners.Card)
+                            else Modifier,
+                        ),
+                ) {
+                    PreviewImage(trickplay, index, Modifier.fillMaxSize())
+                }
+            }
+        }
+        if (chapter != null) Box(Modifier.align(Alignment.TopCenter)) { PhoneChapter(chapter) }
+        Box(Modifier.align(Alignment.BottomCenter).padding(bottom = PHONE_SCRUB_TIME)) {
+            PhoneScrubTime(trickplay.interval * scrub.index)
+        }
+    }
+}
+
+/** The time under the pictures of a phone, above the bottom of the screen (PhPlayScrub). */
+private val PHONE_SCRUB_TIME = 122.tdp
+
+@Composable
+private fun PhoneChapter(name: String) {
+    BasicText(
+        name,
+        Modifier.width(500.tdp),
+        style = Type.ScrubChapter.sized(13, 18).copy(textAlign = TextAlign.Center),
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
+@Composable
+private fun PhoneScrubTime(time: Duration) {
+    BasicText(positionText(time), style = Type.ScrubTime.sized(18, 22))
+}
 
 /** The bar, which alone redraws as the position moves; the knob grows under the finger. */
 @Composable
@@ -460,11 +600,15 @@ private fun TouchBar(
 /** The times above the ends of the bar: of the position, or of the time under a finger. */
 @Composable
 private fun Times(scrubTime: Duration?, position: () -> Duration, duration: Duration?) {
+    val places = playerPlaces
+    val bottom = if (scrubTime != null) places.scrubTimes else places.times
     Row(
-        Modifier.offset(y = (666 - BOTTOM_TOP).tdp).padding(horizontal = Margin).fillMaxWidth(),
+        Modifier.offset(y = places.bottomPart - bottom)
+            .padding(horizontal = places.margin)
+            .fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        val style = Type.PlayerTime.sized(16, 20)
+        val style = Type.PlayerTime.sized(if (LocalPhone.current) 14 else 16, 20)
         if (scrubTime != null) BasicText(positionText(scrubTime), style = style)
         else PositionTime(position, style)
         duration?.let {
@@ -486,8 +630,11 @@ private fun PositionTime(position: () -> Duration, style: TextStyle) {
  */
 @Composable
 private fun Buttons(state: PlayerUiState, actions: PlayerActions, onMore: () -> Unit) {
+    val places = playerPlaces
     ButtonsRow(
-        Modifier.offset(y = (728 - BOTTOM_TOP).tdp).padding(horizontal = Margin).fillMaxWidth(),
+        Modifier.offset(y = places.bottomPart - places.buttons)
+            .padding(horizontal = places.margin)
+            .fillMaxWidth(),
         middle =
             if (playerRows(state).isEmpty()) null
             else {
@@ -605,18 +752,20 @@ private fun RoundButton(
 /** Audio, Subtitles: 48 dp high, icon and text. [open]: its menu shows, outline and no fill. */
 @Composable
 private fun PillButton(text: String, icon: ImageVector, open: Boolean, onClick: () -> Unit) {
+    val phone = LocalPhone.current
+    val padding = if (phone) 16.tdp else 18.tdp
     Row(
         Modifier.tap(onClick = onClick)
             .semantics { role = Role.Button }
             .height(48.tdp)
             .controlFill(primary = false, open)
-            // The outline of the board is outside the 18 dp.
-            .padding(horizontal = if (open) 20.tdp else 18.tdp),
+            // The outline of TbPlayerMenu is outside the 18 dp.
+            .padding(horizontal = if (open && !phone) 20.tdp else padding),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.tdp),
     ) {
         Icon(icon, 22.tdp, Colors.Text)
-        BasicText(text, style = Type.Pill.sized(16), maxLines = 1)
+        BasicText(text, style = Type.Pill.sized(if (phone) 14 else 16), maxLines = 1)
     }
 }
 
@@ -632,7 +781,8 @@ private fun Modifier.controlFill(primary: Boolean, open: Boolean) =
  * wide as its longest line; [modifier] on its panel ([MenuHost]). Lines are 52 dp high and answer a
  * tap; the current one has the check mark and is semibold. More than [TOUCH_VISIBLE_LINES] lines
  * scroll under the finger, starting near the current one. A tap on the panel does not reach the
- * picture, so only a tap outside closes the menu.
+ * picture, so only a tap outside closes the menu. On a phone (PhPlayMenu): a panel along the right
+ * edge, as high as the screen, whose lines scroll when they do not fit.
  */
 @Composable
 internal fun BoxScope.TouchTrackMenu(
@@ -641,30 +791,48 @@ internal fun BoxScope.TouchTrackMenu(
     modifier: Modifier = Modifier,
     footer: @Composable ColumnScope.() -> Unit,
 ) {
+    val phone = LocalPhone.current
+    val panel =
+        if (phone)
+            Modifier.align(Alignment.CenterEnd)
+                .then(modifier)
+                .width(340.tdp)
+                .fillMaxHeight()
+                .pointerInput(Unit) {}
+                .semantics { contentDescription = title }
+                .background(Colors.PhoneMenu, PHONE_MENU)
+                .border(1.tdp, Colors.WindowBorder, PHONE_MENU)
+                .padding(start = 12.tdp, top = 16.tdp, end = 12.tdp, bottom = 12.tdp)
+        else
+            Modifier.align(Alignment.BottomEnd)
+                .padding(end = TABLET.margin, bottom = 84.tdp)
+                .then(modifier)
+                .widthIn(380.tdp, 820.bp)
+                .width(IntrinsicSize.Max)
+                .pointerInput(Unit) {}
+                .semantics { contentDescription = title }
+                .background(Colors.Menu, TouchCorners.Panel)
+                .border(1.tdp, Colors.WindowBorder, TouchCorners.Panel)
+                // The 1 dp border of the board is outside its padding.
+                .padding(start = 13.tdp, top = 17.tdp, end = 13.tdp, bottom = 13.tdp)
     Column(
-        Modifier.align(Alignment.BottomEnd)
-            .padding(end = Margin, bottom = 84.tdp)
-            .then(modifier)
-            .widthIn(380.tdp, 820.bp)
-            .width(IntrinsicSize.Max)
-            .pointerInput(Unit) {}
-            .semantics { contentDescription = title }
-            .background(Colors.Menu, TouchCorners.Panel)
-            .border(1.tdp, Colors.WindowBorder, TouchCorners.Panel)
-            // The 1 dp border of the board is outside its padding.
-            .padding(start = 13.tdp, top = 17.tdp, end = 13.tdp, bottom = 13.tdp),
+        panel,
         verticalArrangement = Arrangement.spacedBy(2.tdp),
     ) {
         BasicText(
             title,
             Modifier.padding(start = 16.tdp, bottom = 6.tdp),
-            style = Type.MenuTitle.sized(22, 30),
+            style = if (phone) Type.MenuTitle.sized(20, 28) else Type.MenuTitle.sized(22, 30),
         )
         val pitch = with(LocalDensity.current) { (LINE + 2).tdp.roundToPx() }
         val current = lines.indexOfFirst { it.selected }.coerceAtLeast(0)
-        val first = (current - TOUCH_VISIBLE_LINES / 2).coerceAtLeast(0)
+        val first =
+            (current - (if (phone) PHONE_VISIBLE_LINES else TOUCH_VISIBLE_LINES) / 2).coerceAtLeast(
+                0,
+            )
         Column(
-            Modifier.heightIn(max = (TOUCH_VISIBLE_LINES * (LINE + 2) - 2).tdp)
+            (if (phone) Modifier.weight(1f, fill = false)
+                else Modifier.heightIn(max = (TOUCH_VISIBLE_LINES * (LINE + 2) - 2).tdp))
                 .verticalScroll(rememberScrollState(first * pitch)),
             verticalArrangement = Arrangement.spacedBy(2.tdp),
         ) {
@@ -686,9 +854,31 @@ internal fun BoxScope.TouchTrackMenu(
 /** Lines a menu shows before it scrolls, as on the TV. */
 private const val TOUCH_VISIBLE_LINES = 7
 
+/** About how many lines the panel of a phone shows. */
+private const val PHONE_VISIBLE_LINES = 4
+
+private val PHONE_MENU = RoundedCornerShape(topStart = 16.tdp, bottomStart = 16.tdp)
+
+/**
+ * Darkens the player of a phone while a menu is open (PhPlayMenu); a tap on it closes the menu. Not
+ * for the subtitle delay, set while watching.
+ */
+@Composable
+internal fun PhoneMenuShade(state: PlayerUiState, actions: PlayerActions) {
+    val spec = ease<Float>(AnWin.MINIMAL).takeIf { LocalMotion.current != Motion.None }
+    val open = state.controls && state.menu != null && state.menu != PlayerMenu.SubtitleDelay
+    val shade = rememberPresence(Unit.takeIf { open }, spec, spec)
+    if (shade.value != null)
+        Box(
+            Modifier.fillMaxSize()
+                .graphicsLayer { alpha = shade.progress }
+                .then(
+                    if (shade.leaving) Modifier
+                    else Modifier.pointerInput(actions) { detectTapGestures { actions.back() } },
+                )
+                .background(Colors.PhoneMenuShade),
+        )
+}
+
 /** Height of a menu line, dp. */
 private const val LINE = 52
-
-/** This style at a text size of a tablet board, dp, with its [line] height when it has one. */
-private fun TextStyle.sized(size: Int, line: Int? = null) =
-    copy(fontSize = size.tsp, lineHeight = line?.tsp ?: lineHeight)

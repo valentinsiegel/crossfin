@@ -536,7 +536,7 @@ class HomeViewModel(
     override fun openLibrary(library: Library) =
         navigate(Screen.Library(library.id, _state.value.content?.libraries.orEmpty()))
 
-    override fun openSearch() = navigate(Screen.Search)
+    override fun openSearch() = navigate(Screen.Search(_state.value.content?.libraries.orEmpty()))
 
     override fun openSettings() = navigate(Screen.Settings)
 

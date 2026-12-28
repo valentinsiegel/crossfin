@@ -82,6 +82,7 @@ import dev.naison.crossfin.ui.design.Icons
 import dev.naison.crossfin.ui.design.LocalDisplay
 import dev.naison.crossfin.ui.design.LocalLeaving
 import dev.naison.crossfin.ui.design.LocalMotion
+import dev.naison.crossfin.ui.design.LocalPhone
 import dev.naison.crossfin.ui.design.LocalScreenShown
 import dev.naison.crossfin.ui.design.LocalTouch
 import dev.naison.crossfin.ui.design.MenuDivider
@@ -340,7 +341,7 @@ fun PlayerScreen(
                     maxOf(
                         low,
                         when {
-                            touch && !delayShown -> TOUCH_SUBTITLE_BOTTOM
+                            touch && !delayShown -> playerPlaces.subtitles
                             row != null && !delayShown ->
                                 PlaybackDefaults.SUBTITLE_BOTTOM_RAISED + rowScroll(rows, 0)
                             else -> PlaybackDefaults.SUBTITLE_BOTTOM_RAISED
@@ -392,6 +393,7 @@ fun PlayerScreen(
                         }
                     }
                 }
+                if (LocalPhone.current) PhoneMenuShade(state, actions)
                 MenuHost(state.menu.takeIf { state.controls }, root) { menu, layer ->
                     when (menu) {
                         PlayerMenu.Audio -> AudioMenu(state.audio, state.audioIndex, actions, layer)
@@ -540,20 +542,20 @@ private fun BoxScope.Loading(backdrop: String?, title: PlayerTitle?, actions: Pl
 
 /**
  * Shades of the controls, top and bottom (board PlControls), each with its part of the [controls].
- * [touch]: at the heights of TbPlayer.
+ * [touch]: at the heights of [playerPlaces].
  */
 @Composable
 private fun BoxScope.Shades(controls: Presence<*>, touch: Boolean) {
     Box(
         Modifier.fillMaxWidth()
-            .height(if (touch) TouchTopShade else 260.bp)
+            .height(if (touch) playerPlaces.topShade else 260.bp)
             .controlsLayer(controls, top = true, cheap = true)
             .background(Brush.verticalGradient(listOf(Colors.PlayerTopShade, Color.Transparent))),
     )
     BottomShade(
         CONTROLS_SHADE,
         Modifier.controlsLayer(controls, top = false, cheap = true),
-        if (touch) TouchBottomShade else 640.bp,
+        if (touch) playerPlaces.bottomShade else 640.bp,
     )
 }
 

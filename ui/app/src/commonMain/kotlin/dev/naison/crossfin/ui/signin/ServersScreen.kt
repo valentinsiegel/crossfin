@@ -1,6 +1,7 @@
 package dev.naison.crossfin.ui.signin
 
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -8,12 +9,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import dev.naison.crossfin.core.Server
 import dev.naison.crossfin.ui.FocusMemory
 import dev.naison.crossfin.ui.design.AnFind
+import dev.naison.crossfin.ui.design.Button
+import dev.naison.crossfin.ui.design.ButtonSize
 import dev.naison.crossfin.ui.design.Icons
+import dev.naison.crossfin.ui.design.LocalPhone
 import dev.naison.crossfin.ui.design.arrive
 import dev.naison.crossfin.ui.design.rememberArrival
+import dev.naison.crossfin.ui.design.tdp
 import dev.naison.crossfin.ui.focusMemory
 import dev.naison.crossfin.ui.rememberFocusMemory
 import dev.naison.crossfin.ui.resources.Res
@@ -57,41 +63,51 @@ fun ServersScreen(
             minimal = 0,
         )
     }
+    val phone = LocalPhone.current
+    val servers =
+        state.servers.mapIndexed { i, server ->
+            TileSlot(server.id) {
+                val modifier = choice(i).focusMemory(focus, server.id)
+                if (phone) PhoneServer(server.name, server.address, { onServer(server) }, modifier)
+                else
+                    Tile(
+                        TileContent.Item(icon = Icons.ServerTile),
+                        server.name,
+                        { onServer(server) },
+                        modifier,
+                        detail = server.address,
+                    )
+            }
+        }
+    val address =
+        ActionSlot(
+            ENTER_ADDRESS,
+            Icons.Plus,
+            stringResource(Res.string.sign_enter_address),
+            onEnterAddress,
+            choice(state.servers.size).focusMemory(focus, ENTER_ADDRESS),
+        )
+    val again =
+        ActionSlot(
+            SEARCH_AGAIN,
+            Icons.SearchAgain,
+            stringResource(Res.string.sign_search_again),
+            onSearchAgain,
+            choice(state.servers.size + 1).focusMemory(focus, SEARCH_AGAIN),
+        )
     TileScreen(
         stringResource(Res.string.sign_connect_title),
         text,
         onBack = null,
         waiting = !state.searched,
-    ) {
-        if (!state.searched) return@TileScreen
-        itemsIndexed(state.servers, key = { _, it -> it.id }) { i, server ->
-            Tile(
-                TileContent.Item(icon = Icons.ServerTile),
-                server.name,
-                { onServer(server) },
-                choice(i).focusMemory(focus, server.id),
-                detail = server.address,
-            )
-        }
-        item(key = ENTER_ADDRESS) {
-            Tile(
-                TileContent.Action(Icons.Plus, 76),
-                stringResource(Res.string.sign_enter_address),
-                onEnterAddress,
-                choice(state.servers.size).focusMemory(focus, ENTER_ADDRESS),
-            )
-        }
-        if (none) {
-            item(key = SEARCH_AGAIN) {
-                Tile(
-                    TileContent.Action(Icons.SearchAgain, 76),
-                    stringResource(Res.string.sign_search_again),
-                    onSearchAgain,
-                    choice(state.servers.size + 1).focusMemory(focus, SEARCH_AGAIN),
-                )
-            }
-        }
-    }
+        grid = false,
+        tiles =
+            when {
+                !state.searched -> emptyList()
+                none -> listOf(address, again)
+                else -> servers + address
+            },
+    )
     var serverFocused by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(state.servers, none, state.searched) {
         if (!state.searched) return@LaunchedEffect
@@ -100,6 +116,26 @@ fun ServersScreen(
         focus.focus(target)
     }
 }
+
+/** An action of the server screen: a tile, or a button as wide as the screen on a phone. */
+private fun ActionSlot(
+    key: String,
+    icon: ImageVector,
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier,
+) =
+    TileSlot(key) {
+        if (LocalPhone.current)
+            Button(
+                text,
+                onClick,
+                modifier.fillMaxWidth().height(48.tdp),
+                size = ButtonSize.Form,
+                grey = true,
+            )
+        else Tile(TileContent.Action(icon, 76), text, onClick, modifier)
+    }
 
 /**
  * Element of the server screen to focus: the one focused before while it is still on screen, else
