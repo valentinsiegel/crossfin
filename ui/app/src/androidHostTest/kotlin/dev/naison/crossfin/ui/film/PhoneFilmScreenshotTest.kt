@@ -15,7 +15,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** The film detail on a phone (PhFilm), and its other states. */
+/** The film detail on a phone (PhFilm1), and its other states. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = PHONE_PORTRAIT)
@@ -29,7 +29,7 @@ class PhoneFilmScreenshotTest {
         )
     }
 
-    @Test(timeout = TEST_TIMEOUT) fun phFilm() = captureTouchBoard { Film(FilmUiState(ODYSSEY)) }
+    @Test(timeout = TEST_TIMEOUT) fun phFilm1() = captureTouchBoard { Film(FilmUiState(ODYSSEY)) }
 
     @Test(timeout = TEST_TIMEOUT)
     fun watched() = captureTouchBoard {

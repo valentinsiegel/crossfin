@@ -14,12 +14,12 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** The library on a phone (PhLibrary), and its other states. */
+/** The library on a phone (PhLib2), and its other states. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = PHONE_PORTRAIT)
 class PhoneLibraryScreenshotTest {
-    @Test(timeout = TEST_TIMEOUT) fun phLibrary() = captureTouchBoard { Library(FILMS_STATE) }
+    @Test(timeout = TEST_TIMEOUT) fun phLib2() = captureTouchBoard { Library(FILMS_STATE) }
 
     @Test(timeout = TEST_TIMEOUT) fun shows() = captureTouchBoard { Library(SHOWS_STATE) }
 

@@ -13,13 +13,13 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** The cast detail on a phone (PhPerson), and its other states. */
+/** The cast detail on a phone (PhPerson2), and its other states. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = PHONE_PORTRAIT)
 class PhonePersonScreenshotTest {
     @Test(timeout = TEST_TIMEOUT)
-    fun phPerson() = captureTouchBoard { Person(PersonUiState(LEGUIZAMO)) }
+    fun phPerson2() = captureTouchBoard { Person(PersonUiState(LEGUIZAMO)) }
 
     /** A long biography, and roles in place of the characters. */
     @Test(timeout = TEST_TIMEOUT)
