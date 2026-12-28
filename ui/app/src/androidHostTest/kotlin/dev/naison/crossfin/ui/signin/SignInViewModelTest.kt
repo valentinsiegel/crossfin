@@ -153,6 +153,18 @@ class SignInViewModelTest {
         assertTrue(signedIn)
     }
 
+    /** Those that a keyboard adds after a suggested word, or that come with a paste. */
+    @Test
+    fun theSpacesAroundTheUsernameAndThePasswordAreNotSent() {
+        val vm = create { PasswordViewModel(accounts, SERVER, null, expired = false) {} }
+        vm.onUserNameChange("sam ")
+        vm.onPasswordChange(Secret(" blue sky "))
+        vm.signIn()
+        runQueued()
+        assertEquals("sam", accounts.signIns.single().second)
+        assertEquals(Secret("blue sky"), accounts.signIns.single().third)
+    }
+
     @Test
     fun cancelStopsSigningIn() {
         var signedIn = false

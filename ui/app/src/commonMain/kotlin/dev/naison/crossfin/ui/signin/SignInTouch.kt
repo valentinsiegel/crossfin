@@ -78,7 +78,6 @@ internal fun TouchFormScreen(
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val portrait = maxHeight > maxWidth
-        TouchBack(onBack)
         val phone = LocalPhone.current
         Column(
             Modifier.align(Alignment.TopCenter)
@@ -117,6 +116,8 @@ internal fun TouchFormScreen(
                 content = buttons,
             )
         }
+        // Last: over the form, as wide as a phone, which would keep the touches from it.
+        TouchBack(onBack)
     }
 }
 

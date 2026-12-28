@@ -166,9 +166,10 @@ internal fun TileScreen(
     } else if (LocalTouch.current) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val portrait = maxHeight > maxWidth
-            if (onBack != null) SignInBack(onBack)
             val top = maxHeight * if (portrait) 380f / 1280 else 200f / 800
             Tiles(title, text, waiting, top, touchMargin(portrait), tiles)
+            // Last: over the tiles, which would keep the touches from it.
+            if (onBack != null) SignInBack(onBack)
         }
     } else {
         Box(Modifier.fillMaxSize()) {

@@ -96,7 +96,9 @@ class PasswordViewModel(
         if (!s.canSignIn || signIn?.isActive == true) return
         _state.update { it.copy(signingIn = true, error = null, unreachable = false) }
         signIn = viewModelScope.launch {
-            val result = accounts.signIn(server, s.userName, s.password)
+            // A keyboard or a paste adds spaces around the text; the server refuses it with them.
+            val password = Secret(s.password.reveal().trim())
+            val result = accounts.signIn(server, s.userName.trim(), password)
             ensureActive() // Cancel came first: the result is dropped.
             _state.update { it.copy(signingIn = false) }
             when (result) {

@@ -326,7 +326,9 @@ private fun Field(
                         password -> Type.FieldPassword
                         else -> Type.FieldValue
                     },
-                keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+                // A name or an address: the keyboard corrects no word.
+                keyboardOptions =
+                    KeyboardOptions(autoCorrectEnabled = false, keyboardType = keyboardType),
                 // Done reaches the app, Back does not.
                 keyboardActions = KeyboardActions(onDone = { keyboardClosed() }),
                 visualTransformation = transformation,
