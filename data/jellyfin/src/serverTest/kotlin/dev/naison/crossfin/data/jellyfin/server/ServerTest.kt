@@ -14,9 +14,12 @@ import dev.naison.crossfin.core.QuickConnectState
 import dev.naison.crossfin.core.SearchKind
 import dev.naison.crossfin.core.Secret
 import dev.naison.crossfin.core.image
+import dev.naison.crossfin.data.jellyfin.ItemType
 import dev.naison.crossfin.data.jellyfin.JellyfinData
+import dev.naison.crossfin.data.jellyfin.episodes
+import dev.naison.crossfin.data.jellyfin.items
 import dev.naison.crossfin.data.jellyfin.testData
-import dev.naison.crossfin.data.jellyfin.useAndroidLog
+import dev.naison.crossfin.data.jellyfin.toInstantOrNull
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URI
@@ -25,16 +28,15 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.test.fail
+import kotlin.time.Clock
 import kotlin.time.Duration
+import kotlin.time.Instant
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import org.jellyfin.sdk.api.client.extensions.libraryApi
-import org.jellyfin.sdk.api.client.extensions.showApi
-import org.jellyfin.sdk.model.api.BaseItemKind
-import org.jellyfin.sdk.model.api.ItemFields
-import org.jellyfin.sdk.model.api.ItemSortBy
-import org.jellyfin.sdk.model.api.SortOrder
-import org.jellyfin.sdk.model.serializer.toUUID
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.toLocalDateTime
 
 /**
  * Read-only calls, sign in and sign out against the server given by `crossfin.test.server`,
@@ -58,10 +60,6 @@ fun main() {
 }
 
 class ServerTest {
-    init {
-        useAndroidLog()
-    }
-
     private val address = setting("CROSSFIN_TEST_SERVER")
     private val user = setting("CROSSFIN_TEST_USER")
     private val password = setting("CROSSFIN_TEST_PASSWORD")
@@ -245,24 +243,23 @@ class ServerTest {
             "featured: ${featured.size} slides for ${libraries.size} libraries, kinds ${featured.map { it.item.kind }}, with overview ${featured.count { it.overview != null }}, with backdrop ${featured.count { it.item.backdropImage != null }}",
         )
         val signed = checkNotNull(data.connection.current.value)
-        val now = java.time.LocalDateTime.now()
+        val now = Clock.System.now()
+        // The server's dates are UTC.
+        fun Instant.toLocalDate() = toLocalDateTime(TimeZone.UTC).date
         for (library in libraries) {
             val page =
-                signed.api.libraryApi
-                    .getItems(
+                signed.api
+                    .items(
                         userId = signed.userId,
-                        parentId = library.id.toUUID(),
+                        parentId = library.id,
                         recursive = true,
-                        includeItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES),
-                        sortBy = listOf(ItemSortBy.PREMIERE_DATE),
-                        sortOrder = listOf(SortOrder.DESCENDING),
+                        includeItemTypes = listOf(ItemType.FILM, ItemType.SHOW),
+                        sortBy = listOf("PremiereDate"),
+                        sortOrder = listOf("Descending"),
                         limit = 50,
                     )
-                    .content
                     .items
-            val slide = featured.firstOrNull { slide ->
-                page.any { it.id.toString() == slide.item.id }
-            }
+            val slide = featured.firstOrNull { slide -> page.any { it.id == slide.item.id } }
             if (page.isEmpty()) continue
             assertTrue(slide != null, "a ${library.kind} library has no slide")
             val expectedKind =
@@ -275,9 +272,9 @@ class ServerTest {
             // The server's key (12.4 OrderMapper): the release date, else 1 January of the
             // production year.
             val keys = page.map {
-                it.premiereDate
+                it.premiereDate?.toInstantOrNull()
                     ?: it.productionYear?.let { year ->
-                        java.time.LocalDateTime.of(year, 1, 1, 0, 0)
+                        LocalDate(year, 1, 1).atStartOfDayIn(TimeZone.UTC)
                     }
             }
             val dated = keys.filterNotNull()
@@ -291,10 +288,12 @@ class ServerTest {
             )
             assertSame(
                 dated.firstOrNull()?.toLocalDate(),
-                keys[page.indexOfFirst { it.id.toString() == slide.item.id }]?.toLocalDate(),
+                keys[page.indexOfFirst { it.id == slide.item.id }]?.toLocalDate(),
                 "the slide has the latest release date",
             )
-            val yearOnly = page.count { it.premiereDate == null && it.productionYear != null }
+            val yearOnly = page.count {
+                it.premiereDate?.toInstantOrNull() == null && it.productionYear != null
+            }
             println(
                 "a ${library.kind} library: page ${page.size}, year only $yearOnly, undated ${page.size - dated.size}, in the future ${dated.count { it > now }}",
             )
@@ -338,15 +337,14 @@ class ServerTest {
     private suspend fun checkFilms(data: JellyfinData) {
         val signed = checkNotNull(data.connection.current.value)
         val films =
-            signed.api.libraryApi
-                .getItems(
+            signed.api
+                .items(
                     userId = signed.userId,
                     recursive = true,
-                    includeItemTypes = listOf(BaseItemKind.MOVIE),
-                    fields = listOf(ItemFields.CHAPTERS, ItemFields.TRICKPLAY),
+                    includeItemTypes = listOf(ItemType.FILM),
+                    fields = listOf("Chapters", "Trickplay"),
                     limit = 200,
                 )
-                .content
                 .items
         println(
             "films read: ${films.size}, with chapters ${films.count { !it.chapters.isNullOrEmpty() }}, with trickplay ${films.count { !it.trickplay.isNullOrEmpty() }}",
@@ -354,9 +352,8 @@ class ServerTest {
 
         val withChapters = films.firstOrNull { !it.chapters.isNullOrEmpty() }
         if (withChapters != null) {
-            val item =
-                data.playback.playerItem(withChapters.id.toString()).ok("playerItem chapters")
-            assertEquals(withChapters.chapters!!.size, item.chapters.size)
+            val item = data.playback.playerItem(withChapters.id).ok("playerItem chapters")
+            assertEquals(withChapters.chapters.orEmpty().size, item.chapters.size)
             assertSame(item.chapters.sortedBy { it.start }, item.chapters, "chapters in order")
             println(
                 "chapters: ${item.chapters.size}, named ${item.chapters.count { it.name != null }}, with picture ${item.chapters.count { it.image != null }}",
@@ -377,8 +374,7 @@ class ServerTest {
 
         val withTrickplay = films.firstOrNull { !it.trickplay.isNullOrEmpty() }
         if (withTrickplay != null) {
-            val item =
-                data.playback.playerItem(withTrickplay.id.toString()).ok("playerItem trickplay")
+            val item = data.playback.playerItem(withTrickplay.id).ok("playerItem trickplay")
             assertTrue(item.trickplay.isNotEmpty(), "trickplay of the item's own file")
             for (t in item.trickplay) {
                 println(
@@ -406,7 +402,7 @@ class ServerTest {
         } else println("no film with trickplay")
 
         val film = films.firstOrNull() ?: return println("no film")
-        val item = data.playback.playerItem(film.id.toString()).ok("playerItem film")
+        val item = data.playback.playerItem(film.id).ok("playerItem film")
         assertSame(
             Neighbours(null, null),
             data.playback.neighbours(item.item).ok("neighbours film"),
@@ -418,7 +414,7 @@ class ServerTest {
 
         val full =
             data.playback
-                .prepare(film.id.toString(), Duration.ZERO, null, null, shieldLikeCapabilities)
+                .prepare(film.id, Duration.ZERO, null, null, shieldLikeCapabilities)
                 .ok("prepare")
         val source = full.source
         println(
@@ -428,14 +424,14 @@ class ServerTest {
             "audio: ${full.audioTracks.map { "${it.codec} ${it.channels} ch ${it.bitrate} ${it.sampleRate} Hz" }}",
         )
         checkStream(full)
-        checkServerChoice(data, films.map { it.id.toString() })
+        checkServerChoice(data, films.map { it.id })
         val sourceBitrate = checkNotNull(source.bitrate)
         val limit = 1_500_000
         if (sourceBitrate <= limit) return println("source bitrate under the limit: not checked")
         val limited =
             data.playback
                 .prepare(
-                    film.id.toString(),
+                    film.id,
                     Duration.ZERO,
                     null,
                     null,
@@ -492,21 +488,16 @@ class ServerTest {
     private suspend fun checkNeighbours(data: JellyfinData) {
         val signed = checkNotNull(data.connection.current.value)
         val shows =
-            signed.api.libraryApi
-                .getItems(
+            signed.api
+                .items(
                     userId = signed.userId,
                     recursive = true,
-                    includeItemTypes = listOf(BaseItemKind.SERIES),
+                    includeItemTypes = listOf(ItemType.SHOW),
                     limit = 30,
                 )
-                .content
                 .items
         for (show in shows) {
-            val episodes =
-                signed.api.showApi
-                    .getEpisodes(show.id, signed.userId, isMissing = false)
-                    .content
-                    .items
+            val episodes = signed.api.episodes(show.id, signed.userId, isMissing = false).items
             // Second episode of the second season present: its first is a season border.
             val seasons = episodes.mapNotNull { it.seasonId }.distinct()
             if (seasons.size < 2 || episodes.size < 4) continue
@@ -515,19 +506,10 @@ class ServerTest {
                 listOf(border, border + 1, 0, episodes.lastIndex)
                     .filter { it in episodes.indices }
                     .distinct()) {
-                val item =
-                    data.playback.playerItem(episodes[at].id.toString()).ok("playerItem episode")
+                val item = data.playback.playerItem(episodes[at].id).ok("playerItem episode")
                 val around = data.playback.neighbours(item.item).ok("neighbours")
-                assertSame(
-                    episodes.getOrNull(at - 1)?.id?.toString(),
-                    around.previous?.id,
-                    "previous episode",
-                )
-                assertSame(
-                    episodes.getOrNull(at + 1)?.id?.toString(),
-                    around.next?.id,
-                    "next episode",
-                )
+                assertSame(episodes.getOrNull(at - 1)?.id, around.previous?.id, "previous episode")
+                assertSame(episodes.getOrNull(at + 1)?.id, around.next?.id, "next episode")
                 assertTrue(item.item.showName != null && item.item.episodeNumber != null)
             }
             val specials = episodes.count { it.parentIndexNumber == 0 }

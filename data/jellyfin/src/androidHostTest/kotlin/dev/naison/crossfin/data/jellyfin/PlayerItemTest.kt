@@ -21,10 +21,6 @@ import kotlinx.coroutines.runBlocking
  * localhost.
  */
 class PlayerItemTest {
-    init {
-        useAndroidLog()
-    }
-
     private val itemId = "00000000000000000000000000000002"
     private val showId = "00000000000000000000000000000003"
     private val requests = mutableListOf<String>()

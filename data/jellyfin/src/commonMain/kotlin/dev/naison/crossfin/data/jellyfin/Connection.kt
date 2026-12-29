@@ -8,7 +8,6 @@ import dev.naison.crossfin.core.Secret
 import dev.naison.crossfin.core.log
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
-import dev.zacsweers.metro.Named
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,40 +15,21 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import org.jellyfin.sdk.Jellyfin
-import org.jellyfin.sdk.api.client.ApiClient
-import org.jellyfin.sdk.api.client.exception.ApiClientException
-import org.jellyfin.sdk.api.client.util.AuthorizationHeaderBuilder
-import org.jellyfin.sdk.model.DeviceInfo
-import org.jellyfin.sdk.model.UUID
-import org.jellyfin.sdk.model.serializer.toUUID
 
 /** The signed in account and its API client, shared by the repositories. */
 @SingleIn(AppScope::class)
 @Inject
 internal class Connection(
-    private val jellyfin: Jellyfin,
+    private val http: Http,
     val store: AccountStore,
-    @Named("deviceName") private val deviceName: String,
     private val coroutines: AppCoroutines,
 ) {
-    class Signed(val account: StoredAccount, val api: ApiClient) {
-        val userId: UUID = account.userId.toUUID()
+    class Signed(val account: StoredAccount, val api: Api) {
+        /** The id saved with the account, which has dashes; read in either form. */
+        val userId: String = account.userId.toId()
 
-        /**
-         * The Authorization header [api] sends, for the requests the player and the image loader
-         * make themselves: no URL holds the token.
-         */
-        val authorization =
-            Secret(
-                AuthorizationHeaderBuilder.buildHeader(
-                    clientName = api.clientInfo.name,
-                    clientVersion = api.clientInfo.version,
-                    deviceId = api.deviceInfo.id,
-                    deviceName = api.deviceInfo.name,
-                    accessToken = api.accessToken,
-                ),
-            )
+        /** [Api.authorization]. */
+        val authorization = api.authorization
     }
 
     private val signed = MutableStateFlow<Signed?>(null)
@@ -58,12 +38,8 @@ internal class Connection(
     private val signedAccount = MutableStateFlow<Account?>(null)
     val account: StateFlow<Account?> = signedAccount
 
-    suspend fun api(address: String, token: Secret? = null): ApiClient =
-        jellyfin.createApi(
-            baseUrl = address,
-            accessToken = token?.reveal(),
-            deviceInfo = DeviceInfo(id = store.deviceId(), name = deviceName),
-        )
+    suspend fun api(address: String, token: Secret? = null): Api =
+        http.api(address, store.deviceId(), token)
 
     // One change at a time: [current] and [account] are two values for one account.
     private val changes = Mutex()
@@ -85,8 +61,8 @@ internal class Connection(
     }
 
     /**
-     * Runs [block] off the main thread (the SDK reads and decodes the response in the calling
-     * coroutine) and turns every failure but cancellation into an [Outcome.Failure].
+     * Runs [block] off the main thread (an answer is decoded in the calling coroutine) and turns
+     * every failure but cancellation into an [Outcome.Failure].
      */
     suspend fun <T> call(block: suspend () -> T): Outcome<T> =
         withContext(coroutines.io) {
@@ -94,7 +70,7 @@ internal class Connection(
                 Outcome.Success(block())
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: ApiClientException) {
+            } catch (e: RequestFailure) {
                 log("request failed", e)
                 Outcome.Failure(e.toDataError())
             } catch (e: Exception) {

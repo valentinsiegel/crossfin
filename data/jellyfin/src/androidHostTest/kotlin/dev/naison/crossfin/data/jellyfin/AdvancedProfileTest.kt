@@ -12,9 +12,6 @@ import dev.naison.crossfin.core.VideoDecoder
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import org.jellyfin.sdk.model.api.DeviceProfile
-import org.jellyfin.sdk.model.api.ProfileConditionValue
-import org.jellyfin.sdk.model.api.SubtitleDeliveryMethod
 
 /** The device profile per setting of Settings › Advanced and "Sound output" ([following]). */
 class AdvancedProfileTest {
@@ -66,20 +63,17 @@ class AdvancedProfileTest {
         audio: AudioSettings = AudioSettings(),
     ) = capabilities.following(advanced, audio).toDeviceProfile()
 
-    private fun DeviceProfile.subtitles() =
-        subtitleProfiles.orEmpty().map { it.format to it.method }.toSet()
+    private fun DeviceProfile.subtitles() = subtitleProfiles.map { it.format to it.method }.toSet()
 
-    private fun DeviceProfile.audio() =
-        directPlayProfiles.orEmpty().single().audioCodec.orEmpty().split(',').toSet()
+    private fun DeviceProfile.audio() = directPlayProfiles.single().audioCodec.split(',').toSet()
 
     /** The highest level per profile of [codec]: "main" to "41". */
     private fun DeviceProfile.levels(codec: String) =
         codecProfiles
-            .orEmpty()
             .filter { it.codec == codec }
             .flatMap { profile ->
                 profile.conditions
-                    .filter { it.property == ProfileConditionValue.VIDEO_LEVEL }
+                    .filter { it.property == "VideoLevel" }
                     .map { profile.applyConditions.single().value to it.value }
             }
             .toSet()
@@ -91,10 +85,7 @@ class AdvancedProfileTest {
 
     @Test
     fun assSubtitles() {
-        val ass =
-            setOf("ass", "ssa").flatMap {
-                listOf(it to SubtitleDeliveryMethod.EXTERNAL, it to SubtitleDeliveryMethod.EMBED)
-            }
+        val ass = setOf("ass", "ssa").flatMap { listOf(it to "External", it to "Embed") }
         assertTrue(ass.none { it in profile().subtitles() })
         val on = profile(AdvancedSettings(assSubtitles = true)).subtitles()
         assertTrue(on.containsAll(ass), "$on")
@@ -102,12 +93,9 @@ class AdvancedProfileTest {
 
     @Test
     fun pgsSubtitlesOffLeavesThemToTheServer() {
-        assertTrue("pgssub" to SubtitleDeliveryMethod.EMBED in profile().subtitles())
+        assertTrue("pgssub" to "Embed" in profile().subtitles())
         val off = profile(AdvancedSettings(pgsSubtitles = false)).subtitles()
-        assertEquals(
-            setOf("srt" to SubtitleDeliveryMethod.EXTERNAL, "srt" to SubtitleDeliveryMethod.EMBED),
-            off,
-        )
+        assertEquals(setOf("srt" to "External", "srt" to "Embed"), off)
     }
 
     @Test
@@ -159,7 +147,7 @@ class AdvancedProfileTest {
         val profile = profile(forced)
         assertEquals(setOf("aac", "mp3", "eac3", "flac", "dts", "dca", "truehd"), profile.audio())
         // A format turned off is no target of a conversion either.
-        assertEquals("aac,eac3,mp3", profile.transcodingProfiles.orEmpty().single().audioCodec)
+        assertEquals("aac,eac3,mp3", profile.transcodingProfiles.single().audioCodec)
     }
 
     @Test
@@ -173,12 +161,11 @@ class AdvancedProfileTest {
         assertEquals(2, capabilities.maxAudioChannels)
         val profile = capabilities.toDeviceProfile()
         assertEquals(setOf("aac", "mp3"), profile.audio())
-        assertEquals("aac,mp3", profile.transcodingProfiles.orEmpty().single().audioCodec)
+        assertEquals("aac,mp3", profile.transcodingProfiles.single().audioCodec)
         val channels =
             profile.codecProfiles
-                .orEmpty()
                 .flatMap { it.conditions }
-                .single { it.property == ProfileConditionValue.AUDIO_CHANNELS }
+                .single { it.property == "AudioChannels" }
         assertEquals("2", channels.value)
     }
 }

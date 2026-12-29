@@ -24,10 +24,6 @@ import kotlinx.coroutines.withTimeout
 
 /** The PlaybackInfo request of [JellyfinPlayback.prepare], read by a fake server on localhost. */
 class PrepareRequestTest {
-    init {
-        useAndroidLog()
-    }
-
     private val itemId = "00000000000000000000000000000002"
     private val bodies = mutableListOf<String>()
 

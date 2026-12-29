@@ -11,12 +11,8 @@ import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import org.jellyfin.sdk.api.client.extensions.imageApi
-import org.jellyfin.sdk.api.client.extensions.libraryApi
-import org.jellyfin.sdk.api.client.extensions.localizationApi
-import org.jellyfin.sdk.model.api.ImageType as SdkImageType
-import org.jellyfin.sdk.model.api.ItemSortBy
-import org.jellyfin.sdk.model.serializer.toUUID
+
+private val BACKDROP = ImageType.Backdrop.serverName()
 
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
@@ -34,15 +30,14 @@ internal class JellyfinScreensaver(private val connection: Connection) : Screens
                 libraryIds
                     .map { id ->
                         async {
-                            api.libraryApi
-                                .getItems(
+                            api.items(
                                     userId = userId,
-                                    parentId = id.toUUID(),
+                                    parentId = id.toId(),
                                     recursive = true,
                                     includeItemTypes = LIBRARY_ITEM_TYPES,
-                                    sortBy = listOf(ItemSortBy.RANDOM),
+                                    sortBy = listOf("Random"),
                                     limit = count,
-                                    imageTypes = listOf(SdkImageType.BACKDROP),
+                                    imageTypes = listOf(BACKDROP),
                                     // An age rating leaves out the titles without one
                                     // (HandSettings).
                                     maxOfficialRating = maxAge?.toString(),
@@ -50,7 +45,6 @@ internal class JellyfinScreensaver(private val connection: Connection) : Screens
                                     enableUserData = false,
                                     enableTotalRecordCount = false,
                                 )
-                                .content
                                 .items
                         }
                     }
@@ -60,18 +54,13 @@ internal class JellyfinScreensaver(private val connection: Connection) : Screens
                 .map { title ->
                     async {
                         secondary(emptyList()) {
-                            api.imageApi.getItemImageInfos(title.id).content.mapNotNull { info ->
+                            api.itemImageInfos(title.id).mapNotNull { info ->
                                 val tag = info.imageTag ?: return@mapNotNull null
-                                if (info.imageType != SdkImageType.BACKDROP) return@mapNotNull null
+                                if (info.imageType != BACKDROP) return@mapNotNull null
                                 val backdrop =
-                                    Image(
-                                        title.id.toString(),
-                                        ImageType.Backdrop,
-                                        tag,
-                                        info.imageIndex ?: 0,
-                                    )
+                                    Image(title.id, ImageType.Backdrop, tag, info.imageIndex ?: 0)
                                 SaverImage(
-                                    title.id.toString(),
+                                    title.id,
                                     title.name.orEmpty(),
                                     backdrop,
                                     info.width,
@@ -88,12 +77,6 @@ internal class JellyfinScreensaver(private val connection: Connection) : Screens
     }
 
     override suspend fun ages(): Outcome<List<Int>> = connection.withUser {
-        api.localizationApi
-            .getParentalRatings()
-            .content
-            .mapNotNull { it.value }
-            .filter { it in 0..18 }
-            .distinct()
-            .sorted()
+        api.parentalRatings().mapNotNull { it.value }.filter { it in 0..18 }.distinct().sorted()
     }
 }

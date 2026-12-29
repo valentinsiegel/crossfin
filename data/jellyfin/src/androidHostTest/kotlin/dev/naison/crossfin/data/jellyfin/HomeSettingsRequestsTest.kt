@@ -17,10 +17,6 @@ import kotlinx.coroutines.runBlocking
  * watched mark.
  */
 class HomeSettingsRequestsTest {
-    init {
-        useAndroidLog()
-    }
-
     /** Path and decoded query of each request. */
     private val requests = Collections.synchronizedList(mutableListOf<Pair<String, String>>())
 

@@ -17,10 +17,6 @@ import kotlinx.coroutines.runBlocking
  * (issue #67).
  */
 class FilmPositionTest {
-    init {
-        useAndroidLog()
-    }
-
     private val filmId = "00000000000000000000000000000002"
     private var listStatus = 200
     private var listed = true

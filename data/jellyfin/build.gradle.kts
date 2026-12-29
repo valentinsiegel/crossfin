@@ -17,19 +17,20 @@ kotlin {
                 }
         }
         minSdk = libs.versions.androidMinSdk.get().toInt()
-        // The Context stub (TestJellyfin) and android.util.Log return defaults instead of throwing
-        // in host tests.
+        // android.util.Log returns defaults instead of throwing in host tests.
         withHostTest { isReturnDefaultValues = true }
     }
 
     sourceSets {
         commonMain.dependencies {
             implementation(project(":core"))
-            implementation(libs.jellyfin.core)
-            implementation(libs.kotlin.logging)
             implementation(libs.kotlinx.serialization.json)
+            implementation(libs.kotlinx.datetime)
             implementation(libs.datastore.preferences)
+            // The WebSocket client is in the core artifact.
+            implementation(libs.ktor.client.core)
         }
+        androidMain.dependencies { implementation(libs.ktor.client.okhttp) }
         commonTest.dependencies {
             implementation(kotlin("test"))
         }

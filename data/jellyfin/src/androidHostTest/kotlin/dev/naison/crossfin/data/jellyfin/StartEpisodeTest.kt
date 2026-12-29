@@ -17,10 +17,6 @@ import kotlinx.coroutines.runBlocking
  * one.
  */
 class StartEpisodeTest {
-    init {
-        useAndroidLog()
-    }
-
     private val showId = "00000000000000000000000000000002"
     private var lastPlayed: String? = null
     private val episodeRequests = CopyOnWriteArrayList<String>()

@@ -26,20 +26,31 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import org.jellyfin.sdk.Jellyfin
-import org.jellyfin.sdk.api.client.extensions.authenticateUserByName
-import org.jellyfin.sdk.api.client.extensions.authenticateWithQuickConnect
-import org.jellyfin.sdk.api.client.extensions.authenticationApi
-import org.jellyfin.sdk.api.client.extensions.sessionApi
-import org.jellyfin.sdk.api.client.extensions.systemApi
-import org.jellyfin.sdk.api.client.extensions.userApi
-import org.jellyfin.sdk.discovery.RecommendedServerInfoScore
-import org.jellyfin.sdk.model.api.AuthenticationResult
+import kotlinx.serialization.SerializationException
+
+/**
+ * Looks for Jellyfin servers on the local network. The platform's: the search is a UDP broadcast.
+ */
+internal fun interface ServerSearch {
+    /** Each server found, once; ends after a short time. */
+    fun servers(): Flow<Server>
+}
+
+/** The server of an answer to the search, or null when the answer is not one of a server. */
+internal fun serverOf(answer: String): Server? =
+    try {
+        JSON.decodeFromString<ServerDiscoveryInfo>(answer).let {
+            Server(id = it.id, name = it.name, address = it.address)
+        }
+    } catch (_: SerializationException) {
+        null
+    }
 
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
 internal class JellyfinAccounts(
-    private val jellyfin: Jellyfin,
+    private val http: Http,
+    private val search: ServerSearch,
     private val connection: Connection,
 ) : AccountRepository {
     private val store = connection.store
@@ -52,27 +63,13 @@ internal class JellyfinAccounts(
             // A file that cannot be read counts as no account.
             .catch { if (it is IOException) emit(emptyList()) else throw it }
 
-    // The SDK opens its UDP socket outside any try: a failure ends the search with what was found.
+    // A failure of the search ends it with what was found.
     override fun findServers(): Flow<Server> =
-        jellyfin.discovery
-            .discoverLocalServers()
-            .map { Server(id = it.id, name = it.name, address = it.address) }
-            .catch { log("server search ended", it) }
+        search.servers().catch { log("server search ended", it) }
 
     override suspend fun connect(address: String): ConnectResult {
-        val candidates = jellyfin.discovery.getAddressCandidates(address.trim()).toList()
-        // Results keep the order of the candidates; the SDK recommends the first GREAT, else the
-        // first GOOD.
-        val found = connection.call {
-            val results = jellyfin.discovery.getRecommendedServers(candidates)
-            val best =
-                results.firstOrNull { it.score == RecommendedServerInfoScore.GREAT }
-                    ?: results.firstOrNull { it.score == RecommendedServerInfoScore.GOOD }
-            val info = best?.systemInfo?.getOrNull()
-            val id = info?.id
-            if (best == null || id == null) null
-            else Server(id = id, name = info.serverName.orEmpty(), address = best.address)
-        }
+        val candidates = addressCandidates(address)
+        val found = connection.call { http.bestServer(candidates) }
         return when (found) {
             is Outcome.Success -> found.value?.let { ConnectResult.Found(it) }
             is Outcome.Failure -> null
@@ -80,8 +77,8 @@ internal class JellyfinAccounts(
     }
 
     override suspend fun publicUsers(server: Server): Outcome<List<User>> = connection.call {
-        connection.api(server.address).userApi.getPublicUsers().content.map {
-            User(id = it.id.toString(), name = it.name.orEmpty())
+        connection.api(server.address).publicUsers().map {
+            User(id = it.id, name = it.name.orEmpty())
         }
     }
 
@@ -90,29 +87,21 @@ internal class JellyfinAccounts(
         userName: String,
         password: Secret,
     ): Outcome<Account> = connection.call {
-        val result =
-            connection
-                .api(server.address)
-                .authenticationApi
-                .authenticateUserByName(userName, password.reveal())
-                .content
-        save(server, result)
+        save(server, connection.api(server.address).authenticateUserByName(userName, password))
     }
 
     override suspend fun isQuickConnectEnabled(server: Server): Outcome<Boolean> = connection.call {
-        connection.api(server.address).authenticationApi.getQuickConnectEnabled().content
+        connection.api(server.address).quickConnectEnabled()
     }
 
     override fun quickConnect(server: Server): Flow<QuickConnectState> = flow {
         val api =
-            when (
-                val client = connection.call { connection.api(server.address).authenticationApi }
-            ) {
+            when (val client = connection.call { connection.api(server.address) }) {
                 is Outcome.Success -> client.value
                 is Outcome.Failure -> return@flow emit(QuickConnectState.Failed(null, client.error))
             }
         var request =
-            when (val started = connection.call { api.initiateQuickConnect().content }) {
+            when (val started = connection.call { api.initiateQuickConnect() }) {
                 is Outcome.Success -> started.value
                 is Outcome.Failure ->
                     return@flow emit(QuickConnectState.Failed(null, started.error))
@@ -122,11 +111,7 @@ internal class JellyfinAccounts(
         while (!request.authenticated) {
             delay(QUICK_CONNECT_POLL_INTERVAL)
             request =
-                when (
-                    val polled = connection.call {
-                        api.getQuickConnectState(request.secret).content
-                    }
-                ) {
+                when (val polled = connection.call { api.quickConnectState(request.secret) }) {
                     is Outcome.Success -> polled.value
                     is Outcome.Failure ->
                         return@flow emit(
@@ -141,7 +126,7 @@ internal class JellyfinAccounts(
         val secret = request.secret
         when (
             val signed = connection.call {
-                save(server, api.authenticateWithQuickConnect(secret).content)
+                save(server, api.authenticateWithQuickConnect(secret))
             }
         ) {
             is Outcome.Success -> emit(QuickConnectState.SignedIn(signed.value))
@@ -167,19 +152,18 @@ internal class JellyfinAccounts(
                 is Outcome.Failure -> return read
             }
         return connection.call {
-            connection.api(stored.address, stored.token).userApi.getCurrentUser()
+            connection.api(stored.address, stored.token).currentUser()
             connection.signIn(stored)
             store.setLast(stored)
         }
     }
 
     override suspend fun serverVersion(): Outcome<String> = connection.withUser {
-        api.systemApi.getPublicSystemInfo().content.version ?: unusable("no version")
+        api.publicSystemInfo().version ?: unusable("no version")
     }
 
     override suspend fun languages(): Outcome<LanguageSettings> = connection.withUser {
-        val config =
-            api.userApi.getCurrentUser().content.configuration ?: unusable("no configuration")
+        val config = api.currentUser().configuration ?: unusable("no configuration")
         LanguageSettings(
             audio = config.audioLanguagePreference?.takeIf { it.isNotBlank() },
             subtitles = config.subtitleLanguagePreference?.takeIf { it.isNotBlank() },
@@ -194,17 +178,14 @@ internal class JellyfinAccounts(
     override suspend fun setLanguages(languages: LanguageSettings): Outcome<Unit> =
         languageChanges.withLock {
             connection.withUser {
-                val config =
-                    api.userApi.getCurrentUser().content.configuration
-                        ?: unusable("no configuration")
-                api.userApi.updateUserConfiguration(
+                val config = api.currentUser().configuration ?: unusable("no configuration")
+                api.updateUserConfiguration(
                     userId,
                     config.copy(
                         audioLanguagePreference = languages.audio.orEmpty(),
                         subtitleLanguagePreference = languages.subtitles.orEmpty(),
                     ),
                 )
-                Unit
             }
         }
 
@@ -218,7 +199,7 @@ internal class JellyfinAccounts(
 
     override suspend fun signOut(): Outcome<Unit> {
         val current = connection.current.value ?: return Outcome.Success(Unit)
-        val ended = connection.call { current.api.sessionApi.reportSessionEnded() }
+        val ended = connection.call { current.api.reportSessionEnded() }
         // 401: the server had already ended this sign in.
         if (ended is Outcome.Failure && ended.error != DataError.Unauthorized) return ended
         return connection.call {
@@ -234,9 +215,9 @@ internal class JellyfinAccounts(
                 serverId = server.id,
                 serverName = server.name,
                 address = server.address,
-                userId = user.id.toString(),
+                userId = user.id,
                 userName = user.name.orEmpty(),
-                token = Secret(result.accessToken ?: unusable("no token")),
+                token = result.accessToken ?: unusable("no token"),
             )
         store.save(stored)
         connection.signIn(stored)
