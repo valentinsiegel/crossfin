@@ -39,6 +39,11 @@ data class PlayerCapabilities(
      * same as with the software decoders.
      */
     val hardwareVideo: VideoCapabilities? = null,
+    /**
+     * The container of the parts of the HLS stream the server makes when it remuxes or transcodes:
+     * "ts" (MPEG-TS) or "mp4".
+     */
+    val hlsContainer: String = "ts",
 )
 
 /** The video part of [PlayerCapabilities], as there. */

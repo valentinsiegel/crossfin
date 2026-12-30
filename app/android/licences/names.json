@@ -21,6 +21,7 @@
     "org.jetbrains.kotlinx:kotlinx-datetime": "kotlinx-datetime",
     "org.jetbrains.kotlinx:kotlinx-io": "kotlinx-io",
     "org.jetbrains.kotlinx:kotlinx-serialization": "kotlinx.serialization",
+    "org.jetbrains.skiko": "Skiko",
     "org.jspecify": "JSpecify",
     "org.slf4j": "SLF4J"
   },
@@ -35,11 +36,19 @@
     "MIT": "MIT License"
   },
   "texts": {
+    "AetherEngine": "app/ios/licences/aetherengine.txt",
+    "Anime4K": "app/ios/licences/anime4k.txt",
     "Apache License 2.0": "app/android/licences/apache-2.0.txt",
+    "dav1d": "app/ios/licences/dav1d.txt",
+    "FFmpeg": "app/ios/licences/lgpl-2.1.txt",
     "GNU GPL 3.0": "LICENSE",
+    "libdovi": "app/ios/licences/libdovi.txt",
+    "libzvbi": "app/ios/licences/lgpl-2.1.txt",
+    "libzvbi (ure.c)": "app/ios/licences/libzvbi-ure.txt",
     "Noto Sans": "ui/app/src/commonMain/composeResources/files/licenses/noto-sans-OFL.txt",
     "Protocol Buffers": "app/android/licences/protobuf.txt",
     "Quicksand": "ui/app/src/commonMain/composeResources/files/licenses/quicksand-OFL.txt",
-    "SLF4J": "app/android/licences/slf4j.txt"
+    "SLF4J": "app/android/licences/slf4j.txt",
+    "zimg": "app/ios/licences/zimg.txt"
   }
 }

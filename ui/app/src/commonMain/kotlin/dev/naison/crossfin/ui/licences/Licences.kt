@@ -35,7 +35,7 @@ internal fun LicencesReader.readOrEmpty(): List<LicensedProject> =
         emptyList()
     }
 
-/** Reads licences.json, which the build writes (task licencesJson of app/android). */
+/** Reads licences.json, which the build of each app writes (task licencesJson). */
 fun parseLicences(json: String): List<LicensedProject> {
     val file = Json.decodeFromString<LicencesFile>(json)
     return file.projects.map { LicensedProject(it.name, it.licence, file.texts[it.text]) }

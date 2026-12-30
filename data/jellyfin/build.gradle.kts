@@ -21,6 +21,9 @@ kotlin {
         withHostTest { isReturnDefaultValues = true }
     }
 
+    iosArm64()
+    iosSimulatorArm64()
+
     sourceSets {
         commonMain.dependencies {
             implementation(project(":core"))
@@ -31,6 +34,7 @@ kotlin {
             implementation(libs.ktor.client.core)
         }
         androidMain.dependencies { implementation(libs.ktor.client.okhttp) }
+        iosMain.dependencies { implementation(libs.ktor.client.darwin) }
         commonTest.dependencies {
             implementation(kotlin("test"))
         }
