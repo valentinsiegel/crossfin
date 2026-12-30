@@ -137,6 +137,21 @@ allprojects {
     }
 }
 
+// buildSrc is a build of its own, which the format tasks of the modules do not see.
+val buildSrcSources = fileTree("buildSrc") { include("*.kts", "src/**/*.kt") }
+val ktfmtCheckBuildSrc =
+    tasks.register<com.ncorti.ktfmt.gradle.tasks.KtfmtCheckTask>("ktfmtCheckBuildSrc") {
+        source = buildSrcSources
+    }
+val ktfmtFormatBuildSrc =
+    tasks.register<com.ncorti.ktfmt.gradle.tasks.KtfmtFormatTask>("ktfmtFormatBuildSrc") {
+        source = buildSrcSources
+    }
+
+tasks.ktfmtCheck { dependsOn(ktfmtCheckBuildSrc) }
+
+tasks.ktfmtFormat { dependsOn(ktfmtFormatBuildSrc) }
+
 // A test that hangs or eats memory fails its task, with its name in the log, instead of the CI
 // runner dying.
 val onCi = providers.environmentVariable("CI").isPresent

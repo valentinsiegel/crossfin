@@ -43,6 +43,10 @@ Do not write:
 the Android SDK (`local.properties` with `sdk.dir`, or `ANDROID_HOME`). Without the release key the release
 APK is built unsigned.
 
+The iOS app is the Xcode project `app/ios/Crossfin.xcodeproj`, built on a Mac with Xcode; its build runs
+Gradle for the Kotlin code (module `:app:ios`). CI builds it for the simulator, unsigned:
+`xcodebuild -project app/ios/Crossfin.xcodeproj -scheme Crossfin -destination 'generic/platform=iOS Simulator' build`.
+
 `./gradlew ktfmtFormat` formats the Kotlin sources and Gradle scripts; `check` fails on unformatted code.
 
 `./gradlew staticCheck` runs the fast checks: the format, Android Lint in every Android module, the tests of the lint rules and the rules of `konsist-tests/`. Run it before reporting a change.

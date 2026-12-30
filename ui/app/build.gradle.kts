@@ -31,6 +31,11 @@ kotlin {
         compilerOptions { optIn.add("androidx.compose.foundation.ExperimentalFoundationApi") }
     }
 
+    listOf(iosArm64(), iosSimulatorArm64()).forEach {
+        // As for wasmJs.
+        it.compilerOptions { optIn.add("androidx.compose.foundation.ExperimentalFoundationApi") }
+    }
+
     sourceSets {
         commonMain.dependencies {
             implementation(project(":core"))
@@ -52,6 +57,15 @@ kotlin {
             implementation(libs.media3.exoplayer.hls)
             implementation(libs.media3.ui)
             implementation(libs.media3.ffmpeg.decoder)
+        }
+        iosMain.dependencies {
+            implementation(libs.coil.network.ktor3)
+            // The engine of Coil's requests.
+            implementation(libs.ktor.client.darwin)
+        }
+        iosTest.dependencies {
+            implementation(kotlin("test"))
+            implementation(libs.kotlinx.coroutines.test)
         }
         getByName("androidHostTest").dependencies {
             implementation(libs.junit)

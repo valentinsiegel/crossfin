@@ -10,7 +10,7 @@ import dev.naison.crossfin.core.PlayerCapabilities
 import dev.naison.crossfin.core.SoundOutput
 import dev.naison.crossfin.core.VideoDecoder
 
-// Codecs the server can put in an HLS MPEG-TS transcode, as in jellyfin-androidtv.
+// Codecs the server can put in an HLS transcode, MPEG-TS or MP4, as in jellyfin-androidtv.
 private val HLS_VIDEO_CODECS = listOf("hevc", "h264")
 private val HLS_AUDIO_CODECS = listOf("aac", "ac3", "eac3", "mp3")
 
@@ -223,7 +223,7 @@ internal fun PlayerCapabilities.toDeviceProfile(
         transcodingProfiles =
             listOf(
                 TranscodingProfile(
-                    container = "ts",
+                    container = hlsContainer,
                     type = VIDEO,
                     videoCodec = HLS_VIDEO_CODECS.filter { it in videoCodecs }.joinToString(","),
                     audioCodec = HLS_AUDIO_CODECS.filter { it in audioCodecs }.joinToString(","),

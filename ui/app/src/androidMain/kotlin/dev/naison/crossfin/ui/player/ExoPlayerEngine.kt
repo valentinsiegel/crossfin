@@ -433,24 +433,6 @@ internal data class EngineTrack(
     }
 }
 
-/**
- * Which of [tracks] (Media3's tracks of one type in the file) is the server's stream number
- * [ordinal] of [count] (the server's streams of that type in the file, in order). By order when
- * Media3 shows as many tracks as the server lists; else the one track that [matches], since Media3
- * skips tracks it cannot read and can add some (a CEA-608 track of a TS file). Null when none or
- * several match: better a failed change than a wrong track.
- */
-internal fun matchTrack(
-    ordinal: Int,
-    count: Int,
-    tracks: List<EngineTrack>,
-    matches: (EngineTrack) -> Boolean,
-): Int? {
-    if (ordinal < 0) return null
-    if (tracks.size == count) return ordinal
-    return tracks.indices.filter { matches(tracks[it]) }.singleOrNull()
-}
-
 private fun Tracks.Group.toEngineTrack(): EngineTrack {
     val format = getTrackFormat(0)
     // Text read during extraction shows as Media3 cues, with the file's own format in codecs.

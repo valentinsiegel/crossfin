@@ -21,6 +21,9 @@ kotlin {
     // no app runs on it.
     wasmJs()
 
+    iosArm64()
+    iosSimulatorArm64()
+
     sourceSets {
         commonMain.dependencies {
             api(libs.kotlinx.coroutines.core)
