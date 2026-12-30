@@ -1,14 +1,14 @@
-# 0007 — AetherEngine plays the video on iPhone and iPad
+# 0007 — AetherEngine plays the video on Apple devices
 
-Accepted by the owner on 2026-12-29.
+Accepted by the owner on 2026-12-29. macOS added on 2026-12-30.
 
 ## Decision
 
-- On iPhone and iPad, the video player is
+- On iPhone, iPad and macOS, the video player is
   [AetherEngine](https://github.com/superuser404notfound/AetherEngine).
 - The engine stays behind the `PlayerEngine` interface of the common code. No type of the engine is used
   outside the code that implements this interface, so that another player can replace it.
-- The player for macOS and Windows is not chosen.
+- The player for Windows is not chosen.
 
 ## Why
 
@@ -16,7 +16,8 @@ Accepted by the owner on 2026-12-29.
   HDR and Dolby Vision to Apple's player.
 - Other Jellyfin clients for iPhone and iPad use it.
 - It is one Swift package for every Apple platform: less code to maintain than a player written for the app.
-- Its licence, LGPL-3.0 with an exception for the App Store, is compatible with the GPL-3.0 of the app.
+- Its licence (LGPL-3.0) lets a GPL-3.0 app include it, and an added permission allows distribution through
+  the App Store.
 
 ## Consequences
 
