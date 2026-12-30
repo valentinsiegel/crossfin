@@ -10,17 +10,19 @@
     "com.squareup.okio": "Okio",
     "dev.zacsweers.metro": "Metro",
     "io.coil-kt.coil3": "Coil",
-    "io.github.oshai:kotlin-logging": "kotlin-logging",
+    "io.ktor": "Ktor",
     "org.jellyfin.media3:media3-ffmpeg-decoder": "Jellyfin Media3 FFmpeg decoder",
-    "org.jellyfin.sdk": "Jellyfin SDK for Kotlin",
     "org.jetbrains:annotations": "JetBrains annotations",
     "org.jetbrains.androidx": "Compose Multiplatform",
     "org.jetbrains.compose": "Compose Multiplatform",
     "org.jetbrains.kotlin": "Kotlin",
     "org.jetbrains.kotlinx:atomicfu": "kotlinx.atomicfu",
     "org.jetbrains.kotlinx:kotlinx-coroutines": "kotlinx.coroutines",
+    "org.jetbrains.kotlinx:kotlinx-datetime": "kotlinx-datetime",
+    "org.jetbrains.kotlinx:kotlinx-io": "kotlinx-io",
     "org.jetbrains.kotlinx:kotlinx-serialization": "kotlinx.serialization",
-    "org.jspecify": "JSpecify"
+    "org.jspecify": "JSpecify",
+    "org.slf4j": "SLF4J"
   },
   "fonts": {
     "noto_sans.ttf": "Noto Sans",
@@ -29,15 +31,15 @@
   "licences": {
     "Apache-2.0": "Apache License 2.0",
     "BSD-3-Clause": "BSD 3-Clause License",
-    "GNU Lesser General Public License v3.0": "GNU LGPL 3.0",
-    "GPL-3.0-only": "GNU GPL 3.0"
+    "GPL-3.0-only": "GNU GPL 3.0",
+    "MIT": "MIT License"
   },
   "texts": {
     "Apache License 2.0": "app/android/licences/apache-2.0.txt",
     "GNU GPL 3.0": "LICENSE",
-    "GNU LGPL 3.0": "app/android/licences/lgpl-3.0.txt",
     "Noto Sans": "ui/app/src/commonMain/composeResources/files/licenses/noto-sans-OFL.txt",
     "Protocol Buffers": "app/android/licences/protobuf.txt",
-    "Quicksand": "ui/app/src/commonMain/composeResources/files/licenses/quicksand-OFL.txt"
+    "Quicksand": "ui/app/src/commonMain/composeResources/files/licenses/quicksand-OFL.txt",
+    "SLF4J": "app/android/licences/slf4j.txt"
   }
 }

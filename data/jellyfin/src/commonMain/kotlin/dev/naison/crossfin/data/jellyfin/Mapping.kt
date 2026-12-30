@@ -20,112 +20,128 @@ import dev.naison.crossfin.core.SourceFacts
 import dev.naison.crossfin.core.Trickplay
 import dev.naison.crossfin.core.VideoFacts
 import dev.naison.crossfin.core.WatchState
-import java.time.ZoneId
-import java.time.ZoneOffset
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.microseconds
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
-import kotlin.time.toKotlinInstant
-import org.jellyfin.sdk.model.DateTime
-import org.jellyfin.sdk.model.api.BaseItemDto
-import org.jellyfin.sdk.model.api.BaseItemKind
-import org.jellyfin.sdk.model.api.BaseItemPerson
-import org.jellyfin.sdk.model.api.ChapterInfo
-import org.jellyfin.sdk.model.api.ImageType as SdkImageType
-import org.jellyfin.sdk.model.api.MediaSegmentDto
-import org.jellyfin.sdk.model.api.MediaSegmentType
-import org.jellyfin.sdk.model.api.MediaSourceInfo
-import org.jellyfin.sdk.model.api.MediaStream
-import org.jellyfin.sdk.model.api.MediaStreamType
-import org.jellyfin.sdk.model.api.PersonKind
-import org.jellyfin.sdk.model.api.TrickplayInfoDto
-import org.jellyfin.sdk.model.api.UserItemDataDto
-import org.jellyfin.sdk.model.api.VideoRangeType
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.format
+import kotlinx.datetime.format.char
+import kotlinx.datetime.format.optional
+import kotlinx.datetime.number
+import kotlinx.datetime.offsetIn
+import kotlinx.datetime.toLocalDateTime
 
 /** Jellyfin counts time in ticks of 100 ns. */
 internal fun Long.ticksToDuration(): Duration = (this / 10).microseconds
 
 internal fun Duration.toTicks(): Long = inWholeMicroseconds * 10
 
-/** The SDK gives DateTime.MIN for dates it cannot read, such as the server's 0001-01-01. */
-internal fun DateTime?.orNullIfMissing(): DateTime? = this?.takeIf { it != DateTime.MIN }
+// The server's dates are UTC: so are the day and the year read from them.
+internal fun Instant.toDate(): Date =
+    toLocalDateTime(TimeZone.UTC).let { Date(it.year, it.month.number, it.day) }
 
-// The SDK turns server dates (UTC) into LocalDateTime in the device zone; go back to UTC.
-private fun DateTime.toUtc() = atZone(ZoneId.systemDefault()).withZoneSameInstant(ZoneOffset.UTC)
+internal fun Instant.utcYear(): Int = toLocalDateTime(TimeZone.UTC).year
 
-internal fun DateTime.toInstant(): Instant =
-    atZone(ZoneId.systemDefault()).toInstant().toKotlinInstant()
+private val OFFSET_DATE_TIME = LocalDateTime.Format {
+    date(LocalDate.Formats.ISO)
+    char('T')
+    hour()
+    char(':')
+    minute()
+    char(':')
+    second()
+    optional {
+        char('.')
+        secondFraction(1, 9)
+    }
+}
 
-internal fun DateTime.toDate(): Date = toUtc().let { Date(it.year, it.monthValue, it.dayOfMonth) }
+/**
+ * A date of a query, written as the Jellyfin SDK wrote it (1.9.4): the time in the device's zone,
+ * then its offset from UTC, as in 2026-12-29T23:00:00.12+01:00.
+ */
+internal fun offsetDateTime(
+    instant: Instant,
+    zone: TimeZone = TimeZoneContext.System.currentTimeZone(),
+): String = instant.toLocalDateTime(zone).format(OFFSET_DATE_TIME) + instant.offsetIn(zone)
 
-internal fun DateTime.utcYear(): Int = toUtc().year
-
-internal fun BaseItemKind.toItemKind(): ItemKind =
+internal fun String.toItemKind(): ItemKind =
     when (this) {
-        BaseItemKind.MOVIE -> ItemKind.Film
-        BaseItemKind.SERIES -> ItemKind.Show
-        BaseItemKind.SEASON -> ItemKind.Season
-        BaseItemKind.EPISODE -> ItemKind.Episode
-        BaseItemKind.PERSON -> ItemKind.Person
+        ItemType.FILM -> ItemKind.Film
+        ItemType.SHOW -> ItemKind.Show
+        ItemType.SEASON -> ItemKind.Season
+        ItemType.EPISODE -> ItemKind.Episode
+        ItemType.PERSON -> ItemKind.Person
         else -> ItemKind.Other
     }
 
 internal fun UserItemDataDto?.toWatchState(): WatchState =
     WatchState(
-        watched = this?.played ?: false,
+        watched = this?.watched ?: false,
         position = (this?.playbackPositionTicks ?: 0).ticksToDuration(),
-        unwatchedCount = this?.unplayedItemCount,
-        lastPlayed = this?.lastPlayedDate.orNullIfMissing()?.toInstant(),
+        unwatchedCount = this?.unwatchedCount,
+        lastPlayed = this?.lastPlayedDate?.toInstantOrNull(),
     )
 
-private fun BaseItemDto.ownImage(type: SdkImageType, coreType: ImageType): Image? =
-    imageTags?.get(type)?.let { Image(id.toString(), coreType, it) }
+/** The server's name of an image type. */
+internal fun ImageType.serverName(): String =
+    when (this) {
+        ImageType.Primary -> "Primary"
+        ImageType.Backdrop -> "Backdrop"
+        ImageType.Thumb -> "Thumb"
+        ImageType.Logo -> "Logo"
+        ImageType.Chapter -> "Chapter"
+    }
 
-internal fun BaseItemDto.primaryImage(): Image? = ownImage(SdkImageType.PRIMARY, ImageType.Primary)
+private fun BaseItemDto.ownImage(type: ImageType): Image? =
+    imageTags?.get(type.serverName())?.let { Image(id, type, it) }
+
+internal fun BaseItemDto.primaryImage(): Image? = ownImage(ImageType.Primary)
 
 /** The item's own logo only: films and shows are the only titles drawn as a logo. */
-internal fun BaseItemDto.logoImage(): Image? = ownImage(SdkImageType.LOGO, ImageType.Logo)
+internal fun BaseItemDto.logoImage(): Image? = ownImage(ImageType.Logo)
 
-internal fun BaseItemDto.showPoster(): Image? = seriesId?.let { id ->
-    seriesPrimaryImageTag?.let { Image(id.toString(), ImageType.Primary, it) }
+internal fun BaseItemDto.showPoster(): Image? = showId?.let { id ->
+    showPrimaryImageTag?.let { Image(id, ImageType.Primary, it) }
 }
 
 internal fun BaseItemDto.thumbImage(): Image? =
-    ownImage(SdkImageType.THUMB, ImageType.Thumb)
+    ownImage(ImageType.Thumb)
         ?: parentThumbItemId?.let { id ->
-            parentThumbImageTag?.let { Image(id.toString(), ImageType.Thumb, it) }
+            parentThumbImageTag?.let { Image(id, ImageType.Thumb, it) }
         }
 
 internal fun BaseItemDto.backdropImage(): Image? =
-    backdropImageTags?.firstOrNull()?.let { Image(id.toString(), ImageType.Backdrop, it) }
+    backdropImageTags?.firstOrNull()?.let { Image(id, ImageType.Backdrop, it) }
         ?: parentBackdropItemId?.let { id ->
-            parentBackdropImageTags?.firstOrNull()?.let {
-                Image(id.toString(), ImageType.Backdrop, it)
-            }
+            parentBackdropImageTags?.firstOrNull()?.let { Image(id, ImageType.Backdrop, it) }
         }
 
 internal fun BaseItemDto.toItem(): Item =
     Item(
-        id = id.toString(),
+        id = id,
         kind = type.toItemKind(),
         name = name.orEmpty(),
         year = productionYear,
         runtime = runTimeTicks?.ticksToDuration(),
-        showId = seriesId?.toString(),
-        showName = seriesName,
+        showId = showId,
+        showName = showName,
         seasonNumber =
-            if (type == BaseItemKind.EPISODE) parentIndexNumber
-            else if (type == BaseItemKind.SEASON) indexNumber else null,
-        episodeNumber = if (type == BaseItemKind.EPISODE) indexNumber else null,
+            if (type == ItemType.EPISODE) parentIndexNumber
+            else if (type == ItemType.SEASON) indexNumber else null,
+        episodeNumber = if (type == ItemType.EPISODE) indexNumber else null,
         watch = userData.toWatchState(),
-        primaryImage = primaryImage() ?: showPoster().takeIf { type == BaseItemKind.SEASON },
+        primaryImage = primaryImage() ?: showPoster().takeIf { type == ItemType.SEASON },
         thumbImage = thumbImage(),
         backdropImage = backdropImage(),
         logo = logoImage(),
         officialRating = officialRating,
-        endYear = endDate.orNullIfMissing()?.utcYear(),
-        seasonId = seasonId?.toString(),
+        endYear = endDate?.toInstantOrNull()?.utcYear(),
+        seasonId = seasonId,
     )
 
 internal fun BaseItemDto.toFeaturedTitle(): FeaturedTitle =
@@ -139,7 +155,7 @@ internal fun BaseItemDto.toFeaturedTitle(): FeaturedTitle =
 
 internal fun BaseItemDto.toSeason(): Season =
     Season(
-        id = id.toString(),
+        id = id,
         name = name.orEmpty(),
         number = indexNumber,
         watch = userData.toWatchState(),
@@ -147,9 +163,9 @@ internal fun BaseItemDto.toSeason(): Season =
 
 internal fun BaseItemDto.toEpisode(): Episode =
     Episode(
-        id = id.toString(),
+        id = id,
         name = name.orEmpty(),
-        seasonId = seasonId?.toString(),
+        seasonId = seasonId,
         seasonNumber = parentIndexNumber,
         number = indexNumber,
         runtime = runTimeTicks?.ticksToDuration(),
@@ -159,53 +175,55 @@ internal fun BaseItemDto.toEpisode(): Episode =
         guestStars = guestStars(),
     )
 
-internal fun PersonKind.toCreditType(): CreditType =
+/** [this]: a role of [PersonType], as the server writes it. */
+internal fun String.toCreditType(): CreditType =
     when (this) {
-        PersonKind.ACTOR -> CreditType.Actor
-        PersonKind.GUEST_STAR -> CreditType.GuestStar
-        PersonKind.DIRECTOR -> CreditType.Director
-        PersonKind.WRITER -> CreditType.Writer
-        PersonKind.PRODUCER -> CreditType.Producer
-        PersonKind.COMPOSER -> CreditType.Composer
+        PersonType.ACTOR -> CreditType.Actor
+        PersonType.GUEST_STAR -> CreditType.GuestStar
+        PersonType.DIRECTOR -> CreditType.Director
+        PersonType.WRITER -> CreditType.Writer
+        PersonType.PRODUCER -> CreditType.Producer
+        PersonType.COMPOSER -> CreditType.Composer
         else -> CreditType.Other
     }
 
-private val PersonKind.hasCharacter
-    get() = this == PersonKind.ACTOR || this == PersonKind.GUEST_STAR
+private val BaseItemPerson.hasCharacter
+    get() = type == PersonType.ACTOR || type == PersonType.GUEST_STAR
 
 internal fun BaseItemPerson.toCredit(): Credit =
     Credit(
-        personId = id.toString(),
+        personId = id,
         name = name.orEmpty(),
-        character = role?.takeIf { type.hasCharacter && it.isNotBlank() },
+        character = role?.takeIf { hasCharacter && it.isNotBlank() },
         type = type.toCreditType(),
-        image = primaryImageTag?.let { Image(id.toString(), ImageType.Primary, it) },
+        image = primaryImageTag?.let { Image(id, ImageType.Primary, it) },
     )
 
 internal fun BaseItemDto.guestStars(): List<Credit> =
-    people.orEmpty().filter { it.type == PersonKind.GUEST_STAR }.map { it.toCredit() }
+    people.orEmpty().filter { it.type == PersonType.GUEST_STAR }.map { it.toCredit() }
 
 internal fun BaseItemDto.cast(): List<Credit> =
-    people.orEmpty().filter { it.type == PersonKind.ACTOR }.map { it.toCredit() }
+    people.orEmpty().filter { it.type == PersonType.ACTOR }.map { it.toCredit() }
 
-internal fun VideoRangeType.toHdrFormat(): HdrFormat? =
+/** [this]: a name of [VideoRangeType], as the server writes it. */
+internal fun String.toHdrFormat(): HdrFormat? =
     when (this) {
-        VideoRangeType.HDR10 -> HdrFormat.Hdr10
-        VideoRangeType.HDR10_PLUS -> HdrFormat.Hdr10Plus
-        VideoRangeType.HLG -> HdrFormat.Hlg
-        VideoRangeType.DOVI,
-        VideoRangeType.DOVI_WITH_HDR10,
-        VideoRangeType.DOVI_WITH_HLG,
-        VideoRangeType.DOVI_WITH_SDR,
-        VideoRangeType.DOVI_WITH_EL,
-        VideoRangeType.DOVI_WITH_HDR10_PLUS,
-        VideoRangeType.DOVI_WITH_ELHDR10_PLUS -> HdrFormat.DolbyVision
+        VideoRangeType.HDR10.name -> HdrFormat.Hdr10
+        VideoRangeType.HDR10Plus.name -> HdrFormat.Hdr10Plus
+        VideoRangeType.HLG.name -> HdrFormat.Hlg
+        VideoRangeType.DOVI.name,
+        VideoRangeType.DOVIWithHDR10.name,
+        VideoRangeType.DOVIWithHLG.name,
+        VideoRangeType.DOVIWithSDR.name,
+        VideoRangeType.DOVIWithEL.name,
+        VideoRangeType.DOVIWithHDR10Plus.name,
+        VideoRangeType.DOVIWithELHDR10Plus.name -> HdrFormat.DolbyVision
         else -> null
     }
 
 internal fun List<MediaStream>.toMediaFacts(defaultAudioIndex: Int?): MediaFacts? {
-    val video = firstOrNull { it.type == MediaStreamType.VIDEO }
-    val audios = filter { it.type == MediaStreamType.AUDIO }
+    val video = firstOrNull { it.type == StreamType.VIDEO }
+    val audios = filter { it.type == StreamType.AUDIO }
     val audio =
         audios.firstOrNull { it.index == defaultAudioIndex }
             ?: audios.firstOrNull { it.isDefault }
@@ -222,7 +240,7 @@ internal fun List<MediaStream>.toMediaFacts(defaultAudioIndex: Int?): MediaFacts
 }
 
 internal fun MediaSourceInfo.toSourceFacts(): SourceFacts {
-    val video = mediaStreams.orEmpty().firstOrNull { it.type == MediaStreamType.VIDEO }
+    val video = mediaStreams.orEmpty().firstOrNull { it.type == StreamType.VIDEO }
     return SourceFacts(
         container = container,
         size = size,
@@ -261,12 +279,12 @@ internal fun ChapterInfo.toChapter(itemId: String, index: Int): Chapter =
 internal fun MediaSegmentDto.toMediaSegment(): MediaSegment? {
     val kind =
         when (type) {
-            MediaSegmentType.INTRO -> SegmentKind.Intro
-            MediaSegmentType.RECAP -> SegmentKind.Recap
-            MediaSegmentType.PREVIEW -> SegmentKind.Preview
-            MediaSegmentType.OUTRO -> SegmentKind.Credits
-            MediaSegmentType.COMMERCIAL -> SegmentKind.Ad
-            MediaSegmentType.UNKNOWN -> return null
+            "Intro" -> SegmentKind.Intro
+            "Recap" -> SegmentKind.Recap
+            "Preview" -> SegmentKind.Preview
+            "Outro" -> SegmentKind.Credits
+            "Commercial" -> SegmentKind.Ad
+            else -> return null
         }
     return MediaSegment(kind, startTicks.ticksToDuration(), endTicks.ticksToDuration())
 }

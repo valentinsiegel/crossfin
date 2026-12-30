@@ -9,7 +9,8 @@ androidCompileSdkMinor = "1"
 androidTargetSdk = "37"
 coroutines = "1.11.0"
 serialization = "1.13.0"
-jellyfin = "1.9.4"
+ktor = "3.6.3"
+kotlinxDatetime = "0.9.1"
 navigation3 = "1.2.0"
 lifecycle = "2.11.0"
 coil = "3.7.0"
@@ -18,7 +19,6 @@ media3 = "1.11.1"
 junit = "4.13.2"
 robolectric = "4.18.1"
 roborazzi = "1.82.0"
-kotlinLogging = "8.0.4"
 navigationevent = "1.1.0"
 # Jellyfin's build follows its own numbers, not those of `media3`.
 media3Ffmpeg = "1.9.0+1"
@@ -41,8 +41,9 @@ compose-resources = { module = "org.jetbrains.compose.components:components-reso
 androidx-activityCompose = { module = "androidx.activity:activity-compose", version.ref = "activity" }
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
-jellyfin-core = { module = "org.jellyfin.sdk:jellyfin-core", version.ref = "jellyfin" }
-kotlin-logging = { module = "io.github.oshai:kotlin-logging", version.ref = "kotlinLogging" }
+kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.ref = "kotlinxDatetime" }
+ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
+ktor-client-okhttp = { module = "io.ktor:ktor-client-okhttp", version.ref = "ktor" }
 navigation3-ui = { module = "org.jetbrains.androidx.navigation3:navigation3-ui", version.ref = "navigation3" }
 navigationevent-compose = { module = "org.jetbrains.androidx.navigationevent:navigationevent-compose", version.ref = "navigationevent" }
 lifecycle-viewmodel-compose = { module = "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "lifecycle" }

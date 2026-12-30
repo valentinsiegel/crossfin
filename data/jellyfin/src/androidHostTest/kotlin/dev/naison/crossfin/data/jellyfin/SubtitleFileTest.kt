@@ -21,105 +21,37 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
-import kotlinx.serialization.json.Json
-import org.jellyfin.sdk.model.api.MediaProtocol
-import org.jellyfin.sdk.model.api.MediaSourceInfo
-import org.jellyfin.sdk.model.api.MediaSourceType
-import org.jellyfin.sdk.model.api.MediaStream
-import org.jellyfin.sdk.model.api.MediaStreamProtocol
-import org.jellyfin.sdk.model.api.MediaStreamType
-import org.jellyfin.sdk.model.api.PlaybackInfoResponse
-import org.jellyfin.sdk.model.api.SubtitleDeliveryMethod
 
 /**
  * The separate file of a text track inside the video
  * ([dev.naison.crossfin.core.SubtitleTrack.fileUrl]), from a fake server.
  */
 class SubtitleFileTest {
-    init {
-        useAndroidLog()
-    }
-
     private val itemId = "00000000000000000000000000000002"
 
+    /** A subtitle stream as server 12.4 writes it. */
     private fun stream(
         index: Int,
         codec: String,
-        method: SubtitleDeliveryMethod,
+        method: String,
         external: Boolean,
         text: Boolean,
     ) =
-        MediaStream(
-            type = MediaStreamType.SUBTITLE,
-            index = index,
-            codec = codec,
-            deliveryMethod = method,
-            deliveryUrl =
-                if (method == SubtitleDeliveryMethod.EXTERNAL)
-                    "/Videos/$itemId/source/Subtitles/$index/0/Stream.srt?ApiKey=t"
-                else null,
-            isInterlaced = false,
-            isDefault = false,
-            isForced = false,
-            isHearingImpaired = false,
-            isOriginal = false,
-            isExternal = external,
-            isTextSubtitleStream = text,
-            supportsExternalStream = text,
-        )
+        """{"Codec":"$codec","IsInterlaced":false,"IsDefault":false,"IsForced":false,"IsHearingImpaired":false,"Type":"Subtitle","Index":$index,"IsExternal":$external,"IsTextSubtitleStream":$text,"SupportsExternalStream":$text,"DeliveryMethod":"$method"""" +
+            (if (method == "External")
+                ""","DeliveryUrl":"/Videos/$itemId/source/Subtitles/$index/0/Stream.srt?ApiKey=t""""
+            else "") +
+            "}"
 
     private val answer =
-        PlaybackInfoResponse(
-            mediaSources =
-                listOf(
-                    MediaSourceInfo(
-                        protocol = MediaProtocol.FILE,
-                        type = MediaSourceType.DEFAULT,
-                        id = "source",
-                        container = "mkv",
-                        isRemote = false,
-                        readAtNativeFramerate = false,
-                        ignoreDts = false,
-                        ignoreIndex = false,
-                        genPtsInput = false,
-                        supportsTranscoding = true,
-                        supportsDirectStream = true,
-                        supportsDirectPlay = true,
-                        isInfiniteStream = false,
-                        requiresOpening = false,
-                        requiresClosing = false,
-                        requiresLooping = false,
-                        supportsProbing = true,
-                        transcodingSubProtocol = MediaStreamProtocol.HTTP,
-                        hasSegments = false,
-                        mediaStreams =
-                            listOf(
-                                stream(
-                                    3,
-                                    "subrip",
-                                    SubtitleDeliveryMethod.EMBED,
-                                    external = false,
-                                    text = true,
-                                ),
-                                stream(
-                                    4,
-                                    "pgssub",
-                                    SubtitleDeliveryMethod.EMBED,
-                                    external = false,
-                                    text = false,
-                                ),
-                                stream(
-                                    5,
-                                    "subrip",
-                                    SubtitleDeliveryMethod.EXTERNAL,
-                                    external = true,
-                                    text = true,
-                                ),
-                            ),
-                    ),
-                ),
-            playSessionId = "p1",
-        )
+        """{"MediaSources":[{"Protocol":"File","Id":"source","Type":"Default","Container":"mkv","IsRemote":false,"SupportsTranscoding":true,"SupportsDirectStream":true,"SupportsDirectPlay":true,"TranscodingSubProtocol":"http","MediaStreams":[""" +
+            listOf(
+                    stream(3, "subrip", "Embed", external = false, text = true),
+                    stream(4, "pgssub", "Embed", external = false, text = false),
+                    stream(5, "subrip", "External", external = true, text = true),
+                )
+                .joinToString(",") +
+            """]}],"PlaySessionId":"p1"}"""
 
     /** The Authorization header of each request, by path. */
     private val authorizations = ConcurrentHashMap<String, String>()
@@ -134,9 +66,7 @@ class SubtitleFileTest {
                 authorizations[path] = exchange.requestHeaders.getFirst("Authorization").orEmpty()
                 val bytes =
                     when {
-                        path.endsWith("/PlaybackInfo") ->
-                            Json.encodeToString(PlaybackInfoResponse.serializer(), answer)
-                                .toByteArray()
+                        path.endsWith("/PlaybackInfo") -> answer.toByteArray()
                         path.endsWith("/Stream.srt") -> "1".toByteArray()
                         else -> null
                     }

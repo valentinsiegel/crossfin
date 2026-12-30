@@ -34,32 +34,10 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import org.jellyfin.sdk.api.client.exception.ApiClientException
-import org.jellyfin.sdk.api.client.exception.InvalidContentException
-import org.jellyfin.sdk.api.client.exception.InvalidStatusException
-import org.jellyfin.sdk.api.client.exception.SecureConnectionException
-import org.jellyfin.sdk.api.client.exception.TimeoutException
-import org.jellyfin.sdk.discovery.AddressCandidateHelper
-import org.jellyfin.sdk.model.DateTime
-import org.jellyfin.sdk.model.api.BaseItemDto
-import org.jellyfin.sdk.model.api.BaseItemKind
-import org.jellyfin.sdk.model.api.ChapterInfo
-import org.jellyfin.sdk.model.api.MediaProtocol
-import org.jellyfin.sdk.model.api.MediaSegmentDto
-import org.jellyfin.sdk.model.api.MediaSegmentType
-import org.jellyfin.sdk.model.api.MediaSourceInfo
-import org.jellyfin.sdk.model.api.MediaSourceType
-import org.jellyfin.sdk.model.api.MediaStream
-import org.jellyfin.sdk.model.api.MediaStreamProtocol
-import org.jellyfin.sdk.model.api.MediaStreamType
-import org.jellyfin.sdk.model.api.SubtitleDeliveryMethod
-import org.jellyfin.sdk.model.api.TrickplayInfoDto
-import org.jellyfin.sdk.model.api.VideoRangeType
 
+/** What the app reads from the server's JSON. The JSON is written as server 12.4 writes it. */
 class MappingTest {
-    init {
-        useAndroidLog()
-    }
+    private inline fun <reified T> json(text: String): T = JSON.decodeFromString(text)
 
     @Test
     fun ticks() {
@@ -69,23 +47,23 @@ class MappingTest {
 
     @Test
     fun errors() {
-        assertEquals(DataError.Unauthorized, InvalidStatusException(401).toDataError())
-        assertEquals(DataError.Forbidden, InvalidStatusException(403).toDataError())
-        assertEquals(DataError.NotFound, InvalidStatusException(404).toDataError())
-        assertEquals(DataError.Unexpected, InvalidStatusException(500).toDataError())
-        assertEquals(DataError.Unreachable, InvalidStatusException(502).toDataError())
-        assertEquals(DataError.Unreachable, InvalidStatusException(504).toDataError())
-        assertEquals(DataError.Unexpected, InvalidContentException().toDataError())
-        assertEquals(DataError.Unreachable, TimeoutException().toDataError())
-        assertEquals(DataError.Unreachable, SecureConnectionException().toDataError())
-        assertEquals(DataError.Unreachable, ApiClientException().toDataError())
+        fun status(status: Int) = RequestFailure.Status(status).toDataError()
+        assertEquals(DataError.Unauthorized, status(401))
+        assertEquals(DataError.Forbidden, status(403))
+        assertEquals(DataError.NotFound, status(404))
+        assertEquals(DataError.Unexpected, status(500))
+        assertEquals(DataError.Unreachable, status(502))
+        assertEquals(DataError.Unreachable, status(503))
+        assertEquals(DataError.Unreachable, status(504))
+        assertEquals(DataError.Unexpected, RequestFailure.Unusable("x").toDataError())
+        // Timeouts, failed TLS handshakes and other I/O failures: ClientFailuresTest.
+        assertEquals(DataError.Unreachable, RequestFailure.Unreachable("x").toDataError())
     }
 
     @Test
     fun addressesTriedForAnIp() {
-        // Board SignAddrErr and HandSign: this order was read in the SDK source.
-        val candidates =
-            AddressCandidateHelper("192.168.1.20").apply { addCommonCandidates() }.getCandidates()
+        // Board SignAddrErr and HandSign: the order of the Jellyfin SDK the app used before.
+        val candidates = addressCandidates("192.168.1.20")
         assertEquals(
             listOf(
                 "https://192.168.1.20",
@@ -94,63 +72,54 @@ class MappingTest {
                 "http://192.168.1.20",
                 "http://192.168.1.20:8096",
             ),
-            candidates.toList(),
+            candidates,
         )
     }
 
     @Test
     fun featuredTitle() {
-        val id = java.util.UUID.fromString("00000000-0000-0000-0000-000000000001")
+        val id = "00000000-0000-0000-0000-000000000001"
         val title =
-            BaseItemDto(
-                    id = id,
-                    type = BaseItemKind.MOVIE,
-                    name = "Film",
-                    productionYear = 2026,
-                    runTimeTicks = 600_000_000L,
-                    overview = "Summary",
-                    genres = listOf("Adventure", "Drama"),
-                    backdropImageTags = listOf("tag"),
-                    imageTags = mapOf(org.jellyfin.sdk.model.api.ImageType.LOGO to "logo"),
+            json<BaseItemDto>(
+                    """{"Name":"Film","ServerId":"s","Id":"00000000000000000000000000000001","Overview":"Summary","Genres":["Adventure","Drama"],"RunTimeTicks":600000000,"ProductionYear":2026,"IsFolder":false,"Type":"Movie","ImageTags":{"Primary":"poster","Logo":"logo"},"BackdropImageTags":["tag"],"Status":"Released","MediaType":"Video"}""",
                 )
                 .toFeaturedTitle()
-        assertEquals(Image(id.toString(), ImageType.Logo, "logo"), title.logo)
+        assertEquals(Image(id, ImageType.Logo, "logo"), title.logo)
         assertEquals(ItemKind.Film, title.item.kind)
         assertEquals(2026, title.item.year)
         assertEquals(60.seconds, title.item.runtime)
         assertEquals("Summary", title.overview)
         assertEquals(listOf("Adventure", "Drama"), title.genres)
-        assertEquals(Image(id.toString(), ImageType.Backdrop, "tag"), title.item.backdropImage)
+        assertEquals(Image(id, ImageType.Backdrop, "tag"), title.item.backdropImage)
+        assertEquals(Image(id, ImageType.Primary, "poster"), title.item.primaryImage)
+        assertFalse(title.running)
     }
 
     @Test
     fun noOwnLogoGivesNone() {
         // An episode's parent logo is its show's title, not the episode's: not used.
         val episode =
-            BaseItemDto(
-                id = java.util.UUID.randomUUID(),
-                type = BaseItemKind.EPISODE,
-                parentLogoItemId = java.util.UUID.randomUUID(),
-                parentLogoImageTag = "show",
+            json<BaseItemDto>(
+                """{"Id":"00000000000000000000000000000004","Type":"Episode","ParentLogoItemId":"00000000000000000000000000000005","ParentLogoImageTag":"show","ImageTags":{"Primary":"still"}}""",
             )
         assertNull(episode.logoImage())
     }
 
     @Test
     fun hdr() {
-        assertEquals(HdrFormat.DolbyVision, VideoRangeType.DOVI_WITH_HDR10.toHdrFormat())
-        assertEquals(HdrFormat.Hdr10, VideoRangeType.HDR10.toHdrFormat())
-        assertNull(VideoRangeType.SDR.toHdrFormat())
+        assertEquals(HdrFormat.DolbyVision, "DOVIWithHDR10".toHdrFormat())
+        assertEquals(HdrFormat.Hdr10, "HDR10".toHdrFormat())
+        assertEquals(HdrFormat.Hdr10Plus, "HDR10Plus".toHdrFormat())
+        assertNull("SDR".toHdrFormat())
+        assertNull("Unknown".toHdrFormat())
+        assertNull("SomethingNew".toHdrFormat())
     }
 
     @Test
     fun subtitleTracks() {
-        val api = testJellyfin().createApi(baseUrl = "http://server.invalid:8096")
+        val api = testApi("http://server.invalid:8096")
         val external =
-            subtitle(
-                    SubtitleDeliveryMethod.EXTERNAL,
-                    "/Videos/abc/def/Subtitles/3/0/Stream.srt?ApiKey=x",
-                )
+            subtitle("External", "/Videos/abc/def/Subtitles/3/0/Stream.srt?ApiKey=x")
                 .toSubtitleTrack(api)
         assertEquals(SubtitleDelivery.External, external.delivery)
         assertEquals(
@@ -159,9 +128,21 @@ class MappingTest {
         )
         assertEquals("srt", external.urlFormat)
 
-        val burned = subtitle(SubtitleDeliveryMethod.ENCODE, null).toSubtitleTrack(api)
+        val burned = subtitle("Encode", null).toSubtitleTrack(api)
         assertEquals(SubtitleDelivery.BurnedIn, burned.delivery)
         assertNull(burned.url)
+        assertEquals(
+            SubtitleDelivery.Embedded,
+            subtitle("Embed", null).toSubtitleTrack(api).delivery,
+        )
+        assertEquals(SubtitleDelivery.Embedded, subtitle("Hls", null).toSubtitleTrack(api).delivery)
+        // "Drop", no method and a method the app does not know: as before, drawn by the server.
+        for (method in listOf("Drop", null, "SomethingNew")) {
+            assertEquals(
+                SubtitleDelivery.BurnedIn,
+                subtitle(method, null).toSubtitleTrack(api).delivery,
+            )
+        }
     }
 
     @Test
@@ -181,25 +162,15 @@ class MappingTest {
                 )
                 .toDeviceProfile()
         assertEquals(
-            setOf(
-                "srt" to SubtitleDeliveryMethod.EXTERNAL,
-                "vtt" to SubtitleDeliveryMethod.EXTERNAL,
-                "pgssub" to SubtitleDeliveryMethod.EMBED,
-            ),
-            profile.subtitleProfiles.orEmpty().map { it.format to it.method }.toSet(),
+            setOf("srt" to "External", "vtt" to "External", "pgssub" to "Embed"),
+            profile.subtitleProfiles.map { it.format to it.method }.toSet(),
         )
-        val transcode = profile.transcodingProfiles.orEmpty().single()
+        val transcode = profile.transcodingProfiles.single()
         assertEquals("hevc,h264", transcode.videoCodec)
         assertEquals("aac,ac3,eac3", transcode.audioCodec)
         // HDR10 is playable, Dolby Vision without fallback is not.
         val range =
-            profile.codecProfiles
-                .orEmpty()
-                .first { it.codec == "hevc" }
-                .applyConditions
-                .single()
-                .value
-                .orEmpty()
+            profile.codecProfiles.first { it.codec == "hevc" }.applyConditions.single().value
         assertEquals(false, "HDR10" in range.split('|'))
         assertEquals(true, "DOVI" in range.split('|'))
     }
@@ -235,7 +206,7 @@ class MappingTest {
                         ),
                 )
                 .toDeviceProfile()
-        val hevc = profile.codecProfiles.orEmpty().filter { it.codec == "hevc" }
+        val hevc = profile.codecProfiles.filter { it.codec == "hevc" }
         val conditions = hevc.map { codec ->
             codec.conditions.map { "${it.property} ${it.condition} ${it.value}" } to
                 codec.applyConditions.map { "${it.property} ${it.condition} ${it.value}" }
@@ -262,7 +233,7 @@ class MappingTest {
         // No decoder given: no per-codec profile, as before.
         assertEquals(
             emptyList(),
-            capabilities.toDeviceProfile().codecProfiles.orEmpty().filter { it.codec == "h264" },
+            capabilities.toDeviceProfile().codecProfiles.filter { it.codec == "h264" },
         )
     }
 
@@ -272,12 +243,10 @@ class MappingTest {
             capabilities
                 .toDeviceProfile()
                 .codecProfiles
-                .orEmpty()
                 .first { it.codec == "hevc" }
                 .applyConditions
                 .single()
                 .value
-                .orEmpty()
                 .split('|')
         assertTrue(
             "DOVIWithEL" !in
@@ -309,7 +278,6 @@ class MappingTest {
                 .copy(hdrFormats = setOf(HdrFormat.Hdr10), dolbyVisionProfile7 = false)
                 .toDeviceProfile(hdr)
                 .codecProfiles
-                .orEmpty()
                 .firstOrNull { it.codec == "hevc" }
                 ?.applyConditions
                 ?.single()
@@ -342,7 +310,6 @@ class MappingTest {
                 .copy(hdrFormats = setOf(HdrFormat.Hlg))
                 .toDeviceProfile(mapOf(HdrSetting.Hdr10 to HdrChoice.On))
                 .codecProfiles
-                .orEmpty()
                 .firstOrNull { it.codec == "hevc" }
                 ?.applyConditions
                 ?.single()
@@ -377,7 +344,6 @@ class MappingTest {
                 .copy(hdrFormats = hdr)
                 .toDeviceProfile()
                 .codecProfiles
-                .orEmpty()
                 .firstOrNull { it.codec == "hevc" }
                 ?.applyConditions
                 ?.single()
@@ -393,26 +359,8 @@ class MappingTest {
     @Test
     fun serverTrackChoice() {
         val source =
-            MediaSourceInfo(
-                protocol = MediaProtocol.FILE,
-                type = MediaSourceType.DEFAULT,
-                isRemote = false,
-                readAtNativeFramerate = false,
-                ignoreDts = false,
-                ignoreIndex = false,
-                genPtsInput = false,
-                supportsTranscoding = true,
-                supportsDirectStream = true,
-                supportsDirectPlay = true,
-                isInfiniteStream = false,
-                requiresOpening = false,
-                requiresClosing = false,
-                requiresLooping = false,
-                supportsProbing = true,
-                transcodingSubProtocol = MediaStreamProtocol.HTTP,
-                hasSegments = false,
-                defaultAudioStreamIndex = 1,
-                defaultSubtitleStreamIndex = -1,
+            json<MediaSourceInfo>(
+                """{"Protocol":"File","Id":"source","Type":"Default","Container":"mkv","IsRemote":false,"SupportsTranscoding":true,"SupportsDirectStream":true,"SupportsDirectPlay":true,"TranscodingSubProtocol":"http","DefaultAudioStreamIndex":1,"DefaultSubtitleStreamIndex":-1}""",
             )
         assertEquals(TrackChoice(1, null), source.toTrackChoice())
         assertEquals(TrackChoice(1, 3), source.copy(defaultSubtitleStreamIndex = 3).toTrackChoice())
@@ -433,10 +381,21 @@ class MappingTest {
             urlReasons(url),
         )
         assertEquals(emptyList(), urlReasons("/videos/1/master.m3u8?DeviceId=d"))
-        // Every reason of the SDK has its core twin.
-        org.jellyfin.sdk.model.api.TranscodeReason.entries.forEach {
-            assertEquals(it.serialName, reasonOf(it.serialName)?.name)
-        }
+        // Every reason of server 12.4 (TranscodeReason) has its core twin.
+        val reasons =
+            "ContainerNotSupported VideoCodecNotSupported AudioCodecNotSupported " +
+                "SubtitleCodecNotSupported AudioIsExternal SecondaryAudioNotSupported " +
+                "VideoProfileNotSupported VideoLevelNotSupported VideoResolutionNotSupported " +
+                "VideoBitDepthNotSupported VideoFramerateNotSupported RefFramesNotSupported " +
+                "AnamorphicVideoNotSupported InterlacedVideoNotSupported " +
+                "AudioChannelsNotSupported AudioProfileNotSupported " +
+                "AudioSampleRateNotSupported AudioBitDepthNotSupported " +
+                "ContainerBitrateExceedsLimit VideoBitrateNotSupported " +
+                "AudioBitrateNotSupported UnknownVideoStreamInfo UnknownAudioStreamInfo " +
+                "DirectPlayError VideoRangeTypeNotSupported VideoCodecTagNotSupported " +
+                "StreamCountExceedsLimit VideoRotationNotSupported"
+        reasons.split(' ').forEach { assertEquals(it, reasonOf(it)?.name) }
+        assertNull(reasonOf("SomethingNew"))
     }
 
     @Test
@@ -532,17 +491,18 @@ class MappingTest {
     @Test
     fun chapters() {
         val withImage =
-            ChapterInfo(
-                startPositionTicks = 900_000_000L,
-                name = "Opening",
-                imageDateModified = DateTime.MIN,
-                imageTag = "tag",
+            json<ChapterInfo>(
+                """{"StartPositionTicks":900000000,"Name":"Opening","ImagePath":"/config/chapter.jpg","ImageDateModified":"2026-01-02T03:04:05.0000000Z","ImageTag":"tag"}""",
             )
         assertEquals(
             Chapter("Opening", 90.seconds, Image("item", ImageType.Chapter, "tag", index = 2)),
             withImage.toChapter("item", 2),
         )
-        val bare = withImage.copy(name = null, imageTag = null).toChapter("item", 0)
+        val bare =
+            json<ChapterInfo>(
+                    """{"StartPositionTicks":900000000,"ImageDateModified":"0001-01-01T00:00:00.0000000Z"}""",
+                )
+                .toChapter("item", 0)
         assertNull(bare.name)
         assertNull(bare.image)
     }
@@ -585,105 +545,60 @@ class MappingTest {
 
     @Test
     fun segments() {
-        fun segment(type: MediaSegmentType) =
-            MediaSegmentDto(
-                    id = java.util.UUID.randomUUID(),
-                    itemId = java.util.UUID.randomUUID(),
-                    type = type,
-                    startTicks = 100_000_000L,
-                    endTicks = 900_000_000L,
+        fun segment(type: String) =
+            json<MediaSegmentDto>(
+                    """{"Id":"00000000000000000000000000000006","ItemId":"00000000000000000000000000000002","Type":$type,"StartTicks":100000000,"EndTicks":900000000}""",
                 )
                 .toMediaSegment()
         assertEquals(
             MediaSegment(SegmentKind.Intro, 10.seconds, 90.seconds),
-            segment(MediaSegmentType.INTRO),
+            segment("\"Intro\""),
         )
-        assertEquals(SegmentKind.Recap, segment(MediaSegmentType.RECAP)?.kind)
-        assertEquals(SegmentKind.Preview, segment(MediaSegmentType.PREVIEW)?.kind)
-        assertEquals(SegmentKind.Credits, segment(MediaSegmentType.OUTRO)?.kind)
-        assertEquals(SegmentKind.Ad, segment(MediaSegmentType.COMMERCIAL)?.kind)
-        assertNull(segment(MediaSegmentType.UNKNOWN))
+        assertEquals(SegmentKind.Recap, segment("\"Recap\"")?.kind)
+        assertEquals(SegmentKind.Preview, segment("\"Preview\"")?.kind)
+        assertEquals(SegmentKind.Credits, segment("\"Outro\"")?.kind)
+        assertEquals(SegmentKind.Ad, segment("\"Commercial\"")?.kind)
+        assertNull(segment("\"Unknown\""))
+        // A type the app does not know, and none: left out too.
+        assertNull(segment("\"SomethingNew\""))
+        assertNull(segment("null"))
     }
 
     @Test
     fun trickplayGeometryAndSheetsComeFromTheServer() {
-        val info =
-            TrickplayInfoDto(
-                width = 320,
-                height = 180,
-                tileWidth = 10,
-                tileHeight = 10,
-                thumbnailCount = 201,
-                interval = 10_000,
-                bandwidth = 0,
+        fun info(count: Int) =
+            json<TrickplayInfoDto>(
+                """{"Width":320,"Height":180,"TileWidth":10,"TileHeight":10,"ThumbnailCount":$count,"Interval":10000,"Bandwidth":0}""",
             )
-        val trickplay = info.toTrickplay(Secret("a")) { "sheet$it" }
+        val trickplay = info(201).toTrickplay(Secret("a")) { "sheet$it" }
         assertEquals(10.seconds, trickplay.interval)
         assertEquals(listOf("sheet0", "sheet1", "sheet2"), trickplay.sheetUrls)
         assertEquals(TrickplayImage("sheet2", 0, 0), trickplay.image(200))
         assertEquals(TrickplayImage("sheet0", 9 * 320, 9 * 180), trickplay.image(99))
         assertEquals(
             listOf("sheet0"),
-            info.copy(thumbnailCount = 100).toTrickplay(Secret("a")) { "sheet$it" }.sheetUrls,
+            info(100).toTrickplay(Secret("a")) { "sheet$it" }.sheetUrls,
         )
     }
 
     @Test
     fun sourceFacts() {
-        val video =
-            MediaStream(
-                type = MediaStreamType.VIDEO,
-                index = 0,
-                codec = "hevc",
-                profile = "Main",
-                level = 120.0,
-                bitRate = 7_100_000,
-                realFrameRate = 24f,
-                referenceFrameRate = 23.976f,
-                bitDepth = 8,
-                pixelFormat = "yuv420p",
-                videoRangeType = VideoRangeType.SDR,
-                colorSpace = "bt709",
-                isInterlaced = false,
-                isDefault = true,
-                isForced = false,
-                isHearingImpaired = false,
-                isOriginal = false,
-                isExternal = false,
-                isTextSubtitleStream = false,
-                supportsExternalStream = false,
-            )
         val source =
-            MediaSourceInfo(
-                    protocol = MediaProtocol.FILE,
-                    type = MediaSourceType.DEFAULT,
-                    container = "mkv",
-                    size = 2_970_000_000L,
-                    bitrate = 7_700_000,
-                    isRemote = false,
-                    readAtNativeFramerate = false,
-                    ignoreDts = false,
-                    ignoreIndex = false,
-                    genPtsInput = false,
-                    supportsTranscoding = true,
-                    supportsDirectStream = true,
-                    supportsDirectPlay = true,
-                    isInfiniteStream = false,
-                    requiresOpening = false,
-                    requiresClosing = false,
-                    requiresLooping = false,
-                    supportsProbing = true,
-                    transcodingSubProtocol = MediaStreamProtocol.HTTP,
-                    hasSegments = false,
-                    mediaStreams = listOf(video),
+            json<MediaSourceInfo>(
+                    """{"Protocol":"File","Id":"source","Type":"Default","Container":"mkv","Size":2970000000,"Bitrate":7700000,"SupportsTranscoding":true,"SupportsDirectStream":true,"SupportsDirectPlay":true,"MediaStreams":[{"Codec":"hevc","ColorSpace":"bt709","VideoRange":"SDR","VideoRangeType":"SDR","IsInterlaced":false,"BitRate":7100000,"BitDepth":8,"IsDefault":true,"IsForced":false,"IsHearingImpaired":false,"Height":1080,"Width":1920,"RealFrameRate":24,"ReferenceFrameRate":23.976,"Profile":"Main","Type":"Video","Index":0,"IsExternal":false,"IsTextSubtitleStream":false,"SupportsExternalStream":false,"PixelFormat":"yuv420p","Level":120}]}""",
                 )
                 .toSourceFacts()
+        assertEquals("mkv", source.container)
         assertEquals(7_700_000, source.bitrate)
         assertEquals(2_970_000_000L, source.size)
         val facts = checkNotNull(source.video)
         assertEquals("hevc", facts.codec)
+        assertEquals("Main", facts.profile)
         assertEquals(120.0, facts.level)
+        assertEquals(7_100_000, facts.bitrate)
         assertEquals(23.976f, facts.frameRate)
+        assertEquals(8, facts.bitDepth)
+        assertEquals("yuv420p", facts.pixelFormat)
         assertNull(facts.hdr)
         assertEquals("bt709", facts.colorSpace)
     }
@@ -709,43 +624,24 @@ class MappingTest {
     @Test
     fun audioFactsForStatistics() {
         val track =
-            MediaStream(
-                    type = MediaStreamType.AUDIO,
-                    index = 1,
-                    codec = "eac3",
-                    channels = 6,
-                    bitRate = 640_000,
-                    sampleRate = 48_000,
-                    isInterlaced = false,
-                    isDefault = true,
-                    isForced = false,
-                    isHearingImpaired = false,
-                    isOriginal = false,
-                    isExternal = false,
-                    isTextSubtitleStream = false,
-                    supportsExternalStream = false,
+            json<MediaStream>(
+                    """{"Codec":"eac3","Language":"eng","DisplayTitle":"English - Dolby Digital+ - 5.1 - Default","IsInterlaced":false,"ChannelLayout":"5.1","BitRate":640000,"Channels":6,"SampleRate":48000,"IsDefault":true,"IsForced":false,"IsHearingImpaired":false,"Type":"Audio","Index":1,"IsExternal":false,"IsTextSubtitleStream":false,"SupportsExternalStream":false}""",
                 )
                 .toAudioTrack()
         assertEquals(
             Triple(6, 640_000, 48_000),
             Triple(track.channels, track.bitrate, track.sampleRate),
         )
+        assertEquals("eng", track.language)
+        assertEquals("English - Dolby Digital+ - 5.1 - Default", track.serverLabel)
+        assertTrue(track.isDefault)
     }
 
-    private fun subtitle(method: SubtitleDeliveryMethod, url: String?) =
-        MediaStream(
-            type = MediaStreamType.SUBTITLE,
-            index = 3,
-            codec = "subrip",
-            deliveryMethod = method,
-            deliveryUrl = url,
-            isInterlaced = false,
-            isDefault = false,
-            isForced = false,
-            isHearingImpaired = false,
-            isOriginal = false,
-            isExternal = true,
-            isTextSubtitleStream = true,
-            supportsExternalStream = true,
+    private fun subtitle(method: String?, url: String?) =
+        json<MediaStream>(
+            """{"Codec":"subrip","IsInterlaced":false,"IsDefault":false,"IsForced":false,"IsHearingImpaired":false,"Type":"Subtitle","Index":3,"IsExternal":true,"IsTextSubtitleStream":true,"SupportsExternalStream":true""" +
+                (method?.let { ""","DeliveryMethod":"$it"""" } ?: "") +
+                (url?.let { ""","DeliveryUrl":"$it"""" } ?: "") +
+                "}",
         )
 }

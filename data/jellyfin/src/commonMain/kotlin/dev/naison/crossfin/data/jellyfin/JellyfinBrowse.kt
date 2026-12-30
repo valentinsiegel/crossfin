@@ -20,30 +20,15 @@ import dev.naison.crossfin.core.WatchState
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
-import java.time.LocalDateTime
+import kotlin.time.Clock
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import org.jellyfin.sdk.api.client.extensions.imageApi
-import org.jellyfin.sdk.api.client.extensions.libraryApi
-import org.jellyfin.sdk.api.client.extensions.personApi
-import org.jellyfin.sdk.api.client.extensions.showApi
-import org.jellyfin.sdk.api.client.extensions.userViewApi
-import org.jellyfin.sdk.model.UUID
-import org.jellyfin.sdk.model.api.BaseItemDto
-import org.jellyfin.sdk.model.api.BaseItemDtoQueryResult
-import org.jellyfin.sdk.model.api.BaseItemKind
-import org.jellyfin.sdk.model.api.CollectionType
-import org.jellyfin.sdk.model.api.ImageType as SdkImageType
-import org.jellyfin.sdk.model.api.ItemFields
-import org.jellyfin.sdk.model.api.ItemSortBy
-import org.jellyfin.sdk.model.api.MediaType
-import org.jellyfin.sdk.model.api.SortOrder
-import org.jellyfin.sdk.model.serializer.toUUID
-import org.jellyfin.sdk.model.serializer.toUUIDOrNull
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.minus
 
-internal val LIBRARY_ITEM_TYPES: List<BaseItemKind> =
-    listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES)
+internal val LIBRARY_ITEM_TYPES: List<String> = listOf(ItemType.FILM, ItemType.SHOW)
 
 /** How many recently played episodes give the shows' last play dates in continueWatching(). */
 private const val RECENTLY_PLAYED_WINDOW = 100
@@ -55,57 +40,46 @@ private const val RECENTLY_PLAYED_WINDOW = 100
  * homeNextUpMaxDays; null: every show.
  */
 internal suspend fun Connection.Signed.nextUp(
-    showId: UUID?,
-    fields: List<ItemFields>,
+    showId: String?,
+    fields: List<String>,
     keepDays: Int? = null,
-): List<BaseItemDto> =
-    api.showApi
-        .getNextUp(
-            userId = userId,
-            seriesId = showId,
-            fields = fields,
-            enableUserData = true,
-            nextUpDateCutoff = keepDays?.let { LocalDateTime.now().minusDays(it.toLong()) },
-            enableTotalRecordCount = false,
-            enableResumable = false,
-            enableRewatching = true,
-        )
-        .content
-        .items
+): List<BaseItemDto> {
+    // The same time of day, that many days ago on the device's calendar.
+    val zone = TimeZoneContext.System.currentTimeZone()
+    val cutoff = keepDays?.let { Clock.System.now().minus(it, DateTimeUnit.DAY, zone) }
+    return api.nextUp(userId, fields, showId, cutoff?.let { offsetDateTime(it, zone) }).items
+}
 
 /** Episodes sorted by the date the user last played them, most recent first. */
 internal suspend fun Connection.Signed.recentlyPlayedEpisodes(
-    parentId: UUID?,
+    parentId: String?,
     limit: Int,
 ): List<Item> =
-    api.libraryApi
-        .getItems(
+    api.items(
             userId = userId,
             parentId = parentId,
             recursive = true,
-            includeItemTypes = listOf(BaseItemKind.EPISODE),
-            sortBy = listOf(ItemSortBy.DATE_PLAYED),
-            sortOrder = listOf(SortOrder.DESCENDING),
+            includeItemTypes = listOf(ItemType.EPISODE),
+            sortBy = listOf("DatePlayed"),
+            sortOrder = listOf("Descending"),
             limit = limit,
             enableUserData = true,
             enableImages = false,
             enableTotalRecordCount = false,
         )
-        .content
         .items
         .map { it.toItem() }
 
 /** The show's episodes in the server's order, starting at the episode [from] when given. */
 internal suspend fun Connection.Signed.episodesInOrder(
-    showId: UUID,
-    fields: List<ItemFields>,
+    showId: String,
+    fields: List<String>,
     season: Int? = null,
-    from: UUID? = null,
+    from: String? = null,
     limit: Int = 1,
 ): List<BaseItemDto> =
-    api.showApi
-        .getEpisodes(
-            seriesId = showId,
+    api.episodes(
+            showId = showId,
             userId = userId,
             season = season,
             startItemId = from,
@@ -113,30 +87,27 @@ internal suspend fun Connection.Signed.episodesInOrder(
             fields = fields,
             enableUserData = true,
         )
-        .content
         .items
 
 /** The library's film or show with the most recent release date (premiere date). */
 internal suspend fun Connection.Signed.newestRelease(library: Library): BaseItemDto? =
-    api.libraryApi
-        .getItems(
+    api.items(
             userId = userId,
-            parentId = library.id.toUUID(),
+            parentId = library.id.toId(),
             recursive = true,
             includeItemTypes =
                 when (library.kind) {
-                    LibraryKind.Films -> listOf(BaseItemKind.MOVIE)
-                    LibraryKind.Shows -> listOf(BaseItemKind.SERIES)
+                    LibraryKind.Films -> listOf(ItemType.FILM)
+                    LibraryKind.Shows -> listOf(ItemType.SHOW)
                     LibraryKind.Mixed -> LIBRARY_ITEM_TYPES
                 },
-            sortBy = listOf(ItemSortBy.PREMIERE_DATE),
-            sortOrder = listOf(SortOrder.DESCENDING),
+            sortBy = listOf("PremiereDate"),
+            sortOrder = listOf("Descending"),
             limit = 1,
-            fields = listOf(ItemFields.OVERVIEW, ItemFields.GENRES),
+            fields = listOf("Overview", "Genres"),
             enableUserData = true,
             enableTotalRecordCount = false,
         )
-        .content
         .items
         .firstOrNull()
 
@@ -147,15 +118,15 @@ internal fun BaseItemDtoQueryResult.toPage(): Page<Item> =
 @ContributesBinding(AppScope::class)
 internal class JellyfinHome(private val connection: Connection) : HomeRepository {
     override suspend fun libraries(): Outcome<List<Library>> = connection.withUser {
-        api.userViewApi.getUserViews(userId = userId).content.items.mapNotNull { view ->
+        api.userViews(userId).items.mapNotNull { view ->
             val kind =
                 when (view.collectionType) {
-                    CollectionType.MOVIES -> LibraryKind.Films
-                    CollectionType.TVSHOWS -> LibraryKind.Shows
+                    "movies" -> LibraryKind.Films
+                    "tvshows" -> LibraryKind.Shows
                     null -> LibraryKind.Mixed
                     else -> return@mapNotNull null
                 }
-            Library(id = view.id.toString(), name = view.name.orEmpty(), kind = kind)
+            Library(id = view.id, name = view.name.orEmpty(), kind = kind)
         }
     }
 
@@ -165,14 +136,11 @@ internal class JellyfinHome(private val connection: Connection) : HomeRepository
         connection.withUser {
             coroutineScope {
                 val resume = async {
-                    api.libraryApi
-                        .getResumeItems(
+                    api.resumeItems(
                             userId = userId,
-                            mediaTypes = listOf(MediaType.VIDEO),
-                            includeItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.EPISODE),
-                            enableUserData = true,
+                            mediaTypes = listOf("Video"),
+                            includeItemTypes = listOf(ItemType.FILM, ItemType.EPISODE),
                         )
-                        .content
                         .items
                         .map { it.toItem() }
                 }
@@ -189,13 +157,13 @@ internal class JellyfinHome(private val connection: Connection) : HomeRepository
                     nextUp.await(),
                     recentlyPlayed.await(),
                     lastPlayed = { show ->
-                        recentlyPlayedEpisodes(parentId = show.toUUID(), limit = 1).firstOrNull()
+                        recentlyPlayedEpisodes(parentId = show.toId(), limit = 1).firstOrNull()
                     },
                     episodesFrom = { show, episode, limit ->
                         episodesInOrder(
-                                show.toUUID(),
+                                show.toId(),
                                 fields = emptyList(),
-                                from = episode.toUUID(),
+                                from = episode.toId(),
                                 limit = limit,
                             )
                             .map { it.toItem() }
@@ -223,18 +191,11 @@ internal class JellyfinHome(private val connection: Connection) : HomeRepository
     override suspend fun latest(libraryId: String, hideWatched: Boolean): Outcome<List<Item>> =
         connection.withUser {
             val latest =
-                api.libraryApi
-                    .getLatestMedia(
-                        userId = userId,
-                        parentId = libraryId.toUUID(),
-                        isPlayed = false.takeIf { hideWatched },
-                        enableUserData = true,
-                    )
-                    .content
+                api.latestMedia(userId, libraryId.toId(), watched = false.takeIf { hideWatched })
                     .map { dto ->
                         // The row shows posters; an episode's own primary image is a still.
                         val item = dto.toItem()
-                        if (dto.type == BaseItemKind.EPISODE)
+                        if (dto.type == ItemType.EPISODE)
                             item.copy(primaryImage = dto.showPoster() ?: item.primaryImage)
                         else item
                     }
@@ -248,17 +209,15 @@ internal class JellyfinHome(private val connection: Connection) : HomeRepository
                 if (showIds.isEmpty()) emptyMap()
                 else
                     secondary(emptyMap()) {
-                        api.libraryApi
-                            .getItems(
+                        api.items(
                                 userId = userId,
-                                ids = showIds.map { it.toUUID() },
+                                ids = showIds.map { it.toId() },
                                 enableUserData = true,
                                 enableImages = false,
                                 enableTotalRecordCount = false,
                             )
-                            .content
                             .items
-                            .associate { it.id.toString() to it.userData.toWatchState() }
+                            .associate { it.id to it.userData.toWatchState() }
                     }
             withShowWatch(latest, shows)
         }
@@ -283,20 +242,18 @@ internal class JellyfinLibrary(private val connection: Connection) : LibraryRepo
         startIndex: Int,
         limit: Int,
     ): Outcome<Page<Item>> = connection.withUser {
-        api.libraryApi
-            .getItems(
+        api.items(
                 userId = userId,
-                parentId = libraryId.toUUID(),
+                parentId = libraryId.toId(),
                 recursive = true,
                 includeItemTypes = LIBRARY_ITEM_TYPES,
-                sortBy = listOf(ItemSortBy.SORT_NAME),
-                sortOrder = listOf(SortOrder.ASCENDING),
+                sortBy = listOf("SortName"),
+                sortOrder = listOf("Ascending"),
                 startIndex = startIndex,
                 limit = limit,
                 enableUserData = true,
                 enableTotalRecordCount = true,
             )
-            .content
             .toPage()
     }
 
@@ -305,18 +262,16 @@ internal class JellyfinLibrary(private val connection: Connection) : LibraryRepo
     override suspend fun letterStarts(libraryId: String): Outcome<List<LetterStart>> =
         connection.withUser {
             letterStarts(
-                api.libraryApi
-                    .getItems(
+                api.items(
                         userId = userId,
-                        parentId = libraryId.toUUID(),
+                        parentId = libraryId.toId(),
                         recursive = true,
                         includeItemTypes = LIBRARY_ITEM_TYPES,
-                        fields = listOf(ItemFields.SORT_NAME),
+                        fields = listOf("SortName"),
                         enableImages = false,
                         enableUserData = false,
                         enableTotalRecordCount = false,
                     )
-                    .content
                     .items
                     .map { it.sortName ?: it.name.orEmpty() },
             )
@@ -328,17 +283,15 @@ internal class JellyfinLibrary(private val connection: Connection) : LibraryRepo
         return connection.withUser {
             // Number of items whose sort name is before the letter = index of the first item at
             // that letter.
-            api.libraryApi
-                .getItems(
+            api.items(
                     userId = userId,
-                    parentId = libraryId.toUUID(),
+                    parentId = libraryId.toId(),
                     recursive = true,
                     includeItemTypes = LIBRARY_ITEM_TYPES,
                     nameLessThan = letter.toString(),
                     limit = 0,
                     enableTotalRecordCount = true,
                 )
-                .content
                 .totalRecordCount
         }
     }
@@ -368,27 +321,22 @@ internal fun letterStarts(sortNames: List<String>): List<LetterStart> {
 internal class JellyfinSearch(private val connection: Connection) : SearchRepository {
     override suspend fun search(text: String, kind: SearchKind, limit: Int): Outcome<Page<Item>> =
         connection.withUser {
-            suspend fun items(type: BaseItemKind) =
-                api.libraryApi
-                    .getItems(
-                        userId = userId,
-                        searchTerm = text,
-                        includeItemTypes = listOf(type),
-                        recursive = true,
-                        limit = limit,
-                        enableUserData = true,
-                        enableTotalRecordCount = true,
-                    )
-                    .content
+            suspend fun items(type: String) =
+                api.items(
+                    userId = userId,
+                    searchTerm = text,
+                    includeItemTypes = listOf(type),
+                    recursive = true,
+                    limit = limit,
+                    enableUserData = true,
+                    enableTotalRecordCount = true,
+                )
             val result =
                 when (kind) {
-                    SearchKind.Films -> items(BaseItemKind.MOVIE)
-                    SearchKind.Shows -> items(BaseItemKind.SERIES)
-                    SearchKind.Episodes -> items(BaseItemKind.EPISODE)
-                    SearchKind.People ->
-                        api.personApi
-                            .getPersons(searchTerm = text, limit = limit, userId = userId)
-                            .content
+                    SearchKind.Films -> items(ItemType.FILM)
+                    SearchKind.Shows -> items(ItemType.SHOW)
+                    SearchKind.Episodes -> items(ItemType.EPISODE)
+                    SearchKind.People -> api.persons(limit, text, userId)
                 }
             result.toPage()
         }
@@ -403,17 +351,10 @@ internal class JellyfinImages(private val connection: Connection) : ImageUrls {
     // (ImageProcessor.GetOutputFormat).
     override fun url(image: Image, maxWidth: Int, maxHeight: Int): String? {
         val api = connection.current.value?.api ?: return null
-        return api.imageApi.getItemImageUrl(
-            // An id that is not a UUID gives no URL.
-            itemId = image.itemId.toUUIDOrNull() ?: return null,
-            imageType =
-                when (image.type) {
-                    ImageType.Primary -> SdkImageType.PRIMARY
-                    ImageType.Backdrop -> SdkImageType.BACKDROP
-                    ImageType.Thumb -> SdkImageType.THUMB
-                    ImageType.Logo -> SdkImageType.LOGO
-                    ImageType.Chapter -> SdkImageType.CHAPTER
-                },
+        return api.itemImageUrl(
+            // What is not an id gives no URL.
+            itemId = image.itemId.toIdOrNull() ?: return null,
+            imageType = image.type.serverName(),
             maxWidth = maxWidth,
             maxHeight = maxHeight,
             tag = image.tag,

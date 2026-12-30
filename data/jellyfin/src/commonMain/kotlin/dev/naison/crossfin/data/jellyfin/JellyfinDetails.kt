@@ -8,41 +8,30 @@ import dev.naison.crossfin.core.Person
 import dev.naison.crossfin.core.PersonCredit
 import dev.naison.crossfin.core.Season
 import dev.naison.crossfin.core.Show
-import dev.naison.crossfin.core.map
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
-import java.time.LocalDateTime
+import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import org.jellyfin.sdk.api.client.extensions.libraryApi
-import org.jellyfin.sdk.api.client.extensions.showApi
-import org.jellyfin.sdk.api.client.extensions.userDataApi
-import org.jellyfin.sdk.model.UUID
-import org.jellyfin.sdk.model.api.BaseItemKind
-import org.jellyfin.sdk.model.api.ItemFields
-import org.jellyfin.sdk.model.api.ItemSortBy
-import org.jellyfin.sdk.model.api.PersonKind
-import org.jellyfin.sdk.model.api.SortOrder
-import org.jellyfin.sdk.model.serializer.toUUID
 
-internal val EPISODE_FIELDS: List<ItemFields> = listOf(ItemFields.OVERVIEW, ItemFields.PEOPLE)
+internal val EPISODE_FIELDS: List<String> = listOf("Overview", "People")
 
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
 internal class JellyfinDetails(private val connection: Connection) : DetailsRepository {
     override suspend fun show(id: String): Outcome<Show> = connection.withUser {
-        val showId = id.toUUID()
+        val showId = id.toId()
         coroutineScope {
             val seasons = async { secondary(emptyList()) { seasons(showId) } }
             val startEpisode = async { secondary(null) { startEpisode(showId) } }
-            val item = api.libraryApi.getItem(showId, userId).content
+            val item = api.item(showId, userId)
             Show(
                 id = id,
                 name = item.name.orEmpty(),
                 startYear = item.productionYear,
-                endYear = item.endDate.orNullIfMissing()?.utcYear(),
+                endYear = item.endDate?.toInstantOrNull()?.utcYear(),
                 genres = item.genres.orEmpty(),
                 officialRating = item.officialRating,
                 overview = item.overview,
@@ -62,22 +51,20 @@ internal class JellyfinDetails(private val connection: Connection) : DetailsRepo
      * the last played one first: two requests in a row. After the show's last episode, and for a
      * show without a season 1, one more request each.
      */
-    private suspend fun Connection.Signed.startEpisode(showId: UUID): Episode? {
+    private suspend fun Connection.Signed.startEpisode(showId: String): Episode? {
         val last =
-            api.libraryApi
-                .getItems(
+            api.items(
                     userId = userId,
                     parentId = showId,
                     recursive = true,
-                    includeItemTypes = listOf(BaseItemKind.EPISODE),
-                    sortBy = listOf(ItemSortBy.DATE_PLAYED),
-                    sortOrder = listOf(SortOrder.DESCENDING),
+                    includeItemTypes = listOf(ItemType.EPISODE),
+                    sortBy = listOf("DatePlayed"),
+                    sortOrder = listOf("Descending"),
                     limit = 1,
                     fields = EPISODE_FIELDS,
                     enableUserData = true,
                     enableTotalRecordCount = false,
                 )
-                .content
                 .items
                 .firstOrNull()
         val watch = last?.userData.toWatchState()
@@ -99,48 +86,42 @@ internal class JellyfinDetails(private val connection: Connection) : DetailsRepo
 
     override suspend fun episodes(showId: String, seasonId: String): Outcome<List<Episode>> =
         connection.withUser {
-            api.showApi
-                .getEpisodes(
-                    seriesId = showId.toUUID(),
+            api.episodes(
+                    showId = showId.toId(),
                     userId = userId,
-                    seasonId = seasonId.toUUID(),
+                    seasonId = seasonId.toId(),
                     fields = EPISODE_FIELDS,
                     enableUserData = true,
                 )
-                .content
                 .items
                 .map { it.toEpisode() }
         }
 
     override suspend fun seasons(showId: String): Outcome<List<Season>> = connection.withUser {
-        seasons(showId.toUUID())
+        seasons(showId.toId())
     }
 
-    private suspend fun Connection.Signed.seasons(showId: UUID): List<Season> =
-        api.showApi.getSeasons(showId, userId, enableUserData = true).content.items.map {
-            it.toSeason()
-        }
+    private suspend fun Connection.Signed.seasons(showId: String): List<Season> =
+        api.seasons(showId, userId).items.map { it.toSeason() }
 
     override suspend fun film(id: String): Outcome<Film> = connection.withUser {
-        val filmId = id.toUUID()
+        val filmId = id.toId()
         coroutineScope {
-            // getItem can answer an old watch state: the server reads it on a cached item that
-            // progress reports do not always update (LibraryManager.GetItemById and
-            // UserDataManager.GetUserData, 12.4). getItems does not.
+            // GET /Items/{id} can answer an old watch state: the server reads it on a cached item
+            // that progress reports do not always update (LibraryManager.GetItemById and
+            // UserDataManager.GetUserData, 12.4). GET /Items does not.
             val userData = async {
-                api.libraryApi
-                    .getItems(
+                api.items(
                         userId = userId,
                         ids = listOf(filmId),
                         enableUserData = true,
                         enableImages = false,
                     )
-                    .content
                     .items
                     .firstOrNull()
                     ?.userData
             }
-            val item = api.libraryApi.getItem(filmId, userId).content
+            val item = api.item(filmId, userId)
             val source = item.mediaSources?.firstOrNull()
             Film(
                 id = id,
@@ -161,7 +142,7 @@ internal class JellyfinDetails(private val connection: Connection) : DetailsRepo
                 directors =
                     item.people
                         .orEmpty()
-                        .filter { it.type == PersonKind.DIRECTOR }
+                        .filter { it.type == PersonType.DIRECTOR }
                         .map { it.toCredit() },
                 cast = item.cast(),
             )
@@ -169,22 +150,20 @@ internal class JellyfinDetails(private val connection: Connection) : DetailsRepo
     }
 
     override suspend fun person(id: String): Outcome<Person> = connection.withUser {
-        val personId = id.toUUID()
+        val personId = id.toId()
 
-        suspend fun credits(type: BaseItemKind): List<PersonCredit> =
+        suspend fun credits(type: String): List<PersonCredit> =
             secondary(emptyList()) {
-                api.libraryApi
-                    .getItems(
+                api.items(
                         userId = userId,
                         personIds = listOf(personId),
                         includeItemTypes = listOf(type),
                         recursive = true,
-                        sortBy = listOf(ItemSortBy.PREMIERE_DATE, ItemSortBy.SORT_NAME),
-                        sortOrder = listOf(SortOrder.DESCENDING, SortOrder.ASCENDING),
-                        fields = listOf(ItemFields.PEOPLE),
+                        sortBy = listOf("PremiereDate", "SortName"),
+                        sortOrder = listOf("Descending", "Ascending"),
+                        fields = listOf("People"),
                         enableUserData = true,
                     )
-                    .content
                     .items
                     .map { credited ->
                         val entries = credited.people.orEmpty().filter { it.id == personId }
@@ -197,14 +176,14 @@ internal class JellyfinDetails(private val connection: Connection) : DetailsRepo
             }
 
         coroutineScope {
-            val films = async { credits(BaseItemKind.MOVIE) }
-            val shows = async { credits(BaseItemKind.SERIES) }
-            val episodes = async { credits(BaseItemKind.EPISODE) }
-            val item = api.libraryApi.getItem(personId, userId).content
+            val films = async { credits(ItemType.FILM) }
+            val shows = async { credits(ItemType.SHOW) }
+            val episodes = async { credits(ItemType.EPISODE) }
+            val item = api.item(personId, userId)
             Person(
                 id = id,
                 name = item.name.orEmpty(),
-                birthDate = item.premiereDate.orNullIfMissing()?.toDate(),
+                birthDate = item.premiereDate?.toInstantOrNull()?.toDate(),
                 birthPlace = item.productionLocations?.firstOrNull(),
                 overview = item.overview,
                 image = item.primaryImage(),
@@ -216,16 +195,11 @@ internal class JellyfinDetails(private val connection: Connection) : DetailsRepo
     }
 
     override suspend fun setWatched(itemId: String, watched: Boolean): Outcome<Unit> =
-        connection
-            .withUser {
-                // With no date the server keeps the item's old one (12.4 BaseItem.MarkPlayed): the
-                // episode would not count as the show's last played, and "Continue watching" would
-                // keep it. jellyfin-web sends the date too.
-                if (watched)
-                    api.userDataApi
-                        .markPlayedItem(itemId.toUUID(), userId, datePlayed = LocalDateTime.now())
-                        .content
-                else api.userDataApi.markUnplayedItem(itemId.toUUID(), userId).content
-            }
-            .map {}
+        connection.withUser {
+            // With no date the server keeps the item's old one (12.4 BaseItem.MarkPlayed): the
+            // episode would not count as the show's last played, and "Continue watching" would
+            // keep it. jellyfin-web sends the date too.
+            if (watched) api.markWatched(itemId.toId(), userId, offsetDateTime(Clock.System.now()))
+            else api.markUnwatched(itemId.toId(), userId)
+        }
 }

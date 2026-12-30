@@ -3,13 +3,25 @@ package dev.naison.crossfin.data.jellyfin
 import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.log
 import kotlinx.coroutines.CancellationException
-import org.jellyfin.sdk.api.client.exception.ApiClientException
-import org.jellyfin.sdk.api.client.exception.InvalidContentException
-import org.jellyfin.sdk.api.client.exception.InvalidStatusException
 
-internal fun ApiClientException.toDataError(): DataError =
+/**
+ * Why a request gave no result. The messages hold no address and no part of an answer: they are
+ * logged.
+ */
+internal sealed class RequestFailure(message: String) : Exception(message) {
+    /** An answer with a status that is not 2xx. */
+    class Status(val status: Int) : RequestFailure("HTTP $status")
+
+    /** An answer the app cannot use, or a request that could not be written. */
+    class Unusable(what: String) : RequestFailure(what)
+
+    /** No answer: a timeout, a refused or lost connection, a failed TLS handshake. */
+    class Unreachable(what: String) : RequestFailure(what)
+}
+
+internal fun RequestFailure.toDataError(): DataError =
     when (this) {
-        is InvalidStatusException ->
+        is RequestFailure.Status ->
             when (status) {
                 401 -> DataError.Unauthorized
                 403 -> DataError.Forbidden
@@ -20,13 +32,12 @@ internal fun ApiClientException.toDataError(): DataError =
                 504 -> DataError.Unreachable
                 else -> DataError.Unexpected
             }
-        is InvalidContentException -> DataError.Unexpected
-        // TimeoutException, SecureConnectionException and other I/O failures.
-        else -> DataError.Unreachable
+        is RequestFailure.Unusable -> DataError.Unexpected
+        is RequestFailure.Unreachable -> DataError.Unreachable
     }
 
 /** An answer the app cannot use, such as a missing field. Maps to [DataError.Unexpected]. */
-internal fun unusable(what: String): Nothing = throw InvalidContentException(what)
+internal fun unusable(what: String): Nothing = throw RequestFailure.Unusable(what)
 
 /**
  * A request's result; [DataError.Unauthorized] (the sign in ended) and cancellation are thrown, not
@@ -37,7 +48,7 @@ internal suspend fun <T> runCatchingRequest(block: suspend () -> T): Result<T> =
         Result.success(block())
     } catch (e: CancellationException) {
         throw e
-    } catch (e: ApiClientException) {
+    } catch (e: RequestFailure) {
         if (e.toDataError() == DataError.Unauthorized) throw e
         log("request failed", e)
         Result.failure(e)

@@ -20,10 +20,6 @@ import kotlinx.coroutines.runBlocking
  * device is read.
  */
 class TranscodeReportTest {
-    init {
-        useAndroidLog()
-    }
-
     /** The sessions the fake server answers, as JSON objects. */
     private var sessions = emptyList<String>()
     private val queries = mutableListOf<String?>()
@@ -107,7 +103,7 @@ class TranscodeReportTest {
             ),
             report(),
         )
-        val deviceId = checkNotNull(data.connection.current.value).api.deviceInfo.id
+        val deviceId = checkNotNull(data.connection.current.value).api.deviceId
         assertEquals("deviceId=$deviceId", queries.single())
     }
 

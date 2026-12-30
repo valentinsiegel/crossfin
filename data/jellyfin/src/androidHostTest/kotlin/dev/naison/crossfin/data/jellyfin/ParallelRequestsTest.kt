@@ -21,10 +21,6 @@ import kotlinx.coroutines.runBlocking
  * still alone after 3 s gets HTTP 500, so a chained call fails the test.
  */
 class ParallelRequestsTest {
-    init {
-        useAndroidLog()
-    }
-
     private val id = "00000000000000000000000000000002"
     private var expected = CountDownLatch(1)
 

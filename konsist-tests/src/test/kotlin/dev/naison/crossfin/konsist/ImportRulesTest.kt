@@ -2,6 +2,7 @@ package dev.naison.crossfin.konsist
 
 import com.lemonappdev.konsist.api.container.KoScope
 import com.lemonappdev.konsist.api.declaration.KoFileDeclaration
+import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /** Rules on imports: what a source set, a module or a package may use. Main sources only. */
@@ -26,8 +27,12 @@ class ImportRulesTest : Rules() {
             "androidx.datastore.",
         )
 
-    // `:data:jellyfin` is not checked: the Jellyfin SDK it wraps is for the JVM only (owner's
-    // decision).
+    /**
+     * Classes of `java.lang` need no import. After a dot the name is a member of another class,
+     * such as `Clock.System`.
+     */
+    private val javaLang = Regex("""(?<!\.)\b(System|Thread|Runtime)\.""")
+
     @Test
     fun `commonMain imports no JVM-only and no Android-only API`() =
         check(
@@ -36,9 +41,7 @@ class ImportRulesTest : Rules() {
                 "a Kotlin or kotlinx API, or an `expect` declaration with its `actual` in androidMain.",
             found =
                 main
-                    .slice {
-                        it.sourceSetName == "commonMain" && !it.rel.startsWith("data/jellyfin/")
-                    }
+                    .slice { it.sourceSetName == "commonMain" }
                     .let {
                         it.importing(
                             "java.",
@@ -46,10 +49,24 @@ class ImportRulesTest : Rules() {
                             "android.",
                             "androidx.",
                             except = multiplatformAndroidx,
-                        ) +
-                            // Classes of `java.lang` need no import.
-                            it.matches(Regex("""\b(System|Thread|Runtime)\."""))
+                        ) + it.matches(javaLang)
                     },
+        )
+
+    @Test
+    fun `a class of java-lang is found, a member of that name in another class is not`() =
+        assertEquals(
+            listOf("System.currentTimeMillis()", "Thread.sleep(1)", "val r = Runtime.getRuntime()"),
+            listOf(
+                    "System.currentTimeMillis()",
+                    "Thread.sleep(1)",
+                    "val r = Runtime.getRuntime()",
+                    "Clock.System.now()",
+                    "TimeZoneContext.System.currentTimeZone()",
+                    "FileSystem.SYSTEM.read(path)",
+                    "val systemThread = 1",
+                )
+                .filter { javaLang.containsMatchIn(it) },
         )
 
     @Test
