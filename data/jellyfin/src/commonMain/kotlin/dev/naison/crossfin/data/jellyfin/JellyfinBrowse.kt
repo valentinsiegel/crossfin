@@ -188,39 +188,138 @@ internal class JellyfinHome(private val connection: Connection) : HomeRepository
             slides.mapNotNull { it.getOrNull() }
         }
 
-    override suspend fun latest(libraryId: String, hideWatched: Boolean): Outcome<List<Item>> =
+    override suspend fun latestFilms(): Outcome<List<Item>> = connection.withUser {
+        api.items(
+                userId = userId,
+                recursive = true,
+                includeItemTypes = listOf(ItemType.FILM),
+                sortBy = listOf("PremiereDate"),
+                sortOrder = listOf("Descending"),
+                limit = HOME_ROW_SIZE,
+                enableUserData = true,
+                enableTotalRecordCount = false,
+            )
+            .items
+            .map { it.toItem() }
+    }
+
+    // The server has no order of shows by their last season: the seasons are asked, most recent
+    // first, and each show keeps its first one. A season to come has a later date: left out.
+    override suspend fun latestShows(): Outcome<List<Item>> = connection.withUser {
+        val seasons =
+            api.items(
+                    userId = userId,
+                    recursive = true,
+                    includeItemTypes = listOf(ItemType.SEASON),
+                    sortBy = listOf("PremiereDate"),
+                    sortOrder = listOf("Descending"),
+                    limit = HOME_ROW_SIZE * SEASONS_PER_SHOW,
+                    maxPremiereDate = offsetDateTime(Clock.System.now()),
+                    enableUserData = true,
+                    enableTotalRecordCount = false,
+                )
+                .items
+                .map { it.toItem() }
+        asShows(latestSeasonOfEachShow(seasons).take(HOME_ROW_SIZE))
+    }
+
+    // The server's "latest" list gives no film when no library is named (12.4): films and
+    // episodes are asked apart, so that a season added at once does not push the films out.
+    override suspend fun recentlyAdded(hideWatched: Boolean): Outcome<List<Item>> =
         connection.withUser {
-            val latest =
-                api.latestMedia(userId, libraryId.toId(), watched = false.takeIf { hideWatched })
-                    .map { dto ->
-                        // The row shows posters; an episode's own primary image is a still.
-                        val item = dto.toItem()
-                        if (dto.type == ItemType.EPISODE)
-                            item.copy(primaryImage = dto.showPoster() ?: item.primaryImage)
-                        else item
-                    }
-            val showIds =
-                latest
-                    .filter { it.kind == ItemKind.Episode || it.kind == ItemKind.Season }
-                    .mapNotNull { it.showId }
-                    .distinct()
-            // Secondary: without it the entries keep their own watch state.
-            val shows =
-                if (showIds.isEmpty()) emptyMap()
-                else
-                    secondary(emptyMap()) {
-                        api.items(
-                                userId = userId,
-                                ids = showIds.map { it.toId() },
-                                enableUserData = true,
-                                enableImages = false,
-                                enableTotalRecordCount = false,
-                            )
-                            .items
-                            .associate { it.id to it.userData.toWatchState() }
-                    }
-            withShowWatch(latest, shows)
+            coroutineScope {
+                val films = async { lastAdded(ItemType.FILM, HOME_ROW_SIZE, hideWatched) }
+                val episodes = async {
+                    lastAdded(ItemType.EPISODE, HOME_ROW_SIZE * EPISODES_PER_SHOW, hideWatched)
+                }
+                asShows(lastAddedFirst(films.await(), episodes.await()).take(HOME_ROW_SIZE))
+            }
         }
+}
+
+/**
+ * The [type] items of every library with the date they were added, last added first. An episode
+ * carries its show's poster: the row shows posters, and its own primary image is a still.
+ * [hideWatched]: only what the user has not watched.
+ */
+private suspend fun Connection.Signed.lastAdded(
+    type: String,
+    limit: Int,
+    hideWatched: Boolean,
+): List<Pair<Item, String?>> =
+    api.items(
+            userId = userId,
+            recursive = true,
+            includeItemTypes = listOf(type),
+            sortBy = listOf("DateCreated"),
+            sortOrder = listOf("Descending"),
+            limit = limit,
+            fields = listOf("DateCreated"),
+            watched = false.takeIf { hideWatched },
+            enableUserData = true,
+            enableTotalRecordCount = false,
+        )
+        .items
+        .map { dto ->
+            val item = dto.toItem()
+            val drawn =
+                if (type == ItemType.EPISODE)
+                    item.copy(primaryImage = dto.showPoster() ?: item.primaryImage)
+                else item
+            drawn to dto.dateCreated
+        }
+
+/**
+ * "Recently added" from [films] and [episodes], each with the date it was added and last added
+ * first: the films and, for each show, its last added episode, last added first.
+ */
+internal fun lastAddedFirst(
+    films: List<Pair<Item, String?>>,
+    episodes: List<Pair<Item, String?>>,
+): List<Item> =
+    (films + episodes.distinctBy { (episode, _) -> episode.showId ?: episode.id })
+        // The server writes every date the same way: their text order is their order in time.
+        .sortedByDescending { (_, added) -> added.orEmpty() }
+        .map { (item, _) -> item }
+
+/** How many cards a row of Home asks. */
+private const val HOME_ROW_SIZE = 20
+
+/** Seasons asked per card of "Latest releases" of shows: a show on air can have several recent. */
+private const val SEASONS_PER_SHOW = 3
+
+/** Episodes asked per card of "Recently added": a show often gets several at once. */
+private const val EPISODES_PER_SHOW = 5
+
+/** The first season of each show in [seasons], in their order; specials are left out. */
+internal fun latestSeasonOfEachShow(seasons: List<Item>): List<Item> =
+    seasons.filter { it.showId != null && it.seasonNumber != 0 }.distinctBy { it.showId }
+
+/**
+ * [entries] with, for the Episode and Season ones, their show's watch state. Secondary: without it
+ * the entries keep their own.
+ */
+private suspend fun Connection.Signed.asShows(entries: List<Item>): List<Item> {
+    val showIds =
+        entries
+            .filter { it.kind == ItemKind.Episode || it.kind == ItemKind.Season }
+            .mapNotNull { it.showId }
+            .distinct()
+    val shows =
+        if (showIds.isEmpty()) emptyMap()
+        else
+            secondary(emptyMap()) {
+                api.items(
+                        userId = userId,
+                        ids = showIds.map { it.toId() },
+                        enableUserData = true,
+                        enableImages = false,
+                        enableTotalRecordCount = false,
+                    )
+                    .items
+                    .associate { it.id to it.userData.toWatchState() }
+            }
+    return withShowWatch(entries, shows)
 }
 
 /**

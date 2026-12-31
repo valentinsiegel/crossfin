@@ -10,6 +10,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.naison.crossfin.core.Account
 import dev.naison.crossfin.core.DataError
+import dev.naison.crossfin.core.HomeRow
 import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.core.SignInSettings
 import dev.naison.crossfin.core.User
@@ -70,7 +71,7 @@ class SwitchUserTest {
         go(KeyEvent.KEYCODE_DPAD_RIGHT)
         go(KeyEvent.KEYCODE_DPAD_CENTER)
         assertEquals(listOf<Screen>(Screen.Home(sam)), stack.toList())
-        assertEquals("Home loads again", 1, home.calls.count { it == "latest films" })
+        assertEquals("Home loads again", 1, home.calls.count { it == HomeRow.LATEST_FILMS })
     }
 
     @Test(timeout = TEST_TIMEOUT)
@@ -95,7 +96,7 @@ class SwitchUserTest {
         home.calls.clear()
         tapText("Sam")
         assertEquals(listOf<Screen>(Screen.Home(sam)), stack.toList())
-        assertEquals("Home loads again", 1, home.calls.count { it == "latest films" })
+        assertEquals("Home loads again", 1, home.calls.count { it == HomeRow.LATEST_FILMS })
         assertNull(textAt("Switch user"))
         tapUser()
         assertNotNull("opens again", textAt("Switch user"))

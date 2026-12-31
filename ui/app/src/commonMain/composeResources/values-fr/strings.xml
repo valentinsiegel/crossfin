@@ -79,7 +79,9 @@
 
     <!-- Home -->
     <string name="home_continue_watching">Reprendre</string>
-    <string name="home_recently_added">Ajouts récents dans %1$s</string>
+    <string name="home_latest_films">Dernières sorties : films</string>
+    <string name="home_latest_shows">Dernières sorties : séries</string>
+    <string name="home_recently_added">Ajouts récents</string>
     <string name="home_more">Plus d’infos</string>
     <string name="home_show_slide">Afficher la diapositive %1$d</string>
     <string name="season_episode">S%1$d E%2$d</string>

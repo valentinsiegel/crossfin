@@ -240,7 +240,7 @@ class ContinueWatchingTest {
 }
 
 class LatestWatchTest {
-    private fun item(id: String, kind: ItemKind, show: String?) =
+    private fun item(id: String, kind: ItemKind, show: String?, season: Int? = null) =
         Item(
             id = id,
             kind = kind,
@@ -249,7 +249,7 @@ class LatestWatchTest {
             runtime = null,
             showId = show,
             showName = show,
-            seasonNumber = null,
+            seasonNumber = season,
             episodeNumber = null,
             watch =
                 WatchState(
@@ -290,6 +290,39 @@ class LatestWatchTest {
         assertEquals(
             listOf(showA, showB, latest[2].watch, latest[3].watch),
             result.map { it.watch },
+        )
+    }
+
+    @Test
+    fun eachShowKeepsItsMostRecentSeasonAndSpecialsDoNotCount() {
+        // As the server gives them: most recent first.
+        val seasons =
+            listOf(
+                item("a-specials", ItemKind.Season, "A", season = 0),
+                item("b4", ItemKind.Season, "B", season = 4),
+                item("a2", ItemKind.Season, "A", season = 2),
+                item("b3", ItemKind.Season, "B", season = 3),
+                item("a1", ItemKind.Season, "A", season = 1),
+            )
+        assertEquals(listOf("b4", "a2"), latestSeasonOfEachShow(seasons).map { it.id })
+    }
+
+    @Test
+    fun recentlyAddedMixesFilmsAndOneEpisodeOfEachShowLastAddedFirst() {
+        val films =
+            listOf(
+                item("film2", ItemKind.Film, null) to "2026-03-05T10:00:00.0000000Z",
+                item("film1", ItemKind.Film, null) to "2026-01-01T10:00:00.0000000Z",
+            )
+        val episodes =
+            listOf(
+                item("a2", ItemKind.Episode, "A") to "2026-03-07T10:00:00.0000000Z",
+                item("a1", ItemKind.Episode, "A") to "2026-03-07T09:00:00.0000000Z",
+                item("b1", ItemKind.Episode, "B") to "2026-02-01T10:00:00.0000000Z",
+            )
+        assertEquals(
+            listOf("a2", "film2", "b1", "film1"),
+            lastAddedFirst(films, episodes).map { it.id },
         )
     }
 }

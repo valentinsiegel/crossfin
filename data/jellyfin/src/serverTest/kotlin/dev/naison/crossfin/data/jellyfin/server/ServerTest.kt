@@ -131,10 +131,15 @@ class ServerTest {
             continueWatching.size,
             continueWatching.distinctBy { it.showId ?: it.id }.size,
         )
-        libraries.forEach { library ->
-            val latest = data.home.latest(library.id).ok("latest")
+        val rows =
+            listOf(
+                "latest films" to data.home.latestFilms().ok("latestFilms"),
+                "latest shows" to data.home.latestShows().ok("latestShows"),
+                "recently added" to data.home.recentlyAdded().ok("recentlyAdded"),
+            )
+        rows.forEach { (name, latest) ->
             println(
-                "latest in a ${library.kind} library: ${latest.groupingBy { it.kind }.eachCount()}, posters ${latest.count { it.primaryImage != null }}/${latest.size}",
+                "$name: ${latest.groupingBy { it.kind }.eachCount()}, posters ${latest.count { it.primaryImage != null }}/${latest.size}",
             )
             // Episode and Season entries are drawn as their show, with its count of episodes left.
             val drawnAsShow = latest.filter {

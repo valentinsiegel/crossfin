@@ -65,6 +65,8 @@ internal suspend fun Api.items(
     personIds: List<String> = emptyList(),
     ids: List<String> = emptyList(),
     nameLessThan: String? = null,
+    maxPremiereDate: String? = null,
+    watched: Boolean? = null,
     enableTotalRecordCount: Boolean = true,
     enableImages: Boolean = true,
 ): BaseItemDtoQueryResult =
@@ -87,6 +89,8 @@ internal suspend fun Api.items(
         "personIds" to personIds,
         "ids" to ids,
         "nameLessThan" to nameLessThan,
+        "maxPremiereDate" to maxPremiereDate,
+        "isPlayed" to watched,
         "enableTotalRecordCount" to enableTotalRecordCount,
         "enableImages" to enableImages,
     )
@@ -105,22 +109,6 @@ internal suspend fun Api.resumeItems(
         "enableTotalRecordCount" to true,
         "enableImages" to true,
         "excludeActiveSessions" to false,
-    )
-
-/** [watched] false: only what the user has not watched; null: everything. */
-internal suspend fun Api.latestMedia(
-    userId: String,
-    parentId: String,
-    watched: Boolean?,
-): List<BaseItemDto> =
-    get(
-        "/Items/Latest",
-        "userId" to userId,
-        "parentId" to parentId,
-        "isPlayed" to watched,
-        "enableUserData" to true,
-        "limit" to 20,
-        "groupItems" to true,
     )
 
 internal suspend fun Api.nextUp(

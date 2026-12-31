@@ -935,7 +935,7 @@ class HomeFocusTest {
     private val rowKeys =
         listOf("continue:" to CONTENT.continueWatching!!.map { "continue:${it.id}" }) +
             CONTENT.rows.map { row ->
-                "row:${row.library.id}:" to row.items!!.map { "row:${row.library.id}:${it.id}" }
+                "row:${row.id}:" to row.items!!.map { "row:${row.id}:${it.id}" }
             }
 
     /**
@@ -977,8 +977,6 @@ class HomeFocusTest {
     @Test(timeout = TEST_TIMEOUT) fun upAndDownBetweenTheFirstAndSecondRows() = upAndDownBetween(1)
 
     @Test(timeout = TEST_TIMEOUT) fun upAndDownBetweenTheSecondAndThirdRows() = upAndDownBetween(2)
-
-    @Test(timeout = TEST_TIMEOUT) fun upAndDownBetweenTheThirdAndFourthRows() = upAndDownBetween(3)
 
     /**
      * Nothing is above the top bar: Up from it, the page scrolled, leaves the focus where it is.

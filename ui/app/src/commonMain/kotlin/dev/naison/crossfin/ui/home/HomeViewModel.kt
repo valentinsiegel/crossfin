@@ -16,7 +16,6 @@ import dev.naison.crossfin.core.Library
 import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.core.SettingsRepository
 import dev.naison.crossfin.core.countWithoutSpecials
-import dev.naison.crossfin.core.homeRowIds
 import dev.naison.crossfin.core.homeRows
 import dev.naison.crossfin.ui.ItemCard
 import dev.naison.crossfin.ui.Screen
@@ -110,10 +109,13 @@ data class ContinueEntry(
 )
 
 /**
- * A "Recently added" row: posters, a season or an episode being drawn as its show. [items] null:
- * loading.
+ * A row of posters: "Latest releases" of films or of shows, or "Recently added". [id]: its
+ * [HomeRow] id. A season or an episode is drawn as its show. [items] null: loading.
  */
-data class LatestRow(val library: Library, val items: List<ItemCard>?)
+data class LatestRow(val id: String, val items: List<ItemCard>?)
+
+/** The rows of posters Home has. */
+private val POSTER_ROWS = HomeRow.ALL - HomeRow.CONTINUE_WATCHING
 
 /**
  * What Home shows once its libraries are known. [slides], [continueWatching] and the rows' items
@@ -126,7 +128,7 @@ data class HomeContent(
     val slides: List<Slide>?,
     val continueWatching: List<ContinueEntry>?,
     val rows: List<LatestRow>,
-    val order: List<String> = homeRowIds(libraries),
+    val order: List<String> = HomeRow.ALL,
 )
 
 sealed interface HomeToast {
@@ -316,16 +318,15 @@ class HomeViewModel(
                     libraries,
                     if (layout.carousel) null else emptyList(),
                     null,
-                    libraries.map { LatestRow(it, null) },
-                    layout.order(libraries),
+                    POSTER_ROWS.map { LatestRow(it, null) },
+                    layout.order(),
                 )
             _state.update { it.copy(content = content, slide = 0) }
             loadParts(libraries, layout, reload = false)
         }
     }
 
-    private fun HomeSettings.order(libraries: List<Library>) =
-        homeRows(homeRowIds(libraries)).filter { it.shown }.map { it.id }
+    private fun HomeSettings.order() = homeRows().filter { it.shown }.map { it.id }
 
     /**
      * Settings › Home screen changed. The rows and the carousel follow at once; a carousel turned
@@ -341,7 +342,7 @@ class HomeViewModel(
                     (new.carousel && !old.carousel) ||
                     new.keepInContinueWatching != old.keepInContinueWatching ||
                     new.hideWatchedInRecentlyAdded != old.hideWatchedInRecentlyAdded ||
-                    (new.order(libraries) - old.order(libraries).toSet()).isNotEmpty()
+                    (new.order() - old.order().toSet()).isNotEmpty()
         }
         _state.update { state ->
             val content =
@@ -352,7 +353,7 @@ class HomeViewModel(
                             old?.carousel == false -> null
                             else -> content.slides
                         }
-                    content.copy(slides = slides, order = new.order(content.libraries))
+                    content.copy(slides = slides, order = new.order())
                 }
             state.copy(
                 content = content,
@@ -396,14 +397,8 @@ class HomeViewModel(
             if (answer is Outcome.Success)
                 _state.update { state ->
                     val content = state.content ?: return@update state
-                    val rows = content.rows.associateBy { it.library.id }
                     state.copy(
-                        content =
-                            content.copy(
-                                libraries = answer.value,
-                                rows = answer.value.map { LatestRow(it, rows[it.id]?.items) },
-                                order = layout.order(answer.value),
-                            ),
+                        content = content.copy(libraries = answer.value, order = layout.order()),
                     )
                 }
             loadParts(_state.value.content?.libraries ?: return@launch, layout, reload = true)
@@ -428,7 +423,7 @@ class HomeViewModel(
                     }
                 }
             }
-            val order = layout.order(libraries)
+            val order = layout.order()
             if (layout.carousel)
                 launch {
                     part(home.featured(libraries), _state.value.content?.slides != null) { featured
@@ -469,16 +464,19 @@ class HomeViewModel(
                         }
                     }
                 }
-            libraries
-                .filter { HomeRow.recentlyAdded(it.id) in order }
-                .forEach { library ->
+            POSTER_ROWS.filter { it in order }
+                .forEach { id ->
                     launch {
                         val shown =
-                            _state.value.content?.rows?.any {
-                                it.library.id == library.id && it.items != null
-                            } == true
-                        part(home.latest(library.id, layout.hideWatchedInRecentlyAdded), shown) {
-                            items ->
+                            _state.value.content?.rows?.any { it.id == id && it.items != null } ==
+                                true
+                        val answer =
+                            when (id) {
+                                HomeRow.LATEST_FILMS -> home.latestFilms()
+                                HomeRow.LATEST_SHOWS -> home.latestShows()
+                                else -> home.recentlyAdded(layout.hideWatchedInRecentlyAdded)
+                            }
+                        part(answer, shown) { items ->
                             val cards =
                                 items.orEmpty().map {
                                     it.toCard(images, watchChanges.count, asShow = true)
@@ -490,9 +488,7 @@ class HomeViewModel(
                                         content.copy(
                                             rows =
                                                 content.rows.map {
-                                                    if (it.library.id == library.id)
-                                                        it.copy(items = cards)
-                                                    else it
+                                                    if (it.id == id) it.copy(items = cards) else it
                                                 },
                                         ),
                                 )
