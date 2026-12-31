@@ -381,7 +381,7 @@ class SettingsFocusTest {
                         ),
                     )
 
-                fun rows() = state.homeRows!!
+                fun rows() = state.homeRows
 
                 override fun moveRow(id: String, by: Int) {
                     moves += id to by
@@ -423,6 +423,8 @@ class SettingsFocusTest {
                 listOf(HomeRow.CONTINUE_WATCHING to 1),
                 moves,
             )
+            remote.draw()
+            remote.press(KeyEvent.KEYCODE_DPAD_CENTER)
             remote.draw()
             remote.press(KeyEvent.KEYCODE_DPAD_CENTER)
             assertEquals(

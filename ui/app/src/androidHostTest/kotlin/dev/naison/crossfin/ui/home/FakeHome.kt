@@ -3,6 +3,7 @@ package dev.naison.crossfin.ui.home
 import dev.naison.crossfin.core.Episode
 import dev.naison.crossfin.core.FeaturedTitle
 import dev.naison.crossfin.core.HomeRepository
+import dev.naison.crossfin.core.HomeRow
 import dev.naison.crossfin.core.Image
 import dev.naison.crossfin.core.ImageType
 import dev.naison.crossfin.core.Item
@@ -15,7 +16,8 @@ import kotlinx.coroutines.CompletableDeferred
 
 /**
  * [HomeRepository] for view model tests. [librariesAnswer] keeps the load waiting until completed;
- * the other parts wait for their gate. [calls]: the requests made, in order.
+ * the other parts wait for their gate. [calls]: the requests made, in order; a row of posters is
+ * its [HomeRow] id, which [latestAnswer] gets.
  */
 class FakeHome : HomeRepository {
     var librariesAnswer = CompletableDeferred<Outcome<List<Library>>>()
@@ -43,11 +45,19 @@ class FakeHome : HomeRepository {
         return continueAnswer
     }
 
-    override suspend fun latest(libraryId: String, hideWatched: Boolean): Outcome<List<Item>> {
-        calls += "latest $libraryId"
+    override suspend fun latestFilms() = posters(HomeRow.LATEST_FILMS)
+
+    override suspend fun latestShows() = posters(HomeRow.LATEST_SHOWS)
+
+    override suspend fun recentlyAdded(hideWatched: Boolean): Outcome<List<Item>> {
         this.hideWatched = hideWatched
+        return posters(HomeRow.RECENTLY_ADDED)
+    }
+
+    private suspend fun posters(row: String): Outcome<List<Item>> {
+        calls += row
         latestGate.await()
-        return latestAnswer(libraryId)
+        return latestAnswer(row)
     }
 
     override suspend fun featured(libraries: List<Library>): Outcome<List<FeaturedTitle>> {

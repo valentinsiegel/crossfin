@@ -104,7 +104,7 @@ class HomeViewModelTest {
                 ),
             )
         home.latestAnswer = {
-            if (it == FILMS.id) Outcome.Success(listOf(item("f4")))
+            if (it == HomeRow.LATEST_FILMS) Outcome.Success(listOf(item("f4")))
             else Outcome.Success(emptyList())
         }
         home.librariesAnswer.complete(Outcome.Success(listOf(FILMS, SHOWS)))
@@ -127,7 +127,10 @@ class HomeViewModelTest {
             listOf(true, false),
             content.slides.map { it.film != null },
         )
-        assertEquals(listOf(FILMS, SHOWS), content.rows.map { it.library })
+        assertEquals(
+            listOf(HomeRow.LATEST_FILMS, HomeRow.LATEST_SHOWS, HomeRow.RECENTLY_ADDED),
+            content.rows.map { it.id },
+        )
     }
 
     @Test
@@ -567,7 +570,7 @@ class HomeViewModelTest {
         runQueued()
         assertEquals(
             "not the libraries",
-            listOf("featured", "continue", "latest films", "latest shows"),
+            listOf("featured", "continue") + POSTER_ROWS,
             home.calls,
         )
         assertTrue(
@@ -608,7 +611,7 @@ class HomeViewModelTest {
         assertEquals("the tabs at once", listOf(FILMS, SHOWS), tabs.libraries)
         assertNull(tabs.slides)
         assertNull(tabs.continueWatching)
-        assertEquals(listOf(null, null), tabs.rows.map { it.items })
+        assertEquals(listOf(null, null, null), tabs.rows.map { it.items })
         home.continueGate.complete(Unit)
         runQueued()
         assertEquals(listOf("f3"), vm.state.value.content!!.continueWatching!!.map { it.id })
@@ -616,7 +619,7 @@ class HomeViewModelTest {
         home.latestGate.complete(Unit)
         runQueued()
         assertEquals(
-            listOf(listOf("f4"), listOf("f4")),
+            listOf(listOf("f4"), listOf("f4"), listOf("f4")),
             vm.state.value.content!!.rows.map { row -> row.items!!.map { it.id } },
         )
         home.featuredGate.complete(Unit)
@@ -629,7 +632,7 @@ class HomeViewModelTest {
         home.featuredAnswer = Outcome.Failure(DataError.Unreachable)
         home.continueAnswer = Outcome.Failure(DataError.Unreachable)
         home.latestAnswer = {
-            if (it == FILMS.id) Outcome.Failure(DataError.Unreachable)
+            if (it == HomeRow.LATEST_FILMS) Outcome.Failure(DataError.Unreachable)
             else Outcome.Success(listOf(item("s1", ItemKind.Show)))
         }
         home.librariesAnswer.complete(Outcome.Success(listOf(FILMS, SHOWS)))
@@ -640,7 +643,7 @@ class HomeViewModelTest {
         assertEquals("no carousel", emptyList<Slide>(), content.slides)
         assertEquals(emptyList<ContinueEntry>(), content.continueWatching)
         assertEquals(
-            listOf(emptyList(), listOf("s1")),
+            listOf(emptyList(), listOf("s1"), listOf("s1")),
             content.rows.map { row -> row.items!!.map { it.id } },
         )
     }
@@ -698,13 +701,13 @@ class HomeViewModelTest {
             HomeSettings(
                 rows =
                     listOf(
-                        HomeRow(HomeRow.recentlyAdded(SHOWS.id)),
+                        HomeRow(HomeRow.LATEST_SHOWS),
                         HomeRow(HomeRow.CONTINUE_WATCHING, shown = false),
                     ),
             )
         val vm = loaded()
         assertEquals(
-            listOf(HomeRow.recentlyAdded(SHOWS.id), HomeRow.recentlyAdded(FILMS.id)),
+            listOf(HomeRow.LATEST_SHOWS, HomeRow.LATEST_FILMS, HomeRow.RECENTLY_ADDED),
             vm.state.value.content!!.order,
         )
         assertFalse("continue" in home.calls)
@@ -712,11 +715,7 @@ class HomeViewModelTest {
         runQueued()
         assertEquals(
             "at once",
-            listOf(
-                HomeRow.CONTINUE_WATCHING,
-                HomeRow.recentlyAdded(FILMS.id),
-                HomeRow.recentlyAdded(SHOWS.id),
-            ),
+            HomeRow.ALL,
             vm.state.value.content!!.order,
         )
         assertNull("its place while it loads", vm.state.value.content!!.continueWatching)
@@ -738,7 +737,7 @@ class HomeViewModelTest {
         vm.onHidden()
         vm.onShown()
         runQueued()
-        assertEquals(listOf("featured", "continue", "latest films", "latest shows"), home.calls)
+        assertEquals(listOf("featured", "continue") + POSTER_ROWS, home.calls)
         assertNull(home.keepDays)
         assertTrue(home.hideWatched)
     }
@@ -773,7 +772,7 @@ class HomeViewModelTest {
         val calls = home.calls.size
         settings.home.value =
             HomeSettings(
-                rows = listOf(HomeRow(HomeRow.recentlyAdded(SHOWS.id))),
+                rows = listOf(HomeRow(HomeRow.LATEST_SHOWS)),
                 askBeforeLeaving = false,
             )
         vm.onHidden()
@@ -800,13 +799,11 @@ class HomeViewModelTest {
         runQueued()
         val content = vm.state.value.content!!
         assertEquals(listOf(FILMS, SHOWS, added), content.libraries)
-        assertEquals(listOf("new films", "f4"), content.rows.first().items!!.map { it.id })
         assertEquals(
-            "a new library has its row",
-            listOf("new more", "f4"),
-            content.rows.last().items!!.map { it.id },
+            listOf("new ${HomeRow.LATEST_FILMS}", "f4"),
+            content.rows.first().items!!.map { it.id },
         )
-        assertEquals(1, home.calls.count { it == "latest films" })
+        assertEquals(1, home.calls.count { it == HomeRow.LATEST_FILMS })
     }
 
     @Test
@@ -822,6 +819,9 @@ class HomeViewModelTest {
         assertEquals(before, vm.state.value)
     }
 }
+
+/** The rows of posters, as [FakeHome.calls] has them. */
+private val POSTER_ROWS = listOf(HomeRow.LATEST_FILMS, HomeRow.LATEST_SHOWS, HomeRow.RECENTLY_ADDED)
 
 /** The test clock: what Robolectric's looper moves. */
 private val UPTIME =

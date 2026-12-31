@@ -24,7 +24,6 @@ import dev.naison.crossfin.core.SegmentKind
 import dev.naison.crossfin.core.SettingsRepository
 import dev.naison.crossfin.core.SignInSettings
 import dev.naison.crossfin.core.SubtitleSettings
-import dev.naison.crossfin.core.homeRowIds
 import dev.naison.crossfin.core.homeRows
 import dev.naison.crossfin.core.logFailure
 import dev.naison.crossfin.ui.Screen
@@ -173,12 +172,9 @@ data class SettingsUiState(
     val imageCacheUsed: Long? = null,
     val window: SettingWindow? = null,
 ) {
-    /**
-     * The rows of "Rows and their order": the ones Home has with the libraries known, in the user's
-     * order. Null until the libraries arrive.
-     */
-    val homeRows: List<HomeRow>?
-        get() = libraries?.let { home.homeRows(homeRowIds(it)) }
+    /** The rows of "Rows and their order": the ones Home has, in the user's order. */
+    val homeRows: List<HomeRow>
+        get() = home.homeRows()
 }
 
 /** What the user can do in Settings. Default bodies do nothing, for screenshots. */
@@ -448,15 +444,11 @@ class SettingsViewModel(
 
     override fun closeHdrPick() = _state.update { it.copy(hdrPick = null) }
 
-    // A window that needs what the server or the disk gives waits for it: the libraries, the
-    // languages, the space used.
+    // A window that needs what the server or the disk gives waits for it: the languages, the
+    // space used.
     override fun openWindow(window: SettingWindow) {
         val state = _state.value
         when {
-            window == SettingWindow.Rows && state.libraries == null ->
-                viewModelScope.launch {
-                    if (loadLibraries()) _state.update { it.copy(window = window) }
-                }
             window.isLanguage() && state.languages == null ->
                 viewModelScope.launch {
                     if (loadLanguages()) _state.update { it.copy(window = window) }
@@ -528,7 +520,7 @@ class SettingsViewModel(
     override fun back() = leave()
 
     private fun changeRows(change: (List<HomeRow>) -> List<HomeRow>) {
-        val rows = _state.value.homeRows ?: return
+        val rows = _state.value.homeRows
         changeHome { it.copy(rows = change(rows)) }
     }
 

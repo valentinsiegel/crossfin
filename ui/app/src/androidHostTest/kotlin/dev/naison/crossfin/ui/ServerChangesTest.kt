@@ -9,6 +9,7 @@ import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import dev.naison.crossfin.core.HomeRow
 import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.ui.design.registerActivity
 import dev.naison.crossfin.ui.home.FakeHome
@@ -94,7 +95,7 @@ class ServerChangesTest {
 
     @Test(timeout = TEST_TIMEOUT)
     fun aNewSeasonShowsOnTheDetailAndHomeIsAskedOnBack() = app { scenario, stack ->
-        assertEquals("opening asks once", 1, home.calls.count { it == "latest films" })
+        assertEquals("opening asks once", 1, home.calls.count { it == HomeRow.LATEST_FILMS })
         stack.add(Screen.Show("show"))
         draw()
         draw()
@@ -115,7 +116,7 @@ class ServerChangesTest {
         draw()
         stack.removeAt(stack.lastIndex)
         draw()
-        assertEquals(1, home.calls.count { it == "latest films" })
+        assertEquals(1, home.calls.count { it == HomeRow.LATEST_FILMS })
     }
 
     @Test(timeout = TEST_TIMEOUT)
@@ -126,7 +127,7 @@ class ServerChangesTest {
         assertEquals("nothing in the background", emptyList<String>(), home.calls)
         scenario.moveToState(Lifecycle.State.RESUMED)
         draw()
-        assertEquals(1, home.calls.count { it == "latest films" })
+        assertEquals(1, home.calls.count { it == HomeRow.LATEST_FILMS })
         assertEquals(1, home.calls.count { it == "libraries" })
     }
 
@@ -142,7 +143,7 @@ class ServerChangesTest {
         assertEquals(
             "at once, then for all the others",
             2,
-            home.calls.count { it == "latest films" },
+            home.calls.count { it == HomeRow.LATEST_FILMS },
         )
     }
 }

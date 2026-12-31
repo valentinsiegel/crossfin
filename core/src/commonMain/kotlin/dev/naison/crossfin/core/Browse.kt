@@ -14,16 +14,26 @@ interface HomeRepository {
      */
     suspend fun continueWatching(keepDays: Int? = null): Outcome<List<Item>>
 
+    /** "Latest releases" of films: the films of every library, most recent release date first. */
+    suspend fun latestFilms(): Outcome<List<Item>>
+
     /**
-     * Latest added items of a library. In a show library one entry per show, whose kind is Episode,
-     * Season or Series depending on what was added. Episode and Season entries are drawn as their
-     * show: they carry their show's poster as [Item.primaryImage] (a season keeps its own poster
-     * when it has one) and their show's [Item.watch] (episodes left in [WatchState.unwatchedCount],
-     * all watched in [WatchState.watched]). The shows' watch states are a second request, which
-     * needs the first; if it fails, entries keep their own. [hideWatched]: only what the user has
-     * not watched ("Hide watched titles in “Recently added”").
+     * "Latest releases" of shows: one entry per show, ordered by the first air date of its most
+     * recent season that has aired, most recent first; specials do not count. The entries are
+     * Season items, drawn as their show as in [recentlyAdded].
      */
-    suspend fun latest(libraryId: String, hideWatched: Boolean = false): Outcome<List<Item>>
+    suspend fun latestShows(): Outcome<List<Item>>
+
+    /**
+     * "Recently added": the films and shows of every library, last added first. A show is one
+     * entry: its last added episode, drawn as its show, with its show's poster as
+     * [Item.primaryImage] and its show's [Item.watch] (episodes left in
+     * [WatchState.unwatchedCount], all watched in [WatchState.watched]). The shows' watch states
+     * are a second request, which needs the first; if it fails, entries keep their own.
+     * [hideWatched]: only what the user has not watched ("Hide watched titles in “Recently
+     * added”").
+     */
+    suspend fun recentlyAdded(hideWatched: Boolean = false): Outcome<List<Item>>
 
     /**
      * The Home carousel: for each of [libraries], in that order, its film or show with the most

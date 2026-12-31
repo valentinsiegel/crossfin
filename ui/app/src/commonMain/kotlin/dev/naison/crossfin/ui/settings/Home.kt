@@ -34,7 +34,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import dev.naison.crossfin.core.HomeRow
-import dev.naison.crossfin.core.Library
 import dev.naison.crossfin.ui.FocusMemory
 import dev.naison.crossfin.ui.design.Colors
 import dev.naison.crossfin.ui.design.Corners
@@ -54,9 +53,8 @@ import dev.naison.crossfin.ui.design.focusRing
 import dev.naison.crossfin.ui.design.sized
 import dev.naison.crossfin.ui.design.tdp
 import dev.naison.crossfin.ui.design.toggleColor
+import dev.naison.crossfin.ui.homeRowName
 import dev.naison.crossfin.ui.resources.Res
-import dev.naison.crossfin.ui.resources.home_continue_watching
-import dev.naison.crossfin.ui.resources.home_recently_added
 import dev.naison.crossfin.ui.resources.settings_always
 import dev.naison.crossfin.ui.resources.settings_ask_leaving
 import dev.naison.crossfin.ui.resources.settings_ask_leaving_text
@@ -85,10 +83,7 @@ import dev.naison.crossfin.ui.resources.settings_shown
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
-/**
- * Settings › Home screen (boards SetHome, SetHomeCont, SetHomeExit). "Rows and their order" has no
- * value until the libraries arrive.
- */
+/** Settings › Home screen (boards SetHome, SetHomeCont, SetHomeExit). */
 @Composable
 internal fun HomeScreenPage(state: SettingsUiState, actions: SettingsActions, focus: FocusMemory) =
     Page(stringResource(Res.string.settings_home)) {
@@ -108,9 +103,7 @@ internal fun HomeScreenPage(state: SettingsUiState, actions: SettingsActions, fo
             ChoiceRow(
                 Res.string.settings_rows,
                 Res.string.settings_rows_text,
-                rows?.let {
-                    pluralStringResource(Res.plurals.settings_rows_count, it.size, it.size)
-                },
+                pluralStringResource(Res.plurals.settings_rows_count, rows.size, rows.size),
                 SettingWindow.Rows,
                 "rows",
                 state.window,
@@ -183,8 +176,7 @@ internal fun HomeWindow(
     actions: SettingsActions,
 ) {
     when (window) {
-        SettingWindow.Rows ->
-            RowsWindow(state.homeRows.orEmpty(), state.libraries.orEmpty(), actions)
+        SettingWindow.Rows -> RowsWindow(state.homeRows, actions)
         SettingWindow.KeepInContinueWatching ->
             Choices(
                 Res.string.settings_keep_show,
@@ -206,7 +198,7 @@ internal fun HomeWindow(
  * on the first line's down arrow.
  */
 @Composable
-private fun RowsWindow(rows: List<HomeRow>, libraries: List<Library>, actions: SettingsActions) {
+private fun RowsWindow(rows: List<HomeRow>, actions: SettingsActions) {
     var focusedRow by remember { mutableStateOf<String?>(null) }
     // The row first when the window opens takes the focus once, wherever it moves after.
     val start = remember { rows.firstOrNull()?.id }
@@ -220,7 +212,7 @@ private fun RowsWindow(rows: List<HomeRow>, libraries: List<Library>, actions: S
                 RowLine(
                     i + 1,
                     rows.size,
-                    rowName(row.id, libraries),
+                    homeRowName(row.id),
                     row,
                     focusedRow == row.id,
                     actions,
@@ -376,13 +368,6 @@ private fun RowSwitch(on: Boolean, focus: FocusRequester, onClick: () -> Unit) {
     ) {
         Toggle(on, toggleColor(true, focused), toggleColor(false, focused))
     }
-}
-
-@Composable
-private fun rowName(id: String, libraries: List<Library>): String {
-    if (id == HomeRow.CONTINUE_WATCHING) return stringResource(Res.string.home_continue_watching)
-    val library = libraries.firstOrNull { HomeRow.recentlyAdded(it.id) == id }
-    return stringResource(Res.string.home_recently_added, library?.name.orEmpty())
 }
 
 /** "1 month", "1 year", "Always" (SetHomeKeep). */

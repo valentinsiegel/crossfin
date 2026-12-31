@@ -273,35 +273,20 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun theRowsWindowWaitsForTheLibraries() {
-        val waiting = FakeHome()
-        val vm = create {
-            settingsViewModel(waiting)
-        }
-            .also { runQueued() }
-        assertNull(vm.state.value.homeRows)
-        vm.openWindow(SettingWindow.Rows)
-        runQueued()
-        assertNull(vm.state.value.window)
-        waiting.librariesAnswer.complete(Outcome.Success(LIBRARIES))
-        runQueued()
-        assertEquals(SettingWindow.Rows, vm.state.value.window)
-    }
-
-    @Test
     fun aRowMovedOrHiddenKeepsTheWholeOrder() {
         val vm = settings()
         val continueWatching = HomeRow.CONTINUE_WATCHING
-        val films = HomeRow.recentlyAdded("films")
-        val shows = HomeRow.recentlyAdded("shows")
+        val films = HomeRow.LATEST_FILMS
+        val shows = HomeRow.LATEST_SHOWS
+        val added = HomeRow.RECENTLY_ADDED
         assertEquals(
-            listOf(HomeRow(continueWatching), HomeRow(films), HomeRow(shows)),
+            listOf(HomeRow(continueWatching), HomeRow(films), HomeRow(shows), HomeRow(added)),
             vm.state.value.homeRows,
         )
         vm.moveRow(shows, -1)
         runQueued()
         assertEquals(
-            listOf(HomeRow(continueWatching), HomeRow(shows), HomeRow(films)),
+            listOf(HomeRow(continueWatching), HomeRow(shows), HomeRow(films), HomeRow(added)),
             settings.home.value.rows,
         )
         vm.moveRow(continueWatching, -1)
@@ -309,7 +294,12 @@ class SettingsViewModelTest {
         runQueued()
         assertEquals(
             "The first row stays first",
-            listOf(HomeRow(continueWatching), HomeRow(shows), HomeRow(films, shown = false)),
+            listOf(
+                HomeRow(continueWatching),
+                HomeRow(shows),
+                HomeRow(films, shown = false),
+                HomeRow(added),
+            ),
             settings.home.value.rows,
         )
         assertEquals(settings.home.value.rows, vm.state.value.homeRows)

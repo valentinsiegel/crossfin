@@ -186,6 +186,8 @@ internal class BaseItemDto(
     val productionYear: Int?,
     val premiereDate: String?,
     val endDate: String?,
+    /** When the server added the item; only with the field "DateCreated". */
+    val dateCreated: String?,
     val productionLocations: List<String>?,
     val runTimeTicks: Long?,
     val indexNumber: Int?,

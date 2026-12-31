@@ -70,10 +70,10 @@ import dev.naison.crossfin.ui.design.touchMargin
 import dev.naison.crossfin.ui.design.touchTop
 import dev.naison.crossfin.ui.detail.PORTRAIT_SHADE
 import dev.naison.crossfin.ui.detail.PhoneImageShades
+import dev.naison.crossfin.ui.homeRowName
 import dev.naison.crossfin.ui.resources.Res
 import dev.naison.crossfin.ui.resources.home_continue_watching
 import dev.naison.crossfin.ui.resources.home_more
-import dev.naison.crossfin.ui.resources.home_recently_added
 import dev.naison.crossfin.ui.resources.play
 import kotlin.time.Duration
 import org.jetbrains.compose.resources.stringResource
@@ -82,9 +82,9 @@ import org.jetbrains.compose.resources.stringResource
  * Home on a phone or a tablet (boards TbLHome, TbPHome): the page scrolls, the rows scroll
  * sideways, a swipe on the carousel changes the slide. The carousel picture spans the width. On
  * "Continue watching" a tap on the picture plays, a tap on the title opens the show or the film,
- * touch and hold opens the action window; the title of a "Recently added" row opens its library. A
- * part that still loads is not drawn. On a phone (PhNavA) the [Island] takes the place of the tabs
- * and of Search, Settings is alone at the top, and the user is switched from Settings › Account.
+ * touch and hold opens the action window. A part that still loads is not drawn. On a phone (PhNavA)
+ * the [Island] takes the place of the tabs and of Search, Settings is alone at the top, and the
+ * user is switched from Settings › Account.
  */
 @Composable
 internal fun TouchHome(
@@ -231,14 +231,9 @@ private fun TouchHomeRow(id: String, content: HomeContent, actions: HomeActions)
         }
         return
     }
-    val row = content.rows.firstOrNull { HomeRow.recentlyAdded(it.library.id) == id } ?: return
+    val row = content.rows.firstOrNull { it.id == id } ?: return
     val items = row.items?.takeIf { it.isNotEmpty() } ?: return
-    TitledRow(
-        stringResource(Res.string.home_recently_added, row.library.name),
-        items,
-        { it.id },
-        onTitle = { actions.openLibrary(row.library) },
-    ) { entry ->
+    TitledRow(homeRowName(id), items, { it.id }) { entry ->
         PosterCard(
             entry.title,
             entry.image,

@@ -119,12 +119,12 @@ import dev.naison.crossfin.ui.design.tdp
 import dev.naison.crossfin.ui.detail.PhoneTitle
 import dev.naison.crossfin.ui.detail.watchToastData
 import dev.naison.crossfin.ui.focusMemory
+import dev.naison.crossfin.ui.homeRowName
 import dev.naison.crossfin.ui.rememberFocusMemory
 import dev.naison.crossfin.ui.resources.Res
 import dev.naison.crossfin.ui.resources.detail_seasons
 import dev.naison.crossfin.ui.resources.home_continue_watching
 import dev.naison.crossfin.ui.resources.home_more
-import dev.naison.crossfin.ui.resources.home_recently_added
 import dev.naison.crossfin.ui.resources.home_show_slide
 import dev.naison.crossfin.ui.resources.play
 import dev.naison.crossfin.ui.resources.season_episode
@@ -287,8 +287,7 @@ private fun firstFocus(content: HomeContent): String? {
             }
             continue
         }
-        val row =
-            content.rows.firstOrNull { HomeRow.recentlyAdded(it.library.id) == id } ?: continue
+        val row = content.rows.firstOrNull { it.id == id } ?: continue
         val items = row.items ?: return null
         items.firstOrNull()?.let {
             return posterKey(row, it)
@@ -470,13 +469,13 @@ private class RowOfHome(
 )
 
 /**
- * "Continue watching" and the "Recently added" rows that Settings › Home screen shows, in its
- * order; empty rows are not shown (board HoNoCont). A row still loading keeps its place with grey
- * blocks. [holding]: the id of the "Continue watching" entry whose action window is open.
+ * "Continue watching" and the rows of posters that Settings › Home screen shows, in its order;
+ * empty rows are not shown (board HoNoCont). A row still loading keeps its place with grey blocks.
+ * [holding]: the id of the "Continue watching" entry whose action window is open.
  */
 @Composable
 private fun homeRows(content: HomeContent, holding: String?, arrival: Arrival): List<RowOfHome> {
-    val latest = content.rows.associateBy { HomeRow.recentlyAdded(it.library.id) }
+    val latest = content.rows.associateBy { it.id }
     return content.order.mapNotNull { id ->
         if (id == HomeRow.CONTINUE_WATCHING) continueRow(content.continueWatching, holding, arrival)
         else latest[id]?.let { latestRow(it, arrival) }
@@ -531,13 +530,13 @@ private fun continueRow(
     }
 }
 
-/** A "Recently added" row; null when it is empty. */
+/** A row of posters; null when it is empty. */
 @Composable
 private fun latestRow(row: LatestRow, arrival: Arrival): RowOfHome? {
     val items =
         row.items ?: return RowOfHome(rowKey(row), false, { PosterRowPlaceholder() }) { _, _, _ -> }
     if (items.isEmpty()) return null
-    val title = stringResource(Res.string.home_recently_added, row.library.name)
+    val title = homeRowName(row.id)
     return RowOfHome(rowKey(row), true, { PosterRowPlaceholder() }) { actions, focus, moves ->
         TitledRow(title, items, { it.id }, arrival = arrival) { entry ->
             PosterCard(
@@ -555,7 +554,7 @@ private fun latestRow(row: LatestRow, arrival: Arrival): RowOfHome? {
 
 private fun continueKey(entry: ContinueEntry) = "continue:${entry.id}"
 
-private fun rowKey(row: LatestRow) = "row:${row.library.id}"
+private fun rowKey(row: LatestRow) = "row:${row.id}"
 
 private fun posterKey(row: LatestRow, entry: ItemCard) = "${rowKey(row)}:${entry.id}"
 
@@ -979,7 +978,7 @@ private fun ContinueRowPlaceholder(modifier: Modifier) {
     }
 }
 
-/** A "Recently added" row while it loads (board HoNoCarLoad). */
+/** A row of posters while it loads (board HoNoCarLoad). */
 @Composable
 private fun PosterRowPlaceholder() {
     Column(

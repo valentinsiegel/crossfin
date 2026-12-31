@@ -14,6 +14,7 @@ import coil3.asImage
 import coil3.compose.AsyncImagePreviewHandler
 import coil3.compose.LocalAsyncImagePreviewHandler
 import dev.naison.crossfin.core.HdrSetting
+import dev.naison.crossfin.core.HomeRow
 import dev.naison.crossfin.core.ItemKind
 import dev.naison.crossfin.core.Library
 import dev.naison.crossfin.core.LibraryKind
@@ -63,7 +64,9 @@ open class HomeBoardsScreenshotTest {
     @Test(timeout = TEST_TIMEOUT) fun main() = capture { Home(HomeUiState(CONTENT)) }
 
     @Test(timeout = TEST_TIMEOUT)
-    fun homeRows() = capture { Home(HomeUiState(CONTENT), "row:films:Resident Evil") }
+    fun homeRows() = capture {
+        Home(HomeUiState(CONTENT), "row:${HomeRow.LATEST_FILMS}:Resident Evil")
+    }
 
     @Test(timeout = TEST_TIMEOUT) fun hoHero() = capture { Home(HomeUiState(CONTENT), "play") }
 
@@ -464,7 +467,7 @@ open class HomeBoardsScreenshotTest {
         val ROWS =
             listOf(
                 LatestRow(
-                    LIBRARIES[0],
+                    HomeRow.LATEST_FILMS,
                     posters(
                         ImageKind.Film,
                         "Resident Evil" to null,
@@ -479,7 +482,7 @@ open class HomeBoardsScreenshotTest {
                     ),
                 ),
                 LatestRow(
-                    LIBRARIES[1],
+                    HomeRow.LATEST_SHOWS,
                     posters(
                         ImageKind.Show,
                         "Dexter: Resurrection" to 6,
@@ -494,7 +497,7 @@ open class HomeBoardsScreenshotTest {
                     ),
                 ),
                 LatestRow(
-                    LIBRARIES[2],
+                    HomeRow.RECENTLY_ADDED,
                     posters(
                         ImageKind.Show,
                         "South Park" to 262,
@@ -505,21 +508,6 @@ open class HomeBoardsScreenshotTest {
                         "Invincible" to 9,
                         "Jujutsu Kaisen" to 36,
                         "Primal" to 18,
-                    ),
-                ),
-                LatestRow(
-                    LIBRARIES[3],
-                    posters(
-                        ImageKind.Show,
-                        "The Widower" to 1,
-                        "Prime Suspect: Hunting the Predators" to 1,
-                        "I Love You, Now Die" to 2,
-                        "The Fire That Took Her" to 0,
-                        "The Body Next Door" to 3,
-                        "A Child of My Own" to 0,
-                        "A Toxic Love Story" to 0,
-                        "Maternal Instinct" to 0,
-                        "Homicide Squad New Orleans" to 11,
                     ),
                 ),
             )

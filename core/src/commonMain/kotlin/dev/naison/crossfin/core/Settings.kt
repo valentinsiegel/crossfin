@@ -142,16 +142,23 @@ enum class SoundOutput {
 /** Settings › Audio › Sound (boards SetAudio, SetAudioOut). */
 @Serializable data class AudioSettings(val soundOutput: SoundOutput = SoundOutput.Passthrough)
 
-/**
- * A row of Home in "Rows and their order" (SetRows1): [id] is [CONTINUE_WATCHING] or
- * [recentlyAdded] of a library.
- */
+/** A row of Home in "Rows and their order" (SetRows1): [id] is one of [ALL]. */
 @Serializable
 data class HomeRow(val id: String, val shown: Boolean = true) {
     companion object {
         const val CONTINUE_WATCHING = "continue_watching"
 
-        fun recentlyAdded(libraryId: String): String = "recently_added:$libraryId"
+        /** Films by release date. */
+        const val LATEST_FILMS = "latest_films"
+
+        /** Shows by the first air date of their most recent season. */
+        const val LATEST_SHOWS = "latest_shows"
+
+        /** Films and shows by the date they were added to the server. */
+        const val RECENTLY_ADDED = "recently_added"
+
+        /** The rows Home has, in its own order. */
+        val ALL = listOf(CONTINUE_WATCHING, LATEST_FILMS, LATEST_SHOWS, RECENTLY_ADDED)
     }
 }
 
@@ -171,17 +178,11 @@ data class HomeSettings(
 )
 
 /**
- * The rows Home has, in its own order: "Continue watching", then "Recently added" of each library.
- */
-fun homeRowIds(libraries: List<Library>): List<String> =
-    listOf(HomeRow.CONTINUE_WATCHING) + libraries.map { HomeRow.recentlyAdded(it.id) }
-
-/**
  * The rows of Home in their order, for the rows Home has now ([available], in Home's own order):
  * the ones in [HomeSettings.rows] first, in their order, then the others, shown. A row that Home no
  * longer has is left out.
  */
-fun HomeSettings.homeRows(available: List<String>): List<HomeRow> {
+fun HomeSettings.homeRows(available: List<String> = HomeRow.ALL): List<HomeRow> {
     val kept = rows.filter { it.id in available }
     return kept + available.filter { id -> kept.none { it.id == id } }.map { HomeRow(it) }
 }
