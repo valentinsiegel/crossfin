@@ -343,6 +343,26 @@ class ShowFocusTest {
         assertEquals(2, vm.state.value.season)
     }
 
+    /** Long seasons: the card to focus is not among the first ones of its row. */
+    @Test(timeout = TEST_TIMEOUT)
+    fun leftOnTheFirstCardGoesBackToTheLastOneOfTheSeasonBefore() = real { vm, _ ->
+        details.showAnswer.complete(Outcome.Success(testShow(ep(2, 1))))
+        answer("s2", *Array(14) { ep(2, it + 1) })
+        press(KeyEvent.KEYCODE_DPAD_LEFT)
+        answer("s1", *Array(14) { ep(1, it + 1) })
+        draw()
+        assertEquals(0, vm.state.value.season)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        press(KeyEvent.KEYCODE_DPAD_RIGHT) // from the cache
+        draw()
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        press(KeyEvent.KEYCODE_DPAD_LEFT)
+        draw()
+        press(KeyEvent.KEYCODE_DPAD_LEFT)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        assertEquals(listOf("s1e14", "s2e1", "s1e13"), opened.starts().map { it.first })
+    }
+
     /** The pill that had the focus last is not the open season's any more. */
     @Test(timeout = TEST_TIMEOUT)
     fun upAfterGoingOnToTheNextSeasonGoesToItsPill() = real { vm, _ ->

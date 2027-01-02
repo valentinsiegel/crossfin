@@ -771,4 +771,23 @@ class ShowViewModelTest {
         assertEquals(1, vm.state.value.season)
         assertTrue(vm.state.value.seasonFailed)
     }
+
+    @Test
+    fun beforeTheFirstEpisodeThePreviousSeasonOpensAtItsLastOne() {
+        val vm = loaded(ep(2, 1))
+        // Not the first one: nothing.
+        vm.openPreviousSeason(vm.state.value.episodes!![1])
+        idle()
+        assertEquals(1, vm.state.value.season)
+        vm.openPreviousSeason(vm.state.value.episodes!!.first())
+        idle()
+        assertEquals(0, vm.state.value.season)
+        assertEquals("s1e4", vm.state.value.current?.id)
+        assertEquals("s1e4", vm.state.value.rowFocus)
+        // No season before the first one.
+        vm.focusEpisode(vm.state.value.episodes!!.first())
+        vm.openPreviousSeason(vm.state.value.episodes!!.first())
+        idle()
+        assertEquals(0, vm.state.value.season)
+    }
 }

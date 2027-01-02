@@ -113,6 +113,9 @@ interface ShowActions {
     /** Goes on from [episode], the last one of the open season, to the next season. */
     fun openNextSeason(episode: EpisodeEntry) {}
 
+    /** Goes back from [episode], the first one of the open season, to the season before. */
+    fun openPreviousSeason(episode: EpisodeEntry) {}
+
     fun retrySeason() {}
 
     fun play(episode: EpisodeEntry) {}
@@ -182,7 +185,7 @@ class ShowViewModel(
     private var seasonIds = emptyList<String>()
     private var loading: Job? = null
     private var seasonLoading: Job? = null
-    private var nextSeasonLoading: Job? = null
+    private var besideLoading: Job? = null
 
     /** Episodes marked watched or not since their season was last asked. */
     private val marked = mutableSetOf<String>()
@@ -407,44 +410,52 @@ class ShowViewModel(
         loadSeason(seasonId)
     }
 
-    /**
-     * The open season stays, with the focus on its last card, until the next one is there: it then
-     * shows from its first episode, watched or not. Nothing opens if the user left that card or
-     * that season meanwhile.
-     */
     override fun openNextSeason(episode: EpisodeEntry) {
+        if (episode.id == _state.value.episodes?.lastOrNull()?.id) openSeasonBeside(episode, 1)
+    }
+
+    override fun openPreviousSeason(episode: EpisodeEntry) {
+        if (episode.id == _state.value.episodes?.firstOrNull()?.id) openSeasonBeside(episode, -1)
+    }
+
+    /**
+     * The open season stays, with the focus on [episode], until the one [step] away is there: it
+     * then shows from its first episode, or from its last one going back, watched or not. Nothing
+     * opens if the user left that card or that season meanwhile.
+     */
+    private fun openSeasonBeside(episode: EpisodeEntry, step: Int) {
         val open = selectedSeasonId()
-        if (episode.id != _state.value.episodes?.lastOrNull()?.id) return
-        val seasonId = seasonIds.getOrNull(_state.value.season + 1) ?: return
-        if (nextSeasonLoading?.isActive == true) return
+        val seasonId = seasonIds.getOrNull(_state.value.season + step) ?: return
+        if (besideLoading?.isActive == true) return
         loaded[seasonId]?.let {
-            return showNextSeason(seasonId, it)
+            return showSeasonBeside(seasonId, it, step)
         }
-        nextSeasonLoading = viewModelScope.launch {
+        besideLoading = viewModelScope.launch {
             val result = askSeason(seasonId)
             if (selectedSeasonId() != open || _state.value.current?.id != episode.id) return@launch
             when (result) {
-                is Outcome.Success -> showNextSeason(seasonId, loaded.getValue(seasonId))
+                is Outcome.Success -> showSeasonBeside(seasonId, loaded.getValue(seasonId), step)
                 is Outcome.Failure ->
-                    if (!calls.signInEnded(result.error)) showNextSeason(seasonId, null)
+                    if (!calls.signInEnded(result.error)) showSeasonBeside(seasonId, null, step)
             }
         }
     }
 
     /** [episodes] null: they did not load. */
-    private fun showNextSeason(seasonId: String, episodes: List<EpisodeEntry>?) {
+    private fun showSeasonBeside(seasonId: String, episodes: List<EpisodeEntry>?, step: Int) {
         val index = seasonIds.indexOf(seasonId)
         if (index < 0) return
         seasonLoading?.cancel()
-        val first = episodes?.firstOrNull()
+        val list = episodes.orEmpty()
+        val at = if (step > 0) 0 else list.lastIndex.coerceAtLeast(0)
         _state.update {
             it.copy(
                 season = index,
-                episodes = episodes.orEmpty(),
+                episodes = list,
                 seasonFailed = episodes == null,
-                current = first ?: it.current,
-                rowFocus = first?.id,
-                rowStart = 0,
+                current = list.getOrNull(at) ?: it.current,
+                rowFocus = list.getOrNull(at)?.id,
+                rowStart = at,
             )
         }
     }
