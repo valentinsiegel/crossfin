@@ -119,11 +119,9 @@ sealed interface SettingWindow {
 }
 
 /**
- * The windows of Settings › Screensaver: "Start after" (SetSaverStart), "Libraries"
- * (SetDisplayLibs), "Age rating" (SetSaverAge).
+ * The windows of Settings › Screensaver: "Libraries" (SetDisplayLibs), "Age rating" (SetSaverAge).
  */
 enum class SaverWindow {
-    StartAfter,
     Libraries,
     Age,
 }
@@ -267,11 +265,11 @@ interface SettingsActions {
  * Settings (boards SetNav to SetAdvClear, HandSettings). A choice applies at once and is kept on
  * this device, but the language settings, kept on the server. The page shows at once; the server's
  * languages and libraries, the saved accounts and the [imageCache] used fill in when they arrive.
- * Screensaver (boards SetSaverStart, SetDisplayLibs, SetSaverAge): a library is turned on or off in
- * its window, the last one used stays on. Account (boards SetAccount, SetSignOutAsk, HandNew2):
- * "User" opens the choice of another account through [chooseUser]; "Sign out" opens "Who's
- * watching?" on the same server, through [replace]. About shows the installed [version] and
- * [updates] (boards SetAbout…), and opens the licences through [push].
+ * Screensaver (boards SetDisplayLibs, SetSaverAge): a library is turned on or off in its window,
+ * the last one used stays on. Account (boards SetAccount, SetSignOutAsk, HandNew2): "User" opens
+ * the choice of another account through [chooseUser]; "Sign out" opens "Who's watching?" on the
+ * same server, through [replace]. About shows the installed [version] and [updates] (boards
+ * SetAbout…), and opens the licences through [push].
  */
 @AssistedInject
 class SettingsViewModel(

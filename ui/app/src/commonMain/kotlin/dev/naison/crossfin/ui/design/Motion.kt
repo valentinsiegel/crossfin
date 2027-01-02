@@ -452,8 +452,7 @@ object AnDown {
 }
 
 /**
- * Screensaver (AnSaverMin, AnSaverNorm). Minimal: it shows, its clock changes corner and it goes at
- * once.
+ * Screensaver (AnSaverMin, AnSaverNorm). Minimal: it shows and its clock changes corner at once.
  */
 object AnSaver {
     /** Black covers the screen, then the picture and the clock fade in. */
@@ -462,9 +461,6 @@ object AnSaver {
 
     /** The clock in its new corner fades in over the old one. */
     const val NORMAL_CLOCK = 400
-
-    /** A key: the screensaver fades out. */
-    const val NORMAL_OUT = 200
 }
 
 /** Library tab, season, Settings category (AnTabMin, AnTabNorm, HandNew9). */

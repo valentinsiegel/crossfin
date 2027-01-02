@@ -12,9 +12,9 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import dev.naison.crossfin.ui.screensaver.SystemScreensaver
 
 /**
- * Android's screensaver: the app's screensaver, with its pictures and settings. Android decides
- * when it starts; any key ends it. A DreamService is no activity: Compose needs the lifecycle and
- * saved state owners an activity would give.
+ * Android's screensaver: pictures of the libraries, with the app's settings. Android decides when
+ * it starts; any key ends it. A DreamService is no activity: Compose needs the lifecycle and saved
+ * state owners an activity would give.
  */
 class ScreensaverService : DreamService(), SavedStateRegistryOwner {
     private val lifecycleRegistry = LifecycleRegistry(this)

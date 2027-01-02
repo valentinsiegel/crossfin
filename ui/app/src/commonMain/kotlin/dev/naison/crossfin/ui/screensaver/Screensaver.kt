@@ -79,7 +79,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /*
- * The screensaver, in the app and as Android's screensaver (boards Saver1, Saver12, SaverTL, SaverBR,
+ * The pictures of Android's screensaver (boards Saver1, Saver12, SaverTL, SaverBR,
  * SaverNoLogo, SaverNoTitle, HandBehave). Its settings are in Settings › Screensaver.
  */
 
@@ -250,7 +250,7 @@ internal class SystemScreensaverModel(
 }
 
 /**
- * Root of Android's screensaver (a DreamService), with the app's [graph]: the app's screensaver
+ * Root of Android's screensaver (a DreamService), with the app's [graph]: pictures of the libraries
  * with the app's settings, shown once Settings › Display and the animations are read.
  */
 @Composable
@@ -272,28 +272,20 @@ fun SystemScreensaver(graph: UiGraph) {
 }
 
 /**
- * Shows [content] over the screen while [shown], as AnSaverNorm and AnSaverMin draw it: black
- * covers the screen, then [content] fades in; it fades out as a whole. While it fades out it stays
- * composed.
+ * Shows [content] once [shown], as AnSaverNorm and AnSaverMin draw it: black covers the screen,
+ * then [content] fades in. Android closes it.
  */
 @Composable
-internal fun ScreensaverHost(shown: Boolean, content: @Composable () -> Unit) {
+private fun ScreensaverHost(shown: Boolean, content: @Composable () -> Unit) {
     val motion = LocalMotion.current
     val black = remember { Animatable(0f) }
     val inside = remember { Animatable(0f) }
-    var composed by remember { mutableStateOf(false) }
     LaunchedEffect(shown) {
-        if (shown) {
-            composed = true
-            black.animateTo(1f, motion.spec(ease(AnSaver.NORMAL_BLACK)))
-            inside.animateTo(1f, motion.spec(ease(AnSaver.NORMAL_IN)))
-        } else if (composed) {
-            black.animateTo(0f, motion.spec(ease(AnSaver.NORMAL_OUT)))
-            inside.snapTo(0f)
-            composed = false
-        }
+        if (!shown) return@LaunchedEffect
+        black.animateTo(1f, motion.spec(ease(AnSaver.NORMAL_BLACK)))
+        inside.animateTo(1f, motion.spec(ease(AnSaver.NORMAL_IN)))
     }
-    if (!composed) return
+    if (!shown) return
     Box(Modifier.fillMaxSize().graphicsLayer { alpha = black.value }.background(Color.Black)) {
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = inside.value }) { content() }
     }
