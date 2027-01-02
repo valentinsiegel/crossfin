@@ -33,13 +33,6 @@ import dev.naison.crossfin.ui.resources.settings_episode_badge
 import dev.naison.crossfin.ui.resources.settings_episode_badge_text
 import dev.naison.crossfin.ui.resources.settings_never
 import dev.naison.crossfin.ui.resources.settings_on_screen
-import dev.naison.crossfin.ui.resources.settings_saver_10m
-import dev.naison.crossfin.ui.resources.settings_saver_15m
-import dev.naison.crossfin.ui.resources.settings_saver_1m
-import dev.naison.crossfin.ui.resources.settings_saver_2m30
-import dev.naison.crossfin.ui.resources.settings_saver_30m
-import dev.naison.crossfin.ui.resources.settings_saver_30s
-import dev.naison.crossfin.ui.resources.settings_saver_5m
 import dev.naison.crossfin.ui.resources.settings_saver_age
 import dev.naison.crossfin.ui.resources.settings_saver_age_text
 import dev.naison.crossfin.ui.resources.settings_saver_all_ages
@@ -55,9 +48,6 @@ import dev.naison.crossfin.ui.resources.settings_saver_move_clock
 import dev.naison.crossfin.ui.resources.settings_saver_move_clock_text
 import dev.naison.crossfin.ui.resources.settings_saver_no_limit
 import dev.naison.crossfin.ui.resources.settings_saver_some_libraries
-import dev.naison.crossfin.ui.resources.settings_saver_start
-import dev.naison.crossfin.ui.resources.settings_saver_start_text
-import dev.naison.crossfin.ui.resources.settings_saver_text
 import dev.naison.crossfin.ui.resources.settings_saver_up_to
 import dev.naison.crossfin.ui.resources.settings_screensaver
 import dev.naison.crossfin.ui.resources.settings_time_12
@@ -70,8 +60,6 @@ import dev.naison.crossfin.ui.resources.settings_time_format_window_text
 import dev.naison.crossfin.ui.resources.settings_time_system
 import dev.naison.crossfin.ui.resources.settings_watched_badges
 import dev.naison.crossfin.ui.resources.settings_watched_badges_text
-import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -235,8 +223,7 @@ private fun sampleTime(h24: Boolean) =
 private const val SAMPLE_MINUTE = 21 * 60 + 47
 
 /**
- * The "Screensaver" section (SetDisplay, SetSaverStart, SetDisplayLibs, SetSaverAge), with the rows
- * decided in issue #31.
+ * The "Screensaver" section, for Android's screensaver (SetDisplay, SetDisplayLibs, SetSaverAge).
  */
 @Composable
 private fun ScreensaverSection(
@@ -247,30 +234,6 @@ private fun ScreensaverSection(
     focus: FocusMemory,
 ) {
     SettingsSection(stringResource(Res.string.settings_screensaver)) {
-        Switch(
-            Res.string.settings_screensaver,
-            Res.string.settings_saver_text,
-            saver.inApp,
-            "saver",
-            focus,
-        ) {
-            actions.changeScreensaver { it.copy(inApp = !it.inApp) }
-        }
-        SettingRow(
-            stringResource(Res.string.settings_saver_start),
-            stringResource(Res.string.settings_saver_start_text),
-            { actions.openSaverWindow(SaverWindow.StartAfter) },
-            Modifier.focusMemory(focus, "saver-start"),
-            value =
-                stringResource(
-                    (START_AFTER.firstOrNull { it.first == saver.startAfter }
-                            ?: START_AFTER.first())
-                        .second,
-                ),
-            arrow = true,
-            selected = open == SaverWindow.StartAfter,
-            divider = true,
-        )
         Switch(
             Res.string.settings_saver_high_resolution,
             Res.string.settings_saver_high_resolution_text,
@@ -334,18 +297,6 @@ private fun ScreensaverSection(
 internal fun SaverChoices(window: SaverWindow, state: SettingsUiState, actions: SettingsActions) {
     val saver = state.saver
     when (window) {
-        SaverWindow.StartAfter ->
-            ChoiceWindow(
-                stringResource(Res.string.settings_saver_start),
-                stringResource(Res.string.settings_saver_start_text),
-                START_AFTER.map { stringResource(it.second) },
-                // A time that is not a choice counts as the first one, as on the row.
-                START_AFTER.indexOfFirst { it.first == saver.startAfter }.coerceAtLeast(0),
-                { i ->
-                    actions.changeScreensaver { it.copy(startAfter = START_AFTER[i].first) }
-                    actions.closeSaverWindow()
-                },
-            )
         SaverWindow.Libraries -> {
             val libraries = state.libraries.orEmpty()
             ChoiceWindow(
@@ -382,15 +333,3 @@ private fun ageText(age: Int?): String =
         0 -> stringResource(Res.string.settings_saver_all_ages)
         else -> stringResource(Res.string.settings_saver_up_to, age)
     }
-
-/** The choices of "Start after" (board SetSaverStart). */
-private val START_AFTER =
-    listOf(
-        30.seconds to Res.string.settings_saver_30s,
-        1.minutes to Res.string.settings_saver_1m,
-        150.seconds to Res.string.settings_saver_2m30,
-        5.minutes to Res.string.settings_saver_5m,
-        10.minutes to Res.string.settings_saver_10m,
-        15.minutes to Res.string.settings_saver_15m,
-        30.minutes to Res.string.settings_saver_30m,
-    )

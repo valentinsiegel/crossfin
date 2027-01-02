@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
@@ -24,10 +23,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -56,7 +52,6 @@ import dev.naison.crossfin.ui.design.AnNav
 import dev.naison.crossfin.ui.design.Colors
 import dev.naison.crossfin.ui.design.FocusRingArea
 import dev.naison.crossfin.ui.design.LocalDisplay
-import dev.naison.crossfin.ui.design.LocalKeys
 import dev.naison.crossfin.ui.design.LocalMotion
 import dev.naison.crossfin.ui.design.LocalPhone
 import dev.naison.crossfin.ui.design.LocalScreenShown
@@ -72,7 +67,6 @@ import dev.naison.crossfin.ui.design.ToastHost
 import dev.naison.crossfin.ui.design.ToastState
 import dev.naison.crossfin.ui.design.WindowHost
 import dev.naison.crossfin.ui.design.ease
-import dev.naison.crossfin.ui.design.mainDelay
 import dev.naison.crossfin.ui.film.FilmScreen
 import dev.naison.crossfin.ui.home.HomeScreen
 import dev.naison.crossfin.ui.library.LibraryScreen
@@ -90,8 +84,6 @@ import dev.naison.crossfin.ui.resources.toast_connection_lost
 import dev.naison.crossfin.ui.resources.toast_playback_not_started
 import dev.naison.crossfin.ui.resources.toast_playback_stopped
 import dev.naison.crossfin.ui.resources.toast_server_no_answer
-import dev.naison.crossfin.ui.screensaver.Screensaver
-import dev.naison.crossfin.ui.screensaver.ScreensaverHost
 import dev.naison.crossfin.ui.search.SearchScreen
 import dev.naison.crossfin.ui.settings.SettingsScreen
 import dev.naison.crossfin.ui.show.ShowScreen
@@ -106,22 +98,17 @@ import dev.naison.crossfin.ui.signin.UsersUiState
 import dev.naison.crossfin.ui.start.StartScreen
 import dev.naison.crossfin.ui.update.Updates
 import dev.zacsweers.metro.Inject
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
 import org.jetbrains.compose.resources.stringResource
 
 /**
  * Root of the common UI. Every target calls it from its entry point, with the app's [graph].
  * [onExit] leaves the app (Back on the first screen is left to the platform, except on the start
  * screen). Screens change with the screen change animation of the level in force (AnNavMin,
- * AnNavNorm). The screensaver starts when someone is signed in, nothing plays and no key was
- * pressed for "Start after" (Settings › Screensaver) with the app in front; a key closes it and
- * goes no further. [touch]: the device is a phone or a tablet, used by touch (see [ProvideTouch]).
+ * AnNavNorm). [touch]: the device is a phone or a tablet, used by touch (see [ProvideTouch]).
  */
 @Composable
 fun App(graph: UiGraph, touch: Boolean = false, onExit: () -> Unit) {
@@ -205,23 +192,12 @@ private fun Screens(
     // (ExitAsk).
     val backOnStart = remember { booleanArrayOf(false) }
     val motion = LocalMotion.current
-    val saverSettings by known.screensaver.collectAsState()
     val signed by known.account.collectAsState()
-    // Only the app in front counts the time without keys: behind another app or Android's
-    // screensaver, the screensaver closes and the count starts again on return.
-    val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
-    val inFront = lifecycle.isAtLeast(Lifecycle.State.RESUMED)
     val changes = viewModel { graph.serverChanges }
     val owner = LocalLifecycleOwner.current
     LaunchedEffect(changes, owner) {
         owner.repeatOnLifecycle(Lifecycle.State.STARTED) { changes.follow() }
     }
-    val keys = LocalKeys.current
-    val playing = remember { mutableStateOf(false) }
-    var saverShown by remember { mutableStateOf(false) }
-    // A flow, not a state: a key press does not compose the app again.
-    val pressed = remember { MutableStateFlow(0) }
-    val saver = saverSettings
     val touch = LocalTouch.current
     // The user button of Home and the line "User" of Settings: a window by touch (SwTbL2), "Who's
     // watching?" over the screen on the TV (SwB1).
@@ -229,46 +205,7 @@ private fun Screens(
         val server = known.account.value?.server
         if (touch) stack.switchingUser = true else if (server != null) push(Screen.Users(server))
     }
-    LaunchedEffect(
-        saverShown,
-        saver?.inApp,
-        saver?.startAfter,
-        playing.value,
-        signed,
-        inFront,
-    ) {
-        if (!inFront) saverShown = false
-        if (
-            saver == null ||
-                // A phone or a tablet has no screensaver (tablet rules).
-                touch ||
-                !saver.inApp ||
-                signed == null ||
-                playing.value ||
-                !inFront ||
-                saverShown
-        )
-            return@LaunchedEffect
-        // Each key starts the wait again.
-        pressed.collectLatest {
-            mainDelay(saver.startAfter.inWholeMilliseconds)
-            saverShown = true
-        }
-    }
-    Box(
-        Modifier.fillMaxSize().onPreviewKeyEvent { event ->
-            if (!saverShown) {
-                pressed.update { it + 1 }
-                return@onPreviewKeyEvent false
-            }
-            // The release of the key that closes it goes nowhere either.
-            if (event.type == KeyEventType.KeyDown) {
-                keys.swallowRelease(event.key)
-                saverShown = false
-            }
-            true
-        },
-    ) {
+    Box(Modifier.fillMaxSize()) {
         NavDisplay(
             backStack = backStack,
             modifier = Modifier.fillMaxSize().background(Colors.Background),
@@ -412,9 +349,8 @@ private fun Screens(
                                     )
                                 }
                                 val state by vm.state.collectAsState()
-                                // Under the screensaver or the "Switch user" window its carousel
-                                // stops.
-                                val covered = saverShown || stack.switchingUser
+                                // Under the "Switch user" window its carousel stops.
+                                val covered = stack.switchingUser
                                 LifecycleStartEffect(vm, covered) {
                                     if (!covered) vm.onShown()
                                     onStopOrDispose { vm.onHidden() }
@@ -529,10 +465,6 @@ private fun Screens(
                                 val position = vm.position.collectAsState()
                                 val skipFill = vm.skipFill.collectAsState()
                                 val upNextFill = vm.upNextFill.collectAsState()
-                                DisposableEffect(state.playing) {
-                                    playing.value = state.playing
-                                    onDispose { playing.value = false }
-                                }
                                 LifecycleStartEffect(vm) {
                                     vm.onForeground()
                                     onStopOrDispose { vm.onBackground() }
@@ -556,7 +488,6 @@ private fun Screens(
         )
         SwitchUser(graph, stack, signed, push, signedIn, playerToasts)
         ToastHost(playerToasts)
-        ScreensaverHost(saverShown) { Screensaver { graph.screensaver } }
     }
 }
 
@@ -710,9 +641,9 @@ private val OPAQUE =
     )
 
 /**
- * Settings › Display, Home screen, Screensaver and the animations as last read, null until then,
- * and the [account] signed in. The start screen moves on once the first three are read ([read]): no
- * screen shows the defaults before the stored values.
+ * Settings › Display, Home screen and the animations as last read, null until then, and the
+ * [account] signed in. The start screen moves on once the settings are read ([read]): no screen
+ * shows the defaults before the stored values.
  */
 @Inject
 internal class KnownSettings(settings: SettingsRepository, accounts: AccountRepository) :
@@ -720,7 +651,6 @@ internal class KnownSettings(settings: SettingsRepository, accounts: AccountRepo
     val display = settings.display.stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val home = settings.home.stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val animations = settings.animations.stateIn(viewModelScope, SharingStarted.Eagerly, null)
-    val screensaver = settings.screensaver.stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val account = accounts.currentAccount
 
     suspend fun read() {

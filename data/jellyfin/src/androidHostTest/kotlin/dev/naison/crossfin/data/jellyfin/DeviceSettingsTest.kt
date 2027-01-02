@@ -105,8 +105,7 @@ class DeviceSettingsTest {
         val settings = DeviceSettings(PreferenceDataStoreFactory.create(scope = first) { file })
         assertEquals(ScreensaverSettings(), settings.screensaver.first())
         // "No limit" is kept as such, not as the default age.
-        val changed =
-            ScreensaverSettings(false, 150.seconds, false, true, false, setOf("films"), null)
+        val changed = ScreensaverSettings(false, true, false, setOf("films"), null)
         settings.setScreensaver(changed)
         first.coroutineContext[Job]!!.cancelAndJoin()
         val again =

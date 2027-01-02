@@ -41,8 +41,6 @@ import kotlinx.serialization.serializer
 @ContributesBinding(AppScope::class)
 internal class DeviceSettings(private val store: DataStore<Preferences>) : SettingsRepository {
     private val animationsKey = stringPreferencesKey("animations")
-    private val saverInApp = booleanPreferencesKey("screensaver_in_app")
-    private val saverStartAfter = intPreferencesKey("screensaver_start_after_seconds")
     private val saverHighResolution = booleanPreferencesKey("screensaver_high_resolution")
     private val saverLogo = booleanPreferencesKey("screensaver_logo")
     private val saverMoveClock = booleanPreferencesKey("screensaver_move_clock")
@@ -71,9 +69,6 @@ internal class DeviceSettings(private val store: DataStore<Preferences>) : Setti
             .map { prefs ->
                 val default = ScreensaverSettings()
                 ScreensaverSettings(
-                    inApp = prefs[saverInApp] ?: default.inApp,
-                    startAfter =
-                        prefs[saverStartAfter]?.takeIf { it > 0 }?.seconds ?: default.startAfter,
                     highResolution = prefs[saverHighResolution] ?: default.highResolution,
                     logo = prefs[saverLogo] ?: default.logo,
                     moveClock = prefs[saverMoveClock] ?: default.moveClock,
@@ -110,8 +105,6 @@ internal class DeviceSettings(private val store: DataStore<Preferences>) : Setti
     private fun hdrKey(format: HdrSetting) = stringPreferencesKey("hdr_${format.name}")
 
     override suspend fun setScreensaver(screensaver: ScreensaverSettings): Outcome<Unit> = write {
-        it[saverInApp] = screensaver.inApp
-        it[saverStartAfter] = screensaver.startAfter.inWholeSeconds.toInt()
         it[saverHighResolution] = screensaver.highResolution
         it[saverLogo] = screensaver.logo
         it[saverMoveClock] = screensaver.moveClock
