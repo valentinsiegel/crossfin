@@ -31,6 +31,9 @@ class StartEpisodeTest {
     ) =
         """{"Id":"${id(number)}","Type":"Episode","Name":"E$number","ParentIndexNumber":1,"IndexNumber":$number,"UserData":{"PlaybackPositionTicks":${minutes * 600_000_000L},"PlayCount":0,"IsFavorite":false,"Played":$watched,${lastPlayedOn?.let { """"LastPlayedDate":"$it",""" }.orEmpty()}"Key":"k","ItemId":"${id(number)}"}}"""
 
+    private fun season(number: Int, episodes: Int?) =
+        """{"Id":"${id(number)}","Type":"Season","Name":"S$number","IndexNumber":$number,"ChildCount":$episodes}"""
+
     private fun list(vararg items: String?) =
         """{"Items":[${items.filterNotNull().joinToString(",")}],"TotalRecordCount":0,"StartIndex":0}"""
 
@@ -55,6 +58,10 @@ class StartEpisodeTest {
                             val start = (1..5).firstOrNull { id(it) == from } ?: 1
                             list(*(start..5).map { episode(it) }.take(2).toTypedArray())
                         }
+                        path.endsWith("/Seasons") -> {
+                            assertTrue("fields=ChildCount" in rawQuery, rawQuery)
+                            list(season(1, 0), season(2, 14), season(3, null))
+                        }
                         else -> list()
                     }.toByteArray()
                 exchange.responseHeaders.add("Content-Type", "application/json")
@@ -70,6 +77,16 @@ class StartEpisodeTest {
     fun stop() {
         runBlocking { data.connection.signOut() }
         server.stop(0)
+    }
+
+    @Test
+    fun aSeasonWithoutEpisodesIsLeftOut() = runBlocking {
+        val show = data.details.show(showId)
+        assertTrue(show is Outcome.Success, "$show")
+        assertEquals(listOf(2, 3), show.value.seasons.map { it.number })
+        val seasons = data.details.seasons(showId)
+        assertTrue(seasons is Outcome.Success, "$seasons")
+        assertEquals(listOf(2, 3), seasons.value.map { it.number })
     }
 
     private fun start() = runBlocking {

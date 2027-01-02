@@ -154,8 +154,17 @@ internal suspend fun Api.episodes(
         "enableUserData" to enableUserData,
     )
 
-internal suspend fun Api.seasons(showId: String, userId: String): BaseItemDtoQueryResult =
-    get("/Shows/$showId/Seasons", "userId" to userId, "enableUserData" to true)
+internal suspend fun Api.seasons(
+    showId: String,
+    userId: String,
+    fields: List<String> = emptyList(),
+): BaseItemDtoQueryResult =
+    get(
+        "/Shows/$showId/Seasons",
+        "userId" to userId,
+        "fields" to fields,
+        "enableUserData" to true,
+    )
 
 internal suspend fun Api.persons(
     limit: Int,

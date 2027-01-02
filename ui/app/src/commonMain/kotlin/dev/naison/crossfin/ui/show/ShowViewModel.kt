@@ -110,6 +110,9 @@ interface ShowActions {
 
     fun openSeason(index: Int) {}
 
+    /** Goes on from [episode], the last one of the open season, to the next season. */
+    fun openNextSeason(episode: EpisodeEntry) {}
+
     fun retrySeason() {}
 
     fun play(episode: EpisodeEntry) {}
@@ -179,6 +182,7 @@ class ShowViewModel(
     private var seasonIds = emptyList<String>()
     private var loading: Job? = null
     private var seasonLoading: Job? = null
+    private var nextSeasonLoading: Job? = null
 
     /** Episodes marked watched or not since their season was last asked. */
     private val marked = mutableSetOf<String>()
@@ -403,6 +407,48 @@ class ShowViewModel(
         loadSeason(seasonId)
     }
 
+    /**
+     * The open season stays, with the focus on its last card, until the next one is there: it then
+     * shows from its first episode, watched or not. Nothing opens if the user left that card or
+     * that season meanwhile.
+     */
+    override fun openNextSeason(episode: EpisodeEntry) {
+        val open = selectedSeasonId()
+        if (episode.id != _state.value.episodes?.lastOrNull()?.id) return
+        val seasonId = seasonIds.getOrNull(_state.value.season + 1) ?: return
+        if (nextSeasonLoading?.isActive == true) return
+        loaded[seasonId]?.let {
+            return showNextSeason(seasonId, it)
+        }
+        nextSeasonLoading = viewModelScope.launch {
+            val result = askSeason(seasonId)
+            if (selectedSeasonId() != open || _state.value.current?.id != episode.id) return@launch
+            when (result) {
+                is Outcome.Success -> showNextSeason(seasonId, loaded.getValue(seasonId))
+                is Outcome.Failure ->
+                    if (!calls.signInEnded(result.error)) showNextSeason(seasonId, null)
+            }
+        }
+    }
+
+    /** [episodes] null: they did not load. */
+    private fun showNextSeason(seasonId: String, episodes: List<EpisodeEntry>?) {
+        val index = seasonIds.indexOf(seasonId)
+        if (index < 0) return
+        seasonLoading?.cancel()
+        val first = episodes?.firstOrNull()
+        _state.update {
+            it.copy(
+                season = index,
+                episodes = episodes.orEmpty(),
+                seasonFailed = episodes == null,
+                current = first ?: it.current,
+                rowFocus = first?.id,
+                rowStart = 0,
+            )
+        }
+    }
+
     /** "Try again" in place of the episodes of a season that did not load. */
     override fun retrySeason() {
         val seasonId = selectedSeasonId() ?: return
@@ -413,10 +459,7 @@ class ShowViewModel(
 
     private fun loadSeason(seasonId: String) {
         seasonLoading = viewModelScope.launch {
-            forgetSentMarks()
-            val result = details.episodes(showId, seasonId)
-            if (result is Outcome.Success)
-                loaded[seasonId] = withMarks(result.value.map { it.toEntry() }.map(::withStop))
+            val result = askSeason(seasonId)
             if (selectedSeasonId() != seasonId) return@launch
             when (result) {
                 is Outcome.Success -> {
@@ -429,6 +472,15 @@ class ShowViewModel(
                         _state.update { it.copy(episodes = emptyList(), seasonFailed = true) }
             }
         }
+    }
+
+    /** Its episodes go in [loaded]. */
+    private suspend fun askSeason(seasonId: String): Outcome<List<Episode>> {
+        forgetSentMarks()
+        val result = details.episodes(showId, seasonId)
+        if (result is Outcome.Success)
+            loaded[seasonId] = withMarks(result.value.map { it.toEntry() }.map(::withStop))
+        return result
     }
 
     private fun showSeason(episodes: List<EpisodeEntry>) {

@@ -324,6 +324,55 @@ class ShowFocusTest {
     }
 
     @Test(timeout = TEST_TIMEOUT)
+    fun rightOnTheLastCardGoesOnToTheNextSeason() = real { vm, _ ->
+        details.showAnswer.complete(Outcome.Success(testShow(ep(1, 2), seasons = 3)))
+        answer("s1", ep(1, 1), ep(1, 2), ep(1, 3))
+        press(KeyEvent.KEYCODE_DPAD_RIGHT) // 3, the last one
+        press(KeyEvent.KEYCODE_DPAD_RIGHT) // Season 2, loading: the focus stays
+        assertEquals(0, vm.state.value.season)
+        answer("s2", ep(2, 1, watched = true), ep(2, 2))
+        draw()
+        assertEquals(1, vm.state.value.season)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        assertEquals(listOf("s2e1", "s2e2"), opened.starts().map { it.first })
+        press(KeyEvent.KEYCODE_DPAD_UP) // the pill of season 2
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        assertEquals(2, vm.state.value.season)
+    }
+
+    /** The pill that had the focus last is not the open season's any more. */
+    @Test(timeout = TEST_TIMEOUT)
+    fun upAfterGoingOnToTheNextSeasonGoesToItsPill() = real { vm, _ ->
+        details.showAnswer.complete(Outcome.Success(testShow(ep(1, 2), seasons = 3)))
+        answer("s1", ep(1, 1), ep(1, 2))
+        press(KeyEvent.KEYCODE_DPAD_UP) // Season 1
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        answer("s2", ep(2, 1), ep(2, 2))
+        draw()
+        press(KeyEvent.KEYCODE_DPAD_UP) // Season 2
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        assertEquals(2, vm.state.value.season)
+    }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun aNextSeasonThatFailsPutsTheFocusOnTryAgain() = real { _, _ ->
+        details.showAnswer.complete(Outcome.Success(testShow(ep(1, 2))))
+        answer("s1", ep(1, 1), ep(1, 2))
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        waiting
+            .remove("s2")!!
+            .complete(Outcome.Failure(dev.naison.crossfin.core.DataError.Unexpected))
+        draw()
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        assertEquals(2, details.calls.count { it == "episodes s2" })
+    }
+
+    @Test(timeout = TEST_TIMEOUT)
     fun aSeasonThatFailsPutsTheFocusOnTryAgainAndTheOtherSeasonsStayReachable() = real { vm, _ ->
         details.showAnswer.complete(Outcome.Success(testShow(ep(2, 3))))
         answer("s2", ep(2, 1), ep(2, 2), ep(2, 3))

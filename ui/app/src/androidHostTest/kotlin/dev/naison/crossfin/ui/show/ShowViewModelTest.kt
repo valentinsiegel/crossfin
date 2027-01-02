@@ -718,4 +718,57 @@ class ShowViewModelTest {
         repeat(10) { idle() }
         assertEquals(before, vm.state.value)
     }
+
+    @Test
+    fun afterTheLastEpisodeTheNextSeasonOpensAtItsFirstOne() {
+        val vm = loaded(ep(1, 4))
+        val answer = CompletableDeferred<Outcome<List<Episode>>>()
+        waiting["s2"] = answer
+        // Not the last one: nothing.
+        vm.openNextSeason(vm.state.value.episodes!![2])
+        idle()
+        assertFalse("episodes s2" in details.calls)
+        val last = vm.state.value.episodes!!.last()
+        vm.openNextSeason(last)
+        vm.openNextSeason(last)
+        idle()
+        // The open season stays until the next one is there.
+        assertEquals(0, vm.state.value.season)
+        assertEquals("s1e4", vm.state.value.episodes!!.last().id)
+        assertEquals(1, details.calls.count { it == "episodes s2" })
+        answer.complete(Outcome.Success(season(2)))
+        idle()
+        assertEquals(1, vm.state.value.season)
+        // Its first episode, though watched.
+        assertEquals("s2e1", vm.state.value.current?.id)
+        assertEquals("s2e1", vm.state.value.rowFocus)
+        assertEquals(0, vm.state.value.rowStart)
+        // No season after the last one.
+        vm.openNextSeason(vm.state.value.episodes!!.last())
+        idle()
+        assertEquals(1, vm.state.value.season)
+    }
+
+    @Test
+    fun theNextSeasonDoesNotOpenWhenTheFocusLeftTheLastEpisode() {
+        val vm = loaded(ep(1, 4))
+        val answer = CompletableDeferred<Outcome<List<Episode>>>()
+        waiting["s2"] = answer
+        vm.openNextSeason(vm.state.value.episodes!!.last())
+        vm.focusEpisode(vm.state.value.episodes!![2])
+        answer.complete(Outcome.Success(season(2)))
+        idle()
+        assertEquals(0, vm.state.value.season)
+        assertEquals("s1e3", vm.state.value.current?.id)
+    }
+
+    @Test
+    fun aNextSeasonThatFailsShowsItsError() {
+        val vm = loaded(ep(1, 4))
+        waiting["s2"] = CompletableDeferred(Outcome.Failure(DataError.Unexpected))
+        vm.openNextSeason(vm.state.value.episodes!!.last())
+        idle()
+        assertEquals(1, vm.state.value.season)
+        assertTrue(vm.state.value.seasonFailed)
+    }
 }

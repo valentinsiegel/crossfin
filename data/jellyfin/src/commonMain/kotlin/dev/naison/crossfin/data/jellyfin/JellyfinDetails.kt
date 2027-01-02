@@ -102,7 +102,11 @@ internal class JellyfinDetails(private val connection: Connection) : DetailsRepo
     }
 
     private suspend fun Connection.Signed.seasons(showId: String): List<Season> =
-        api.seasons(showId, userId).items.map { it.toSeason() }
+        api.seasons(showId, userId, fields = listOf("ChildCount"))
+            .items
+            // The server also lists a season whose folder has no episode.
+            .filter { it.childCount != 0 }
+            .map { it.toSeason() }
 
     override suspend fun film(id: String): Outcome<Film> = connection.withUser {
         val filmId = id.toId()
