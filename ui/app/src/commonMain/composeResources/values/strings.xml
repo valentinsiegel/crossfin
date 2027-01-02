@@ -218,6 +218,40 @@
     <string name="library_empty_title">Nothing in %1$s yet</string>
     <string name="library_empty_text">What you add to this library on the server will show up here.</string>
     <string name="library_cant_load_more">Can’t load more</string>
+    <string name="library_sort_filter">Sort and filter</string>
+    <plurals name="library_filters_on">
+        <item quantity="one">%1$d filter on</item>
+        <item quantity="other">%1$d filters on</item>
+    </plurals>
+    <string name="library_sort_by">Sort by</string>
+    <string name="library_sort_name">Name</string>
+    <string name="library_sort_added">Recently added</string>
+    <string name="library_sort_release">Release date</string>
+    <string name="library_sort_rating">Rating</string>
+    <string name="library_watched">Watched</string>
+    <string name="library_watched_no">Not watched</string>
+    <string name="library_genre">Genre</string>
+    <string name="library_genre_text">Titles with at least one of the chosen genres.</string>
+    <string name="library_decade">Decade</string>
+    <string name="library_decade_name">%1$ds</string>
+    <string name="library_all">All</string>
+    <string name="library_all_decades">All</string>
+    <string name="library_reset">Reset</string>
+    <plurals name="library_films">
+        <item quantity="one">%1$d film</item>
+        <item quantity="other">%1$d films</item>
+    </plurals>
+    <plurals name="library_shows">
+        <item quantity="one">%1$d show</item>
+        <item quantity="other">%1$d shows</item>
+    </plurals>
+    <plurals name="library_titles">
+        <item quantity="one">%1$d title</item>
+        <item quantity="other">%1$d titles</item>
+    </plurals>
+    <string name="library_no_match_title">No title matches</string>
+    <string name="library_no_match_text">No title in %1$s matches the filters that are on.</string>
+    <string name="library_reset_filters">Reset the filters</string>
 
     <!-- Detail screens -->
     <plurals name="detail_seasons">

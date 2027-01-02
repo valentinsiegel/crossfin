@@ -1,5 +1,7 @@
 package dev.naison.crossfin.core
 
+import kotlinx.serialization.Serializable
+
 interface HomeRepository {
     suspend fun libraries(): Outcome<List<Library>>
 
@@ -60,22 +62,69 @@ data class FeaturedTitle(
 
 interface LibraryRepository {
     /**
-     * Films and shows of a library, in the server's order by sort name ("matrix" for "The Matrix").
+     * Films and shows of a library that the filters of [view] let through, in the order of its
+     * sort. By name it is the sort name ("matrix" for "The Matrix"), and titles equal in another
+     * sort follow it too.
      */
-    suspend fun items(libraryId: String, startIndex: Int, limit: Int): Outcome<Page<Item>>
+    suspend fun items(
+        library: Library,
+        view: LibraryView,
+        startIndex: Int,
+        limit: Int,
+    ): Outcome<Page<Item>>
 
     /**
-     * Position in [items] of the first item whose name starts with [letter] (A to Z). '#' gives 0.
+     * Position in [items], sorted by name, of the first item whose name starts with [letter] (A to
+     * Z). '#' gives 0.
      */
-    suspend fun indexOfLetter(libraryId: String, letter: Char): Outcome<Int>
+    suspend fun indexOfLetter(library: Library, view: LibraryView, letter: Char): Outcome<Int>
 
     /**
-     * The letter rail of a library in one call: '#' then A to Z, each with the position in [items]
-     * of its first title (the same value as [indexOfLetter]) and whether it has any title. A
-     * failure fails the whole rail.
+     * The letter rail of a library sorted by name, in one call: '#' then A to Z, each with the
+     * position in [items] of its first title (the same value as [indexOfLetter]) and whether it has
+     * any title. A failure fails the whole rail.
      */
-    suspend fun letterStarts(libraryId: String): Outcome<List<LetterStart>>
+    suspend fun letterStarts(library: Library, view: LibraryView): Outcome<List<LetterStart>>
+
+    /** What the titles of a library can be filtered by. */
+    suspend fun filters(library: Library): Outcome<LibraryFilters>
 }
+
+/** The choices of "Sort by" in a library; all but [Name] go from the highest or latest down. */
+enum class LibrarySort {
+    Name,
+
+    /** For a show, the last time an episode was added. */
+    RecentlyAdded,
+    ReleaseDate,
+    Rating,
+}
+
+/**
+ * How a library is shown ("Sort and filter"). [watched]: only what is watched, or not; null: all.
+ * [genres]: the titles with at least one of them; [decades], by their first year: the titles of any
+ * of them; empty: all.
+ */
+@Serializable
+data class LibraryView(
+    val sort: LibrarySort = LibrarySort.Name,
+    val watched: Boolean? = null,
+    val genres: Set<String> = emptySet(),
+    val decades: Set<Int> = emptySet(),
+) {
+    /** How many of "Watched", "Genre" and "Decade" are on. */
+    val filterCount: Int
+        get() = listOf(watched != null, genres.isNotEmpty(), decades.isNotEmpty()).count { it }
+}
+
+/**
+ * The [genres] of a library's titles by name, and their [decades], by their first year, the latest
+ * first.
+ */
+data class LibraryFilters(
+    val genres: List<String> = emptyList(),
+    val decades: List<Int> = emptyList(),
+)
 
 /**
  * [index]: position in [LibraryRepository.items] where [letter] starts. A letter without titles has

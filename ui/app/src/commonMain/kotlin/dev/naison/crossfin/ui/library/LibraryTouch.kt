@@ -56,6 +56,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.coerceAtLeast
+import dev.naison.crossfin.core.LibrarySort
 import dev.naison.crossfin.ui.ItemCard
 import dev.naison.crossfin.ui.design.AnRail
 import dev.naison.crossfin.ui.design.Colors
@@ -99,7 +100,8 @@ import org.jetbrains.compose.resources.stringResource
  * right, under the Settings button. The states that are not drawn follow the TV: grey posters while
  * loading (ShLoad1), the message of an empty library (LiEmpty), the full-screen error (ShErr1) and
  * the toast of a page that failed (LiNextErr). On a phone (PhLib2): 3 posters a line, no top bar;
- * the [Island] names the library and opens the others.
+ * the [Island] names the library and opens the others. The window "Sort and filter" and the message
+ * of filters that match nothing are those of the TV; on a phone the window is a panel.
  */
 @Composable
 internal fun TouchLibrary(state: LibraryUiState, actions: LibraryActions) {
@@ -124,9 +126,11 @@ internal fun TouchLibrary(state: LibraryUiState, actions: LibraryActions) {
                 val cards = shown.posters
                 val name = shown.libraries.firstOrNull { it.id == shown.libraryId }?.name.orEmpty()
                 when {
-                    cards == null -> TouchLoading(name, portrait)
+                    cards == null ->
+                        TouchLoading(name, portrait, shown.view.sort == LibrarySort.Name)
+                    shown.noMatch -> NoMatch(name, actions::resetFilters)
                     cards.isEmpty() -> Empty(name)
-                    else -> TouchGrid(cards, shown.letters, shown.lettersFailed, actions, portrait)
+                    else -> TouchGrid(cards, shown, actions, portrait)
                 }
             }
             if (LocalPhone.current)
@@ -137,6 +141,8 @@ internal fun TouchLibrary(state: LibraryUiState, actions: LibraryActions) {
                     onLibrary = actions::openLibrary,
                     onSearch = actions::openSearch,
                     libraryId = state.libraryId,
+                    onFilter = actions::openSort,
+                    filterCount = state.view.filterCount,
                 )
             else
                 TopBar(
@@ -149,7 +155,10 @@ internal fun TouchLibrary(state: LibraryUiState, actions: LibraryActions) {
                     onTab = { actions.openLibrary(state.libraries[it]) },
                     onSearch = actions::openSearch,
                     onSettings = actions::openSettings,
+                    onFilter = actions::openSort,
+                    filterCount = state.view.filterCount,
                 )
+            SortWindows(state, actions)
         }
         EventToast(state.nextPageFailed.takeIf { it }, { toast }, actions::toastShown)
     }
@@ -161,16 +170,17 @@ internal fun TouchLibrary(state: LibraryUiState, actions: LibraryActions) {
  * the last letters to the top. A tap on a letter, or a finger dragged along the rail, brings the
  * line of the letter's first title to the top; meanwhile the titles of the other letters are dimmed
  * ([LetterVeil]). The pages load as the grid shows them, as on the TV; a tap on a grey poster asks
- * its page again, which is how a page that failed is retried.
+ * its page again, which is how a page that failed is retried. Without the sort by name there is no
+ * rail, and the grid keeps its place.
  */
 @Composable
 private fun TouchGrid(
     posters: List<ItemCard?>,
-    letters: Letters?,
-    lettersFailed: Boolean,
+    state: LibraryUiState,
     actions: LibraryActions,
     portrait: Boolean,
 ) {
+    val letters = state.letters
     val columns = columns(portrait)
     val gridState = rememberLazyGridState()
     val scope = rememberCoroutineScope()
@@ -219,20 +229,21 @@ private fun TouchGrid(
             )
         }
     }
-    TouchRail(
-        letters,
-        usable = letters != null || lettersFailed,
-        marked = { marked },
-        portrait,
-        onFinger = { underFinger = it },
-    ) { letter ->
-        jump?.cancel()
-        jump = scope.launch {
-            val index = actions.indexOfLetter(letter) ?: return@launch
-            picked = letter
-            gridState.scrollToItem(index / columns * columns)
+    if (state.view.sort == LibrarySort.Name)
+        TouchRail(
+            letters,
+            usable = letters != null || state.lettersFailed,
+            marked = { marked },
+            portrait,
+            onFinger = { underFinger = it },
+        ) { letter ->
+            jump?.cancel()
+            jump = scope.launch {
+                val index = actions.indexOfLetter(letter) ?: return@launch
+                picked = letter
+                gridState.scrollToItem(index / columns * columns)
+            }
         }
-    }
 }
 
 /**
@@ -440,10 +451,10 @@ private fun LetterBubble(bubble: Bubble, rail: Dp) {
 
 /**
  * A library that loads, as board ShLoad1 on the TV: one screen of grey posters and the dimmed
- * letters of the rail.
+ * letters of the rail, when the library is [byName].
  */
 @Composable
-private fun TouchLoading(name: String, portrait: Boolean) {
+private fun TouchLoading(name: String, portrait: Boolean, byName: Boolean) {
     val label = stringResource(Res.string.library_loading, name)
     TouchPosters(
         portrait,
@@ -454,7 +465,7 @@ private fun TouchLoading(name: String, portrait: Boolean) {
     ) {
         PosterCardPlaceholder(size = PosterSize.Grid)
     }
-    TouchRail(null, usable = false, marked = { null }, portrait) {}
+    if (byName) TouchRail(null, usable = false, marked = { null }, portrait) {}
 }
 
 /** Bottom margin of a tablet library: 24 dp, 28 dp in portrait, above the navigation bar. */

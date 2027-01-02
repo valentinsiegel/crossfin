@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,12 +15,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -38,27 +41,39 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.coerceAtMost
+import androidx.compose.ui.unit.offset
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import dev.naison.crossfin.ui.resources.Res
+import dev.naison.crossfin.ui.resources.back
 import dev.naison.crossfin.ui.resources.cancel
 import dev.naison.crossfin.ui.resources.exit_leave
 import dev.naison.crossfin.ui.resources.exit_text
@@ -152,6 +167,119 @@ fun Window(
                         end = if (phone) 8.tdp else 16.bp,
                         bottom = if (phone) 8.tdp else 16.bp,
                     ),
+                verticalArrangement = Arrangement.spacedBy(if (phone) 0.bp else 4.bp),
+                content = content,
+            )
+        }
+    }
+}
+
+/**
+ * A window of a phone in the place of the island, over a dark veil: [title], with an arrow that
+ * goes [onBack], then its lines (PhSortOpen, PhSortBy). Shown through [WindowHost], it grows out of
+ * its bottom end, where the button that opens it is; a tap on the veil closes it.
+ */
+@Composable
+fun Panel(title: String, onBack: (() -> Unit)?, content: @Composable ColumnScope.() -> Unit) {
+    val animation = LocalWindowAnimation.current
+    val close by rememberUpdatedState(LocalWindowClose.current)
+    Box(
+        Modifier.fillMaxSize()
+            .pointerInput(Unit) { detectTapGestures { close?.invoke() } }
+            .drawBehind { drawRect(Colors.IslandVeil, alpha = animation?.scrim?.value ?: 1f) }
+            .padding(start = 16.tdp, top = statusBar() + 24.tdp, end = 16.tdp)
+            .padding(bottom = islandBottom()),
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        Column(
+            Modifier.graphicsLayer {
+                    alpha = animation?.alpha?.value ?: 1f
+                    scaleX = animation?.scale?.value ?: 1f
+                    scaleY = scaleX
+                    transformOrigin = TransformOrigin(1f, 1f)
+                }
+                .widthIn(max = ISLAND_OPEN_WIDTH)
+                .fillMaxWidth()
+                .pointerInput(Unit) {}
+                .islandSurface(Colors.IslandOpen, PANEL_SHAPE)
+                .verticalScroll(rememberScrollState())
+                .padding(start = 8.tdp, end = 8.tdp, bottom = 8.tdp),
+        ) {
+            Row(Modifier.height(52.tdp), verticalAlignment = Alignment.CenterVertically) {
+                if (onBack == null) Box(Modifier.width(16.tdp))
+                else {
+                    val label = stringResource(Res.string.back)
+                    Box(
+                        Modifier.tap(Ripple(CircleShape), onClick = onBack)
+                            .semantics {
+                                role = Role.Button
+                                contentDescription = label
+                            }
+                            .size(48.tdp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(Icons.Back, 20.tdp, Colors.Text)
+                    }
+                }
+                BasicText(
+                    title,
+                    style = Type.MenuTitle.sized(15).copy(color = Colors.TextSecondary),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            content()
+        }
+    }
+}
+
+/** The thin line of a [Panel] over its last part, as the one of the island's picker. */
+@Composable
+fun PanelLine() {
+    Box(Modifier.padding(top = 6.tdp).fillMaxWidth().height(1.tdp).background(Colors.IslandLine))
+}
+
+/**
+ * The lines of a window or of a [Panel] that can be more than fit: they scroll, [LIST_ROWS_HEIGHT]
+ * high at most, with a line more than the focused one in view, and fade into [fill], the window's
+ * colour, on a side where lines are hidden (LiSortGenre, PhSortGenre).
+ */
+@Composable
+fun ScrollingLines(fill: Color, content: @Composable ColumnScope.() -> Unit) {
+    val scroll = rememberScrollState()
+    val density = LocalDensity.current
+    val phone = LocalPhone.current
+    val fade = if (phone) 48.tdp else 72.bp
+    val spec = remember(density, fade) { with(density) { PageScroll(fade.toPx(), fade.toPx()) } }
+    // The focus ring is drawn outside its line: the strip that scrolls leaves it room.
+    val room = if (LocalTouch.current) 0.bp else 16.bp
+    val fades =
+        remember(fill) {
+            val clear = fill.copy(alpha = 0f)
+            Brush.verticalGradient(listOf(fill, clear)) to
+                Brush.verticalGradient(listOf(clear, fill))
+        }
+    Box(
+        Modifier.layout { measurable, constraints ->
+                val side = room.roundToPx()
+                val placeable = measurable.measure(constraints.offset(horizontal = 2 * side))
+                layout(placeable.width - 2 * side, placeable.height) { placeable.place(-side, 0) }
+            }
+            .heightIn(max = if (phone) 390.tdp else LIST_ROWS_HEIGHT)
+            .drawWithContent {
+                drawContent()
+                // Inset, not a smaller rectangle: a gradient is as long as the whole drawing area.
+                val rest = size.height - fade.toPx()
+                if (rest > 0 && scroll.canScrollBackward)
+                    inset(0f, 0f, 0f, rest) { drawRect(fades.first) }
+                if (rest > 0 && scroll.canScrollForward)
+                    inset(0f, rest, 0f, 0f) { drawRect(fades.second) }
+            },
+    ) {
+        CompositionLocalProvider(LocalBringIntoViewSpec provides spec) {
+            Column(
+                Modifier.verticalScroll(scroll)
+                    .padding(horizontal = room, vertical = if (phone) 0.bp else 4.bp),
                 verticalArrangement = Arrangement.spacedBy(if (phone) 0.bp else 4.bp),
                 content = content,
             )
@@ -389,19 +517,25 @@ fun TextWindow(
     LaunchedEffect(Unit) { focus.requestFocus() }
 }
 
-/** The title of a window and the grey text under it, with [bottom] px under the text. */
+/** The title of a window and the grey [text] under it, if any, with [bottom] px under them. */
 @Composable
-internal fun WindowHeading(title: String, text: String, bottom: Int = 18) {
+internal fun WindowHeading(title: String, text: String?, bottom: Int = 18) {
     val phone = LocalPhone.current
     val side = if (phone) 16.tdp else 20.bp
-    BasicText(title, Modifier.padding(horizontal = side), style = windowTitle())
+    val last = if (phone) 10.tdp else bottom.bp
+    BasicText(
+        title,
+        Modifier.padding(start = side, end = side, bottom = if (text == null) last else 0.bp),
+        style = windowTitle(),
+    )
+    if (text == null) return
     BasicText(
         text,
         Modifier.padding(
             start = side,
             top = if (phone) 4.tdp else 8.bp,
             end = side,
-            bottom = if (phone) 10.tdp else bottom.bp,
+            bottom = last,
         ),
         style =
             (if (phone) Type.WindowText.sized(13, 18) else Type.WindowText).copy(
@@ -542,8 +676,10 @@ fun MenuPanel(
  * [iconSpace] false: no icon space, the text starts at the edge (SetAdvHdr). [outlined]: the line
  * whose window is open over this one, in semibold (SetAdvHdrPick). [arrowSize], [detailStyle]: 24
  * px and the Settings value size in the windows of Settings (SetAdvHdr). [swatch]: a colour dot
- * before the text (SetSubsColour). [semibold]: the user signed in (SwTbL2). 52 dp high on a phone
- * or a tablet (TbPlayerMenu).
+ * before the text (SetSubsColour). [semibold]: the user signed in (SwTbL2). [checked]: a checkbox
+ * before the text, on or off (LiSortGenre). [wideDetail]: a long [detail] takes the room the text
+ * leaves, then is cut (LiSortWin); else the text is cut. 52 dp high on a phone or a tablet
+ * (TbPlayerMenu).
  */
 @Composable
 fun MenuRow(
@@ -562,6 +698,8 @@ fun MenuRow(
     detailStyle: TextStyle = Type.MenuDetail,
     swatch: Color? = null,
     semibold: Boolean = false,
+    checked: Boolean? = null,
+    wideDetail: Boolean = false,
 ) {
     val phone = LocalPhone.current
     var focused by remember { mutableStateOf(false) }
@@ -581,8 +719,13 @@ fun MenuRow(
                 ripple = Ripple(Corners.Card),
             )
             .semantics {
-                role = Role.Button
-                this.selected = selected
+                if (checked == null) {
+                    role = Role.Button
+                    this.selected = selected
+                } else {
+                    role = Role.Checkbox
+                    toggleableState = ToggleableState(checked)
+                }
             }
             .fillMaxWidth()
             .height(if (LocalTouch.current) 78.bp else 64.bp)
@@ -599,6 +742,7 @@ fun MenuRow(
                 if (icon != null) Icon(icon, iconSize, content)
             }
         }
+        if (checked != null) Checkbox(checked, focused)
         if (swatch != null)
             Box(
                 Modifier.size(28.bp)
@@ -607,7 +751,7 @@ fun MenuRow(
             )
         BasicText(
             text,
-            Modifier.weight(1f),
+            if (wideDetail) Modifier else Modifier.weight(1f),
             style =
                 (if (focused || outlined || semibold) Type.MenuRowFocused else Type.MenuRow).copy(
                     color = content,
@@ -622,9 +766,50 @@ fun MenuRow(
                     enabled -> Colors.TextSecondary
                     else -> Colors.MenuDimmed
                 }
-            BasicText(detail, style = detailStyle.copy(color = color), maxLines = 1)
+            BasicText(
+                detail,
+                if (wideDetail) Modifier.weight(1f) else Modifier,
+                style =
+                    detailStyle.copy(
+                        color = color,
+                        textAlign = if (wideDetail) TextAlign.End else TextAlign.Unspecified,
+                    ),
+                maxLines = 1,
+                overflow = if (wideDetail) TextOverflow.Ellipsis else TextOverflow.Clip,
+            )
         }
         if (arrow) Icon(Icons.ChevronRight, arrowSize.bp, content)
+    }
+}
+
+/**
+ * The box of a line that can be turned on: an outline, filled with a tick when [on]; black on a
+ * [focused] line, which is white (LiSortGenre).
+ */
+@Composable
+private fun Checkbox(on: Boolean, focused: Boolean) {
+    val touch = LocalTouch.current
+    val ink = if (focused) Color.Black else Colors.Text
+    val shape = RoundedCornerShape(if (touch) 6.tdp else 8.bp)
+    Box(
+        Modifier.size(if (touch) 22.tdp else 30.bp)
+            .then(
+                if (on) Modifier.background(ink, shape)
+                else
+                    Modifier.border(
+                        if (touch) 2.tdp else 2.bp,
+                        if (focused) ink else Colors.CheckboxOutline,
+                        shape,
+                    ),
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (on)
+            Icon(
+                Icons.CheckBadge,
+                if (touch) 14.tdp else 22.bp,
+                if (focused) Colors.Text else Color.Black,
+            )
     }
 }
 
@@ -638,6 +823,11 @@ fun MenuDivider() {
             .background(Colors.MenuDivider),
     )
 }
+
+private val PANEL_SHAPE = RoundedCornerShape(28.tdp)
+
+/** Height of the lines of LiSortGenre: a little less than 8. */
+private val LIST_ROWS_HEIGHT = 540.bp
 
 /** Width of a window on a phone. */
 private val PHONE_WINDOW = 312.tdp

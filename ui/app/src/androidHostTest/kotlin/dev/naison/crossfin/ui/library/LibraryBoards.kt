@@ -2,7 +2,10 @@ package dev.naison.crossfin.ui.library
 
 import dev.naison.crossfin.core.LetterStart
 import dev.naison.crossfin.core.Library
+import dev.naison.crossfin.core.LibraryFilters
 import dev.naison.crossfin.core.LibraryKind
+import dev.naison.crossfin.core.LibrarySort
+import dev.naison.crossfin.core.LibraryView
 import dev.naison.crossfin.ui.ItemCard
 import dev.naison.crossfin.ui.Screen
 import dev.naison.crossfin.ui.design.IMAGE
@@ -173,4 +176,28 @@ object LibraryBoards {
     /** Films opening: the tabs only (board ShLoad1). */
     val FILMS_OPENING = LibraryUiState("films", LIBRARIES)
     val FILMS_STATE = FILMS_OPENING.copy(posters = FILMS_POSTERS, letters = FILMS_LETTERS)
+
+    val GENRES =
+        listOf(
+            "Action",
+            "Adventure",
+            "Animation",
+            "Comedy",
+            "Crime",
+            "Documentary",
+            "Drama",
+            "Family",
+            "Fantasy",
+            "History",
+            "Horror",
+            "Music",
+        )
+
+    /** Boards LiSortBtn and LiSortWin: by date added, what is not watched; no rail. */
+    val SORTED_STATE =
+        FILMS_OPENING.copy(
+            posters = FILMS.filterNot { it.watched },
+            view = LibraryView(LibrarySort.RecentlyAdded, watched = false),
+            filters = LibraryFilters(GENRES, listOf(2020, 2010, 2000, 1990, 1980)),
+        )
 }

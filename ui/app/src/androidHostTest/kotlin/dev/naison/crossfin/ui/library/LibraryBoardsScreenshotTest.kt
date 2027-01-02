@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import dev.naison.crossfin.core.LibraryView
 import dev.naison.crossfin.ui.Remote
 import dev.naison.crossfin.ui.TEST_TIMEOUT
 import dev.naison.crossfin.ui.TV_1080P
@@ -18,8 +19,10 @@ import dev.naison.crossfin.ui.design.registerActivity
 import dev.naison.crossfin.ui.idle
 import dev.naison.crossfin.ui.library.LibraryBoards.FILMS_OPENING
 import dev.naison.crossfin.ui.library.LibraryBoards.FILMS_STATE
+import dev.naison.crossfin.ui.library.LibraryBoards.GENRES
 import dev.naison.crossfin.ui.library.LibraryBoards.LIBRARIES
 import dev.naison.crossfin.ui.library.LibraryBoards.SHOWS_STATE
+import dev.naison.crossfin.ui.library.LibraryBoards.SORTED_STATE
 import dev.naison.crossfin.ui.library.LibraryBoards.letters
 import org.junit.Before
 import org.junit.Rule
@@ -95,6 +98,50 @@ open class LibraryBoardsScreenshotTest {
             state = state.copy(nextPageFailed = true)
             idle()
         }
+
+    /** LiSortBtn: sorted by date added, one filter on; the focus on the button. */
+    @Test(timeout = TEST_TIMEOUT)
+    fun liSortBtn() = capture(SORTED_STATE) { press(KeyEvent.KEYCODE_DPAD_RIGHT, 4) }
+
+    @Test(timeout = TEST_TIMEOUT) fun liSortWin() = capture(SORTED_STATE) { open(SortPage.Main) }
+
+    /** Long values are cut, and the lines that load are dimmed. */
+    @Test(timeout = TEST_TIMEOUT)
+    fun liSortWinLong() =
+        capture(SORTED_STATE.copy(view = LibraryView(genres = GENRES.take(6).toSet()))) {
+            open(SortPage.Main)
+        }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun liSortWinLoading() = capture(SORTED_STATE.copy(filters = null)) { open(SortPage.Main) }
+
+    @Test(timeout = TEST_TIMEOUT) fun liSortBy() = capture(SORTED_STATE) { open(SortPage.Sort) }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun liSortGenre() =
+        capture(SORTED_STATE.copy(view = LibraryView(genres = setOf("Adventure", "Comedy")))) {
+            open(SortPage.Genre)
+            press(KeyEvent.KEYCODE_DPAD_DOWN, 2)
+        }
+
+    /** The list scrolled: a fade on both sides. */
+    @Test(timeout = TEST_TIMEOUT)
+    fun liSortGenreScrolled() =
+        capture(SORTED_STATE) {
+            open(SortPage.Genre)
+            press(KeyEvent.KEYCODE_DPAD_DOWN, 9)
+        }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun liSortDecade() = capture(SORTED_STATE) { open(SortPage.Decade) }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun liSortNone() = capture(SORTED_STATE.copy(posters = emptyList()))
+
+    private fun Remote.open(page: SortPage) {
+        state = state.copy(sortPage = page)
+        draw()
+    }
 
     @get:Rule val test = TestName()
 

@@ -20,6 +20,9 @@ object Icons {
     val Back = stroke(2.2f, "M15 5l-7 7 7 7")
     val Search = stroke(2f, circle(11f, 11f, 7f), "M20 20l-4-4")
 
+    /** "Sort and filter" of a library (board LiSortBtn). */
+    val Filter = stroke(2.2f, "M4 7h16M7 12h10M10 17h4")
+
     /** Search, "No results" (board SearchNoneMsg). */
     val NoResults =
         stroke(1.6f, circle(11f, 11f, 7f), "M20 20l-4-4", "M8.8 8.8l4.4 4.4M13.2 8.8l-4.4 4.4")

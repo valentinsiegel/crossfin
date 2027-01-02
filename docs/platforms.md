@@ -7,6 +7,7 @@ Only the features that differ from one platform to another. Everything else is o
 | Portrait | – | ✓ | ✓ (the only one, except in the player) | ✓ | ✓ (the only one, except in the player) |
 | Landscape | ✓ | ✓ | player only | ✓ | player only |
 | Home, libraries and Search | bar at the top | bar at the top | floating bar at the bottom | bar at the top | floating bar at the bottom |
+| “Sort and filter” of a library | window, button in the bar at the top | window, button in the bar at the top | panel at the bottom, button beside the floating bar | window, button in the bar at the top | panel at the bottom, button beside the floating bar |
 | Settings | categories beside their page | categories beside their page | list of categories, each on its own screen | categories beside their page | list of categories, each on its own screen |
 | Menus of the player | above the buttons | above the buttons | panel along the right edge | above the buttons | panel along the right edge |
 | Brightness and volume by swipe in the player | – | ✓ | ✓ | brightness only | brightness only |

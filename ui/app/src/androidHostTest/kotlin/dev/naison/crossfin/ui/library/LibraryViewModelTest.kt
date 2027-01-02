@@ -4,7 +4,11 @@ import androidx.lifecycle.ViewModelStore
 import dev.naison.crossfin.core.DataError
 import dev.naison.crossfin.core.Item
 import dev.naison.crossfin.core.ItemKind
+import dev.naison.crossfin.core.Library
+import dev.naison.crossfin.core.LibraryFilters
 import dev.naison.crossfin.core.LibraryRepository
+import dev.naison.crossfin.core.LibrarySort
+import dev.naison.crossfin.core.LibraryView
 import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.core.Page
 import dev.naison.crossfin.core.WatchState
@@ -17,6 +21,7 @@ import dev.naison.crossfin.ui.WatchChanges
 import dev.naison.crossfin.ui.item
 import dev.naison.crossfin.ui.newViewModel
 import dev.naison.crossfin.ui.runQueued
+import dev.naison.crossfin.ui.settings.FakeSettings
 import dev.naison.crossfin.ui.signin.ACCOUNT
 import dev.naison.crossfin.ui.signin.FakeAccounts
 import dev.naison.crossfin.ui.signin.SERVER
@@ -35,6 +40,7 @@ class LibraryViewModelTest {
     private val watchChanges = WatchChanges()
     private val accounts = FakeAccounts().apply { currentAccount.value = ACCOUNT }
     private val store = ViewModelStore()
+    private val settings = FakeSettings()
     private val opened = mutableListOf<Screen>()
     private var replaced: List<Screen>? = null
 
@@ -61,6 +67,7 @@ class LibraryViewModelTest {
                 accounts,
                 FakeImages,
                 watchChanges,
+                settings,
                 id,
                 listOf(FILMS, SHOWS),
                 { opened += it },
@@ -158,11 +165,133 @@ class LibraryViewModelTest {
     }
 
     @Test
+    fun aSortIsAskedAgainWithoutTheRailAndKept() {
+        val vm = create()
+        runQueued()
+        vm.openSort()
+        vm.openSort(SortPage.Sort)
+        library.gate = CompletableDeferred()
+        vm.sortBy(LibrarySort.Rating)
+        assertEquals("back to the lines", SortPage.Main, vm.state.value.sortPage)
+        assertNull("the grid starts again", vm.state.value.posters)
+        library.gate.complete(Unit)
+        runQueued()
+        assertEquals(LibraryView(LibrarySort.Rating), library.askedViews.last())
+        assertNull(vm.state.value.letters)
+        assertEquals("no rail asked for it", listOf(LibraryView()), library.askedRails)
+        vm.show(56, 79)
+        runQueued()
+        assertEquals(
+            "the next pages too",
+            LibraryView(LibrarySort.Rating),
+            library.askedViews.last(),
+        )
+        vm.closeSort()
+        assertNull(vm.state.value.sortPage)
+
+        store.clear()
+        library.askedViews.clear()
+        val again = create()
+        runQueued()
+        assertEquals("kept for the next time", LibrarySort.Rating, again.state.value.view.sort)
+        assertEquals(listOf(LibraryView(LibrarySort.Rating)), library.askedViews)
+    }
+
+    @Test
+    fun filtersAddUpAndTheWindowStaysOnItsCheckboxes() {
+        library.matching = { view -> if ("Drama" in view.genres) films.take(10) else films }
+        val vm = create()
+        runQueued()
+        vm.openSort(SortPage.Genre)
+        vm.toggleGenre("Drama")
+        vm.toggleGenre("Comedy")
+        vm.toggleGenre("Comedy")
+        vm.toggleDecade(1990)
+        assertEquals(SortPage.Genre, vm.state.value.sortPage)
+        vm.filterWatched(false)
+        runQueued()
+        val view = LibraryView(watched = false, genres = setOf("Drama"), decades = setOf(1990))
+        assertEquals(view, vm.state.value.view)
+        assertEquals("one a line of the window", 3, view.filterCount)
+        assertEquals(10, vm.posters.size)
+        assertEquals("the letters follow the filters", view, library.askedRails.last())
+        assertTrue(vm.state.value.letters!!.isEmpty('S'))
+    }
+
+    @Test
+    fun resetTheFiltersKeepsTheSortAndResetDoesNot() {
+        library.matching = { view -> if (view.filterCount > 0) emptyList() else films }
+        val vm = create()
+        runQueued()
+        vm.sortBy(LibrarySort.ReleaseDate)
+        vm.toggleGenre("Drama")
+        runQueued()
+        assertTrue(vm.state.value.noMatch)
+        vm.resetFilters()
+        runQueued()
+        assertEquals(LibraryView(LibrarySort.ReleaseDate), vm.state.value.view)
+        assertFalse(vm.state.value.noMatch)
+        vm.resetView()
+        runQueued()
+        assertEquals(LibraryView(), vm.state.value.view)
+        assertTrue("the rail is back", vm.state.value.letters != null)
+    }
+
+    @Test
+    fun eachLibraryHasItsOwnSortAndFilters() {
+        val vm = create()
+        runQueued()
+        vm.toggleGenre("Drama")
+        runQueued()
+        vm.openLibrary(SHOWS)
+        assertEquals("the badge goes with its library", 0, vm.state.value.view.filterCount)
+        runQueued()
+        assertEquals(LibraryView(), library.askedViews.last())
+        vm.openLibrary(FILMS)
+        runQueued()
+        assertEquals(LibraryView(genres = setOf("Drama")), library.askedViews.last())
+    }
+
+    @Test
+    fun theWindowAsksTheGenresAndOffersNoneWhenTheyFail() {
+        library.filters = Outcome.Failure(DataError.Unreachable)
+        val vm = create()
+        runQueued()
+        assertNull("only once it opens", vm.state.value.filters)
+        vm.openSort()
+        runQueued()
+        assertEquals(LibraryFilters(), vm.state.value.filters)
+        assertFalse(vm.state.value.unreachable)
+        vm.closeSort()
+        library.filters = Outcome.Success(LibraryFilters(listOf("Drama"), listOf(1990)))
+        vm.openSort()
+        runQueued()
+        assertEquals(LibraryFilters(listOf("Drama"), listOf(1990)), vm.state.value.filters)
+    }
+
+    @Test
+    fun anUnreachableServerClosesTheWindow() {
+        val vm = create()
+        runQueued()
+        vm.openSort()
+        library.unreachable = true
+        vm.toggleGenre("Drama")
+        runQueued()
+        assertTrue(vm.state.value.unreachable)
+        assertNull(vm.state.value.sortPage)
+        library.unreachable = false
+        vm.retry()
+        runQueued()
+        assertEquals(setOf("Drama"), library.askedViews.last().genres)
+    }
+
+    @Test
     fun anEndedSignInOpensThePasswordForm() {
         val ended =
             object : LibraryRepository by library {
                 override suspend fun items(
-                    libraryId: String,
+                    library: Library,
+                    view: LibraryView,
                     startIndex: Int,
                     limit: Int,
                 ): Outcome<Page<Item>> = Outcome.Failure(DataError.Unauthorized)
@@ -173,6 +302,7 @@ class LibraryViewModelTest {
                 accounts,
                 FakeImages,
                 watchChanges,
+                settings,
                 FILMS.id,
                 listOf(FILMS, SHOWS),
                 {},

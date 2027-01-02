@@ -174,6 +174,12 @@ internal class BaseItemDtoQueryResult(
 )
 
 @Serializable
+internal class QueryFiltersLegacy(
+    val genres: List<String> = emptyList(),
+    val years: List<Int> = emptyList(),
+)
+
+@Serializable
 internal class BaseItemDto(
     val id: Id,
     val type: String,

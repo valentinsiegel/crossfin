@@ -18,10 +18,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -48,7 +48,8 @@ import org.jetbrains.compose.resources.stringResource
  * shows only when given; the clock as the setting "Clock" says. [tabsLoading]: grey blocks in place
  * of the tabs. [selectedTab]: the library on screen, if any. [tabFocus] is attached to the selected
  * tab, or the first one, so that a screen can put the focus there. [tabModifier], [searchModifier],
- * [settingsModifier] and [userModifier] are added to those elements, to follow their focus.
+ * [settingsModifier], [userModifier] and [filterModifier] are added to those elements, to follow
+ * their focus. [onFilter], [filterCount]: the [FilterButton] of a library, before Search.
  *
  * Dark pills behind the tabs and the clock, and a dark fill on the buttons, keep them readable on a
  * light picture (board HoLight). The tabs are centred; when there are more than fit, their strip
@@ -74,6 +75,9 @@ fun TopBar(
     searchModifier: Modifier = Modifier,
     settingsModifier: Modifier = Modifier,
     userModifier: Modifier = Modifier,
+    onFilter: (() -> Unit)? = null,
+    filterCount: Int = 0,
+    filterModifier: Modifier = Modifier,
 ) {
     val touch = LocalTouch.current
     val margin = screenMargin()
@@ -113,6 +117,8 @@ fun TopBar(
                 horizontalArrangement = Arrangement.spacedBy(if (touch) 18.bp else 12.bp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                if (onFilter != null)
+                    FilterButton(filterCount, onFilter, NO_UP.then(filterModifier))
                 if (onSearch != null)
                     IconButton(
                         Icons.Search,
@@ -193,6 +199,10 @@ private fun Tabs(
     focus: FocusRequester?,
     tabModifier: (Int) -> Modifier,
 ) {
+    // An arrow key into the strip goes to its tab focused last; a screen that asks for a tab gets
+    // that
+    // one, which focusRestorer would not give.
+    val group = remember { FocusRequester() }
     val scroll = rememberScrollState()
     // The scroll range does not depend on the room: the strip and its content grow by the same
     // width.
@@ -216,7 +226,14 @@ private fun Tabs(
             .edgeFade(scroll, hiddenAtLeast = 22.bp),
     ) {
         Row(
-            Modifier.focusRestorer()
+            Modifier.focusRequester(group)
+                .focusProperties {
+                    onExit = { group.saveFocusedChild() }
+                    onEnter = {
+                        if (requestedFocusDirection != FocusDirection.Enter)
+                            group.restoreFocusedChild()
+                    }
+                }
                 .horizontalScroll(scroll)
                 .padding(
                     horizontal = if (touch) 0.bp else 16.bp + room,

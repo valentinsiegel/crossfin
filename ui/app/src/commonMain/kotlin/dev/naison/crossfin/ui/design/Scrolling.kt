@@ -539,7 +539,7 @@ private class SlidingScrollNode(var scroll: ScrollState, var slide: Slide) :
  * end (with the end of the last section). An animated spec would not keep its time: the scroll
  * restarts it at each frame from where it is.
  */
-private class PageScroll(private val top: Float, private val bottom: Float) : BringIntoViewSpec {
+internal class PageScroll(private val top: Float, private val bottom: Float) : BringIntoViewSpec {
     @Suppress("OVERRIDE_DEPRECATION")
     override val scrollAnimationSpec: AnimationSpec<Float> = snap()
 

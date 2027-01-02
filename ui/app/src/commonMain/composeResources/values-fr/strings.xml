@@ -218,6 +218,40 @@
     <string name="library_empty_title">Rien dans %1$s pour l’instant</string>
     <string name="library_empty_text">Ce que vous ajoutez à cette bibliothèque sur le serveur apparaîtra ici.</string>
     <string name="library_cant_load_more">Impossible de charger la suite</string>
+    <string name="library_sort_filter">Trier et filtrer</string>
+    <plurals name="library_filters_on">
+        <item quantity="one">%1$d filtre activé</item>
+        <item quantity="other">%1$d filtres activés</item>
+    </plurals>
+    <string name="library_sort_by">Trier par</string>
+    <string name="library_sort_name">Nom</string>
+    <string name="library_sort_added">Ajouts récents</string>
+    <string name="library_sort_release">Date de sortie</string>
+    <string name="library_sort_rating">Note</string>
+    <string name="library_watched">Vu</string>
+    <string name="library_watched_no">Non vu</string>
+    <string name="library_genre">Genre</string>
+    <string name="library_genre_text">Les titres qui ont au moins un des genres choisis.</string>
+    <string name="library_decade">Décennie</string>
+    <string name="library_decade_name">Années %1$d</string>
+    <string name="library_all">Tous</string>
+    <string name="library_all_decades">Toutes</string>
+    <string name="library_reset">Réinitialiser</string>
+    <plurals name="library_films">
+        <item quantity="one">%1$d film</item>
+        <item quantity="other">%1$d films</item>
+    </plurals>
+    <plurals name="library_shows">
+        <item quantity="one">%1$d série</item>
+        <item quantity="other">%1$d séries</item>
+    </plurals>
+    <plurals name="library_titles">
+        <item quantity="one">%1$d titre</item>
+        <item quantity="other">%1$d titres</item>
+    </plurals>
+    <string name="library_no_match_title">Aucun titre ne correspond</string>
+    <string name="library_no_match_text">Aucun titre de %1$s ne correspond aux filtres activés.</string>
+    <string name="library_reset_filters">Réinitialiser les filtres</string>
 
     <!-- Detail screens -->
     <plurals name="detail_seasons">

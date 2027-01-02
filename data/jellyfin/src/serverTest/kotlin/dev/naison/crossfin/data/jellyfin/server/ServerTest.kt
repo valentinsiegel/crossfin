@@ -5,6 +5,8 @@ import dev.naison.crossfin.core.ConnectResult
 import dev.naison.crossfin.core.ItemKind
 import dev.naison.crossfin.core.Library
 import dev.naison.crossfin.core.LibraryKind
+import dev.naison.crossfin.core.LibrarySort
+import dev.naison.crossfin.core.LibraryView
 import dev.naison.crossfin.core.Neighbours
 import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.core.PlayMethod
@@ -162,8 +164,9 @@ class ServerTest {
 
         val films = libraries.firstOrNull { it.kind == LibraryKind.Films }
         if (films == null) return println("no film library: the rest is not checked")
-        val page = data.library.items(films.id, startIndex = 0, limit = 20).ok("items")
-        checkLetterIndex(data, films.id, page.totalCount)
+        val page = data.library.items(films, LibraryView(), startIndex = 0, limit = 20).ok("items")
+        checkLetterIndex(data, films, LibraryView(), page.totalCount)
+        libraries.forEach { checkSortAndFilters(data, it) }
 
         val filmItem =
             page.items.firstOrNull { it.kind == ItemKind.Film }
@@ -197,7 +200,7 @@ class ServerTest {
             libraries.firstOrNull { it.kind == LibraryKind.Shows }
                 ?: return println("no show library: the rest is not checked")
         val showItem =
-            data.library.items(shows.id, 0, 1).ok("show items").items.firstOrNull()
+            data.library.items(shows, LibraryView(), 0, 1).ok("show items").items.firstOrNull()
                 ?: return println("empty show library: the rest is not checked")
         val show = data.details.show(showItem.id).ok("show")
         val start =
@@ -306,19 +309,51 @@ class ServerTest {
     }
 
     /** The letter starts of the rail are those [indexOfLetter] gives. */
-    private suspend fun checkLetterIndex(data: JellyfinData, libraryId: String, total: Int) {
-        assertEquals(0, data.library.indexOfLetter(libraryId, '#').ok("indexOfLetter #"))
-        val atM = data.library.indexOfLetter(libraryId, 'M').ok("indexOfLetter M")
-        println("film library: $total items, first at M = $atM")
+    private suspend fun checkLetterIndex(
+        data: JellyfinData,
+        library: Library,
+        view: LibraryView,
+        total: Int,
+    ) {
+        assertEquals(0, data.library.indexOfLetter(library, view, '#').ok("indexOfLetter #"))
+        val atM = data.library.indexOfLetter(library, view, 'M').ok("indexOfLetter M")
+        println("${library.kind} library: $total items, first at M = $atM")
         val starts =
-            data.library.letterStarts(libraryId).ok("letterStarts").associateBy { it.letter }
+            data.library.letterStarts(library, view).ok("letterStarts").associateBy { it.letter }
         for (letter in listOf('A', 'M', 'S', 'Z')) {
             assertEquals(
-                data.library.indexOfLetter(libraryId, letter).ok("indexOfLetter $letter"),
+                data.library.indexOfLetter(library, view, letter).ok("indexOfLetter $letter"),
                 starts.getValue(letter).index,
             )
         }
         println("letters with titles: ${starts.values.count { it.hasTitles }} of ${starts.size}")
+    }
+
+    /**
+     * Every sort gives every title; each genre and decade gives some, and several give at least as
+     * many as one; watched and not watched share the titles; the letters follow the filters.
+     */
+    private suspend fun checkSortAndFilters(data: JellyfinData, library: Library) {
+        suspend fun count(view: LibraryView) =
+            data.library.items(library, view, 0, 1).ok("items of $view").totalCount
+        val all = count(LibraryView())
+        for (sort in LibrarySort.entries) assertEquals(all, count(LibraryView(sort)))
+        val watched = count(LibraryView(watched = true))
+        val notWatched = count(LibraryView(watched = false))
+        assertEquals(all, watched + notWatched)
+        val filters = data.library.filters(library).ok("filters")
+        val genres = filters.genres.map { count(LibraryView(genres = setOf(it))) }
+        val decades = filters.decades.map { count(LibraryView(decades = setOf(it))) }
+        println(
+            "${library.kind} library: $all titles, $watched watched, genres $genres, decades $decades",
+        )
+        assertTrue((genres + decades).all { it in 1..all })
+        // A title has one first year at most.
+        assertEquals(decades.sum(), count(LibraryView(decades = filters.decades.toSet())))
+        val two = LibraryView(genres = filters.genres.take(2).toSet())
+        val ofTwo = count(two)
+        assertTrue(ofTwo in genres.take(2).let { (it.maxOrNull() ?: 0)..it.sum() })
+        checkLetterIndex(data, library, two, ofTwo)
     }
 
     /**

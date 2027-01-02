@@ -653,7 +653,7 @@ private fun CountBadge(count: Int, modifier: Modifier) {
     }
 }
 
-private fun Modifier.badgeShadow() =
+internal fun Modifier.badgeShadow() =
     dropShadow(
         Corners.Full,
         Shadow(radius = 8.bp, color = Colors.BadgeShadow, offset = DpOffset(0.bp, 2.bp)),

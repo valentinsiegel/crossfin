@@ -42,6 +42,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -63,6 +64,7 @@ import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import dev.naison.crossfin.core.Library
 import dev.naison.crossfin.ui.resources.Res
+import dev.naison.crossfin.ui.resources.library_sort_filter
 import dev.naison.crossfin.ui.resources.nav_home
 import dev.naison.crossfin.ui.resources.nav_libraries
 import dev.naison.crossfin.ui.resources.search
@@ -85,6 +87,9 @@ enum class IslandTab {
  * A tap on Libraries, or on the name of the library open, opens the picker in the island: one line
  * for each of [libraries], over the dimmed page (PhPickUp1 to PhPickUp3, PhLibPick). A tap on a
  * line opens that library; Back, a tap outside or on Libraries closes the picker.
+ *
+ * [onFilter], [filterCount]: the round button "Sort and filter" of a library, at the end of the
+ * island (PhSortBtn), which the picker covers.
  */
 @Composable
 fun BoxScope.Island(
@@ -96,6 +101,8 @@ fun BoxScope.Island(
     libraryId: String? = null,
     query: String = "",
     onClear: () -> Unit = {},
+    onFilter: (() -> Unit)? = null,
+    filterCount: Int = 0,
 ) {
     var open by remember { mutableStateOf(false) }
     val close = { open = false }
@@ -147,86 +154,148 @@ fun BoxScope.Island(
                     else Modifier,
                 ),
         )
-    Layout(
-        content = {
-            Box(Modifier.graphicsLayer { alpha = list }) {
-                if (open || moving)
-                    Picker(libraries, libraryId, enabled = open) {
-                        close()
-                        onLibrary(it)
-                    }
-            }
-            Box {
-                // The row in use is drawn last: it is the one a finger touches.
-                listOf(!open, open).forEach { picking ->
-                    key(picking) {
-                        val opacity by
-                            transition.animateFloat({
-                                motion.pickSpec(
-                                    if (targetState == picking)
-                                        ease(AnPick.NORMAL_ROW_IN, AnPick.NORMAL_ROW_DELAY)
-                                    else ease(AnPick.NORMAL_ROW_OUT),
-                                )
-                            }) {
-                                if (it == picking) 1f else 0f
-                            }
-                        if (picking == open || moving)
-                            Box(Modifier.graphicsLayer { alpha = opacity }) {
-                                IslandRow(
-                                    if (picking) IslandTab.Libraries else current,
-                                    libraries
-                                        .firstOrNull { it.id == libraryId }
-                                        ?.name
-                                        .takeIf { !picking },
-                                    query
-                                        .takeIf { !picking && current == IslandTab.Search }
-                                        .orEmpty(),
-                                    onHome = {
-                                        close()
-                                        if (current != IslandTab.Home) onHome()
-                                    },
-                                    onLibraries = { if (libraries.isNotEmpty()) open = !open },
-                                    onSearch = {
-                                        close()
-                                        onSearch()
-                                    },
-                                    onClear,
-                                )
-                            }
+    BesideIsland(
+        Modifier.align(Alignment.BottomCenter).padding(bottom = islandBottom()),
+        { growth },
+        button = {
+            if (onFilter != null && !open)
+                IslandFilter(filterCount, onFilter, Modifier.graphicsLayer { alpha = 1f - growth })
+        },
+    ) {
+        Layout(
+            content = {
+                Box(Modifier.graphicsLayer { alpha = list }) {
+                    if (open || moving)
+                        Picker(libraries, libraryId, enabled = open) {
+                            close()
+                            onLibrary(it)
+                        }
+                }
+                Box {
+                    // The row in use is drawn last: it is the one a finger touches.
+                    listOf(!open, open).forEach { picking ->
+                        key(picking) {
+                            val opacity by
+                                transition.animateFloat({
+                                    motion.pickSpec(
+                                        if (targetState == picking)
+                                            ease(AnPick.NORMAL_ROW_IN, AnPick.NORMAL_ROW_DELAY)
+                                        else ease(AnPick.NORMAL_ROW_OUT),
+                                    )
+                                }) {
+                                    if (it == picking) 1f else 0f
+                                }
+                            if (picking == open || moving)
+                                Box(Modifier.graphicsLayer { alpha = opacity }) {
+                                    IslandRow(
+                                        if (picking) IslandTab.Libraries else current,
+                                        libraries
+                                            .firstOrNull { it.id == libraryId }
+                                            ?.name
+                                            .takeIf { !picking },
+                                        query
+                                            .takeIf { !picking && current == IslandTab.Search }
+                                            .orEmpty(),
+                                        onHome = {
+                                            close()
+                                            if (current != IslandTab.Home) onHome()
+                                        },
+                                        onLibraries = { if (libraries.isNotEmpty()) open = !open },
+                                        onSearch = {
+                                            close()
+                                            onSearch()
+                                        },
+                                        onClear,
+                                    )
+                                }
+                        }
                     }
                 }
-            }
-        },
-        modifier =
-            Modifier.align(Alignment.BottomCenter)
-                .padding(bottom = islandBottom())
+            },
+            modifier =
                 // Over the veil and the page: a tap between two buttons goes no further.
-                .pointerInput(Unit) { detectTapGestures {} }
-                .islandSurface(if (open || moving) Colors.IslandOpen else Colors.Island),
-    ) { (picker, row), constraints ->
-        val side = 16.tdp.roundToPx()
-        val most = (constraints.maxWidth - 2 * side).coerceAtLeast(0)
-        val height = ISLAND_HEIGHT.roundToPx()
-        val rowPlaced = row.measure(Constraints(maxWidth = most, maxHeight = height))
-        // A tenth of the screen stays free above; more libraries than fit scroll.
-        val room = (constraints.maxHeight * 9 / 10).coerceAtLeast(height)
-        val openWidth = minOf(OPEN_WIDTH.roundToPx(), most)
-        val pickerPlaced =
-            picker.measure(Constraints(maxWidth = openWidth, maxHeight = room - height))
-        val closedWidth =
-            (rowPlaced.width + 12.tdp.roundToPx()).coerceIn(
-                minOf(CLOSED_WIDTH.roundToPx(), most),
-                most,
-            )
-        val width = lerp(closedWidth, openWidth, growth)
-        val total = height + lerp(0, pickerPlaced.height, growth)
-        layout(width, total) {
-            pickerPlaced.place(
-                (width - pickerPlaced.width) / 2,
-                total - height - pickerPlaced.height,
-            )
-            rowPlaced.place((width - rowPlaced.width) / 2, total - height)
+                Modifier.pointerInput(Unit) { detectTapGestures {} }
+                    .islandSurface(if (open || moving) Colors.IslandOpen else Colors.Island),
+        ) { (picker, row), constraints ->
+            val side = 16.tdp.roundToPx()
+            val most = (constraints.maxWidth - 2 * side).coerceAtLeast(0)
+            val height = ISLAND_HEIGHT.roundToPx()
+            val rowPlaced = row.measure(Constraints(maxWidth = most, maxHeight = height))
+            // A tenth of the screen stays free above; more libraries than fit scroll.
+            val room = (constraints.maxHeight * 9 / 10).coerceAtLeast(height)
+            val openWidth = minOf(ISLAND_OPEN_WIDTH.roundToPx(), most)
+            val pickerPlaced =
+                picker.measure(Constraints(maxWidth = openWidth, maxHeight = room - height))
+            val closedWidth =
+                (rowPlaced.width + 12.tdp.roundToPx()).coerceIn(
+                    minOf(CLOSED_WIDTH.roundToPx(), most),
+                    most,
+                )
+            val width = lerp(closedWidth, openWidth, growth)
+            val total = height + lerp(0, pickerPlaced.height, growth)
+            layout(width, total) {
+                pickerPlaced.place(
+                    (width - pickerPlaced.width) / 2,
+                    total - height - pickerPlaced.height,
+                )
+                rowPlaced.place((width - rowPlaced.width) / 2, total - height)
+            }
         }
+    }
+}
+
+/**
+ * The [island] with the [button] 8 dp after it, both in the centre; as the island grows into the
+ * picker ([growth]), it takes the button's place.
+ */
+@Composable
+private fun BesideIsland(
+    modifier: Modifier,
+    growth: () -> Float,
+    button: @Composable () -> Unit,
+    island: @Composable () -> Unit,
+) {
+    Layout(
+        content = {
+            Box { button() }
+            Box { island() }
+        },
+        modifier = modifier,
+    ) { (after, main), constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val buttonPlaced = after.measure(loose)
+        val taken =
+            if (buttonPlaced.width == 0) 0
+            else lerp(buttonPlaced.width + 8.tdp.roundToPx(), 0, growth())
+        val islandPlaced = main.measure(loose.copy(maxWidth = loose.maxWidth - taken))
+        layout(islandPlaced.width + taken, islandPlaced.height) {
+            buttonPlaced.place(
+                islandPlaced.width + taken - buttonPlaced.width,
+                islandPlaced.height - (ISLAND_HEIGHT.roundToPx() + buttonPlaced.height) / 2,
+            )
+            islandPlaced.place(0, 0)
+        }
+    }
+}
+
+/** "Sort and filter": a round button with the surface of the island (PhSortBtn). */
+@Composable
+private fun IslandFilter(count: Int, onClick: () -> Unit, modifier: Modifier) {
+    val label = stringResource(Res.string.library_sort_filter)
+    Box(modifier) {
+        Box(
+            Modifier.size(58.tdp)
+                .islandSurface(shape = CircleShape)
+                .tap(Ripple(CircleShape), onClick = onClick)
+                .semantics {
+                    role = Role.Button
+                    contentDescription = label
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Filter, 22.tdp, Colors.Text)
+        }
+        if (count > 0) FilterBadge(count, Modifier.align(Alignment.TopEnd), 18.tdp, 11.tsp)
     }
 }
 
@@ -238,26 +307,32 @@ private fun BoxScope.IslandShade() {
     )
 }
 
-/** The fill, the outline and the shadow of the island, and of the Search field in its place. */
-internal fun Modifier.islandSurface(fill: Color = Colors.Island): Modifier =
+/**
+ * The fill, the outline and the shadow of the island, and of what takes its place: the Search
+ * field, a [Panel].
+ */
+internal fun Modifier.islandSurface(
+    fill: Color = Colors.Island,
+    shape: Shape = ISLAND_SHAPE,
+): Modifier =
     dropShadow(
-            ISLAND_SHAPE,
+            shape,
             Shadow(
                 radius = 24.tdp,
                 color = Colors.IslandShadow,
                 offset = DpOffset(0.tdp, 8.tdp),
             ),
         )
-        .clip(ISLAND_SHAPE)
+        .clip(shape)
         .background(fill)
-        .border(1.tdp, Colors.IslandBorder, ISLAND_SHAPE)
+        .border(1.tdp, Colors.IslandBorder, shape)
 
 /**
  * Space under the island: 28 dp, over the gesture handle; over the buttons of the system when it
  * shows them.
  */
 @Composable
-private fun islandBottom(): Dp =
+internal fun islandBottom(): Dp =
     (WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding() + 4.tdp).coerceAtLeast(
         28.tdp,
     )
@@ -458,7 +533,7 @@ private fun <T> Motion.pickSpec(
 
 private val ISLAND_HEIGHT = 60.tdp
 private val CLOSED_WIDTH = 240.tdp
-private val OPEN_WIDTH = 328.tdp
+internal val ISLAND_OPEN_WIDTH = 328.tdp
 private val ISLAND_SHAPE = RoundedCornerShape(30.tdp)
 private val LINE_SHAPE = RoundedCornerShape(14.tdp)
 
