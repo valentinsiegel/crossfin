@@ -273,6 +273,7 @@ private fun Loaded(
                 state.holding?.id,
                 state.rowStart,
                 hasNext = state.season < state.seasons.lastIndex,
+                hasPrevious = state.season > 0,
             ),
             { it.season },
             LocalMotion.current.tabCrossing(),
@@ -320,6 +321,7 @@ private fun Loaded(
                             Modifier.focusRequester(episodesRow),
                             moves,
                             hasNextSeason = cards.hasNext,
+                            hasPreviousSeason = cards.hasPrevious,
                         )
                 }
             }
@@ -438,6 +440,7 @@ private fun Episodes(
     modifier: Modifier,
     moves: Modifier,
     hasNextSeason: Boolean,
+    hasPreviousSeason: Boolean,
 ) {
     val scroller = rememberRowScroller(list)
     CompositionLocalProvider(LocalBringIntoViewSpec provides NoScrollToFocus) {
@@ -456,7 +459,16 @@ private fun Episodes(
                     moves
                         .then(
                             if (hasNextSeason && i == episodes.lastIndex)
-                                Modifier.onRightKey { actions.openNextSeason(episode) }
+                                Modifier.onArrow(Key.DirectionRight) {
+                                    actions.openNextSeason(episode)
+                                }
+                            else Modifier,
+                        )
+                        .then(
+                            if (hasPreviousSeason && i == 0)
+                                Modifier.onArrow(Key.DirectionLeft) {
+                                    actions.openPreviousSeason(episode)
+                                }
                             else Modifier,
                         )
                         .arrive(arrival, AnLoad.cardDelay(i - start))
@@ -618,7 +630,8 @@ private fun EpisodeText(text: HeaderText) {
 
 /**
  * The cards of one season and the row's state. [holding]: the id of the episode whose action window
- * is open. [rowStart]: the card the row starts at. [hasNext]: another season follows.
+ * is open. [rowStart]: the card the row starts at. [hasNext], [hasPrevious]: there is a season
+ * after, before.
  */
 private data class SeasonCards(
     val season: String,
@@ -628,6 +641,7 @@ private data class SeasonCards(
     val holding: String?,
     val rowStart: Int,
     val hasNext: Boolean,
+    val hasPrevious: Boolean,
 )
 
 @Composable
@@ -765,9 +779,9 @@ private fun EpisodePlaceholders(modifier: Modifier) {
     }
 }
 
-/** Right on the last card of a season, in place of the focus move. */
-private fun Modifier.onRightKey(action: () -> Unit): Modifier = onKeyEvent {
-    val pressed = it.type == KeyEventType.KeyDown && it.key == Key.DirectionRight
+/** [arrow] on a card at an end of a season, in place of the focus move. */
+private fun Modifier.onArrow(arrow: Key, action: () -> Unit): Modifier = onKeyEvent {
+    val pressed = it.type == KeyEventType.KeyDown && it.key == arrow
     if (pressed) action()
     pressed
 }
