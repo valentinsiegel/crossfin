@@ -8,6 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -33,6 +34,14 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.zIndex
+import dev.naison.crossfin.ui.resources.Res
+import dev.naison.crossfin.ui.resources.library_filters_on
+import dev.naison.crossfin.ui.resources.library_sort_filter
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Sizes of the pill buttons, as drawn. [padding] is the board's side padding plus its 2 px border
@@ -214,6 +223,53 @@ fun IconButton(
     RoundButton(label, onClick, modifier, fill) { color ->
         Icon(icon, if (LocalTouch.current) 33.bp else 26.bp, color)
     }
+
+/**
+ * "Sort and filter" of a library, in the top bar (LiSortBtn): an [IconButton] with the number of
+ * filters on, [count], in a white disc at its top end; none without filter.
+ */
+@Composable
+fun FilterButton(count: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box {
+        IconButton(
+            Icons.Filter,
+            stringResource(Res.string.library_sort_filter),
+            onClick,
+            modifier,
+            Colors.TopBarButton,
+        )
+        if (count > 0) {
+            val touch = LocalTouch.current
+            val out = if (touch) 6.tdp else 6.bp
+            FilterBadge(
+                count,
+                Modifier.align(Alignment.TopEnd).offset(out, -out),
+                if (touch) 20.tdp else 26.bp,
+                if (touch) 12.tsp else 16.bsp,
+            )
+        }
+    }
+}
+
+/** The number of filters on, over the button that opens them, also when the focus enlarges it. */
+@Composable
+internal fun FilterBadge(count: Int, modifier: Modifier, size: Dp, text: TextUnit) {
+    val label = pluralStringResource(Res.plurals.library_filters_on, count, count)
+    Box(
+        modifier
+            .zIndex(2f)
+            .size(size)
+            .badgeShadow()
+            .background(Colors.Text, CircleShape)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        BasicText(
+            count.toString(),
+            style = Type.BadgeCount.copy(color = Color.Black, fontSize = text),
+        )
+    }
+}
 
 /**
  * Round button of a phone's detail screens, outlined as a [Button], with its [icon] alone: "Start

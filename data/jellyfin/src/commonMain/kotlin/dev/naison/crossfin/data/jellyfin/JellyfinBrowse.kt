@@ -10,8 +10,11 @@ import dev.naison.crossfin.core.Item
 import dev.naison.crossfin.core.ItemKind
 import dev.naison.crossfin.core.LetterStart
 import dev.naison.crossfin.core.Library
+import dev.naison.crossfin.core.LibraryFilters
 import dev.naison.crossfin.core.LibraryKind
 import dev.naison.crossfin.core.LibraryRepository
+import dev.naison.crossfin.core.LibrarySort
+import dev.naison.crossfin.core.LibraryView
 import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.core.Page
 import dev.naison.crossfin.core.SearchKind
@@ -337,64 +340,112 @@ internal fun withShowWatch(latest: List<Item>, shows: Map<String, WatchState>): 
 @ContributesBinding(AppScope::class)
 internal class JellyfinLibrary(private val connection: Connection) : LibraryRepository {
     override suspend fun items(
-        libraryId: String,
+        library: Library,
+        view: LibraryView,
         startIndex: Int,
         limit: Int,
     ): Outcome<Page<Item>> = connection.withUser {
-        api.items(
-                userId = userId,
-                parentId = libraryId.toId(),
-                recursive = true,
-                includeItemTypes = LIBRARY_ITEM_TYPES,
-                sortBy = listOf("SortName"),
-                sortOrder = listOf("Ascending"),
+        val byName = view.sort == LibrarySort.Name
+        titles(
+                library,
+                view,
+                sortBy = listOfNotNull(view.sort.serverName(library.kind), "SortName"),
+                sortOrder = if (byName) listOf("Ascending") else listOf("Descending", "Ascending"),
                 startIndex = startIndex,
                 limit = limit,
                 enableUserData = true,
-                enableTotalRecordCount = true,
+                enableImages = true,
             )
             .toPage()
     }
 
     // One call with sort names only: on a 623-title library 0.3 MB in about 0.3 s, against about
     // 1.9 s for 26 count calls 4 at a time (measured on server 12.4).
-    override suspend fun letterStarts(libraryId: String): Outcome<List<LetterStart>> =
-        connection.withUser {
-            letterStarts(
-                api.items(
-                        userId = userId,
-                        parentId = libraryId.toId(),
-                        recursive = true,
-                        includeItemTypes = LIBRARY_ITEM_TYPES,
-                        fields = listOf("SortName"),
-                        enableImages = false,
-                        enableUserData = false,
-                        enableTotalRecordCount = false,
-                    )
-                    .items
-                    .map { it.sortName ?: it.name.orEmpty() },
-            )
-        }
+    override suspend fun letterStarts(
+        library: Library,
+        view: LibraryView,
+    ): Outcome<List<LetterStart>> = connection.withUser {
+        letterStarts(
+            titles(
+                    library,
+                    view,
+                    fields = listOf("SortName"),
+                    enableTotalRecordCount = false,
+                )
+                .items
+                .map { it.sortName ?: it.name.orEmpty() },
+        )
+    }
 
-    override suspend fun indexOfLetter(libraryId: String, letter: Char): Outcome<Int> {
+    override suspend fun indexOfLetter(
+        library: Library,
+        view: LibraryView,
+        letter: Char,
+    ): Outcome<Int> {
         if (letter == '#') return Outcome.Success(0)
         if (letter !in 'A'..'Z') return Outcome.Failure(DataError.Unexpected)
         return connection.withUser {
             // Number of items whose sort name is before the letter = index of the first item at
             // that letter.
-            api.items(
-                    userId = userId,
-                    parentId = libraryId.toId(),
-                    recursive = true,
-                    includeItemTypes = LIBRARY_ITEM_TYPES,
-                    nameLessThan = letter.toString(),
-                    limit = 0,
-                    enableTotalRecordCount = true,
-                )
-                .totalRecordCount
+            titles(library, view, nameLessThan = letter.toString(), limit = 0).totalRecordCount
         }
     }
+
+    override suspend fun filters(library: Library): Outcome<LibraryFilters> = connection.withUser {
+        val filters = api.filters(userId, library.id.toId(), LIBRARY_ITEM_TYPES)
+        LibraryFilters(
+            filters.genres.distinct().sortedBy { it.lowercase() },
+            filters.years.map { it / DECADE * DECADE }.distinct().sortedDescending(),
+        )
+    }
+
+    /** The titles of [library] that the filters of [view] let through. */
+    private suspend fun Connection.Signed.titles(
+        library: Library,
+        view: LibraryView,
+        sortBy: List<String> = emptyList(),
+        sortOrder: List<String> = emptyList(),
+        startIndex: Int? = null,
+        limit: Int? = null,
+        fields: List<String> = emptyList(),
+        nameLessThan: String? = null,
+        enableUserData: Boolean = false,
+        enableImages: Boolean = false,
+        enableTotalRecordCount: Boolean = true,
+    ): BaseItemDtoQueryResult =
+        api.items(
+            userId = userId,
+            parentId = library.id.toId(),
+            recursive = true,
+            includeItemTypes = LIBRARY_ITEM_TYPES,
+            sortBy = sortBy,
+            sortOrder = sortOrder,
+            startIndex = startIndex,
+            limit = limit,
+            fields = fields,
+            nameLessThan = nameLessThan,
+            watched = view.watched,
+            genres = view.genres.toList(),
+            years = view.decades.flatMap { it until it + DECADE },
+            enableUserData = enableUserData,
+            enableImages = enableImages,
+            enableTotalRecordCount = enableTotalRecordCount,
+        )
 }
+
+/** The server's name of this sort, which goes before the one by name; null by name. */
+private fun LibrarySort.serverName(kind: LibraryKind): String? =
+    when (this) {
+        LibrarySort.Name -> null
+        // The date of a show's last added episode; a film has none.
+        LibrarySort.RecentlyAdded ->
+            if (kind == LibraryKind.Shows) "DateLastContentAdded" else "DateCreated"
+        LibrarySort.ReleaseDate -> "PremiereDate"
+        LibrarySort.Rating -> "CommunityRating"
+    }
+
+/** Years in a decade. */
+private const val DECADE = 10
 
 /**
  * Letter starts as the server computes indexOfLetter: the index of a letter is the number of titles

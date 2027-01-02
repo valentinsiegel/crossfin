@@ -312,4 +312,9 @@ interface SettingsRepository {
     val advanced: Flow<AdvancedSettings>
 
     suspend fun setAdvanced(advanced: AdvancedSettings): Outcome<Unit>
+
+    /** How each library is shown, kept until the user changes it ("Sort and filter"). */
+    fun libraryView(libraryId: String): Flow<LibraryView>
+
+    suspend fun setLibraryView(libraryId: String, view: LibraryView): Outcome<Unit>
 }

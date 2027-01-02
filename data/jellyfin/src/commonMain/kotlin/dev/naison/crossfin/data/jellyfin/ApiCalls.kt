@@ -67,6 +67,8 @@ internal suspend fun Api.items(
     nameLessThan: String? = null,
     maxPremiereDate: String? = null,
     watched: Boolean? = null,
+    genres: List<String> = emptyList(),
+    years: List<Int> = emptyList(),
     enableTotalRecordCount: Boolean = true,
     enableImages: Boolean = true,
 ): BaseItemDtoQueryResult =
@@ -91,8 +93,23 @@ internal suspend fun Api.items(
         "nameLessThan" to nameLessThan,
         "maxPremiereDate" to maxPremiereDate,
         "isPlayed" to watched,
+        // One value: a genre's name can hold a comma.
+        "genres" to genres.joinToString("|").ifEmpty { null },
+        "years" to years,
         "enableTotalRecordCount" to enableTotalRecordCount,
         "enableImages" to enableImages,
+    )
+
+internal suspend fun Api.filters(
+    userId: String,
+    parentId: String,
+    includeItemTypes: List<String>,
+): QueryFiltersLegacy =
+    get(
+        "/Items/Filters",
+        "userId" to userId,
+        "parentId" to parentId,
+        "includeItemTypes" to includeItemTypes,
     )
 
 internal suspend fun Api.resumeItems(

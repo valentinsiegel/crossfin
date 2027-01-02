@@ -139,6 +139,7 @@ object Colors {
     val SearchLine = Color(0x4DFFFFFF)
 
     val Window = Color(0xFF121212)
+    val CheckboxOutline = Color(0x80FFFFFF)
     val WindowBorder = Color(0x1FFFFFFF)
     val WindowShadow = Color(0xB3000000)
     val Scrim = Color(0xB8000000)

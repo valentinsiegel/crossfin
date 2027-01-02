@@ -7,6 +7,7 @@ import dev.naison.crossfin.core.DisplaySettings
 import dev.naison.crossfin.core.HdrChoice
 import dev.naison.crossfin.core.HdrSetting
 import dev.naison.crossfin.core.HomeSettings
+import dev.naison.crossfin.core.LibraryView
 import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.core.PlaybackSettings
 import dev.naison.crossfin.core.SaverImage
@@ -15,7 +16,9 @@ import dev.naison.crossfin.core.ScreensaverSettings
 import dev.naison.crossfin.core.SettingsRepository
 import dev.naison.crossfin.core.SignInSettings
 import dev.naison.crossfin.core.SubtitleSettings
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 
 /** Settings kept in memory. */
 class FakeSettings(animations: Animations = Animations.Normal) : SettingsRepository {
@@ -36,6 +39,17 @@ class FakeSettings(animations: Animations = Animations.Normal) : SettingsReposit
 
     override suspend fun setScreensaver(screensaver: ScreensaverSettings): Outcome<Unit> {
         this.screensaver.value = screensaver
+        return Outcome.Success(Unit)
+    }
+
+    private val libraryViews = MutableStateFlow(emptyMap<String, LibraryView>())
+
+    override fun libraryView(libraryId: String): Flow<LibraryView> = libraryViews.map {
+        it[libraryId] ?: LibraryView()
+    }
+
+    override suspend fun setLibraryView(libraryId: String, view: LibraryView): Outcome<Unit> {
+        libraryViews.value += libraryId to view
         return Outcome.Success(Unit)
     }
 

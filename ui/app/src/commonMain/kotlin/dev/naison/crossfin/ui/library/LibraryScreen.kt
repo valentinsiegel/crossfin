@@ -50,11 +50,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import dev.naison.crossfin.core.LibrarySort
 import dev.naison.crossfin.ui.FocusMemory
 import dev.naison.crossfin.ui.ItemCard
 import dev.naison.crossfin.ui.design.AnDown
 import dev.naison.crossfin.ui.design.AnLoad
 import dev.naison.crossfin.ui.design.Arrival
+import dev.naison.crossfin.ui.design.Button
 import dev.naison.crossfin.ui.design.Crossfade
 import dev.naison.crossfin.ui.design.EventToast
 import dev.naison.crossfin.ui.design.FocusRoom
@@ -91,6 +93,9 @@ import dev.naison.crossfin.ui.resources.library_empty_text
 import dev.naison.crossfin.ui.resources.library_empty_title
 import dev.naison.crossfin.ui.resources.library_jump_to
 import dev.naison.crossfin.ui.resources.library_loading
+import dev.naison.crossfin.ui.resources.library_no_match_text
+import dev.naison.crossfin.ui.resources.library_no_match_title
+import dev.naison.crossfin.ui.resources.library_reset_filters
 import dev.naison.crossfin.ui.resources.toast_server_no_answer
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -98,8 +103,8 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * A library (boards LibraryFilms, Library, ShLoad1, ShTabs1, LiScrolled, LiLetter, LiEmpty,
- * ShFocusBack, LiNextErr). The screen opens with the focus on its tab, as after OK on a tab. On a
- * phone or a tablet: [TouchLibrary].
+ * ShFocusBack, LiNextErr, LiSortBtn, LiSortNone). The screen opens with the focus on its tab, as
+ * after OK on a tab. On a phone or a tablet: [TouchLibrary].
  */
 @Composable
 fun LibraryScreen(
@@ -115,8 +120,9 @@ fun LibraryScreen(
         )
     val tab = focus.requester(tabKey(state.libraryId))
     // The poster that had the focus last, or after a jump the letter's first title: Right from the
-    // rail and Down from the top bar go there. A new library starts at its first title.
-    val poster = rememberSaveable(state.libraryId) { mutableIntStateOf(0) }
+    // rail and Down from the top bar go there. A new library, and another sort or filter, starts at
+    // its first title.
+    val poster = rememberSaveable(state.libraryId, state.view) { mutableIntStateOf(0) }
     val posters = state.posters
     // Read when the focus moves, not when the top bar was last composed.
     val current by rememberUpdatedState(posters)
@@ -142,7 +148,13 @@ fun LibraryScreen(
                 val shownName =
                     shown.libraries.firstOrNull { it.id == shown.libraryId }?.name.orEmpty()
                 if (cards?.isEmpty() == true) {
-                    Empty(shownName)
+                    if (shown.noMatch)
+                        NoMatch(
+                            shownName,
+                            actions::resetFilters,
+                            Modifier.focusMemory(focus, RESET),
+                        )
+                    else Empty(shownName)
                 } else {
                     Loadable(
                         arrival,
@@ -155,6 +167,7 @@ fun LibraryScreen(
                                 cards,
                                 shown.letters,
                                 shown.lettersFailed,
+                                shown.view.sort == LibrarySort.Name,
                                 actions,
                                 focus,
                                 tab,
@@ -162,7 +175,7 @@ fun LibraryScreen(
                                 arrival,
                             )
                     }
-                    if (cards == null)
+                    if (cards == null && shown.view.sort == LibrarySort.Name)
                         Rail(
                             null,
                             usable = false,
@@ -184,24 +197,39 @@ fun LibraryScreen(
                 onSettings = actions::openSettings,
                 searchModifier = down.focusMemory(focus, SEARCH),
                 settingsModifier = down.focusMemory(focus, SETTINGS),
+                onFilter = actions::openSort,
+                filterCount = state.view.filterCount,
+                filterModifier = down.focusMemory(focus, FILTER),
             )
+            SortWindows(state, actions)
         }
         EventToast(state.nextPageFailed.takeIf { it }, { toast }, actions::toastShown)
     }
     // On opening, and coming back with Back: the element that had the focus, else the tab.
-    // Also when the last title was removed on the server.
-    LaunchedEffect(state.unreachable, posters?.isEmpty() == true) {
-        if (!state.unreachable && !focus.focus()) focus.focus(tabKey(state.libraryId))
+    // Also when the last title was removed on the server. The window "Sort and filter" keeps the
+    // focus; closed, it gives it back to its button, or to the one that resets the filters when
+    // nothing matches them.
+    val window = state.sortPage != null
+    val opened = remember { booleanArrayOf(false) }
+    LaunchedEffect(state.unreachable, posters?.isEmpty() == true, window) {
+        if (window) opened[0] = true
+        if (window || state.unreachable) return@LaunchedEffect
+        val closed = opened[0]
+        opened[0] = false
+        if (state.noMatch && focus.focus(RESET)) return@LaunchedEffect
+        if (closed && focus.focus(FILTER)) return@LaunchedEffect
+        if (!focus.focus()) focus.focus(tabKey(state.libraryId))
     }
 }
 
 /**
- * The letter rail and the grid. Left from the first column goes to the letter of the focused
- * poster; Right from the rail to that poster, or after a jump to the letter's first title; Up from
- * the first row to the library's tab. The focus moving to another letter of the rail (once Up or
- * Down is released), or OK on a letter, moves the grid: the line holding the letter's first title
- * comes first under the top bar (HandNew13, board LiLetter); the focus stays on the letter. While
- * it is on the rail, the titles of the other letters are dimmed ([LetterVeil]).
+ * The letter rail, when the library is [byName], and the grid. Left from the first column goes to
+ * the letter of the focused poster; Right from the rail to that poster, or after a jump to the
+ * letter's first title; Up from the first row to the library's tab. The focus moving to another
+ * letter of the rail (once Up or Down is released), or OK on a letter, moves the grid: the line
+ * holding the letter's first title comes first under the top bar (HandNew13, board LiLetter); the
+ * focus stays on the letter. While it is on the rail, the titles of the other letters are dimmed
+ * ([LetterVeil]).
  *
  * Back from the grid once scrolled, or from the rail then, goes to the library's tab; the grid
  * stays where it is (owner's rule).
@@ -215,6 +243,7 @@ private fun Grid(
     posters: List<ItemCard?>,
     letters: Letters?,
     lettersFailed: Boolean,
+    byName: Boolean,
     actions: LibraryActions,
     focus: FocusMemory,
     tab: FocusRequester,
@@ -311,26 +340,27 @@ private fun Grid(
             }
         }
     }
-    Rail(
-        letters,
-        usable = letters != null || lettersFailed,
-        marked = { marked },
-        rail = rail,
-        onLetter = { letter ->
-            jump?.cancel()
-            jump = scope.launch {
-                val index = actions.indexOfLetter(letter) ?: return@launch
-                poster = index
-                showRow(index / COLUMNS, false)
-            }
-        },
-        // A poster still loading cannot take the focus: Right then does nothing.
-        right = {
-            if (posters.getOrNull(poster) != null) focus.requester(posterKey(poster))
-            else FocusRequester.Cancel
-        },
-        modifier = Modifier.onFocusChanged { onRail = it.hasFocus },
-    )
+    if (byName)
+        Rail(
+            letters,
+            usable = letters != null || lettersFailed,
+            marked = { marked },
+            rail = rail,
+            onLetter = { letter ->
+                jump?.cancel()
+                jump = scope.launch {
+                    val index = actions.indexOfLetter(letter) ?: return@launch
+                    poster = index
+                    showRow(index / COLUMNS, false)
+                }
+            },
+            // A poster still loading cannot take the focus: Right then does nothing.
+            right = {
+                if (posters.getOrNull(poster) != null) focus.requester(posterKey(poster))
+                else FocusRequester.Cancel
+            },
+            modifier = Modifier.onFocusChanged { onRail = it.hasFocus },
+        )
     val visible = {
         val items = gridState.layoutInfo.visibleItemsInfo
         (items.firstOrNull()?.index ?: 0) to (items.lastOrNull()?.index ?: 0)
@@ -344,7 +374,9 @@ private fun Grid(
                 onExit = {
                     when (requestedFocusDirection) {
                         FocusDirection.Up -> tab.requestFocus()
-                        FocusDirection.Left -> marked?.let { rail.getValue(it).requestFocus() }
+                        FocusDirection.Left ->
+                            if (byName) marked?.let { rail.getValue(it).requestFocus() }
+                            else cancelFocusChange()
                         else -> Unit
                     }
                 }
@@ -548,6 +580,21 @@ internal fun Empty(name: String) {
     )
 }
 
+/** Board LiSortNone: the filters let no title through. [modifier] is for its button. */
+@Composable
+internal fun NoMatch(name: String, onReset: () -> Unit, modifier: Modifier = Modifier) {
+    Message(
+        Icons.NoResults,
+        stringResource(Res.string.library_no_match_title),
+        stringResource(Res.string.library_no_match_text, name),
+        Modifier.fillMaxSize().padding(top = if (LocalPhone.current) 0.bp else 134.bp),
+    ) {
+        Box(Modifier.padding(top = 44.bp)) {
+            Button(stringResource(Res.string.library_reset_filters), onReset, modifier)
+        }
+    }
+}
+
 private val VERTICAL = setOf(Key.DirectionUp, Key.DirectionDown)
 
 private fun tabKey(libraryId: String) = "tab:$libraryId"
@@ -556,6 +603,8 @@ private fun posterKey(index: Int) = "poster:$index"
 
 private const val SEARCH = "search"
 private const val SETTINGS = "settings"
+private const val FILTER = "filter"
+private const val RESET = "reset"
 
 /** The grid starts left of its first column, so that the focus glow of that column is not cut. */
 private val GRID_LEFT = 120.bp

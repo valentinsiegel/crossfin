@@ -18,6 +18,10 @@ import androidx.navigationevent.compose.rememberNavigationEventState
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.naison.crossfin.core.Library
+import dev.naison.crossfin.core.LibraryFilters
+import dev.naison.crossfin.core.LibrarySort
+import dev.naison.crossfin.core.LibraryView
+import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.ui.FILMS
 import dev.naison.crossfin.ui.FakeImages
 import dev.naison.crossfin.ui.ItemCard
@@ -32,6 +36,8 @@ import dev.naison.crossfin.ui.design.registerActivity
 import dev.naison.crossfin.ui.idle
 import dev.naison.crossfin.ui.item
 import dev.naison.crossfin.ui.library.LibraryBoards.FILMS_STATE
+import dev.naison.crossfin.ui.library.LibraryBoards.SORTED_STATE
+import dev.naison.crossfin.ui.settings.FakeSettings
 import dev.naison.crossfin.ui.signin.ACCOUNT
 import dev.naison.crossfin.ui.signin.FakeAccounts
 import kotlinx.coroutines.CompletableDeferred
@@ -350,6 +356,109 @@ class LibraryFocusTest {
         assertEquals(listOf("Films"), clicks)
     }
 
+    /** Without the sort by name there is no rail: Left from the first column does nothing. */
+    @Test(timeout = TEST_TIMEOUT)
+    fun withoutTheRailUpStillGoesToTheLibrarysTab() = library {
+        state = SORTED_STATE
+        draw()
+        press(KeyEvent.KEYCODE_DPAD_RIGHT, 4) // "Sort and filter"
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        press(KeyEvent.KEYCODE_DPAD_LEFT)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        press(KeyEvent.KEYCODE_DPAD_UP)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        assertEquals(listOf("5 septembre", "5 septembre", "Films"), clicks)
+    }
+
+    /** The window's lines, the choices of one, the checkboxes, then the grid of what matches. */
+    @Test(timeout = TEST_TIMEOUT)
+    fun sortAndFilterWithTheRemote() {
+        val films = ('a'..'z').mapIndexed { i, c -> item("f$i").copy(name = "$c film") }
+        val library = FakeLibrary(films)
+        library.filters =
+            Outcome.Success(LibraryFilters(listOf("Action", "Comedy", "Drama"), listOf(2010)))
+        library.matching = { view ->
+            when {
+                "Drama" in view.genres -> emptyList()
+                "Comedy" in view.genres -> films.takeLast(3)
+                else -> films
+            }
+        }
+        withViewModel(library) {
+            press(KeyEvent.KEYCODE_DPAD_RIGHT, 2) // the other tab, then "Sort and filter"
+            pressAndDraw(KeyEvent.KEYCODE_DPAD_CENTER)
+            pressAndDraw(KeyEvent.KEYCODE_DPAD_CENTER) // "Sort by", where the focus starts
+            press(KeyEvent.KEYCODE_DPAD_DOWN) // from Name to "Recently added"
+            pressAndDraw(KeyEvent.KEYCODE_DPAD_CENTER)
+            assertEquals(LibrarySort.RecentlyAdded, library.askedViews.last().sort)
+            press(KeyEvent.KEYCODE_DPAD_DOWN, 2) // from "Sort by" to Genre
+            pressAndDraw(KeyEvent.KEYCODE_DPAD_CENTER)
+            press(KeyEvent.KEYCODE_DPAD_DOWN)
+            pressAndDraw(KeyEvent.KEYCODE_DPAD_CENTER) // Comedy
+            press(KeyEvent.KEYCODE_DPAD_DOWN)
+            pressAndDraw(KeyEvent.KEYCODE_DPAD_CENTER) // Drama: the window stayed
+            pressAndDraw(KeyEvent.KEYCODE_DPAD_CENTER) // off again
+            assertEquals(setOf("Comedy"), library.askedViews.last().genres)
+            pressAndDraw(KeyEvent.KEYCODE_BACK) // the lines, on Genre
+            pressAndDraw(KeyEvent.KEYCODE_BACK) // closed, on its button
+            press(KeyEvent.KEYCODE_DPAD_DOWN)
+            pressAndDraw(KeyEvent.KEYCODE_DPAD_CENTER)
+            assertEquals("the first title", listOf("x film"), clicks)
+            press(KeyEvent.KEYCODE_DPAD_LEFT) // no rail: the focus stays
+            pressAndDraw(KeyEvent.KEYCODE_DPAD_CENTER)
+            assertEquals(listOf("x film", "x film"), clicks)
+        }
+    }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun backFromTheChoicesComesBackToTheirLine() {
+        val library = FakeLibrary(listOf(item("a").copy(name = "a film")))
+        withViewModel(library) {
+            press(KeyEvent.KEYCODE_DPAD_RIGHT, 2)
+            pressAndDraw(KeyEvent.KEYCODE_DPAD_CENTER)
+            press(KeyEvent.KEYCODE_DPAD_DOWN) // Watched
+            pressAndDraw(KeyEvent.KEYCODE_DPAD_CENTER)
+            pressAndDraw(KeyEvent.KEYCODE_BACK)
+            pressAndDraw(KeyEvent.KEYCODE_DPAD_CENTER) // Watched again
+            press(KeyEvent.KEYCODE_DPAD_DOWN)
+            pressAndDraw(KeyEvent.KEYCODE_DPAD_CENTER) // "Not watched"
+            assertEquals(LibraryView(watched = false), library.askedViews.last())
+            pressAndDraw(KeyEvent.KEYCODE_BACK)
+            pressAndDraw(KeyEvent.KEYCODE_DPAD_CENTER) // the button has the focus: the window opens
+            pressAndDraw(KeyEvent.KEYCODE_DPAD_CENTER)
+            press(KeyEvent.KEYCODE_DPAD_DOWN, 3)
+            pressAndDraw(KeyEvent.KEYCODE_DPAD_CENTER)
+            assertEquals(LibraryView(LibrarySort.Rating, false), library.askedViews.last())
+        }
+    }
+
+    @Test(timeout = TEST_TIMEOUT)
+    fun nothingMatchesGivesTheFocusToResetTheFilters() {
+        val library = FakeLibrary(listOf(item("a").copy(name = "a film")))
+        library.matching = { if (it.filterCount > 0) emptyList() else library.items }
+        withViewModel(library) {
+            press(KeyEvent.KEYCODE_DPAD_RIGHT, 2)
+            pressAndDraw(KeyEvent.KEYCODE_DPAD_CENTER)
+            press(KeyEvent.KEYCODE_DPAD_DOWN)
+            pressAndDraw(KeyEvent.KEYCODE_DPAD_CENTER)
+            press(KeyEvent.KEYCODE_DPAD_DOWN)
+            pressAndDraw(KeyEvent.KEYCODE_DPAD_CENTER) // "Not watched"
+            pressAndDraw(KeyEvent.KEYCODE_BACK)
+            pressAndDraw(KeyEvent.KEYCODE_DPAD_CENTER) // "Reset the filters"
+            assertEquals(LibraryView(), library.askedViews.last())
+            press(KeyEvent.KEYCODE_DPAD_DOWN)
+            pressAndDraw(KeyEvent.KEYCODE_DPAD_CENTER)
+            assertEquals(listOf("a film"), clicks)
+        }
+    }
+
+    /** What the key opens or closes is laid out before the next one. */
+    private fun Remote.pressAndDraw(code: Int) {
+        press(code)
+        draw()
+    }
+
     private fun withViewModel(library: FakeLibrary, test: Remote.() -> Unit) {
         val accounts = FakeAccounts().apply { currentAccount.value = ACCOUNT }
         val vm =
@@ -358,6 +467,7 @@ class LibraryFocusTest {
                 accounts,
                 FakeImages,
                 watchChanges,
+                FakeSettings(),
                 FILMS.id,
                 listOf(FILMS, SHOWS),
                 {},

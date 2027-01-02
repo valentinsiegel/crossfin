@@ -17,6 +17,7 @@ import dev.naison.crossfin.core.DisplaySettings
 import dev.naison.crossfin.core.HdrChoice
 import dev.naison.crossfin.core.HdrSetting
 import dev.naison.crossfin.core.HomeSettings
+import dev.naison.crossfin.core.LibraryView
 import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.core.PlaybackSettings
 import dev.naison.crossfin.core.ScreensaverSettings
@@ -158,6 +159,12 @@ internal class DeviceSettings(private val store: DataStore<Preferences>) : Setti
 
     override suspend fun setAdvanced(advanced: AdvancedSettings): Outcome<Unit> =
         save("advanced", advanced)
+
+    override fun libraryView(libraryId: String): Flow<LibraryView> =
+        group("library_$libraryId", LibraryView())
+
+    override suspend fun setLibraryView(libraryId: String, view: LibraryView): Outcome<Unit> =
+        save("library_$libraryId", view)
 
     /**
      * A group of settings kept as JSON under one key, with only the values that differ from the

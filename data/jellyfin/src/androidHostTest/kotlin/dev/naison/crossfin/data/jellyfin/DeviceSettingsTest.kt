@@ -16,6 +16,8 @@ import dev.naison.crossfin.core.HdrChoice
 import dev.naison.crossfin.core.HdrSetting
 import dev.naison.crossfin.core.HomeRow
 import dev.naison.crossfin.core.HomeSettings
+import dev.naison.crossfin.core.LibrarySort
+import dev.naison.crossfin.core.LibraryView
 import dev.naison.crossfin.core.Outcome
 import dev.naison.crossfin.core.Passthrough
 import dev.naison.crossfin.core.PictureFit
@@ -136,6 +138,27 @@ class DeviceSettingsTest {
                 },
             )
         assertEquals(mapOf(HdrSetting.Hdr10Plus to HdrChoice.Off), again.hdr.first())
+    }
+
+    @Test
+    fun eachLibraryKeepsItsOwnSortAndFilters() = runBlocking {
+        val first = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        val settings = DeviceSettings(PreferenceDataStoreFactory.create(scope = first) { file })
+        assertEquals(LibraryView(), settings.libraryView("films").first())
+        val films =
+            LibraryView(LibrarySort.Rating, watched = false, setOf("Drama", "Comedy"), setOf(1990))
+        settings.setLibraryView("films", films)
+        first.coroutineContext[Job]!!.cancelAndJoin()
+        val again =
+            DeviceSettings(
+                PreferenceDataStoreFactory.create(
+                    scope = CoroutineScope(Dispatchers.IO + SupervisorJob()),
+                ) {
+                    file
+                },
+            )
+        assertEquals(films, again.libraryView("films").first())
+        assertEquals(LibraryView(), again.libraryView("shows").first())
     }
 
     @Test
