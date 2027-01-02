@@ -392,6 +392,12 @@ object AnHero {
 
     /** The dots take their new widths. */
     const val NORMAL_DOT = 250
+
+    /**
+     * A finger leaves the carousel: the slide goes on to its place, or back, at both levels. No
+     * board.
+     */
+    const val SETTLE = 250
 }
 
 /** Loading (AnLoadMin, AnLoadNorm, HandNew8). Minimal: still placeholders. */
