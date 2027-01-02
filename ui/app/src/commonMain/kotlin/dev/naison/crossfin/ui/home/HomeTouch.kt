@@ -1,7 +1,9 @@
 package dev.naison.crossfin.ui.home
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -20,7 +22,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -32,7 +37,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -40,6 +46,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import dev.naison.crossfin.core.HomeRow
 import dev.naison.crossfin.core.Library
+import dev.naison.crossfin.ui.design.AnHero
 import dev.naison.crossfin.ui.design.Button
 import dev.naison.crossfin.ui.design.ButtonSize
 import dev.naison.crossfin.ui.design.CardProgress
@@ -61,9 +68,11 @@ import dev.naison.crossfin.ui.design.TopBar
 import dev.naison.crossfin.ui.design.TouchCorners
 import dev.naison.crossfin.ui.design.Type
 import dev.naison.crossfin.ui.design.bp
+import dev.naison.crossfin.ui.design.ease
 import dev.naison.crossfin.ui.design.islandRoom
 import dev.naison.crossfin.ui.design.placeholderFill
 import dev.naison.crossfin.ui.design.sized
+import dev.naison.crossfin.ui.design.spec
 import dev.naison.crossfin.ui.design.tap
 import dev.naison.crossfin.ui.design.tdp
 import dev.naison.crossfin.ui.design.touchMargin
@@ -75,12 +84,14 @@ import dev.naison.crossfin.ui.resources.Res
 import dev.naison.crossfin.ui.resources.home_continue_watching
 import dev.naison.crossfin.ui.resources.home_more
 import dev.naison.crossfin.ui.resources.play
+import kotlin.math.abs
+import kotlin.math.sign
 import kotlin.time.Duration
 import org.jetbrains.compose.resources.stringResource
 
 /**
  * Home on a phone or a tablet (boards TbLHome, TbPHome): the page scrolls, the rows scroll
- * sideways, a swipe on the carousel changes the slide. The carousel picture spans the width. On
+ * sideways, the carousel slides under the finger. The carousel picture spans the width. On
  * "Continue watching" a tap on the picture plays, a tap on the title opens the show or the film,
  * touch and hold opens the action window. A part that still loads is not drawn. On a phone (PhNavA)
  * the [Island] takes the place of the tabs and of Search, Settings is alone at the top, and the
@@ -113,8 +124,7 @@ internal fun TouchHome(
         ) {
             if (slide != null)
                 TouchCarousel(
-                    slide,
-                    content.slides.size,
+                    content.slides,
                     slideIndex,
                     moving,
                     shown,
@@ -304,14 +314,14 @@ private fun TouchContinueCard(entry: ContinueEntry, actions: HomeActions) {
 /**
  * The carousel of the tablet: the picture over the whole [width] (440 dp high in landscape, 16:9 in
  * [portrait]), the texts of the TV carousel on it, Play and More, and the dots in the centre under
- * them. A swipe to the left or the right shows the next or the previous slide. Its height is where
- * the first row starts. On a phone (PhNavA) the picture is 420 dp high, the texts end at its bottom
- * and the two buttons share the width.
+ * them. Picture and texts follow a finger that drags them sideways, with those of the next or the
+ * previous slide beside them ([CarouselDrag]); the shades, the buttons and the dots stay in place.
+ * Its height is where the first row starts. On a phone (PhNavA) the picture is 420 dp high, the
+ * texts end at its bottom and the two buttons share the width.
  */
 @Composable
 private fun TouchCarousel(
-    slide: Slide,
-    count: Int,
+    slides: List<Slide>,
     index: Int,
     moving: Boolean,
     shown: Duration,
@@ -319,6 +329,7 @@ private fun TouchCarousel(
     portrait: Boolean,
     width: Dp,
 ) {
+    val slide = slides[index]
     val motion = LocalMotion.current
     val scope = rememberCoroutineScope()
     val carousel = remember(scope) { CarouselMotion(slide, scope) }
@@ -340,27 +351,62 @@ private fun TouchCarousel(
             portrait -> imageHeight + 150.tdp
             else -> 412.tdp
         }
-    val swipe = rememberUpdatedState(actions)
+    val currentSlides by rememberUpdatedState(slides)
+    val currentActions by rememberUpdatedState(actions)
+    // The slide [step] places from the one on screen; it wraps.
+    fun slideAt(step: Int): Slide {
+        val shownId = carousel.texts.last().slide.id
+        val at = currentSlides.indexOfFirst { it.id == shownId }
+        return currentSlides[(at + step).mod(currentSlides.size)]
+    }
+    val drag =
+        remember(carousel) {
+            CarouselDrag(
+                scope,
+                onHold = { held ->
+                    if (!held) carousel.settled()
+                    currentActions.onCarouselFocus(held)
+                },
+            ) { step ->
+                carousel.land(slideAt(step))
+                if (step > 0) currentActions.nextSlide() else currentActions.previousSlide()
+            }
+        }
+    DisposableEffect(drag) { onDispose { currentActions.onCarouselFocus(false) } }
+    val side by remember(drag) { derivedStateOf { -sign(drag.offset).toInt() } }
+    val neighbour = if (side == 0) null else carousel.neighbour(slideAt(side))
+    val widthPx = with(LocalDensity.current) { width.toPx() }
+    val flingSpeed = with(LocalDensity.current) { FLING.toPx() }
+    // A layer of the slide [place] widths from the one shown, where the finger puts it.
+    fun Modifier.at(place: Int) = graphicsLayer { translationX = (place + drag.offset) * widthPx }
     Box(
         Modifier.fillMaxWidth()
             .height(if (phone) imageHeight + PHONE_DOTS else dotsTop + 40.tdp)
-            .pointerInput(Unit) {
-                var moved = 0f
-                detectHorizontalDragGestures(
-                    onDragStart = { moved = 0f },
-                    onDragEnd = {
-                        if (moved <= -SWIPE.toPx()) swipe.value.nextSlide()
-                        else if (moved >= SWIPE.toPx()) swipe.value.previousSlide()
-                    },
-                ) { _, amount ->
-                    moved += amount
-                }
-            },
+            .draggable(
+                rememberDraggableState { drag.move(it / widthPx) },
+                Orientation.Horizontal,
+                enabled = slides.size > 1,
+                onDragStarted = { drag.start() },
+                onDragStopped = { speed ->
+                    drag.release(
+                        if (abs(speed) >= flingSpeed) sign(speed) else 0f,
+                        motion.spec(ease(AnHero.SETTLE), ease(AnHero.SETTLE)),
+                    )
+                },
+            ),
     ) {
         Box(
             Modifier.fillMaxWidth().height(imageHeight).background(Colors.Backdrop).clipToBounds(),
         ) {
-            carousel.images.forEach { layer -> key(layer) { CarouselImage(layer, layered) } }
+            // One list: the picture of a slide that lands is not composed again.
+            (carousel.images + listOfNotNull(neighbour?.image)).forEach { layer ->
+                key(layer) {
+                    val place = if (layer === neighbour?.image) side else 0
+                    Box(Modifier.fillMaxSize().at(place).clipToBounds()) {
+                        CarouselImage(layer, layered)
+                    }
+                }
+            }
             if (phone) PhoneImageShades(top = 110, topShade = Colors.PhoneTopShade, bottom = 300)
             else
                 Box(Modifier.fillMaxSize().background(if (portrait) SHADE_PORTRAIT else SHADE_SIDE))
@@ -382,7 +428,12 @@ private fun TouchCarousel(
             else Modifier.padding(start = margin, top = textTop),
         ) {
             Box(if (phone) Modifier.fillMaxWidth() else Modifier.width(CAROUSEL_TEXT_WIDTH)) {
-                carousel.texts.forEach { layer -> key(layer) { CarouselTexts(layer, layered) } }
+                (carousel.texts + listOfNotNull(neighbour?.texts)).forEach { layer ->
+                    key(layer) {
+                        val place = if (layer === neighbour?.texts) side else 0
+                        Box(Modifier.at(place)) { CarouselTexts(layer, layered) }
+                    }
+                }
             }
             Row(
                 Modifier.padding(top = if (phone) 14.tdp else 16.bp),
@@ -409,7 +460,7 @@ private fun TouchCarousel(
             Modifier.align(Alignment.TopCenter).padding(top = dotsTop + 4.tdp),
             horizontalArrangement = Arrangement.spacedBy(6.tdp),
         ) {
-            repeat(count) { i ->
+            repeat(slides.size) { i ->
                 Box(
                     Modifier.size(if (i == index) 28.tdp else 10.tdp, 4.tdp)
                         .background(
@@ -426,8 +477,8 @@ private fun TouchCarousel(
 private val PHONE_IMAGE = 420.tdp
 private val PHONE_DOTS = 36.tdp
 
-/** How far a finger moves sideways on the carousel to change the slide. */
-private val SWIPE = 48.tdp
+/** Speed of a finger, per second, from which it flings the carousel to the next slide. */
+private val FLING = 400.tdp
 
 /** Landscape: dark at the left, behind the texts, and a fade to black at the bottom. */
 private val SHADE_SIDE =

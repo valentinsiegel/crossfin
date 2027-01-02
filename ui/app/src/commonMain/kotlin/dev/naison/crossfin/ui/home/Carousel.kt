@@ -1,5 +1,6 @@
 package dev.naison.crossfin.ui.home
 
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
@@ -13,6 +14,8 @@ import dev.naison.crossfin.ui.design.AnHero
 import dev.naison.crossfin.ui.design.Motion
 import dev.naison.crossfin.ui.design.RealTime
 import dev.naison.crossfin.ui.design.ease
+import kotlin.math.abs
+import kotlin.math.sign
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CoroutineScope
@@ -41,6 +44,9 @@ internal class CarouselLayer(slide: Slide) {
     }
 }
 
+/** The slide beside the one shown, which a finger brings in: its picture and its texts. */
+internal class CarouselNeighbour(val image: CarouselLayer, val texts: CarouselLayer)
+
 /**
  * The carousel's pictures and texts while the slide changes (AnHeroMin, AnHeroNorm): two pictures
  * and two sets of texts at most. Minimal: the new picture and texts crossfade with the old ones in
@@ -58,6 +64,11 @@ internal class CarouselMotion(first: Slide, private val scope: CoroutineScope) {
 
     private var changes = 0
 
+    /** The slide last given to [show]: behind the one on screen for a moment after [land]. */
+    private var asked = first.id
+
+    private var neighbour: CarouselNeighbour? = null
+
     private var motion = Motion.None
 
     /**
@@ -68,12 +79,16 @@ internal class CarouselMotion(first: Slide, private val scope: CoroutineScope) {
     fun show(slide: Slide, motion: Motion): Int {
         val current = texts.last()
         if (slide.id == current.slide.id) {
-            // The same slide with new facts (the number of seasons, a reload): no change to
-            // animate.
+            // The same slide with new facts (the number of seasons, a reload), or the one a finger
+            // brought: no change to animate.
+            asked = slide.id
             current.slide = slide
             images.last().slide = slide
             return changes
         }
+        // A finger has just brought another slide: the state follows.
+        if (slide.id == asked) return changes
+        asked = slide.id
         changes++
         this.motion = motion
         if (motion == Motion.None) {
@@ -106,6 +121,30 @@ internal class CarouselMotion(first: Slide, private val scope: CoroutineScope) {
                 metaRise = rise
             }
         return changes
+    }
+
+    /** [slide] beside the slide shown; the same layers as long as it is the same slide. */
+    fun neighbour(slide: Slide): CarouselNeighbour =
+        neighbour?.takeIf { it.image.slide == slide }
+            ?: CarouselNeighbour(CarouselLayer(slide), CarouselLayer(slide)).also { neighbour = it }
+
+    /**
+     * A finger brought [slide]: its layers, already drawn, are now those of the slide shown, and
+     * the slide that leaves is its neighbour until [settled].
+     */
+    fun land(slide: Slide) {
+        val landed = neighbour(slide)
+        neighbour = CarouselNeighbour(images.last(), texts.last())
+        images.forEach { it.zoomWith(null) }
+        images.clear()
+        images += landed.image
+        texts.clear()
+        texts += landed.texts
+    }
+
+    /** The slide shown is in its place: the next neighbour starts anew. */
+    fun settled() {
+        neighbour = null
     }
 
     /**
@@ -189,5 +228,49 @@ internal class CarouselMotion(first: Slide, private val scope: CoroutineScope) {
                 }
             },
         )
+    }
+}
+
+/**
+ * A finger on the carousel: the slide follows it and the next or the previous one comes in beside
+ * it. Released, the carousel goes on to that slide past half of the width or when it is flung, else
+ * it comes back. [onHold]: the finger holds the carousel, until it is in place again. [onLand]: the
+ * slide 1 (next) or -1 (previous) place away takes the place of the one shown, as soon as the
+ * finger leaves: the dots and the buttons do not wait for the movement to end.
+ */
+@Stable
+internal class CarouselDrag(
+    private val scope: CoroutineScope,
+    private val onHold: (Boolean) -> Unit,
+    private val onLand: (Int) -> Unit,
+) {
+    /** Where the slide shown is, in carousel widths: -1 is out at the left, 1 at the right. */
+    var offset by mutableFloatStateOf(0f)
+        private set
+
+    private var settling: Job? = null
+
+    /** A finger takes the carousel, where it is. */
+    fun start() {
+        settling?.cancel()
+        onHold(true)
+    }
+
+    fun move(widths: Float) {
+        offset = (offset + widths).coerceIn(-1f, 1f)
+    }
+
+    /** The finger leaves. [fling]: the way it was flung (-1 left, 1 right), 0 when it was not. */
+    fun release(fling: Float, spec: FiniteAnimationSpec<Float>) {
+        val side = sign(offset)
+        val lands = if (fling != 0f) fling == side else abs(offset) > 0.5f
+        if (lands) {
+            offset -= side
+            onLand(-side.toInt())
+        }
+        settling = scope.launch {
+            animate(offset, 0f, animationSpec = spec) { value, _ -> offset = value }
+            onHold(false)
+        }
     }
 }

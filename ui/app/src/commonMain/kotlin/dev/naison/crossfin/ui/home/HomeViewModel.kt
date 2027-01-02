@@ -179,6 +179,7 @@ interface HomeActions {
 
     fun nextSlide() {}
 
+    /** The focus, or a finger that drags, is on the carousel: it does not move on by itself. */
     fun onCarouselFocus(focused: Boolean) {}
 
     fun onCarouselOnScreen(onScreen: Boolean) {}
