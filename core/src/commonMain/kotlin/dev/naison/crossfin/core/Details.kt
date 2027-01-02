@@ -53,7 +53,7 @@ data class Show(
     val backdropImage: Image?,
     /** The show's title as a transparent picture, null when it has none. */
     val logo: Image?,
-    /** Empty when the request for them failed. */
+    /** Those with episodes. Empty when the request for them failed. */
     val seasons: List<Season>,
     val cast: List<Credit>,
     /**
@@ -132,7 +132,7 @@ interface DetailsRepository {
 
     suspend fun episodes(showId: String, seasonId: String): Outcome<List<Episode>>
 
-    /** The seasons of a show alone, without the show item. */
+    /** The seasons of a show that have episodes, without the show item. */
     suspend fun seasons(showId: String): Outcome<List<Season>>
 
     suspend fun film(id: String): Outcome<Film>

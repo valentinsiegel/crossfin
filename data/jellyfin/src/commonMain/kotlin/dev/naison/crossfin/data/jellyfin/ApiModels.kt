@@ -201,6 +201,8 @@ internal class BaseItemDto(
     @SerialName("SeriesId") val showId: Id?,
     @SerialName("SeriesName") val showName: String?,
     val seasonId: Id?,
+    /** How many items a folder holds for the user; only with the field "ChildCount". */
+    val childCount: Int?,
     val collectionType: String?,
     val userData: UserItemDataDto?,
     /** By image type: "Primary", "Logo", "Thumb". */

@@ -1,5 +1,6 @@
 package dev.naison.crossfin.ui.show
 
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +19,8 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -32,11 +35,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -224,8 +233,12 @@ private fun Loaded(
                         if (rowFocus != null) down = focus.requester(episodeKey(rowFocus))
                     }
                 }
+            // The open season shows among the pills when it opens without the focus on its pill.
+            val openPill = remember { BringIntoViewRequester() }
+            LaunchedEffect(season) { openPill.bringIntoView() }
             val pillsTop = if (lower) 134 else PILLS_TOP
             PillStrip(
+                selectedPill,
                 Modifier.slideY { pillsTop.bp.toPx() }.offset(y = pillsTop.bp).arrive(arrival),
             ) {
                 state.seasons.forEachIndexed { i, season ->
@@ -233,7 +246,12 @@ private fun Loaded(
                         season.name,
                         i == state.season,
                         { actions.openSeason(i) },
-                        down.focusMemory(focus, seasonKey(season.id)),
+                        down
+                            .then(
+                                if (i == state.season) Modifier.bringIntoViewRequester(openPill)
+                                else Modifier,
+                            )
+                            .focusMemory(focus, seasonKey(season.id)),
                     )
                 }
             }
@@ -254,6 +272,7 @@ private fun Loaded(
                 list,
                 state.holding?.id,
                 state.rowStart,
+                hasNext = state.season < state.seasons.lastIndex,
             ),
             { it.season },
             LocalMotion.current.tabCrossing(),
@@ -300,6 +319,7 @@ private fun Loaded(
                             focus,
                             Modifier.focusRequester(episodesRow),
                             moves,
+                            hasNextSeason = cards.hasNext,
                         )
                 }
             }
@@ -358,7 +378,8 @@ private fun Loaded(
                     .toSet()
             }
         }
-    FocusGone(focus, keys) { openingFocus() }
+    // A season that failed gives the focus to "Try again", above.
+    FocusGone(focus, keys) { if (!state.seasonFailed) openingFocus() }
     // The card under the window gets the focus back when it closes; the TV may have given it to
     // Back meanwhile.
     val beforeWindow = remember { arrayOf("") }
@@ -416,6 +437,7 @@ private fun Episodes(
     focus: FocusMemory,
     modifier: Modifier,
     moves: Modifier,
+    hasNextSeason: Boolean,
 ) {
     val scroller = rememberRowScroller(list)
     CompositionLocalProvider(LocalBringIntoViewSpec provides NoScrollToFocus) {
@@ -432,6 +454,11 @@ private fun Episodes(
                     episode.image,
                     { actions.play(episode) },
                     moves
+                        .then(
+                            if (hasNextSeason && i == episodes.lastIndex)
+                                Modifier.onRightKey { actions.openNextSeason(episode) }
+                            else Modifier,
+                        )
                         .arrive(arrival, AnLoad.cardDelay(i - start))
                         .focusMemory(focus, episodeKey(episode.id))
                         .onFocusChanged {
@@ -591,7 +618,7 @@ private fun EpisodeText(text: HeaderText) {
 
 /**
  * The cards of one season and the row's state. [holding]: the id of the episode whose action window
- * is open. [rowStart]: the card the row starts at.
+ * is open. [rowStart]: the card the row starts at. [hasNext]: another season follows.
  */
 private data class SeasonCards(
     val season: String,
@@ -600,6 +627,7 @@ private data class SeasonCards(
     val list: LazyListState,
     val holding: String?,
     val rowStart: Int,
+    val hasNext: Boolean,
 )
 
 @Composable
@@ -642,16 +670,26 @@ internal fun cardTitle(episode: EpisodeEntry) =
 
 /**
  * Season pills: they scroll with the focus when they do not fit, and the side where pills are
- * hidden fades (board SdSeasonsMany, HandNew6), as the library tabs do.
+ * hidden fades (board SdSeasonsMany, HandNew6), as the library tabs do. The focus enters on the
+ * [open] season.
  */
 @Composable
-private fun PillStrip(modifier: Modifier, content: @Composable () -> Unit) {
+private fun PillStrip(
+    open: FocusRequester?,
+    modifier: Modifier,
+    content: @Composable () -> Unit,
+) {
     val scroll = rememberScrollState()
     Box(
         modifier.offset(y = (-24).bp).padding(start = 76.bp).fillMaxWidth().edgeFade(scroll),
     ) {
         Row(
-            Modifier.focusRestorer()
+            Modifier.focusProperties {
+                    onEnter = {
+                        if (requestedFocusDirection != FocusDirection.Enter) open?.requestFocus()
+                    }
+                }
+                .focusGroup()
                 .horizontalScroll(scroll)
                 .padding(horizontal = 16.bp, vertical = 24.bp),
             horizontalArrangement = Arrangement.spacedBy(8.bp),
@@ -725,6 +763,13 @@ private fun EpisodePlaceholders(modifier: Modifier) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(20.bp)) {
         repeat(6) { LeaveAfter(AnLoad.cardDelay(it)) { EpisodeCardPlaceholder() } }
     }
+}
+
+/** Right on the last card of a season, in place of the focus move. */
+private fun Modifier.onRightKey(action: () -> Unit): Modifier = onKeyEvent {
+    val pressed = it.type == KeyEventType.KeyDown && it.key == Key.DirectionRight
+    if (pressed) action()
+    pressed
 }
 
 private fun seasonKey(id: String) = "season:$id"
