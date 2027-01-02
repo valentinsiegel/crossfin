@@ -204,7 +204,7 @@ enum class TimeFormat {
  */
 @Serializable
 data class DisplaySettings(
-    val clock: ClockSetting = ClockSetting.WhileBrowsing,
+    val clock: ClockSetting = ClockSetting.Always,
     val timeFormat: TimeFormat = TimeFormat.System,
     val watchedBadges: Boolean = true,
     val episodeCountBadge: Boolean = true,
